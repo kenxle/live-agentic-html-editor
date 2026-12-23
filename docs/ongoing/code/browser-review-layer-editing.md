@@ -140,3 +140,31 @@ Bold on a whole passage marked not bold takes the mark off, so bold, not bold, b
 WebKit sends `beforeinput` and `input` for a command a script runs. `editing.js` ignores those while its own command runs, or one press would be two steps.
 
 An editable block has spelling correction and the like turned off: the platform must not change a word and have it recorded as the reviewer's. The attributes the page had are put back at the end.
+
+## What is drawn: `edit-frame.ts`, `bar-place.ts`, `page-room.ts`
+
+Nothing is drawn on the page. The frame, the bar, the menu, "+ Write here", the placeholder and the screen reader line are in the closed surface. The page gets the editing attributes and one style rule for room.
+
+The bar once stood over whatever was above the frame, which is the sentence a writer reads back while continuing it. It stands in the page's own gap above the frame, pinned by its bottom edge so that a height read as zero on the first frame cannot make it jump, or below. Below, when there is space, it leaves the first line of it to "+ Write here". It never covers the caret's line: a frame that runs past the window pins the bar to the window's bottom, which is where the line goes after Enter.
+
+While an edit is open the page has blank room below it, 45% of the window, or the last line could not be scrolled above the bar. The room is a style rule and not a node, or replay would see a page change. After the edit it shrinks to what the scroll place still needs, or the page would jump under a writer at its end.
+
+**One look a frame.** `edit-frame.ts` reads the box of the first and last framed block once a frame, and the surface host's inline style, where the rail says how wide it is. It places everything again when one of them changed, or when `changed()` was called: a key, a caret move, a write, a scroll, a resize. A picture that loads or a section that opens above the block moves it, so no event is needed for those. A scroll that reveals the caret waits for that placing, so the change is laid out and the bar is measured with the words it now has. The blocks between the first and the last are measured only when the list or the ends' sides change, or when they do not stand one under the other.
+
+A block the page took away for good hides the frame and leaves the edit open; the end commits what was typed.
+
+## `gap-finder.ts`, `write-here-line.ts`: "+ Write here"
+
+A hover asks what is under the pointer and never reads the page. It once read every block on each mouse move: 2,800 markups a frame on a large page. From the pointer it looks upward, 6 px at a time, at the pointer's column and at 20 and 40 px to each side. The first block that is a leaf (the outermost list counts as one) is the block above; `leavesAfter` gives the one after it; the pointer is in their gap or it is not. It stops at a block straight above, unless the pointer is only in that block's top edge, which is the slack of the gap before it.
+
+It differs from a walk of every block in places a hit test cannot see: beside the outer edge of a column or a table cell, and when the block above the gap is scrolled off the top of the window. There no line is offered. A pointer far out in a margin looks all the way to the top of the window, a few hundred hit tests, about 10 ms on 10,000 elements.
+
+A press in the gap that misses the line starts writing all the same: a near miss once ended the edit and the typing went nowhere. The line is fixed to the window, so while it shows it looks each frame whether its block moved.
+
+## `edit-bar.ts`, `type-menu.ts`, `writing-aids.ts`, `edit-styles.ts`
+
+A press on the bar is canceled, so the caret stays in the block and bold applies to it. Where focus does move to the menu button, the caret is kept first (`keepCaret`) and given back (`backToText`). The bar is shown as one `BarState`, so no control keeps what an earlier edit left on it.
+
+The placeholder is drawn over an empty new block. The screen reader line is cleared before it is set, so the same words twice are heard twice.
+
+The page picks light or dark, not the system: the surface host carries the page's scheme. A dark system over a light page once put a black bar on a white document. Only the accent is a token so far.

@@ -63,7 +63,7 @@ const EXPORTS = {
   editRules: [
     "CEILING_WARN_RATIO", "DRAFT_DEFER_BYTES", "DRAFT_IDLE_MS", "DRAFT_MAX_WAIT_MS", "EDITABLE_ATTRS",
     "RUN_BLOCK_OVERHEAD", "RUN_BYTES_FACTOR", "SESSION_HISTORY_MAX", "SESSION_HISTORY_MAX_CHARS",
-    "TYPING_BURST_IDLE_MS", "UNDO_ALREADY_TAKEN_BACK", "addParagraphAfter", "allowedTypes", "anchorBlockFor",
+    "TYPING_BURST_IDLE_MS", "addParagraphAfter", "allowedTypes", "anchorBlockFor",
     "caretIn", "caretTo", "caretToEnd", "committedEdit", "compareVersions", "createDraftClock", "createEditRecords",
     "createEditSession", "createOpenBlocks", "createRecordFinder", "createSittingReader", "createSizeLimit",
     "createStepHistory", "createTakeBack", "decideInput", "deleteAdded", "deleteItem", "deleteSpan", "deletedBlock",
@@ -74,6 +74,14 @@ const EXPORTS = {
     "sittingIn", "storedBlock", "tailTagFor", "takeOutEmpty", "textsIn", "typeStateAt", "unitsOf", "verdictOf",
     "versionOf", "versionOfMarkup", "wasCommitted", "writeBreakIn", "writeEnter", "writeFormat", "writeStep",
     "writeText", "writeType", "writtenBlock"
+  ],
+  editView: [
+    "BAR_CLASS", "BAR_GAP", "BAR_ROOM", "CEILING_FULL", "CEILING_WARN", "DELETE_BLOCK_LABEL", "DELETE_ITEM_LABEL",
+    "EDIT_STYLE", "FRAME_CLASS", "FRAME_PAD", "HINT_EDIT_STATE", "HINT_FINISH", "INSERT_LINE_LABEL", "LABEL_EDITING",
+    "LINE_HALF", "LINE_SLACK", "PLACEHOLDER", "SENT", "TEXTS_LOOKED_AT", "UNDO_ALREADY_TAKEN_BACK", "WRITING_AT_START",
+    "barSpotFor", "caretLine", "createEditBar", "createEditFrame", "createPageRoom", "createTypeMenu",
+    "createWriteHereLine", "createWritingAids", "gapAt", "railRoom", "roomWanted", "scrollToReveal", "textBottomAbove",
+    "textTopBelow", "writingAfter"
   ],
   overlay: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",

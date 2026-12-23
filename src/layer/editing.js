@@ -105,6 +105,7 @@
       root.LAHE.protect,
       root.LAHE.blocks,
       root.LAHE.editRules,
+      root.LAHE.editView,
       // replay.js loads AFTER this file (it depends on everything), so it is
       // resolved when a pass is scheduled rather than when this module loads.
       function () {
@@ -145,6 +146,20 @@
         require("../browser/review-layer/editing/block-types.ts"),
         require("../browser/review-layer/editing/format-words.ts")
       ),
+      Object.assign(
+        {},
+        require("../browser/review-layer/editing/edit-bar.ts"),
+        require("../browser/review-layer/editing/edit-words.ts"),
+        require("../browser/review-layer/editing/edit-styles.ts"),
+        require("../browser/review-layer/editing/bar-place.ts"),
+        require("../browser/review-layer/editing/nearby-text.ts"),
+        require("../browser/review-layer/editing/page-room.ts"),
+        require("../browser/review-layer/editing/type-menu.ts"),
+        require("../browser/review-layer/editing/edit-frame.ts"),
+        require("../browser/review-layer/editing/gap-finder.ts"),
+        require("../browser/review-layer/editing/write-here-line.ts"),
+        require("../browser/review-layer/editing/writing-aids.ts")
+      ),
       function () {
         return require("./replay.js");
       }
@@ -163,22 +178,16 @@
   protect,
   blocks,
   editRules,
+  editView,
   replayRef
 ) {
   "use strict";
 
-  var FRAME_CLASS = "lahe-edit-frame";
-  var BAR_CLASS = "lahe-edit-bar";
   // The registry group, from the one place both this file and inject.js read it.
   var LISTENER_GROUP = listeners.GROUP.EDITING;
 
-  // Ken's copy, one spelling, used on the frame.
-  var LABEL_EDITING = "Editing";
-  var HINT_FINISH = "Cmd-Enter or Esc to finish";
-
   // ---------------------------------------------------------------------------
-  // Free writing (docs/features/20260928.01_free_writing): the pinned words and
-  // the numbers the plan sets for this file.
+  // Free writing (docs/features/20260928.01_free_writing)
   // ---------------------------------------------------------------------------
 
   // Which kind of session is open. RUN is free writing: an anchor plus the
@@ -187,139 +196,8 @@
   // (a table cell, a caption).
   var MODE = { RUN: "run", LEGACY: "legacy" };
 
-  var HINT_EDIT_STATE = "Click + Write here to add text. Esc to finish.";
-  var INSERT_LINE_LABEL = "+ Write here";
-  var DELETE_BLOCK_LABEL = "Delete block";
-  var DELETE_ITEM_LABEL = "Delete item";
-  var PLACEHOLDER = "Start writing";
-  var CEILING_WARN = "This edit is getting long. Press Esc to send it. Once the agent places it, you can keep writing.";
-  var CEILING_FULL = "This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.";
-  var ANNOUNCE = {
-    AFTER: "Writing after: {words}",
-    START_OF_PAGE: "Writing at the start of the page",
-    COMMIT: "Sent to the agent"
-  };
   // How many of the anchor's words the screen reader line quotes.
   var FIRST_WORDS = 6;
-  // The frame's look. Quiet on purpose: the reviewer is reading their own
-  // sentence, not the tool. One accent, the rail's, used for the outline and
-  // the bar; a wash light enough to leave the page's own text the loudest thing
-  // inside it. It lives in the closed shadow root, so nothing here can leak
-  // into the page and the page cannot restyle it.
-  var FRAME_STYLE = [
-    ":host, * { box-sizing: border-box; }",
-    "." + FRAME_CLASS + " {",
-    "  position: fixed;",
-    "  pointer-events: none;",
-    "  border-radius: 7px;",
-    "  border: 1.5px solid #3c56a5;",
-    "  box-shadow: 0 0 0 4px rgba(60, 86, 165, 0.10), 0 6px 20px rgba(17, 17, 17, 0.10);",
-    "  background: rgba(60, 86, 165, 0.045);",
-    "  transition: opacity 120ms ease;",
-    "  z-index: 1;",
-    "}",
-    "." + BAR_CLASS + " {",
-    "  position: fixed;",
-    "  pointer-events: auto;",
-    "  display: flex;",
-    "  align-items: center;",
-    "  gap: 8px;",
-    "  padding: 5px 8px;",
-    "  border-radius: 7px;",
-    "  border: 1px solid rgba(17, 17, 17, 0.10);",
-    "  background: #ffffff;",
-    "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.14), 0 1px 2px rgba(17, 17, 17, 0.08);",
-    "  font: 12px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-    "  color: #111111;",
-    "  z-index: 2;",
-    "}",
-    ".lahe-edit-bar__label {",
-    "  font-size: 10.5px;",
-    "  letter-spacing: 0.08em;",
-    "  text-transform: uppercase;",
-    "  color: #2c3f7d;",
-    "  white-space: nowrap;",
-    "}",
-    ".lahe-edit-bar__sep { width: 1px; height: 16px; background: rgba(17, 17, 17, 0.12); }",
-    ".lahe-edit-bar__btn {",
-    "  border: 1px solid transparent;",
-    "  background: transparent;",
-    "  border-radius: 5px;",
-    "  padding: 3px 7px;",
-    "  font: inherit;",
-    "  color: inherit;",
-    "  cursor: pointer;",
-    "}",
-    ".lahe-edit-bar__btn:hover { background: rgba(60, 86, 165, 0.09); }",
-    ".lahe-edit-bar__btn:focus-visible { outline: 2px solid #3c56a5; outline-offset: 1px; }",
-    ".lahe-edit-bar__btn[data-lahe-command='bold'] { font-weight: 700; }",
-    ".lahe-edit-bar__btn[data-lahe-command='italic'] { font-style: italic; }",
-    ".lahe-edit-bar__hint { color: rgba(17, 17, 17, 0.5); white-space: nowrap; }",
-    // The PAGE picks the scheme, not the OS: highlight.js samples the reviewed
-    // page's own background and stamps it on the surface host. A dark-mode OS
-    // over a light page used to turn this bar into a black card floating on a
-    // white document.
-    ":host([data-lahe-scheme='dark']) ." + FRAME_CLASS + " { border-color: #93a7ea; background: rgba(147, 167, 234, 0.10);",
-    "    box-shadow: 0 0 0 4px rgba(147, 167, 234, 0.14), 0 6px 20px rgba(0, 0, 0, 0.4); }",
-    ":host([data-lahe-scheme='dark']) ." + BAR_CLASS + " { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__label { color: #b7c4f2; }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__hint { color: rgba(242,242,242,0.55); }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__sep { background: rgba(255,255,255,0.16); }",
-    // Free writing. The block-type menu is the rail's "More actions" menu in
-    // the bar's own register; the line and the placeholder use the frame's
-    // accent and its 120ms opacity transition, and nothing else moves.
-    ".lahe-edit-bar__typewrap { position: relative; display: inline-flex; }",
-    ".lahe-edit-bar__type { border-color: rgba(17, 17, 17, 0.14); min-width: 92px; text-align: left; }",
-    ".lahe-edit-bar__type::after { content: ''; display: inline-block; margin-left: 6px; vertical-align: 2px;",
-    "  border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-top: 4px solid currentColor; opacity: 0.6; }",
-    ".lahe-edit-bar__type[aria-expanded='true'] { background: rgba(60, 86, 165, 0.09); border-color: #3c56a5; }",
-    ".lahe-edit-bar__type:disabled { cursor: default; color: rgba(17, 17, 17, 0.45); }",
-    ".lahe-edit-bar__type:disabled::after { display: none; }",
-    ".lahe-edit-bar__btn:disabled { cursor: default; opacity: 0.45; }",
-    ".lahe-edit-bar__btn:disabled:hover { background: transparent; }",
-    ".lahe-edit-bar__menu { position: absolute; top: calc(100% + 7px); left: 0; min-width: 236px; z-index: 3;",
-    "  display: flex; flex-direction: column; gap: 1px; padding: 5px; background: #ffffff;",
-    "  border: 1px solid rgba(17, 17, 17, 0.10); border-radius: 7px;",
-    "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.14), 0 1px 2px rgba(17, 17, 17, 0.08); }",
-    ".lahe-edit-bar__menu[hidden] { display: none; }",
-    ".lahe-edit-bar__menu--up { top: auto; bottom: calc(100% + 7px); }",
-    ".lahe-edit-bar__row { display: grid; grid-template-columns: 1fr auto 2.2em; gap: 10px; align-items: baseline;",
-    "  width: 100%; text-align: left; white-space: nowrap; font: inherit; font-size: 12.5px; color: inherit;",
-    "  padding: 6px 9px; border: 0; border-radius: 5px; background: transparent; cursor: pointer; }",
-    ".lahe-edit-bar__row:hover, .lahe-edit-bar__row:focus-visible { background: rgba(60, 86, 165, 0.09); outline: none; }",
-    ".lahe-edit-bar__row[aria-checked='true'] .lahe-edit-bar__rowname { font-weight: 600; color: #2c3f7d; }",
-    ".lahe-edit-bar__row[aria-disabled='true'] { cursor: default; color: rgba(17, 17, 17, 0.38); background: transparent; }",
-    ".lahe-edit-bar__rowkey, .lahe-edit-bar__rowmd { font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(17, 17, 17, 0.5); }",
-    ".lahe-edit-bar__hint[data-lahe-notice='true'] { color: #2c3f7d; white-space: normal; max-width: 420px; }",
-    // 28px tall: a comfortable pointer target (the flow walk missed a 20px one
-    // and the session closed with the typing going nowhere).
-    ".lahe-insert-line { position: fixed; height: 28px; pointer-events: auto; cursor: text; opacity: 0;",
-    "  transition: opacity 120ms ease; z-index: 1; }",
-    ".lahe-insert-line[data-lahe-show='true'] { opacity: 1; }",
-    ".lahe-insert-line:not([data-lahe-show='true']) { pointer-events: none; }",
-    ".lahe-insert-line__rule { position: absolute; left: 0; right: 0; top: 13px; border-top: 1.5px solid #3c56a5; }",
-    ".lahe-insert-line__label { position: absolute; left: 0; top: 5px; padding: 0 7px 0 0; background: #ffffff;",
-    "  font: 600 11px/18px ui-sans-serif, system-ui, -apple-system, sans-serif; color: #3c56a5; }",
-    ".lahe-edit-placeholder { position: fixed; pointer-events: none; color: rgba(17, 17, 17, 0.38); display: none;",
-    "  white-space: nowrap; overflow: hidden; }",
-    ".lahe-edit-live { position: fixed; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);",
-    "  clip-path: inset(50%); white-space: nowrap; }",
-    "@media (prefers-reduced-motion: reduce) { ." + FRAME_CLASS + ", .lahe-insert-line { transition: none; } }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__type { border-color: rgba(255,255,255,0.18); }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__type[aria-expanded='true'] { background: rgba(147, 167, 234, 0.14); border-color: #93a7ea; }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__type:disabled { color: rgba(242,242,242,0.45); }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__menu { background: #1b1b1d; border-color: rgba(255,255,255,0.16);",
-    "  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__row:hover, :host([data-lahe-scheme='dark']) .lahe-edit-bar__row:focus-visible { background: rgba(147, 167, 234, 0.14); }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__row[aria-checked='true'] .lahe-edit-bar__rowname { color: #b7c4f2; }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__row[aria-disabled='true'] { color: rgba(242,242,242,0.38); }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__rowkey, :host([data-lahe-scheme='dark']) .lahe-edit-bar__rowmd { color: rgba(242,242,242,0.5); }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__hint[data-lahe-notice='true'] { color: #b7c4f2; }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-bar__btn:hover, :host([data-lahe-scheme='dark']) .lahe-edit-bar__btn:focus-visible { outline-color: #93a7ea; }",
-    ":host([data-lahe-scheme='dark']) .lahe-insert-line__rule { border-top-color: #93a7ea; }",
-    ":host([data-lahe-scheme='dark']) .lahe-insert-line__label { background: #1b1b1d; color: #93a7ea; }",
-    ":host([data-lahe-scheme='dark']) .lahe-edit-placeholder { color: rgba(242,242,242,0.4); }"
-  ].join("\n");
 
   // ---------------------------------------------------------------------------
   // The surface
@@ -351,9 +229,6 @@
     var session = null;
     var listenerHandles = [];
     var commandsReady = false;
-    var frameNode = null;
-    var barNode = null;
-    var frameRaf = null;
     // The records, where they are on the page, and undoing them. The rules are
     // in src/browser/review-layer/editing/; this file reads and writes the page.
     var records = editRules.createEditRecords({
@@ -523,25 +398,9 @@
 
     // ---- the live region -----------------------------------------------------
 
-    var liveNode = null;
-    var announced = [];
-
     function announce(text) {
-      announced.push(text);
-      if (announced.length > 50) announced.shift();
-      var host = surface();
-      if (!host) return text;
-      if (!liveNode) {
-        liveNode = doc.createElement("div");
-        liveNode.className = "lahe-edit-live";
-        liveNode.setAttribute("role", "status");
-        liveNode.setAttribute("aria-live", "polite");
-        markers.markChrome(liveNode);
-        host.appendChild(liveNode);
-      }
-      // Cleared first, so saying the same line twice is still heard twice.
-      liveNode.textContent = "";
-      liveNode.textContent = text;
+      var view = drawing();
+      if (view) view.aids.say(text);
       return text;
     }
 
@@ -671,7 +530,7 @@
       });
       rememberSession();
       bindBlock(host);
-      drawFrame(anchorEl);
+      drawEditor();
       if (typeof host.focus === "function") {
         try {
           host.focus({ preventScroll: true });
@@ -688,9 +547,7 @@
         editRules.caretToEnd(win, anchorEl);
       }
       protect.snapshot();
-      announce(
-        container ? ANNOUNCE.START_OF_PAGE : ANNOUNCE.AFTER.replace("{words}", firstWords(anchorEl.textContent))
-      );
+      announce(container ? editView.WRITING_AT_START : editView.writingAfter(firstWords(anchorEl.textContent)));
       refreshBar();
       return sessionInfo();
     }
@@ -1132,8 +989,9 @@
 
     function onRunSelectionChange() {
       notePageCaret();
-      if (!isRun()) return;
+      if (!isRun()) return followFrame();
       noteCaretUnit();
+      followFrame();
       if (win && !session.barRaf && win.requestAnimationFrame) {
         session.barRaf = win.requestAnimationFrame(function () {
           if (session) session.barRaf = null;
@@ -1255,13 +1113,13 @@
       rememberSession();
 
       session.host = editRules.makeEditable(block, { isRunHost: false });
-      announce(ANNOUNCE.AFTER.replace("{words}", firstWords(block.textContent)));
+      announce(editView.writingAfter(firstWords(block.textContent)));
       // The record goes on the mark. Protection is then able to answer "which
       // record is the reviewer in" for replay, instead of replay inferring it
       // from the node it last bound that record to (2C's CP2-mid ask).
       protect.mark(block, { reason: "edit", item: item[record.FIELD.ID] });
       bindBlock(block);
-      drawFrame(block);
+      drawEditor();
       if (typeof block.focus === "function") block.focus();
       return sessionInfo();
     }
@@ -1294,7 +1152,7 @@
         bindBlock(host);
       }
       rememberSession();
-      positionFrame();
+      followFrame();
       return true;
     }
 
@@ -1372,7 +1230,7 @@
     function captureTyping(options) {
       if (!isRun()) {
         session.record.key(session.reader.read());
-        positionFrame();
+        followFrame();
         return;
       }
       var isBlockChange = !!(options && options.now);
@@ -1384,7 +1242,7 @@
       }
       var isSent = session.record.item()[record.FIELD.STATE] === record.STATE.READY;
       session.draft.key(size.bytes, isBlockChange || isSent);
-      positionFrame();
+      followFrame();
     }
 
     /**
@@ -1443,8 +1301,7 @@
       unbindBlock();
       open.host.restore();
       if (open.mode === MODE.RUN) editRules.takeOutEmpty(open.blocks);
-      hidePlaceholder();
-      hideFrame();
+      hideEditor();
       if (outcome.kind === "unchanged" && open.wasNew) finder.forget(open.itemId);
       else {
         finder.remember(
@@ -1456,7 +1313,7 @@
         );
       }
       records.retry();
-      if (outcome.kind === "committed" && open.mode === MODE.RUN) announce(ANNOUNCE.COMMIT);
+      if (outcome.kind === "committed" && open.mode === MODE.RUN) announce(editView.SENT);
       protect.release(open.blocks.anchor());
       return outcome.kind === "committed" ? outcome.item : null;
     }
@@ -1552,8 +1409,7 @@
       unbindBlock();
       open.host.restore();
       protect.release(open.blocks.anchor());
-      hideFrame();
-      hidePlaceholder();
+      hideEditor();
       return open;
     }
 
@@ -1564,14 +1420,169 @@
     }
 
     // ------------------------------------------------------------------------
-    // The frame: drawn over the page, never on it
+    // What is drawn: over the page, never on it
     // ------------------------------------------------------------------------
+    //
+    // The bar, the frame, "+ Write here" and the placeholder are in
+    // src/browser/review-layer/editing/. This file says what they show.
+
+    var view = null;
 
     function surface() {
       if (!doc || !highlights) return null;
       var got = highlights.surface();
-      highlights.addSurfaceStyle("editing", FRAME_STYLE);
-      return got.root || got.host;
+      highlights.addSurfaceStyle("editing", editView.EDIT_STYLE);
+      return got.root;
+    }
+
+    // Built on the first thing drawn, and kept: a teardown takes the nodes out.
+    function drawing() {
+      if (view || !win || !highlights || !doc || typeof doc.createElement !== "function") return view;
+      var room = editView.createPageRoom({ window: win, document: doc, highlights: highlights, listeners: listeners });
+      var bar = editView.createEditBar({
+        document: doc,
+        platform: platform(),
+        actions: {
+          format: format,
+          setType: setBlockType,
+          remove: function () {
+            deleteBlock(null);
+          },
+          backToText: returnFocusToCaret,
+          keepCaret: keepCaret
+        }
+      });
+      var frame = editView.createEditFrame({ document: doc, window: win, surface: surface, bar: bar, room: room, subject: subject });
+      var line = editView.createWriteHereLine({
+        document: doc,
+        window: win,
+        surface: surface,
+        isWanted: isEditOpen,
+        keepClearOf: function () {
+          return { frame: frame.rect(), bar: barRect() };
+        },
+        write: openAfter
+      });
+      var aids = editView.createWritingAids({ document: doc, window: win, surface: surface });
+      view = { room: room, bar: bar, frame: frame, line: line, aids: aids };
+      return view;
+    }
+
+    function barRect() {
+      return view && view.bar.node.style.display !== "none" ? view.bar.node.getBoundingClientRect() : null;
+    }
+
+    function drawEditor() {
+      if (!drawing()) return;
+      refreshBar();
+      view.frame.show();
+    }
+
+    // The frame and the bar catch up on the next frame.
+    function followFrame(options) {
+      if (view && isEditOpen()) view.frame.changed(options);
+    }
+
+    function askReveal() {
+      if (session) followFrame({ reveal: true });
+    }
+
+    // Every way a session closes comes through here. With no edit open after
+    // it, the "+ Write here" line goes too.
+    function hideEditor() {
+      if (!view) return;
+      view.aids.placeholderOn(null);
+      if (!isEditOpen()) view.line.remove();
+      view.frame.hide();
+    }
+
+    // What the frame goes round, and the caret when it is in the edit.
+    function subject() {
+      if (!session) return null;
+      var framed = framedElements();
+      var range = liveRange();
+      return {
+        elements: framed.length ? framed : [openBlock()],
+        caret: range && inSession(range.startContainer) ? range : null
+      };
+    }
+
+    // The blocks the frame wraps, in document order: every block the sitting
+    // created or changed, plus the caret's block. An untouched anchor stays
+    // outside it.
+    function framedElements() {
+      var added = addedElements();
+      if (session.blocks.isContainer) return added;
+      var range = liveRange();
+      var isFramed = !added.length || (!!range && session.blocks.blockAt(range.startContainer) === openBlock()) || isAnchorChanged();
+      return isFramed ? [openBlock()].concat(added) : added;
+    }
+
+    function isAnchorChanged() {
+      var sitting = session.reader.read();
+      return sitting.anchorTagAfter !== null || sitting.anchor.html !== session.openedAnchorHtml;
+    }
+
+    /** Brings the bar's words and controls in line with the session. */
+    function refreshBar() {
+      if (!view || !isEditOpen()) return;
+      var run = isRun();
+      var noBlock = !session;
+      var notice = null;
+      var remove = noBlock ? "off" : "block";
+      var unit = null;
+      if (run) {
+        var ratio = session.size.ratio();
+        if (session.ceilingRefused || ratio >= 1) notice = editView.CEILING_FULL;
+        else if (ratio >= editRules.CEILING_WARN_RATIO) notice = editView.CEILING_WARN;
+        var range = liveRange();
+        unit = range ? unitAt(range.startContainer) : null;
+        var inAnchor = unit && session.blocks.blockAt(unit) === openBlock();
+        if (session.blocks.itemToDelete(range ? range.startContainer : null)) remove = "item";
+        else if (inAnchor && session.blocks.added().length > 0) remove = "off";
+      }
+      view.bar.show({ mode: noBlock ? "no block" : run ? "run" : "legacy", type: run ? typeState() : null, remove: remove, notice: notice });
+      if (run) {
+        var isBlank = !!unit && session.blocks.blockAt(unit) !== openBlock() && !editRules.hasWords(unit);
+        view.aids.placeholderOn(isBlank ? unit : null);
+      }
+      view.frame.changed();
+    }
+
+    // The caret the reviewer leaves behind when focus moves to the bar.
+    var menuSavedRange = null;
+
+    function keepCaret() {
+      var range = liveRange();
+      if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
+    }
+
+    // Focus back where the reviewer was typing: the host, with the caret the
+    // menu opened on.
+    function returnFocusToCaret() {
+      if (!session || !isRun()) return false;
+      var host = session.host.element;
+      if (host && typeof host.focus === "function") {
+        try {
+          host.focus({ preventScroll: true });
+        } catch (err) {
+          host.focus();
+        }
+      }
+      if (menuSavedRange && inSession(menuSavedRange.startContainer)) {
+        var sel = win.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(menuSavedRange);
+      }
+      return true;
+    }
+
+    function focusMenuButton() {
+      return !!view && view.bar.focusFirst();
+    }
+
+    function closeMenu(returnFocus) {
+      return !!view && view.bar.closeMenu(returnFocus);
     }
 
     // ------------------------------------------------------------------------
@@ -1580,17 +1591,6 @@
     // ------------------------------------------------------------------------
 
     var editState = false;
-    var lineNode = null;
-    var lineTarget = null;
-    var lineRaf = null;
-    var linePoint = null;
-    // Where the line's block sat when the line was drawn. The line is fixed to
-    // the window, so a scroll, a reflow, a replay or a rebuild that moves the
-    // block leaves it floating over text (Ken's two leftovers, fix H3). A watch
-    // runs only while the line shows and re-places it when the block moves.
-    var lineAt = null;
-    var lineWatch = null;
-    var placeholderNode = null;
     var emptyPageChecked = false;
 
     /**
@@ -1602,242 +1602,34 @@
       if (session) commit({ reason: "edit state" });
       if (session) return sessionInfo();
       editState = true;
-      drawFrame(null);
-      positionStateBar();
-      refreshBar();
+      drawEditor();
       return sessionInfo();
     }
 
     function leaveEditState() {
       if (!editState) return false;
       editState = false;
-      if (!session) {
-        if (barNode) barNode.style.display = "none";
-        if (frameRaf && win && win.cancelAnimationFrame) {
-          win.cancelAnimationFrame(frameRaf);
-          frameRaf = null;
-        }
-        removeLine();
+      if (!session && view) {
+        view.line.remove();
+        view.frame.hide();
       }
       return true;
-    }
-
-    function positionStateBar() {
-      if (!barNode || !win) return;
-      var main = doc.querySelector("main") || doc.body;
-      var r = main.getBoundingClientRect();
-      var left = Math.round(Math.max(8, r.left));
-      barNode.style.top = "12px";
-      barNode.style.bottom = "auto";
-      barNode.style.left = left + "px";
-      fitBar(left);
     }
 
     function isEditOpen() {
       return !!session || editState;
     }
 
-    function lineStyleHost() {
-      var host = surface();
-      if (!host) return null;
-      // A morph can replace the layer's root; a line left in the old one is
-      // never drawn again, so a new one is made in the root that is there now.
-      if (lineNode && !lineNode.isConnected) lineNode = null;
-      if (!lineNode) {
-        lineNode = doc.createElement("div");
-        lineNode.className = "lahe-insert-line";
-        lineNode.setAttribute("role", "button");
-        lineNode.setAttribute("aria-label", INSERT_LINE_LABEL);
-        markers.markChrome(lineNode);
-        var rule = doc.createElement("span");
-        rule.className = "lahe-insert-line__rule";
-        var text = doc.createElement("span");
-        text.className = "lahe-insert-line__label";
-        text.textContent = INSERT_LINE_LABEL;
-        lineNode.appendChild(rule);
-        lineNode.appendChild(text);
-        lineNode.addEventListener("mousedown", function (event) {
-          event.preventDefault();
-        });
-        lineNode.addEventListener("click", function (event) {
-          event.preventDefault();
-          if (lineTarget) openAfter(lineTarget);
-        });
-        host.appendChild(lineNode);
-      }
-      return lineNode;
-    }
-
-    function hideLine() {
-      lineTarget = null;
-      lineAt = null;
-      stopLineWatch();
-      if (lineNode) lineNode.removeAttribute("data-lahe-show");
-    }
-
-    // Edit state ended: the line comes out of the layer's root, not just
-    // hidden, so nothing of it can stay on screen with no edit open.
-    function removeLine() {
-      hideLine();
-      linePoint = null;
-      if (lineRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(lineRaf);
-      lineRaf = null;
-      if (lineNode && lineNode.parentNode) lineNode.parentNode.removeChild(lineNode);
-      lineNode = null;
-    }
-
-    // Is the line's block still where it was when the line was drawn?
-    function lineInPlace() {
-      if (!lineTarget || !lineAt || !lineTarget.isConnected) return false;
-      var r = lineTarget.getBoundingClientRect();
-      return Math.abs(r.bottom - lineAt.bottom) <= 1 && Math.abs(r.left - lineAt.left) <= 1;
-    }
-
-    function stopLineWatch() {
-      if (lineWatch && win && win.cancelAnimationFrame) win.cancelAnimationFrame(lineWatch);
-      lineWatch = null;
-    }
-
-    // One check a frame, only while the line shows: edit state gone removes
-    // it; its block moved (scroll, typing, replay, rebuild) places it again
-    // from the pointer, which hides it when the pointer is no longer in a gap.
-    function watchLine() {
-      if (lineWatch || !win || !win.requestAnimationFrame) return;
-      var tick = function () {
-        lineWatch = null;
-        if (!isEditOpen()) return removeLine();
-        if (!lineTarget) return;
-        if (!lineInPlace()) placeLine();
-        if (lineTarget) lineWatch = win.requestAnimationFrame(tick);
-      };
-      lineWatch = win.requestAnimationFrame(tick);
-    }
-
-    // The gap under the pointer: between two blocks, or below the last one.
-    // Returns the block above it and where to draw the line.
-    // `strict` is the click rule: only the gap itself, never the slack over
-    // a block's own edge, so a click on a last line's descenders still puts
-    // the caret there.
-    function gapAt(x, y, strict) {
-      var leaves = blocks.leafWalk(doc.body).filter(function (el) {
-        return !markers.isInsideOverlay(el) && el.getClientRects().length > 0;
-      });
-      if (!leaves.length) return null;
-      var slack = strict ? 0 : LINE_SLACK;
-      for (var i = 0; i < leaves.length; i += 1) {
-        var a = leaves[i].getBoundingClientRect();
-        var next = leaves[i + 1] ? leaves[i + 1].getBoundingClientRect() : null;
-        var inColumn = x >= a.left - 40 && x <= a.right + 40;
-        if (!inColumn) continue;
-        if (next && next.top >= a.bottom - 1) {
-          var inGap = strict ? y > a.bottom && y < next.top : y >= a.bottom - slack && y <= next.top + slack;
-          if (inGap) {
-            return {
-              block: leaves[i],
-              y: (a.bottom + next.top) / 2,
-              top: a.bottom,
-              bottom: next.top,
-              left: Math.min(a.left, next.left),
-              right: Math.max(a.right, next.right)
-            };
-          }
-        } else if (!next && (strict ? y > a.bottom : y >= a.bottom - slack) && y <= a.bottom + 64) {
-          return { block: leaves[i], y: a.bottom + 14, top: a.bottom, bottom: a.bottom + 64, left: a.left, right: a.right };
-        }
-      }
-      return null;
-    }
-
-    var LINE_SLACK = 10;
-    var LINE_HALF = 14;
-
-    // Is the pointer on the line where it is drawn now? The line stays put
-    // while the pointer is on it, even past the gap's own edge, so reaching
-    // for it never makes it vanish under the pointer.
-    function onShownLine(x, y) {
-      if (!lineNode || !lineTarget || lineNode.getAttribute("data-lahe-show") !== "true") return false;
-      var r = lineNode.getBoundingClientRect();
-      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-    }
-
-    function onLineMove(event) {
-      if (!win) return;
-      if (!isEditOpen()) {
-        if (lineNode) removeLine();
-        return;
-      }
-      if (markers.isInsideOverlay(event.target)) {
-        // On the layer: the rail, the bar, or the line itself. Only the line
-        // keeps it; moving onto the rail takes it away.
-        if (!onShownLine(event.clientX, event.clientY)) hideLine();
-        return;
-      }
-      linePoint = { x: event.clientX, y: event.clientY };
-      if (lineRaf) return;
-      var run = function () {
-        lineRaf = null;
-        placeLine();
-      };
-      lineRaf = win.requestAnimationFrame ? win.requestAnimationFrame(run) : (run(), null);
-    }
-
-    function placeLine() {
-      if (!isEditOpen()) return removeLine();
-      if (!linePoint) return hideLine();
-      if (onShownLine(linePoint.x, linePoint.y) && lineInPlace()) return;
-      var gap = gapAt(linePoint.x, linePoint.y);
-      if (!gap) return hideLine();
-      var node = lineStyleHost();
-      if (!node) return;
-      var limit = (win.innerWidth || 1024) - railAllowance() - 8;
-      var right = Math.min(gap.right, limit);
-      lineTarget = gap.block;
-      // Below an open frame, the gap's middle can sit on the frame's bottom
-      // border (flow walk shot 44). The line then goes just under the frame.
-      var y = gap.y;
-      var frame = frameRect();
-      if (frame && gap.y - LINE_HALF < frame.y + frame.height && gap.y > frame.y) {
-        y = frame.y + frame.height + LINE_HALF;
-      }
-      node.style.top = Math.round(y - LINE_HALF) + "px";
-      // The bar can sit in the same gap (below the frame, when there is no
-      // room above it). The line then starts just past the bar, so its label
-      // is never hidden under it.
-      var lineLeft = gap.left;
-      if (barNode && barNode.style.display !== "none") {
-        var bar = barNode.getBoundingClientRect();
-        if (bar.width && bar.top < y + LINE_HALF && bar.bottom > y - LINE_HALF && bar.right + 8 < right - 40) {
-          lineLeft = Math.max(lineLeft, bar.right + 8);
-        }
-      }
-      node.style.left = Math.round(lineLeft) + "px";
-      node.style.width = Math.max(40, Math.round(right - lineLeft)) + "px";
-      var at = gap.block.getBoundingClientRect();
-      lineAt = { bottom: at.bottom, left: at.left };
-      node.setAttribute("data-lahe-show", "true");
-      watchLine();
-    }
-
     // The pointer left the window, the window lost focus, or the rail took
     // focus: the pointer is not in a gap any more.
     function onLineAway(event) {
-      if (!lineNode) return;
       if (event && event.type === "mouseout" && event.relatedTarget) return;
       if (event && event.type === "focusin" && !markers.isInsideOverlay(event.target)) return;
-      if (isEditOpen()) hideLine();
-      else removeLine();
+      if (view) view.line.pointerAway();
     }
 
-    function lineInfo() {
-      if (!lineNode || lineNode.getAttribute("data-lahe-show") !== "true") return null;
-      var r = lineNode.getBoundingClientRect();
-      return {
-        rect: { x: r.x, y: r.y, width: r.width, height: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 },
-        label: lineNode.textContent,
-        opacity: win.getComputedStyle(lineNode).opacity,
-        transition: win.getComputedStyle(lineNode).transitionDuration,
-        after: lineTarget ? normalize.normalizeText(lineTarget.textContent || "").slice(0, 80) : null
-      };
+    function onLineMove(event) {
+      if (view) view.line.pointerMoved(event);
     }
 
     /**
@@ -1845,7 +1637,7 @@
      * on the block above, with an empty first paragraph.
      */
     function openAfter(block) {
-      hideLine();
+      if (view) view.line.pointerAway();
       if (session) commit({ reason: "write here" });
       if (session) return null;
       leaveEditState();
@@ -1857,42 +1649,6 @@
       session.caretUnit = editRules.addParagraphAfter(session.at, holder);
       afterWrite();
       return sessionInfo();
-    }
-
-    // The placeholder is drawn in the layer's own root over the empty block,
-    // never in the page, and it goes on the first keystroke.
-    function updatePlaceholder(unit) {
-      var show = !!unit && session.blocks.blockAt(unit) !== openBlock() && !editRules.hasWords(unit);
-      if (!show) return hidePlaceholder();
-      var host = surface();
-      if (!host) return;
-      if (!placeholderNode) {
-        placeholderNode = doc.createElement("div");
-        placeholderNode.className = "lahe-edit-placeholder";
-        placeholderNode.setAttribute("aria-hidden", "true");
-        placeholderNode.textContent = PLACEHOLDER;
-        markers.markChrome(placeholderNode);
-        host.appendChild(placeholderNode);
-      }
-      var r = unit.getBoundingClientRect();
-      var cs = win.getComputedStyle(unit);
-      placeholderNode.style.top = r.top + "px";
-      placeholderNode.style.left = r.left + (parseFloat(cs.paddingLeft) || 0) + "px";
-      placeholderNode.style.height = r.height + "px";
-      placeholderNode.style.fontSize = cs.fontSize;
-      placeholderNode.style.lineHeight = cs.lineHeight;
-      placeholderNode.style.fontFamily = cs.fontFamily;
-      placeholderNode.style.display = "block";
-    }
-
-    function hidePlaceholder() {
-      if (placeholderNode) placeholderNode.style.display = "none";
-    }
-
-    function placeholderInfo() {
-      if (!placeholderNode || placeholderNode.style.display === "none") return null;
-      var r = placeholderNode.getBoundingClientRect();
-      return { text: placeholderNode.textContent, rect: { x: r.x, y: r.y, width: r.width, height: r.height } };
     }
 
     // An empty page opens ready to type (PQ1): a session in an empty
@@ -1951,721 +1707,6 @@
       return notesReview;
     }
 
-    function drawFrame(block) {
-      var host = surface();
-      if (!host) return null;
-      if (!frameNode) {
-        frameNode = doc.createElement("div");
-        frameNode.className = FRAME_CLASS;
-        markers.markChrome(frameNode);
-        host.appendChild(frameNode);
-      }
-      if (!barNode) {
-        barNode = buildBar();
-        host.appendChild(barNode);
-      }
-      frameNode.style.display = block ? "block" : "none";
-      barNode.style.display = "flex";
-      barNode.setAttribute("data-lahe-edit-state", block ? "block" : "none");
-      refreshBar();
-      positionFrame();
-      watchFrame();
-      return frameNode;
-    }
-
-    var barParts = null;
-    var menuOpen = false;
-    var menuSavedRange = null;
-
-    function buildBar() {
-      var bar = doc.createElement("div");
-      bar.className = BAR_CLASS;
-      markers.markChrome(bar);
-      barParts = {};
-
-      var label = doc.createElement("span");
-      label.className = "lahe-edit-bar__label";
-      label.textContent = LABEL_EDITING;
-      bar.appendChild(label);
-
-      var firstSep = separator();
-      bar.appendChild(firstSep);
-
-      // The block-type menu, before B and I (wireframe direction A). Built from
-      // the rail's "More actions" menu: role=menu, aria-haspopup,
-      // aria-expanded, arrow keys, and focus returned on close.
-      var wrap = doc.createElement("span");
-      wrap.className = "lahe-edit-bar__typewrap";
-      var typeBtn = doc.createElement("button");
-      typeBtn.type = "button";
-      typeBtn.className = "lahe-edit-bar__btn lahe-edit-bar__type";
-      typeBtn.setAttribute("data-lahe-command", "block-type");
-      typeBtn.setAttribute("aria-haspopup", "menu");
-      typeBtn.setAttribute("aria-expanded", "false");
-      typeBtn.textContent = "Paragraph";
-      var menu = doc.createElement("div");
-      menu.className = "lahe-edit-bar__menu";
-      menu.setAttribute("role", "menu");
-      menu.setAttribute("aria-label", "Block type");
-      menu.hidden = true;
-      var rows = gestures.BLOCK_TYPES.map(function (t) {
-        var row = doc.createElement("button");
-        row.type = "button";
-        row.className = "lahe-edit-bar__row";
-        row.setAttribute("role", "menuitem");
-        row.setAttribute("data-lahe-type", t.tag);
-        row.tabIndex = -1;
-        var name = doc.createElement("span");
-        name.className = "lahe-edit-bar__rowname";
-        name.textContent = t.label;
-        var chord = doc.createElement("span");
-        chord.className = "lahe-edit-bar__rowkey";
-        chord.textContent = gestures.chordLabelFor(t.tag, platform());
-        var md = doc.createElement("span");
-        md.className = "lahe-edit-bar__rowmd";
-        md.textContent = t.shortcuts.length > 0 ? t.shortcuts[0].trim() : "";
-        row.appendChild(name);
-        row.appendChild(chord);
-        row.appendChild(md);
-        row.addEventListener("click", function () {
-          if (row.getAttribute("aria-disabled") === "true") return;
-          closeMenu(true);
-          setBlockType(t.tag);
-        });
-        menu.appendChild(row);
-        return row;
-      });
-      typeBtn.addEventListener("click", function () {
-        if (menuOpen) closeMenu(true);
-        else openMenu(0);
-      });
-      typeBtn.addEventListener("keydown", function (event) {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          openMenu(event.key === "ArrowUp" ? rows.length - 1 : 0);
-        } else if (event.key === "Escape" || (event.key === "Tab" && event.shiftKey)) {
-          event.preventDefault();
-          returnFocusToCaret();
-        }
-      });
-      menu.addEventListener("keydown", onMenuKey);
-      wrap.appendChild(typeBtn);
-      wrap.appendChild(menu);
-      bar.appendChild(wrap);
-      var typeSep = separator();
-      bar.appendChild(typeSep);
-
-      var formatButtons = [];
-      gestures.FORMAT_COMMANDS.forEach(function (command) {
-        var button = doc.createElement("button");
-        button.type = "button";
-        button.className = "lahe-edit-bar__btn";
-        button.setAttribute("data-lahe-command", command);
-        button.textContent = command === "bold" ? "B" : "I";
-        button.setAttribute("aria-label", command === "bold" ? "Bold" : "Italic");
-        button.addEventListener("click", function () {
-          format(command);
-        });
-        bar.appendChild(button);
-        formatButtons.push(button);
-      });
-
-      var remove = doc.createElement("button");
-      remove.type = "button";
-      remove.className = "lahe-edit-bar__btn";
-      remove.setAttribute("data-lahe-command", "delete");
-      remove.textContent = DELETE_BLOCK_LABEL;
-      remove.addEventListener("click", function () {
-        deleteBlock(null);
-      });
-      bar.appendChild(remove);
-
-      var lastSep = separator();
-      bar.appendChild(lastSep);
-
-      var hint = doc.createElement("span");
-      hint.className = "lahe-edit-bar__hint";
-      hint.textContent = HINT_FINISH;
-      bar.appendChild(hint);
-
-      // Pressing a button must not take focus out of the block: the caret is
-      // what execCommand applies to, and a bar that stole it would format
-      // nothing and look broken.
-      bar.addEventListener("mousedown", function (event) {
-        event.preventDefault();
-      });
-      barParts = {
-        typeWrap: wrap,
-        typeBtn: typeBtn,
-        typeSep: typeSep,
-        menu: menu,
-        rows: rows,
-        formatButtons: formatButtons,
-        remove: remove,
-        hint: hint,
-        firstSep: firstSep,
-        lastSep: lastSep
-      };
-      return bar;
-    }
-
-    function separator() {
-      var sep = doc.createElement("span");
-      sep.className = "lahe-edit-bar__sep";
-      return sep;
-    }
-
-    function show(el, on) {
-      if (el) el.style.display = on ? "" : "none";
-    }
-
-    /** Brings the bar's words and controls in line with the session. */
-    function refreshBar() {
-      if (!barNode || !barParts) return;
-      var run = isRun();
-      var noBlock = !!editState && !session;
-      show(barParts.typeWrap, run);
-      show(barParts.typeSep, run);
-      barParts.formatButtons.forEach(function (b) {
-        show(b, !noBlock);
-      });
-      show(barParts.remove, !noBlock);
-      show(barParts.firstSep, !noBlock);
-      barNode.setAttribute("data-lahe-edit-state", noBlock ? "none" : "block");
-      var hintText = noBlock ? HINT_EDIT_STATE : HINT_FINISH;
-      var notice = false;
-      var oneItem = false;
-      if (run) {
-        var t = typeState();
-        var isOther = t.allowed.size === 0;
-        barParts.typeBtn.textContent = t.label;
-        barParts.typeBtn.disabled = isOther;
-        barParts.typeBtn.setAttribute("aria-disabled", isOther ? "true" : "false");
-        barParts.rows.forEach(function (row) {
-          var tag = row.getAttribute("data-lahe-type");
-          row.setAttribute("aria-disabled", t.allowed.has(tag) ? "false" : "true");
-          row.setAttribute("aria-checked", tag === t.tag ? "true" : "false");
-        });
-        var ratio = session.size.ratio();
-        if (session.ceilingRefused || ratio >= 1) {
-          hintText = CEILING_FULL;
-          notice = true;
-        } else if (ratio >= editRules.CEILING_WARN_RATIO) {
-          hintText = CEILING_WARN;
-          notice = true;
-        }
-        var range = liveRange();
-        var unit = range ? unitAt(range.startContainer) : null;
-        var inAnchor = unit && session.blocks.blockAt(unit) === openBlock();
-        oneItem = !!session.blocks.itemToDelete(range ? range.startContainer : null);
-        barParts.remove.disabled = !!inAnchor && session.blocks.added().length > 0 && !oneItem;
-        updatePlaceholder(unit);
-      }
-      // Outside a run session Delete always takes the whole block.
-      var removeLabel = oneItem ? DELETE_ITEM_LABEL : DELETE_BLOCK_LABEL;
-      if (barParts.remove.textContent !== removeLabel) barParts.remove.textContent = removeLabel;
-      if (barParts.hint.textContent !== hintText) barParts.hint.textContent = hintText;
-      barParts.hint.setAttribute("data-lahe-notice", notice ? "true" : "false");
-      barParts.hint.setAttribute("role", notice ? "status" : "presentation");
-    }
-
-    function openMenu(index) {
-      if (!barParts || menuOpen || barParts.typeBtn.disabled) return false;
-      var range = liveRange();
-      if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
-      menuOpen = true;
-      barParts.menu.hidden = false;
-      barParts.typeBtn.setAttribute("aria-expanded", "true");
-      // Opens upward when there is no room below the bar.
-      barParts.menu.classList.remove("lahe-edit-bar__menu--up");
-      var bar = barNode.getBoundingClientRect();
-      var menuHeight = barParts.menu.getBoundingClientRect().height;
-      if (win && bar.bottom + menuHeight + 8 > (win.innerHeight || 768)) barParts.menu.classList.add("lahe-edit-bar__menu--up");
-      focusRow(index || 0);
-      return true;
-    }
-
-    function focusRow(index) {
-      var rows = barParts.rows;
-      var n = rows.length;
-      var next = ((index % n) + n) % n;
-      rows[next].focus();
-      return next;
-    }
-
-    function closeMenu(returnFocus) {
-      if (!menuOpen) return false;
-      menuOpen = false;
-      barParts.menu.hidden = true;
-      barParts.typeBtn.setAttribute("aria-expanded", "false");
-      if (returnFocus) returnFocusToCaret();
-      return true;
-    }
-
-    // Focus back where the reviewer was typing: the host, with the caret the
-    // menu opened on.
-    function returnFocusToCaret() {
-      if (!session || !isRun()) return false;
-      var host = session.host.element;
-      if (host && typeof host.focus === "function") {
-        try {
-          host.focus({ preventScroll: true });
-        } catch (err) {
-          host.focus();
-        }
-      }
-      if (menuSavedRange && inSession(menuSavedRange.startContainer)) {
-        var sel = win.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(menuSavedRange);
-      }
-      return true;
-    }
-
-    function focusMenuButton() {
-      if (!barParts || barParts.typeBtn.disabled) return false;
-      var range = liveRange();
-      if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
-      barParts.typeBtn.focus();
-      return true;
-    }
-
-    function onMenuKey(event) {
-      var root = barParts.menu.getRootNode();
-      var index = barParts.rows.indexOf(root.activeElement);
-      var got = gestures.gestureFor({ type: "keydown", key: event.key, blockMenuOpen: true, editing: true });
-      if (got.gesture === gestures.GESTURE.CLOSE_MENU) {
-        event.preventDefault();
-        event.stopPropagation();
-        closeMenu(true);
-        return;
-      }
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        focusRow(index + 1);
-      } else if (event.key === "ArrowUp") {
-        event.preventDefault();
-        focusRow(index - 1);
-      } else if (event.key === "Home") {
-        event.preventDefault();
-        focusRow(0);
-      } else if (event.key === "End") {
-        event.preventDefault();
-        focusRow(barParts.rows.length - 1);
-      } else if (event.key === "Tab") {
-        closeMenu(false);
-      }
-    }
-
-    // The blocks the frame wraps, in document order: every block the sitting
-    // created or changed, plus the caret's block. An untouched anchor stays
-    // outside it.
-    function framedElements() {
-      if (!session) return [];
-      var added = addedElements();
-      if (session.blocks.isContainer) return added;
-      var range = liveRange();
-      var isFramed = !added.length || (!!range && session.blocks.blockAt(range.startContainer) === openBlock()) || isAnchorChanged();
-      return isFramed ? [openBlock()].concat(added) : added;
-    }
-
-    function isAnchorChanged() {
-      var sitting = session.reader.read();
-      return sitting.anchorTagAfter !== null || sitting.anchor.html !== session.openedAnchorHtml;
-    }
-
-    // The box round the framed blocks. The ones between the first and the last
-    // move with them, so while the list stays the same only its ends and the
-    // caret's block are measured: an edit can hold hundreds.
-    function unionRect(list) {
-      if (!list.length) return null;
-      var first = list[0].getBoundingClientRect();
-      var last = list[list.length - 1].getBoundingClientRect();
-      if (!session.extent || !extentStands(session.extent, list, first, last)) session.extent = measureExtent(list, first, last);
-      var kept = session.extent;
-      if (!kept.isStacked) return kept;
-      var range = liveRange();
-      var typedIn = range ? session.blocks.blockAt(range.startContainer) : null;
-      var own = typedIn ? typedIn.getBoundingClientRect() : first;
-      return { top: first.top, bottom: last.bottom, left: Math.min(kept.left, own.left), right: Math.max(kept.right, own.right) };
-    }
-
-    function extentStands(kept, list, first, last) {
-      if (!kept.isStacked || kept.list.length !== list.length) return false;
-      if (kept.first.left !== first.left || kept.first.right !== first.right) return false;
-      if (kept.last.left !== last.left || kept.last.right !== last.right) return false;
-      return kept.list.every(function (el, i) {
-        return el === list[i];
-      });
-    }
-
-    // Blocks in columns do not stand one under the other, and are measured each time.
-    function measureExtent(list, first, last) {
-      var boxes = [first, last].concat(
-        list.slice(1, -1).map(function (el) {
-          return el.getBoundingClientRect();
-        })
-      );
-      var box = { list: list, first: first, last: last, top: Infinity, left: Infinity, right: -Infinity, bottom: -Infinity };
-      boxes.forEach(function (each) {
-        box.top = Math.min(box.top, each.top);
-        box.left = Math.min(box.left, each.left);
-        box.right = Math.max(box.right, each.right);
-        box.bottom = Math.max(box.bottom, each.bottom);
-      });
-      box.isStacked = box.top === first.top && box.bottom === last.bottom;
-      return box;
-    }
-
-    function positionFrame() {
-      if (!barNode || !win) return null;
-      if (!session) {
-        if (editState) positionStateBar();
-        return frameNode;
-      }
-      if (!frameNode) return null;
-      keepRoom();
-      if (revealPending) {
-        revealPending = false;
-        revealCaret();
-      }
-      var framed = framedElements();
-      var rect = unionRect(framed) || openBlock().getBoundingClientRect();
-      var pad = 6;
-      frameNode.style.top = rect.top - pad + "px";
-      frameNode.style.left = rect.left - pad + "px";
-      frameNode.style.width = rect.right - rect.left + pad * 2 + "px";
-      frameNode.style.height = rect.bottom - rect.top + pad * 2 + "px";
-
-      // WHERE THE BAR GOES (flow walk, design problem 1). It used to sit over
-      // whatever was above the frame: the line before the anchor, a heading,
-      // the byline, which is exactly the sentence a writer reads back while
-      // continuing it. Now it goes in the page's own gap above the frame when
-      // the gap is tall enough for it, and below the frame when it is not.
-      // When above, it is pinned by its BOTTOM edge, so a height read as zero
-      // on the first frame in some engines cannot make it jump.
-      var viewport = win.innerHeight || 768;
-      var barHeight = barNode.getBoundingClientRect().height || BAR_ROOM;
-      var frameTop = rect.top - pad;
-      var frameBottom = rect.bottom + pad;
-      var above = contentBottomAbove(framed, frameTop);
-      var ceiling = Math.max(0, above === null ? 0 : above);
-      var room = frameTop - ceiling;
-      var left = Math.round(Math.max(8, rect.left - pad));
-      barNode.style.left = left + "px";
-      if (room >= barHeight + BAR_GAP * 2) {
-        barNode.style.bottom = Math.round(viewport - (frameTop - BAR_GAP)) + "px";
-        barNode.style.top = "auto";
-        barNode.setAttribute("data-lahe-bar-side", "above");
-      } else {
-        // Below the frame. When the space under it is empty (the end of the
-        // page, or a tall gap), the bar leaves the first line of that space to
-        // "+ Write here", so writing one more block below is still in reach.
-        var below = contentTopBelow(framed, frameBottom);
-        var spaceBelow = below === null ? Infinity : below - frameBottom;
-        var skip = spaceBelow >= LINE_HALF * 2 + barHeight + BAR_GAP * 3 ? LINE_HALF * 2 + BAR_GAP : 0;
-        var barTop = Math.max(0, Math.min(frameBottom + BAR_GAP + skip, viewport - barHeight - BAR_GAP));
-        // THE BAR NEVER COVERS THE LINE BEING TYPED (fix H2). When the frame
-        // runs past the bottom of the window, the bar is pinned to the
-        // window's bottom edge, which is where the caret's line goes after an
-        // Enter. revealCaret scrolls that line above the bar while typing; if
-        // the writer has scrolled it under the bar by hand, the bar moves to
-        // the top of the window instead, or just under the line when the line
-        // is at the top.
-        var line = caretLineRect();
-        if (line && line.top < barTop + barHeight + BAR_GAP && line.bottom + BAR_GAP > barTop) {
-          barTop = line.top >= barHeight + BAR_GAP * 3 ? BAR_GAP : line.bottom + BAR_GAP;
-        }
-        barNode.style.top = Math.round(barTop) + "px";
-        barNode.style.bottom = "auto";
-        barNode.setAttribute("data-lahe-bar-side", "below");
-      }
-      fitBar(left);
-      return frameNode;
-    }
-
-    // ---- Room at the bottom, and the caret kept in view (fix H2) ---------------
-    //
-    // Ken, on a real notes page: at the bottom he could not scroll, the line
-    // Enter made went below the window, and the bar sat over it. So while a
-    // session is open the page gets blank room after its end (highlight.js's
-    // setPageRoom, a rule in the one page stylesheet, never a node), every key,
-    // input and paste scrolls the caret's line up above the bar when it would
-    // fall under it, and the bar moves off that line (positionFrame).
-    //
-    // When the session ends the room is not taken away at once: that would
-    // pull the page up under a writer sitting at its end. It shrinks to what
-    // the current scroll position still needs, and goes on shrinking as the
-    // writer scrolls up, until none is left.
-
-    // The room, as a share of the window's height.
-    var ROOM_SHARE = 0.45;
-    // How far above the bar the caret's line is kept.
-    var REVEAL_MARGIN = 24;
-
-    var revealPending = false;
-    var roomRelease = null;
-
-    function askReveal() {
-      if (session) revealPending = true;
-    }
-
-    function canRoom() {
-      return !!(win && doc && highlights && typeof highlights.setPageRoom === "function");
-    }
-
-    function keepRoom() {
-      if (!canRoom()) return;
-      stopRoomRelease();
-      var viewport = win.innerHeight || 768;
-      var want = Math.round(Math.max(viewport * ROOM_SHARE, BAR_ROOM + BAR_GAP * 2 + REVEAL_MARGIN * 3));
-      if (highlights.pageRoom() !== want) highlights.setPageRoom(want);
-    }
-
-    // The room the current scroll position still needs: how far the bottom of
-    // the window reaches past the page's own end.
-    function roomStillNeeded() {
-      var el = doc.scrollingElement || doc.documentElement;
-      var room = highlights.pageRoom();
-      var natural = el.scrollHeight - room;
-      var reach = (win.scrollY || win.pageYOffset || 0) + (win.innerHeight || el.clientHeight);
-      return Math.max(0, Math.min(room, Math.ceil(reach - natural)));
-    }
-
-    function releaseRoom() {
-      if (!canRoom() || !highlights.pageRoom()) return;
-      var shrink = function () {
-        var need = roomStillNeeded();
-        if (need !== highlights.pageRoom()) highlights.setPageRoom(need);
-        if (!need) stopRoomRelease();
-      };
-      shrink();
-      if (!highlights.pageRoom() || roomRelease) return;
-      roomRelease = listeners.on(win, "scroll", shrink, { passive: true }, LISTENER_GROUP);
-    }
-
-    function stopRoomRelease() {
-      if (roomRelease) roomRelease.off();
-      roomRelease = null;
-    }
-
-    function dropRoom() {
-      stopRoomRelease();
-      if (canRoom() && highlights.pageRoom()) highlights.setPageRoom(0);
-    }
-
-    // The caret's line on screen: the text box at the caret, or, on an empty
-    // line (a fresh paragraph holding only a <br>), the block the caret is in.
-    function caretLineRect() {
-      if (!session || !win) return null;
-      var range = liveRange();
-      if (!range || !inSession(range.startContainer)) return null;
-      var rects = range.getClientRects();
-      for (var i = rects.length - 1; i >= 0; i -= 1) {
-        if (rects[i].height) return { top: rects[i].top, bottom: rects[i].bottom };
-      }
-      var node = range.startContainer;
-      if (node.nodeType === 1 && node.childNodes[range.startOffset] && node.childNodes[range.startOffset].nodeType === 1) {
-        node = node.childNodes[range.startOffset];
-      }
-      var el = node.nodeType === 1 ? node : node.parentElement;
-      while (el && el !== doc.body && typeof win.getComputedStyle === "function" && /^inline/.test(win.getComputedStyle(el).display)) {
-        el = el.parentElement;
-      }
-      if (!el || typeof el.getBoundingClientRect !== "function") return null;
-      var r = el.getBoundingClientRect();
-      if (!r.height && !r.width) return null;
-      return { top: r.top, bottom: r.bottom };
-    }
-
-    // Scrolls the caret's line up above the bar, with a margin, when it sits
-    // below that point; and down into the window when it is above the top.
-    function revealCaret() {
-      var line = caretLineRect();
-      if (!line) return;
-      var viewport = win.innerHeight || 768;
-      var barHeight = (barNode && barNode.getBoundingClientRect().height) || BAR_ROOM;
-      var limit = viewport - barHeight - BAR_GAP * 2 - REVEAL_MARGIN;
-      var by = 0;
-      if (line.bottom > limit) by = line.bottom - limit;
-      else if (line.top < 0) by = line.top - REVEAL_MARGIN;
-      if (!by) return;
-      var x = win.scrollX || win.pageXOffset || 0;
-      var y = (win.scrollY || win.pageYOffset || 0) + by;
-      try {
-        win.scrollTo({ left: x, top: y, behavior: "instant" });
-      } catch (err) {
-        win.scrollTo(x, y);
-      }
-    }
-
-    // The bar's height before it has been laid out, and the space it keeps
-    // from the frame and from the text above it.
-    var BAR_ROOM = 40;
-    var BAR_GAP = 4;
-
-    // The bottom of the nearest page text above `top`, outside the frame, or
-    // null when there is none. It reads the lines themselves (text node
-    // rects), walking back from the first framed block, so a page's margins
-    // and padding count as gap and its words never do.
-    function contentBottomAbove(list, top) {
-      if (!doc || !doc.body || !list.length) return null;
-      var first = list[0];
-      var walker = doc.createTreeWalker(doc.body, 4, null);
-      walker.currentNode = first;
-      var looked = 0;
-      for (var n = walker.previousNode(); n && looked < 200; n = walker.previousNode()) {
-        looked += 1;
-        if (!/\S/.test(n.nodeValue || "")) continue;
-        var parent = n.parentElement;
-        if (!parent || markers.isInsideOverlay(parent)) continue;
-        var r = doc.createRange();
-        r.selectNodeContents(n);
-        var rects = r.getClientRects();
-        var best = null;
-        for (var k = 0; k < rects.length; k += 1) {
-          var box = rects[k];
-          if (!box.width && !box.height) continue;
-          if (box.bottom <= top + 1 && (best === null || box.bottom > best)) best = box.bottom;
-        }
-        if (best !== null) return best;
-      }
-      return null;
-    }
-
-    // The top of the nearest page text below `bottom`, after the frame, or
-    // null when there is none.
-    function contentTopBelow(list, bottom) {
-      if (!doc || !doc.body || !list.length) return null;
-      var last = list[list.length - 1];
-      var walker = doc.createTreeWalker(doc.body, 4, null);
-      walker.currentNode = last;
-      var looked = 0;
-      for (var n = walker.nextNode(); n && looked < 200; n = walker.nextNode()) {
-        if (last.contains(n)) continue;
-        looked += 1;
-        if (!/\S/.test(n.nodeValue || "")) continue;
-        var parent = n.parentElement;
-        if (!parent || markers.isInsideOverlay(parent)) continue;
-        var r = doc.createRange();
-        r.selectNodeContents(n);
-        var rects = r.getClientRects();
-        var best = null;
-        for (var k = 0; k < rects.length; k += 1) {
-          var box = rects[k];
-          if (!box.width && !box.height) continue;
-          if (box.top >= bottom - 1 && (best === null || box.top < best)) best = box.top;
-        }
-        if (best !== null) return best;
-      }
-      return null;
-    }
-
-    // On a narrow window the bar drops its hint first.
-    function fitBar(left) {
-      if (!barParts || !win) return;
-      var room = (win.innerWidth || 1024) - left - 8 - railAllowance();
-      barParts.hint.style.display = "";
-      barParts.lastSep.style.display = "";
-      if (barNode.getBoundingClientRect().width > room && barParts.hint.getAttribute("data-lahe-notice") !== "true") {
-        barParts.hint.style.display = "none";
-        barParts.lastSep.style.display = "none";
-      }
-    }
-
-    function railAllowance() {
-      if (!doc || !win || typeof win.getComputedStyle !== "function") return 0;
-      var host = doc.getElementById(highlightModule.SURFACE_ID);
-      if (!host) return 0;
-      var px = parseFloat(win.getComputedStyle(host).getPropertyValue(highlightModule.RAIL_ALLOWANCE_PROP));
-      return isFinite(px) && px > 0 ? px : 0;
-    }
-
-    function watchFrame() {
-      if (frameRaf || !win) return;
-      var tick = function () {
-        if (!session && !editState) {
-          frameRaf = null;
-          return;
-        }
-        positionFrame();
-        frameRaf = win.requestAnimationFrame ? win.requestAnimationFrame(tick) : null;
-      };
-      frameRaf = win.requestAnimationFrame ? win.requestAnimationFrame(tick) : null;
-    }
-
-    function hideFrame() {
-      revealPending = false;
-      // Every way a session closes comes through here. With no edit open after
-      // it, the "+ Write here" line goes too (fix H3: it stayed on screen after
-      // Esc with the pointer resting in a gap).
-      if (!isEditOpen()) removeLine();
-      releaseRoom();
-      if (menuOpen) closeMenu(false);
-      if (frameNode) frameNode.style.display = "none";
-      if (barNode && !editState) barNode.style.display = "none";
-      if (frameRaf && win && win.cancelAnimationFrame && !editState) {
-        win.cancelAnimationFrame(frameRaf);
-        frameRaf = null;
-      }
-      return true;
-    }
-
-    function frameRect() {
-      if (!frameNode || frameNode.style.display === "none") return null;
-      var r = frameNode.getBoundingClientRect();
-      return { x: r.x, y: r.y, width: r.width, height: r.height };
-    }
-
-    function frameLabel() {
-      if (!barNode || barNode.style.display === "none") return null;
-      return barNode.textContent;
-    }
-
-    // What the bar shows, for a spec: a closed root cannot be queried.
-    function barInfo() {
-      if (!barNode || barNode.style.display === "none" || !barParts) return null;
-      var r = barNode.getBoundingClientRect();
-      var root = barNode.getRootNode();
-      var active = root && root.activeElement ? root.activeElement : null;
-      return {
-        rect: { x: r.x, y: r.y, width: r.width, height: r.height },
-        label: barNode.querySelector(".lahe-edit-bar__label").textContent,
-        hint: barParts.hint.style.display === "none" ? null : barParts.hint.textContent,
-        notice: barParts.hint.getAttribute("data-lahe-notice") === "true",
-        typeVisible: barParts.typeWrap.style.display !== "none",
-        typeLabel: barParts.typeBtn.textContent,
-        typeDisabled: barParts.typeBtn.disabled,
-        formatVisible: barParts.formatButtons[0].style.display !== "none",
-        deleteVisible: barParts.remove.style.display !== "none",
-        menuOpen: menuOpen,
-        menuUp: barParts.menu.classList.contains("lahe-edit-bar__menu--up"),
-        menuRect: menuOpen ? rectOf(barParts.menu) : null,
-        typeRect: rectOf(barParts.typeBtn),
-        focused: active === barParts.typeBtn ? "type" : barParts.rows.indexOf(active) !== -1 ? "row:" + barParts.rows[barParts.rows.indexOf(active)].getAttribute("data-lahe-type") : null,
-        rows: barParts.rows.map(function (row) {
-          return {
-            tag: row.getAttribute("data-lahe-type"),
-            label: row.querySelector(".lahe-edit-bar__rowname").textContent,
-            chord: row.querySelector(".lahe-edit-bar__rowkey").textContent,
-            markdown: row.querySelector(".lahe-edit-bar__rowmd").textContent,
-            disabled: row.getAttribute("aria-disabled") === "true",
-            rect: menuOpen ? rectOf(row) : null
-          };
-        })
-      };
-    }
-
-    function rectOf(el) {
-      var r = el.getBoundingClientRect();
-      return { x: r.x, y: r.y, width: r.width, height: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 };
-    }
-
-    function buttonNode(name) {
-      if (!barNode) return null;
-      return barNode.querySelector('[data-lahe-command="' + String(name) + '"]');
-    }
-
     // ------------------------------------------------------------------------
     // Replay
     // ------------------------------------------------------------------------
@@ -2715,6 +1756,10 @@
       listenerHandles.push(listeners.on(target, "mouseout", onLineAway, true, LISTENER_GROUP));
       listenerHandles.push(listeners.on(target, "focusin", onLineAway, true, LISTENER_GROUP));
 
+      // Anything that moves what is drawn without moving the block.
+      listenerHandles.push(listeners.on(target, "scroll", onViewMoved, { capture: true, passive: true }, LISTENER_GROUP));
+      if (win) listenerHandles.push(listeners.on(win, "resize", onViewMoved, false, LISTENER_GROUP));
+
       if (win) {
         // The window losing focus is the reviewer leaving too.
         listenerHandles.push(listeners.on(win, "blur", onWindowBlur, false, LISTENER_GROUP));
@@ -2735,6 +1780,10 @@
       records.retry();
       scheduleEmptyPage();
       return { bound: true, listeners: listenerHandles.length };
+    }
+
+    function onViewMoved() {
+      followFrame();
     }
 
     function unbind() {
@@ -2809,7 +1858,7 @@
         pickMode: false,
         editing: !!session,
         editState: !!editState && !session,
-        blockMenuOpen: menuOpen,
+        blockMenuOpen: !!view && view.bar.isMenuOpen(),
         inBlock: event.type === "keydown" && !session ? caretInBlock() : undefined,
         inEditedBlock: inSession(event.target)
       };
@@ -2883,7 +1932,9 @@
       // that produced it. Every key, not only Enter, so a stale Shift from an
       // earlier press cannot turn a later paragraph break into a line break.
       if (session) session.lastKey = { key: event.key, shiftKey: event.shiftKey === true };
-      if (session && !event.metaKey && !event.ctrlKey && !event.altKey) askReveal();
+      // A chord can change what the bar has room for, the rail's among them.
+      followFrame();
+      if (!event.metaKey && !event.ctrlKey && !event.altKey) askReveal();
       if (session && onEditKeydown(event)) return;
       var got = gestures.gestureFor(describe(event));
       if (got.gesture === gestures.GESTURE.EDIT_BLOCK) {
@@ -2959,23 +2010,8 @@
      */
     function onOwnFrame(event) {
       if (typeof event.clientX !== "number") return false;
-      var inside = function (node) {
-        if (!node || node.style.display === "none" || node.hidden) return false;
-        var r = node.getBoundingClientRect();
-        if (!r || (r.width === 0 && r.height === 0)) return false;
-        return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
-      };
-      if (lineNode && lineNode.getAttribute("data-lahe-show") === "true" && inside(lineNode)) return true;
-      if (menuOpen && barParts && inside(barParts.menu)) return true;
-      if (!barNode) return false;
-      var rect = barNode.getBoundingClientRect();
-      if (!rect || (rect.width === 0 && rect.height === 0)) return false;
-      return (
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom
-      );
+      if (!view) return false;
+      return view.line.holds(event.clientX, event.clientY) || view.bar.holds(event.clientX, event.clientY);
     }
 
     function onWindowBlur(event) {
@@ -3006,7 +2042,7 @@
       if (!isEditOpen() || typeof event.clientX !== "number") return false;
       if (typeof event.button === "number" && event.button !== 0) return false;
       if (markers.isInsideOverlay(event.target) || pressedOnScrollbar(event)) return false;
-      var gap = gapAt(event.clientX, event.clientY, true);
+      var gap = editView.gapAt(doc, event.clientX, event.clientY, { strict: true });
       if (!gap) return false;
       var target = event.target;
       if (!target || target.nodeType !== 1 || !target.contains(gap.block)) return false;
@@ -3071,28 +2107,17 @@
       unbind();
       unbindBlock();
       editState = false;
-      hideFrame();
-      dropRoom();
-      removeLine();
-      hidePlaceholder();
-      [frameNode, barNode, lineNode, placeholderNode, liveNode].forEach(function (node) {
-        if (node && node.parentNode) node.parentNode.removeChild(node);
-      });
-      frameNode = null;
-      barNode = null;
-      barParts = null;
-      lineNode = null;
-      placeholderNode = null;
-      liveNode = null;
-      menuOpen = false;
+      hideEditor();
+      if (view) {
+        view.room.drop();
+        view.line.remove();
+        view.frame.forget();
+        view.aids.forget();
+      }
       return true;
     }
 
     return {
-      FRAME_CLASS: FRAME_CLASS,
-      BAR_CLASS: BAR_CLASS,
-      LABEL_EDITING: LABEL_EDITING,
-      HINT_FINISH: HINT_FINISH,
       setPage: setPage,
       setNotes: setNotes,
       isNotes: function () {
@@ -3121,21 +2146,34 @@
         return !!session;
       },
       state: sessionInfo,
-      frameRect: frameRect,
-      frameLabel: frameLabel,
-      buttonNode: buttonNode,
-      barInfo: barInfo,
+      frameRect: function () {
+        return view ? view.frame.rect() : null;
+      },
+      frameLabel: function () {
+        return view && view.bar.report() ? view.bar.node.textContent : null;
+      },
+      buttonNode: function (name) {
+        return view ? view.bar.buttonNode(String(name)) : null;
+      },
+      barInfo: function () {
+        return view ? view.bar.report() : null;
+      },
       // The anchor (unless it is a container) and the run, in order.
       sessionElements: function () {
         return session ? sessionBlocks() : [];
       },
-      lineInfo: lineInfo,
-      placeholderInfo: placeholderInfo,
+      lineInfo: function () {
+        return view ? view.line.report() : null;
+      },
+      placeholderInfo: function () {
+        return view ? view.aids.placeholder() : null;
+      },
       announcements: function () {
-        return announced.slice();
+        return view ? view.aids.said() : [];
       },
       liveText: function () {
-        return liveNode ? liveNode.textContent : null;
+        var said = view ? view.aids.said() : [];
+        return said.length ? said[said.length - 1] : null;
       },
       enterEditState: enterEditState,
       leaveEditState: leaveEditState,
@@ -3144,10 +2182,6 @@
       },
       openAfter: openAfter,
       openEmptyPage: openEmptyPage,
-      openMenu: function () {
-        return openMenu(0);
-      },
-      closeMenu: closeMenu,
       setBlockType: setBlockType,
       items: function () {
         return store.read(reviewId);
@@ -3156,20 +2190,6 @@
   }
 
   return {
-    FRAME_CLASS: FRAME_CLASS,
-    BAR_CLASS: BAR_CLASS,
-    FRAME_STYLE: FRAME_STYLE,
-    LABEL_EDITING: LABEL_EDITING,
-    HINT_FINISH: HINT_FINISH,
-    MODE: MODE,
-    HINT_EDIT_STATE: HINT_EDIT_STATE,
-    INSERT_LINE_LABEL: INSERT_LINE_LABEL,
-    PLACEHOLDER: PLACEHOLDER,
-    CEILING_WARN: CEILING_WARN,
-    CEILING_FULL: CEILING_FULL,
-    ANNOUNCE: ANNOUNCE,
-    FIRST_WORDS: FIRST_WORDS,
-    TOOL_ATTR: markers.TOOL_ATTR,
     createEditing: createEditing
   };
 });

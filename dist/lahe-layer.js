@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+78e19a3888dd
+ * version 0.4.0+6b0500727326
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+78e19a3888dd";
+  g.LAHE.version = "0.4.0+6b0500727326";
 })();
 (() => {
   var __create = Object.create;
@@ -80,6 +80,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             root.LAHE.protect,
             root.LAHE.blocks,
             root.LAHE.editRules,
+            root.LAHE.editView,
             // replay.js loads AFTER this file (it depends on everything), so it is
             // resolved when a pass is scheduled rather than when this module loads.
             function() {
@@ -120,146 +121,30 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               __require("../browser/review-layer/editing/block-types.ts"),
               __require("../browser/review-layer/editing/format-words.ts")
             ),
+            Object.assign(
+              {},
+              __require("../browser/review-layer/editing/edit-bar.ts"),
+              __require("../browser/review-layer/editing/edit-words.ts"),
+              __require("../browser/review-layer/editing/edit-styles.ts"),
+              __require("../browser/review-layer/editing/bar-place.ts"),
+              __require("../browser/review-layer/editing/nearby-text.ts"),
+              __require("../browser/review-layer/editing/page-room.ts"),
+              __require("../browser/review-layer/editing/type-menu.ts"),
+              __require("../browser/review-layer/editing/edit-frame.ts"),
+              __require("../browser/review-layer/editing/gap-finder.ts"),
+              __require("../browser/review-layer/editing/write-here-line.ts"),
+              __require("../browser/review-layer/editing/writing-aids.ts")
+            ),
             function() {
               return __require("./replay.js");
             }
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, epoch2, gestures, selection, storeModule, highlightModule, listeners2, protect, blocks, editRules, replayRef) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, epoch2, gestures, selection, storeModule, highlightModule, listeners2, protect, blocks, editRules, editView2, replayRef) {
         "use strict";
-        var FRAME_CLASS = "lahe-edit-frame";
-        var BAR_CLASS = "lahe-edit-bar";
         var LISTENER_GROUP = listeners2.GROUP.EDITING;
-        var LABEL_EDITING = "Editing";
-        var HINT_FINISH = "Cmd-Enter or Esc to finish";
         var MODE = { RUN: "run", LEGACY: "legacy" };
-        var HINT_EDIT_STATE = "Click + Write here to add text. Esc to finish.";
-        var INSERT_LINE_LABEL = "+ Write here";
-        var DELETE_BLOCK_LABEL = "Delete block";
-        var DELETE_ITEM_LABEL = "Delete item";
-        var PLACEHOLDER = "Start writing";
-        var CEILING_WARN = "This edit is getting long. Press Esc to send it. Once the agent places it, you can keep writing.";
-        var CEILING_FULL = "This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.";
-        var ANNOUNCE = {
-          AFTER: "Writing after: {words}",
-          START_OF_PAGE: "Writing at the start of the page",
-          COMMIT: "Sent to the agent"
-        };
         var FIRST_WORDS3 = 6;
-        var FRAME_STYLE = [
-          ":host, * { box-sizing: border-box; }",
-          "." + FRAME_CLASS + " {",
-          "  position: fixed;",
-          "  pointer-events: none;",
-          "  border-radius: 7px;",
-          "  border: 1.5px solid #3c56a5;",
-          "  box-shadow: 0 0 0 4px rgba(60, 86, 165, 0.10), 0 6px 20px rgba(17, 17, 17, 0.10);",
-          "  background: rgba(60, 86, 165, 0.045);",
-          "  transition: opacity 120ms ease;",
-          "  z-index: 1;",
-          "}",
-          "." + BAR_CLASS + " {",
-          "  position: fixed;",
-          "  pointer-events: auto;",
-          "  display: flex;",
-          "  align-items: center;",
-          "  gap: 8px;",
-          "  padding: 5px 8px;",
-          "  border-radius: 7px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.10);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.14), 0 1px 2px rgba(17, 17, 17, 0.08);",
-          "  font: 12px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "  z-index: 2;",
-          "}",
-          ".lahe-edit-bar__label {",
-          "  font-size: 10.5px;",
-          "  letter-spacing: 0.08em;",
-          "  text-transform: uppercase;",
-          "  color: #2c3f7d;",
-          "  white-space: nowrap;",
-          "}",
-          ".lahe-edit-bar__sep { width: 1px; height: 16px; background: rgba(17, 17, 17, 0.12); }",
-          ".lahe-edit-bar__btn {",
-          "  border: 1px solid transparent;",
-          "  background: transparent;",
-          "  border-radius: 5px;",
-          "  padding: 3px 7px;",
-          "  font: inherit;",
-          "  color: inherit;",
-          "  cursor: pointer;",
-          "}",
-          ".lahe-edit-bar__btn:hover { background: rgba(60, 86, 165, 0.09); }",
-          ".lahe-edit-bar__btn:focus-visible { outline: 2px solid #3c56a5; outline-offset: 1px; }",
-          ".lahe-edit-bar__btn[data-lahe-command='bold'] { font-weight: 700; }",
-          ".lahe-edit-bar__btn[data-lahe-command='italic'] { font-style: italic; }",
-          ".lahe-edit-bar__hint { color: rgba(17, 17, 17, 0.5); white-space: nowrap; }",
-          // The PAGE picks the scheme, not the OS: highlight.js samples the reviewed
-          // page's own background and stamps it on the surface host. A dark-mode OS
-          // over a light page used to turn this bar into a black card floating on a
-          // white document.
-          ":host([data-lahe-scheme='dark']) ." + FRAME_CLASS + " { border-color: #93a7ea; background: rgba(147, 167, 234, 0.10);",
-          "    box-shadow: 0 0 0 4px rgba(147, 167, 234, 0.14), 0 6px 20px rgba(0, 0, 0, 0.4); }",
-          ":host([data-lahe-scheme='dark']) ." + BAR_CLASS + " { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__label { color: #b7c4f2; }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__hint { color: rgba(242,242,242,0.55); }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__sep { background: rgba(255,255,255,0.16); }",
-          // Free writing. The block-type menu is the rail's "More actions" menu in
-          // the bar's own register; the line and the placeholder use the frame's
-          // accent and its 120ms opacity transition, and nothing else moves.
-          ".lahe-edit-bar__typewrap { position: relative; display: inline-flex; }",
-          ".lahe-edit-bar__type { border-color: rgba(17, 17, 17, 0.14); min-width: 92px; text-align: left; }",
-          ".lahe-edit-bar__type::after { content: ''; display: inline-block; margin-left: 6px; vertical-align: 2px;",
-          "  border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-top: 4px solid currentColor; opacity: 0.6; }",
-          ".lahe-edit-bar__type[aria-expanded='true'] { background: rgba(60, 86, 165, 0.09); border-color: #3c56a5; }",
-          ".lahe-edit-bar__type:disabled { cursor: default; color: rgba(17, 17, 17, 0.45); }",
-          ".lahe-edit-bar__type:disabled::after { display: none; }",
-          ".lahe-edit-bar__btn:disabled { cursor: default; opacity: 0.45; }",
-          ".lahe-edit-bar__btn:disabled:hover { background: transparent; }",
-          ".lahe-edit-bar__menu { position: absolute; top: calc(100% + 7px); left: 0; min-width: 236px; z-index: 3;",
-          "  display: flex; flex-direction: column; gap: 1px; padding: 5px; background: #ffffff;",
-          "  border: 1px solid rgba(17, 17, 17, 0.10); border-radius: 7px;",
-          "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.14), 0 1px 2px rgba(17, 17, 17, 0.08); }",
-          ".lahe-edit-bar__menu[hidden] { display: none; }",
-          ".lahe-edit-bar__menu--up { top: auto; bottom: calc(100% + 7px); }",
-          ".lahe-edit-bar__row { display: grid; grid-template-columns: 1fr auto 2.2em; gap: 10px; align-items: baseline;",
-          "  width: 100%; text-align: left; white-space: nowrap; font: inherit; font-size: 12.5px; color: inherit;",
-          "  padding: 6px 9px; border: 0; border-radius: 5px; background: transparent; cursor: pointer; }",
-          ".lahe-edit-bar__row:hover, .lahe-edit-bar__row:focus-visible { background: rgba(60, 86, 165, 0.09); outline: none; }",
-          ".lahe-edit-bar__row[aria-checked='true'] .lahe-edit-bar__rowname { font-weight: 600; color: #2c3f7d; }",
-          ".lahe-edit-bar__row[aria-disabled='true'] { cursor: default; color: rgba(17, 17, 17, 0.38); background: transparent; }",
-          ".lahe-edit-bar__rowkey, .lahe-edit-bar__rowmd { font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(17, 17, 17, 0.5); }",
-          ".lahe-edit-bar__hint[data-lahe-notice='true'] { color: #2c3f7d; white-space: normal; max-width: 420px; }",
-          // 28px tall: a comfortable pointer target (the flow walk missed a 20px one
-          // and the session closed with the typing going nowhere).
-          ".lahe-insert-line { position: fixed; height: 28px; pointer-events: auto; cursor: text; opacity: 0;",
-          "  transition: opacity 120ms ease; z-index: 1; }",
-          ".lahe-insert-line[data-lahe-show='true'] { opacity: 1; }",
-          ".lahe-insert-line:not([data-lahe-show='true']) { pointer-events: none; }",
-          ".lahe-insert-line__rule { position: absolute; left: 0; right: 0; top: 13px; border-top: 1.5px solid #3c56a5; }",
-          ".lahe-insert-line__label { position: absolute; left: 0; top: 5px; padding: 0 7px 0 0; background: #ffffff;",
-          "  font: 600 11px/18px ui-sans-serif, system-ui, -apple-system, sans-serif; color: #3c56a5; }",
-          ".lahe-edit-placeholder { position: fixed; pointer-events: none; color: rgba(17, 17, 17, 0.38); display: none;",
-          "  white-space: nowrap; overflow: hidden; }",
-          ".lahe-edit-live { position: fixed; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);",
-          "  clip-path: inset(50%); white-space: nowrap; }",
-          "@media (prefers-reduced-motion: reduce) { ." + FRAME_CLASS + ", .lahe-insert-line { transition: none; } }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__type { border-color: rgba(255,255,255,0.18); }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__type[aria-expanded='true'] { background: rgba(147, 167, 234, 0.14); border-color: #93a7ea; }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__type:disabled { color: rgba(242,242,242,0.45); }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__menu { background: #1b1b1d; border-color: rgba(255,255,255,0.16);",
-          "  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__row:hover, :host([data-lahe-scheme='dark']) .lahe-edit-bar__row:focus-visible { background: rgba(147, 167, 234, 0.14); }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__row[aria-checked='true'] .lahe-edit-bar__rowname { color: #b7c4f2; }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__row[aria-disabled='true'] { color: rgba(242,242,242,0.38); }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__rowkey, :host([data-lahe-scheme='dark']) .lahe-edit-bar__rowmd { color: rgba(242,242,242,0.5); }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__hint[data-lahe-notice='true'] { color: #b7c4f2; }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-bar__btn:hover, :host([data-lahe-scheme='dark']) .lahe-edit-bar__btn:focus-visible { outline-color: #93a7ea; }",
-          ":host([data-lahe-scheme='dark']) .lahe-insert-line__rule { border-top-color: #93a7ea; }",
-          ":host([data-lahe-scheme='dark']) .lahe-insert-line__label { background: #1b1b1d; color: #93a7ea; }",
-          ":host([data-lahe-scheme='dark']) .lahe-edit-placeholder { color: rgba(242,242,242,0.4); }"
-        ].join("\n");
         function createEditing(options) {
           var opts = options || {};
           var store = opts.store || storeModule.shared;
@@ -277,9 +162,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           var session = null;
           var listenerHandles = [];
           var commandsReady = false;
-          var frameNode = null;
-          var barNode = null;
-          var frameRaf = null;
           var records = editRules.createEditRecords({
             store,
             reviewId,
@@ -396,23 +278,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function utf8Length(text2) {
             return new TextEncoder().encode(text2).length;
           }
-          var liveNode = null;
-          var announced = [];
           function announce(text2) {
-            announced.push(text2);
-            if (announced.length > 50) announced.shift();
-            var host = surface();
-            if (!host) return text2;
-            if (!liveNode) {
-              liveNode = doc.createElement("div");
-              liveNode.className = "lahe-edit-live";
-              liveNode.setAttribute("role", "status");
-              liveNode.setAttribute("aria-live", "polite");
-              markers.markChrome(liveNode);
-              host.appendChild(liveNode);
-            }
-            liveNode.textContent = "";
-            liveNode.textContent = text2;
+            var view2 = drawing();
+            if (view2) view2.aids.say(text2);
             return text2;
           }
           function firstWords2(text2) {
@@ -524,7 +392,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             });
             rememberSession();
             bindBlock(host);
-            drawFrame(anchorEl);
+            drawEditor();
             if (typeof host.focus === "function") {
               try {
                 host.focus({ preventScroll: true });
@@ -541,9 +409,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               editRules.caretToEnd(win, anchorEl);
             }
             protect.snapshot();
-            announce(
-              container ? ANNOUNCE.START_OF_PAGE : ANNOUNCE.AFTER.replace("{words}", firstWords2(anchorEl.textContent))
-            );
+            announce(container ? editView2.WRITING_AT_START : editView2.writingAfter(firstWords2(anchorEl.textContent)));
             refreshBar();
             return sessionInfo();
           }
@@ -902,8 +768,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function onRunSelectionChange() {
             notePageCaret();
-            if (!isRun()) return;
+            if (!isRun()) return followFrame();
             noteCaretUnit();
+            followFrame();
             if (win && !session.barRaf && win.requestAnimationFrame) {
               session.barRaf = win.requestAnimationFrame(function() {
                 if (session) session.barRaf = null;
@@ -983,10 +850,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             });
             rememberSession();
             session.host = editRules.makeEditable(block, { isRunHost: false });
-            announce(ANNOUNCE.AFTER.replace("{words}", firstWords2(block.textContent)));
+            announce(editView2.writingAfter(firstWords2(block.textContent)));
             protect.mark(block, { reason: "edit", item: item[record.FIELD.ID] });
             bindBlock(block);
-            drawFrame(block);
+            drawEditor();
             if (typeof block.focus === "function") block.focus();
             return sessionInfo();
           }
@@ -1003,7 +870,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               bindBlock(host);
             }
             rememberSession();
-            positionFrame();
+            followFrame();
             return true;
           }
           function sessionInfo() {
@@ -1060,7 +927,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function captureTyping(options2) {
             if (!isRun()) {
               session.record.key(session.reader.read());
-              positionFrame();
+              followFrame();
               return;
             }
             var isBlockChange = !!(options2 && options2.now);
@@ -1071,7 +938,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             }
             var isSent = session.record.item()[record.FIELD.STATE] === record.STATE.READY;
             session.draft.key(size.bytes, isBlockChange || isSent);
-            positionFrame();
+            followFrame();
           }
           function recoverWithdrawn() {
             if (!reviewId) return [];
@@ -1102,8 +969,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             unbindBlock();
             open3.host.restore();
             if (open3.mode === MODE.RUN) editRules.takeOutEmpty(open3.blocks);
-            hidePlaceholder();
-            hideFrame();
+            hideEditor();
             if (outcome.kind === "unchanged" && open3.wasNew) finder.forget(open3.itemId);
             else {
               finder.remember(
@@ -1115,7 +981,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               );
             }
             records.retry();
-            if (outcome.kind === "committed" && open3.mode === MODE.RUN) announce(ANNOUNCE.COMMIT);
+            if (outcome.kind === "committed" && open3.mode === MODE.RUN) announce(editView2.SENT);
             protect.release(open3.blocks.anchor());
             return outcome.kind === "committed" ? outcome.item : null;
           }
@@ -1171,231 +1037,174 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             unbindBlock();
             open3.host.restore();
             protect.release(open3.blocks.anchor());
-            hideFrame();
-            hidePlaceholder();
+            hideEditor();
             return open3;
           }
           function itemFor(el) {
             var found = reviewId && el ? finder.editOn(el) : null;
             return found ? found.item : null;
           }
+          var view = null;
           function surface() {
             if (!doc || !highlights) return null;
             var got = highlights.surface();
-            highlights.addSurfaceStyle("editing", FRAME_STYLE);
-            return got.root || got.host;
+            highlights.addSurfaceStyle("editing", editView2.EDIT_STYLE);
+            return got.root;
+          }
+          function drawing() {
+            if (view || !win || !highlights || !doc || typeof doc.createElement !== "function") return view;
+            var room = editView2.createPageRoom({ window: win, document: doc, highlights, listeners: listeners2 });
+            var bar = editView2.createEditBar({
+              document: doc,
+              platform: platform(),
+              actions: {
+                format,
+                setType: setBlockType,
+                remove: function() {
+                  deleteBlock(null);
+                },
+                backToText: returnFocusToCaret,
+                keepCaret
+              }
+            });
+            var frame = editView2.createEditFrame({ document: doc, window: win, surface, bar, room, subject });
+            var line = editView2.createWriteHereLine({
+              document: doc,
+              window: win,
+              surface,
+              isWanted: isEditOpen,
+              keepClearOf: function() {
+                return { frame: frame.rect(), bar: barRect() };
+              },
+              write: openAfter
+            });
+            var aids = editView2.createWritingAids({ document: doc, window: win, surface });
+            view = { room, bar, frame, line, aids };
+            return view;
+          }
+          function barRect() {
+            return view && view.bar.node.style.display !== "none" ? view.bar.node.getBoundingClientRect() : null;
+          }
+          function drawEditor() {
+            if (!drawing()) return;
+            refreshBar();
+            view.frame.show();
+          }
+          function followFrame(options2) {
+            if (view && isEditOpen()) view.frame.changed(options2);
+          }
+          function askReveal() {
+            if (session) followFrame({ reveal: true });
+          }
+          function hideEditor() {
+            if (!view) return;
+            view.aids.placeholderOn(null);
+            if (!isEditOpen()) view.line.remove();
+            view.frame.hide();
+          }
+          function subject() {
+            if (!session) return null;
+            var framed = framedElements();
+            var range = liveRange2();
+            return {
+              elements: framed.length ? framed : [openBlock()],
+              caret: range && inSession(range.startContainer) ? range : null
+            };
+          }
+          function framedElements() {
+            var added = addedElements();
+            if (session.blocks.isContainer) return added;
+            var range = liveRange2();
+            var isFramed = !added.length || !!range && session.blocks.blockAt(range.startContainer) === openBlock() || isAnchorChanged();
+            return isFramed ? [openBlock()].concat(added) : added;
+          }
+          function isAnchorChanged() {
+            var sitting = session.reader.read();
+            return sitting.anchorTagAfter !== null || sitting.anchor.html !== session.openedAnchorHtml;
+          }
+          function refreshBar() {
+            if (!view || !isEditOpen()) return;
+            var run = isRun();
+            var noBlock = !session;
+            var notice = null;
+            var remove = noBlock ? "off" : "block";
+            var unit = null;
+            if (run) {
+              var ratio = session.size.ratio();
+              if (session.ceilingRefused || ratio >= 1) notice = editView2.CEILING_FULL;
+              else if (ratio >= editRules.CEILING_WARN_RATIO) notice = editView2.CEILING_WARN;
+              var range = liveRange2();
+              unit = range ? unitAt(range.startContainer) : null;
+              var inAnchor = unit && session.blocks.blockAt(unit) === openBlock();
+              if (session.blocks.itemToDelete(range ? range.startContainer : null)) remove = "item";
+              else if (inAnchor && session.blocks.added().length > 0) remove = "off";
+            }
+            view.bar.show({ mode: noBlock ? "no block" : run ? "run" : "legacy", type: run ? typeState() : null, remove, notice });
+            if (run) {
+              var isBlank = !!unit && session.blocks.blockAt(unit) !== openBlock() && !editRules.hasWords(unit);
+              view.aids.placeholderOn(isBlank ? unit : null);
+            }
+            view.frame.changed();
+          }
+          var menuSavedRange = null;
+          function keepCaret() {
+            var range = liveRange2();
+            if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
+          }
+          function returnFocusToCaret() {
+            if (!session || !isRun()) return false;
+            var host = session.host.element;
+            if (host && typeof host.focus === "function") {
+              try {
+                host.focus({ preventScroll: true });
+              } catch (err) {
+                host.focus();
+              }
+            }
+            if (menuSavedRange && inSession(menuSavedRange.startContainer)) {
+              var sel = win.getSelection();
+              sel.removeAllRanges();
+              sel.addRange(menuSavedRange);
+            }
+            return true;
+          }
+          function focusMenuButton() {
+            return !!view && view.bar.focusFirst();
+          }
+          function closeMenu(returnFocus) {
+            return !!view && view.bar.closeMenu(returnFocus);
           }
           var editState = false;
-          var lineNode = null;
-          var lineTarget = null;
-          var lineRaf = null;
-          var linePoint = null;
-          var lineAt = null;
-          var lineWatch = null;
-          var placeholderNode = null;
           var emptyPageChecked = false;
           function enterEditState() {
             if (session) commit({ reason: "edit state" });
             if (session) return sessionInfo();
             editState = true;
-            drawFrame(null);
-            positionStateBar();
-            refreshBar();
+            drawEditor();
             return sessionInfo();
           }
           function leaveEditState() {
             if (!editState) return false;
             editState = false;
-            if (!session) {
-              if (barNode) barNode.style.display = "none";
-              if (frameRaf && win && win.cancelAnimationFrame) {
-                win.cancelAnimationFrame(frameRaf);
-                frameRaf = null;
-              }
-              removeLine();
+            if (!session && view) {
+              view.line.remove();
+              view.frame.hide();
             }
             return true;
-          }
-          function positionStateBar() {
-            if (!barNode || !win) return;
-            var main = doc.querySelector("main") || doc.body;
-            var r = main.getBoundingClientRect();
-            var left = Math.round(Math.max(8, r.left));
-            barNode.style.top = "12px";
-            barNode.style.bottom = "auto";
-            barNode.style.left = left + "px";
-            fitBar(left);
           }
           function isEditOpen() {
             return !!session || editState;
           }
-          function lineStyleHost() {
-            var host = surface();
-            if (!host) return null;
-            if (lineNode && !lineNode.isConnected) lineNode = null;
-            if (!lineNode) {
-              lineNode = doc.createElement("div");
-              lineNode.className = "lahe-insert-line";
-              lineNode.setAttribute("role", "button");
-              lineNode.setAttribute("aria-label", INSERT_LINE_LABEL);
-              markers.markChrome(lineNode);
-              var rule = doc.createElement("span");
-              rule.className = "lahe-insert-line__rule";
-              var text2 = doc.createElement("span");
-              text2.className = "lahe-insert-line__label";
-              text2.textContent = INSERT_LINE_LABEL;
-              lineNode.appendChild(rule);
-              lineNode.appendChild(text2);
-              lineNode.addEventListener("mousedown", function(event) {
-                event.preventDefault();
-              });
-              lineNode.addEventListener("click", function(event) {
-                event.preventDefault();
-                if (lineTarget) openAfter(lineTarget);
-              });
-              host.appendChild(lineNode);
-            }
-            return lineNode;
-          }
-          function hideLine() {
-            lineTarget = null;
-            lineAt = null;
-            stopLineWatch();
-            if (lineNode) lineNode.removeAttribute("data-lahe-show");
-          }
-          function removeLine() {
-            hideLine();
-            linePoint = null;
-            if (lineRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(lineRaf);
-            lineRaf = null;
-            if (lineNode && lineNode.parentNode) lineNode.parentNode.removeChild(lineNode);
-            lineNode = null;
-          }
-          function lineInPlace() {
-            if (!lineTarget || !lineAt || !lineTarget.isConnected) return false;
-            var r = lineTarget.getBoundingClientRect();
-            return Math.abs(r.bottom - lineAt.bottom) <= 1 && Math.abs(r.left - lineAt.left) <= 1;
-          }
-          function stopLineWatch() {
-            if (lineWatch && win && win.cancelAnimationFrame) win.cancelAnimationFrame(lineWatch);
-            lineWatch = null;
-          }
-          function watchLine() {
-            if (lineWatch || !win || !win.requestAnimationFrame) return;
-            var tick = function() {
-              lineWatch = null;
-              if (!isEditOpen()) return removeLine();
-              if (!lineTarget) return;
-              if (!lineInPlace()) placeLine();
-              if (lineTarget) lineWatch = win.requestAnimationFrame(tick);
-            };
-            lineWatch = win.requestAnimationFrame(tick);
-          }
-          function gapAt(x, y, strict) {
-            var leaves = blocks.leafWalk(doc.body).filter(function(el) {
-              return !markers.isInsideOverlay(el) && el.getClientRects().length > 0;
-            });
-            if (!leaves.length) return null;
-            var slack = strict ? 0 : LINE_SLACK;
-            for (var i = 0; i < leaves.length; i += 1) {
-              var a = leaves[i].getBoundingClientRect();
-              var next = leaves[i + 1] ? leaves[i + 1].getBoundingClientRect() : null;
-              var inColumn = x >= a.left - 40 && x <= a.right + 40;
-              if (!inColumn) continue;
-              if (next && next.top >= a.bottom - 1) {
-                var inGap = strict ? y > a.bottom && y < next.top : y >= a.bottom - slack && y <= next.top + slack;
-                if (inGap) {
-                  return {
-                    block: leaves[i],
-                    y: (a.bottom + next.top) / 2,
-                    top: a.bottom,
-                    bottom: next.top,
-                    left: Math.min(a.left, next.left),
-                    right: Math.max(a.right, next.right)
-                  };
-                }
-              } else if (!next && (strict ? y > a.bottom : y >= a.bottom - slack) && y <= a.bottom + 64) {
-                return { block: leaves[i], y: a.bottom + 14, top: a.bottom, bottom: a.bottom + 64, left: a.left, right: a.right };
-              }
-            }
-            return null;
-          }
-          var LINE_SLACK = 10;
-          var LINE_HALF = 14;
-          function onShownLine(x, y) {
-            if (!lineNode || !lineTarget || lineNode.getAttribute("data-lahe-show") !== "true") return false;
-            var r = lineNode.getBoundingClientRect();
-            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-          }
-          function onLineMove(event) {
-            if (!win) return;
-            if (!isEditOpen()) {
-              if (lineNode) removeLine();
-              return;
-            }
-            if (markers.isInsideOverlay(event.target)) {
-              if (!onShownLine(event.clientX, event.clientY)) hideLine();
-              return;
-            }
-            linePoint = { x: event.clientX, y: event.clientY };
-            if (lineRaf) return;
-            var run = function() {
-              lineRaf = null;
-              placeLine();
-            };
-            lineRaf = win.requestAnimationFrame ? win.requestAnimationFrame(run) : (run(), null);
-          }
-          function placeLine() {
-            if (!isEditOpen()) return removeLine();
-            if (!linePoint) return hideLine();
-            if (onShownLine(linePoint.x, linePoint.y) && lineInPlace()) return;
-            var gap = gapAt(linePoint.x, linePoint.y);
-            if (!gap) return hideLine();
-            var node = lineStyleHost();
-            if (!node) return;
-            var limit = (win.innerWidth || 1024) - railAllowance() - 8;
-            var right = Math.min(gap.right, limit);
-            lineTarget = gap.block;
-            var y = gap.y;
-            var frame = frameRect();
-            if (frame && gap.y - LINE_HALF < frame.y + frame.height && gap.y > frame.y) {
-              y = frame.y + frame.height + LINE_HALF;
-            }
-            node.style.top = Math.round(y - LINE_HALF) + "px";
-            var lineLeft = gap.left;
-            if (barNode && barNode.style.display !== "none") {
-              var bar = barNode.getBoundingClientRect();
-              if (bar.width && bar.top < y + LINE_HALF && bar.bottom > y - LINE_HALF && bar.right + 8 < right - 40) {
-                lineLeft = Math.max(lineLeft, bar.right + 8);
-              }
-            }
-            node.style.left = Math.round(lineLeft) + "px";
-            node.style.width = Math.max(40, Math.round(right - lineLeft)) + "px";
-            var at = gap.block.getBoundingClientRect();
-            lineAt = { bottom: at.bottom, left: at.left };
-            node.setAttribute("data-lahe-show", "true");
-            watchLine();
-          }
           function onLineAway(event) {
-            if (!lineNode) return;
             if (event && event.type === "mouseout" && event.relatedTarget) return;
             if (event && event.type === "focusin" && !markers.isInsideOverlay(event.target)) return;
-            if (isEditOpen()) hideLine();
-            else removeLine();
+            if (view) view.line.pointerAway();
           }
-          function lineInfo() {
-            if (!lineNode || lineNode.getAttribute("data-lahe-show") !== "true") return null;
-            var r = lineNode.getBoundingClientRect();
-            return {
-              rect: { x: r.x, y: r.y, width: r.width, height: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 },
-              label: lineNode.textContent,
-              opacity: win.getComputedStyle(lineNode).opacity,
-              transition: win.getComputedStyle(lineNode).transitionDuration,
-              after: lineTarget ? normalize.normalizeText(lineTarget.textContent || "").slice(0, 80) : null
-            };
+          function onLineMove(event) {
+            if (view) view.line.pointerMoved(event);
           }
           function openAfter(block) {
-            hideLine();
+            if (view) view.line.pointerAway();
             if (session) commit({ reason: "write here" });
             if (session) return null;
             leaveEditState();
@@ -1407,37 +1216,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             session.caretUnit = editRules.addParagraphAfter(session.at, holder);
             afterWrite();
             return sessionInfo();
-          }
-          function updatePlaceholder(unit) {
-            var show3 = !!unit && session.blocks.blockAt(unit) !== openBlock() && !editRules.hasWords(unit);
-            if (!show3) return hidePlaceholder();
-            var host = surface();
-            if (!host) return;
-            if (!placeholderNode) {
-              placeholderNode = doc.createElement("div");
-              placeholderNode.className = "lahe-edit-placeholder";
-              placeholderNode.setAttribute("aria-hidden", "true");
-              placeholderNode.textContent = PLACEHOLDER;
-              markers.markChrome(placeholderNode);
-              host.appendChild(placeholderNode);
-            }
-            var r = unit.getBoundingClientRect();
-            var cs = win.getComputedStyle(unit);
-            placeholderNode.style.top = r.top + "px";
-            placeholderNode.style.left = r.left + (parseFloat(cs.paddingLeft) || 0) + "px";
-            placeholderNode.style.height = r.height + "px";
-            placeholderNode.style.fontSize = cs.fontSize;
-            placeholderNode.style.lineHeight = cs.lineHeight;
-            placeholderNode.style.fontFamily = cs.fontFamily;
-            placeholderNode.style.display = "block";
-          }
-          function hidePlaceholder() {
-            if (placeholderNode) placeholderNode.style.display = "none";
-          }
-          function placeholderInfo() {
-            if (!placeholderNode || placeholderNode.style.display === "none") return null;
-            var r = placeholderNode.getBoundingClientRect();
-            return { text: placeholderNode.textContent, rect: { x: r.x, y: r.y, width: r.width, height: r.height } };
           }
           function hasContent2() {
             return blocks.leafWalk(doc.body).some(function(el) {
@@ -1473,601 +1251,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             scheduleEmptyPage();
             return notesReview;
           }
-          function drawFrame(block) {
-            var host = surface();
-            if (!host) return null;
-            if (!frameNode) {
-              frameNode = doc.createElement("div");
-              frameNode.className = FRAME_CLASS;
-              markers.markChrome(frameNode);
-              host.appendChild(frameNode);
-            }
-            if (!barNode) {
-              barNode = buildBar();
-              host.appendChild(barNode);
-            }
-            frameNode.style.display = block ? "block" : "none";
-            barNode.style.display = "flex";
-            barNode.setAttribute("data-lahe-edit-state", block ? "block" : "none");
-            refreshBar();
-            positionFrame();
-            watchFrame();
-            return frameNode;
-          }
-          var barParts = null;
-          var menuOpen = false;
-          var menuSavedRange = null;
-          function buildBar() {
-            var bar = doc.createElement("div");
-            bar.className = BAR_CLASS;
-            markers.markChrome(bar);
-            barParts = {};
-            var label = doc.createElement("span");
-            label.className = "lahe-edit-bar__label";
-            label.textContent = LABEL_EDITING;
-            bar.appendChild(label);
-            var firstSep = separator();
-            bar.appendChild(firstSep);
-            var wrap = doc.createElement("span");
-            wrap.className = "lahe-edit-bar__typewrap";
-            var typeBtn = doc.createElement("button");
-            typeBtn.type = "button";
-            typeBtn.className = "lahe-edit-bar__btn lahe-edit-bar__type";
-            typeBtn.setAttribute("data-lahe-command", "block-type");
-            typeBtn.setAttribute("aria-haspopup", "menu");
-            typeBtn.setAttribute("aria-expanded", "false");
-            typeBtn.textContent = "Paragraph";
-            var menu = doc.createElement("div");
-            menu.className = "lahe-edit-bar__menu";
-            menu.setAttribute("role", "menu");
-            menu.setAttribute("aria-label", "Block type");
-            menu.hidden = true;
-            var rows = gestures.BLOCK_TYPES.map(function(t) {
-              var row2 = doc.createElement("button");
-              row2.type = "button";
-              row2.className = "lahe-edit-bar__row";
-              row2.setAttribute("role", "menuitem");
-              row2.setAttribute("data-lahe-type", t.tag);
-              row2.tabIndex = -1;
-              var name = doc.createElement("span");
-              name.className = "lahe-edit-bar__rowname";
-              name.textContent = t.label;
-              var chord = doc.createElement("span");
-              chord.className = "lahe-edit-bar__rowkey";
-              chord.textContent = gestures.chordLabelFor(t.tag, platform());
-              var md = doc.createElement("span");
-              md.className = "lahe-edit-bar__rowmd";
-              md.textContent = t.shortcuts.length > 0 ? t.shortcuts[0].trim() : "";
-              row2.appendChild(name);
-              row2.appendChild(chord);
-              row2.appendChild(md);
-              row2.addEventListener("click", function() {
-                if (row2.getAttribute("aria-disabled") === "true") return;
-                closeMenu(true);
-                setBlockType(t.tag);
-              });
-              menu.appendChild(row2);
-              return row2;
-            });
-            typeBtn.addEventListener("click", function() {
-              if (menuOpen) closeMenu(true);
-              else openMenu(0);
-            });
-            typeBtn.addEventListener("keydown", function(event) {
-              if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                openMenu(event.key === "ArrowUp" ? rows.length - 1 : 0);
-              } else if (event.key === "Escape" || event.key === "Tab" && event.shiftKey) {
-                event.preventDefault();
-                returnFocusToCaret();
-              }
-            });
-            menu.addEventListener("keydown", onMenuKey);
-            wrap.appendChild(typeBtn);
-            wrap.appendChild(menu);
-            bar.appendChild(wrap);
-            var typeSep = separator();
-            bar.appendChild(typeSep);
-            var formatButtons = [];
-            gestures.FORMAT_COMMANDS.forEach(function(command) {
-              var button = doc.createElement("button");
-              button.type = "button";
-              button.className = "lahe-edit-bar__btn";
-              button.setAttribute("data-lahe-command", command);
-              button.textContent = command === "bold" ? "B" : "I";
-              button.setAttribute("aria-label", command === "bold" ? "Bold" : "Italic");
-              button.addEventListener("click", function() {
-                format(command);
-              });
-              bar.appendChild(button);
-              formatButtons.push(button);
-            });
-            var remove = doc.createElement("button");
-            remove.type = "button";
-            remove.className = "lahe-edit-bar__btn";
-            remove.setAttribute("data-lahe-command", "delete");
-            remove.textContent = DELETE_BLOCK_LABEL;
-            remove.addEventListener("click", function() {
-              deleteBlock(null);
-            });
-            bar.appendChild(remove);
-            var lastSep = separator();
-            bar.appendChild(lastSep);
-            var hint = doc.createElement("span");
-            hint.className = "lahe-edit-bar__hint";
-            hint.textContent = HINT_FINISH;
-            bar.appendChild(hint);
-            bar.addEventListener("mousedown", function(event) {
-              event.preventDefault();
-            });
-            barParts = {
-              typeWrap: wrap,
-              typeBtn,
-              typeSep,
-              menu,
-              rows,
-              formatButtons,
-              remove,
-              hint,
-              firstSep,
-              lastSep
-            };
-            return bar;
-          }
-          function separator() {
-            var sep = doc.createElement("span");
-            sep.className = "lahe-edit-bar__sep";
-            return sep;
-          }
-          function show2(el, on2) {
-            if (el) el.style.display = on2 ? "" : "none";
-          }
-          function refreshBar() {
-            if (!barNode || !barParts) return;
-            var run = isRun();
-            var noBlock = !!editState && !session;
-            show2(barParts.typeWrap, run);
-            show2(barParts.typeSep, run);
-            barParts.formatButtons.forEach(function(b) {
-              show2(b, !noBlock);
-            });
-            show2(barParts.remove, !noBlock);
-            show2(barParts.firstSep, !noBlock);
-            barNode.setAttribute("data-lahe-edit-state", noBlock ? "none" : "block");
-            var hintText = noBlock ? HINT_EDIT_STATE : HINT_FINISH;
-            var notice = false;
-            var oneItem = false;
-            if (run) {
-              var t = typeState();
-              var isOther = t.allowed.size === 0;
-              barParts.typeBtn.textContent = t.label;
-              barParts.typeBtn.disabled = isOther;
-              barParts.typeBtn.setAttribute("aria-disabled", isOther ? "true" : "false");
-              barParts.rows.forEach(function(row2) {
-                var tag = row2.getAttribute("data-lahe-type");
-                row2.setAttribute("aria-disabled", t.allowed.has(tag) ? "false" : "true");
-                row2.setAttribute("aria-checked", tag === t.tag ? "true" : "false");
-              });
-              var ratio = session.size.ratio();
-              if (session.ceilingRefused || ratio >= 1) {
-                hintText = CEILING_FULL;
-                notice = true;
-              } else if (ratio >= editRules.CEILING_WARN_RATIO) {
-                hintText = CEILING_WARN;
-                notice = true;
-              }
-              var range = liveRange2();
-              var unit = range ? unitAt(range.startContainer) : null;
-              var inAnchor = unit && session.blocks.blockAt(unit) === openBlock();
-              oneItem = !!session.blocks.itemToDelete(range ? range.startContainer : null);
-              barParts.remove.disabled = !!inAnchor && session.blocks.added().length > 0 && !oneItem;
-              updatePlaceholder(unit);
-            }
-            var removeLabel = oneItem ? DELETE_ITEM_LABEL : DELETE_BLOCK_LABEL;
-            if (barParts.remove.textContent !== removeLabel) barParts.remove.textContent = removeLabel;
-            if (barParts.hint.textContent !== hintText) barParts.hint.textContent = hintText;
-            barParts.hint.setAttribute("data-lahe-notice", notice ? "true" : "false");
-            barParts.hint.setAttribute("role", notice ? "status" : "presentation");
-          }
-          function openMenu(index) {
-            if (!barParts || menuOpen || barParts.typeBtn.disabled) return false;
-            var range = liveRange2();
-            if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
-            menuOpen = true;
-            barParts.menu.hidden = false;
-            barParts.typeBtn.setAttribute("aria-expanded", "true");
-            barParts.menu.classList.remove("lahe-edit-bar__menu--up");
-            var bar = barNode.getBoundingClientRect();
-            var menuHeight = barParts.menu.getBoundingClientRect().height;
-            if (win && bar.bottom + menuHeight + 8 > (win.innerHeight || 768)) barParts.menu.classList.add("lahe-edit-bar__menu--up");
-            focusRow(index || 0);
-            return true;
-          }
-          function focusRow(index) {
-            var rows = barParts.rows;
-            var n = rows.length;
-            var next = (index % n + n) % n;
-            rows[next].focus();
-            return next;
-          }
-          function closeMenu(returnFocus) {
-            if (!menuOpen) return false;
-            menuOpen = false;
-            barParts.menu.hidden = true;
-            barParts.typeBtn.setAttribute("aria-expanded", "false");
-            if (returnFocus) returnFocusToCaret();
-            return true;
-          }
-          function returnFocusToCaret() {
-            if (!session || !isRun()) return false;
-            var host = session.host.element;
-            if (host && typeof host.focus === "function") {
-              try {
-                host.focus({ preventScroll: true });
-              } catch (err) {
-                host.focus();
-              }
-            }
-            if (menuSavedRange && inSession(menuSavedRange.startContainer)) {
-              var sel = win.getSelection();
-              sel.removeAllRanges();
-              sel.addRange(menuSavedRange);
-            }
-            return true;
-          }
-          function focusMenuButton() {
-            if (!barParts || barParts.typeBtn.disabled) return false;
-            var range = liveRange2();
-            if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
-            barParts.typeBtn.focus();
-            return true;
-          }
-          function onMenuKey(event) {
-            var root = barParts.menu.getRootNode();
-            var index = barParts.rows.indexOf(root.activeElement);
-            var got = gestures.gestureFor({ type: "keydown", key: event.key, blockMenuOpen: true, editing: true });
-            if (got.gesture === gestures.GESTURE.CLOSE_MENU) {
-              event.preventDefault();
-              event.stopPropagation();
-              closeMenu(true);
-              return;
-            }
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              focusRow(index + 1);
-            } else if (event.key === "ArrowUp") {
-              event.preventDefault();
-              focusRow(index - 1);
-            } else if (event.key === "Home") {
-              event.preventDefault();
-              focusRow(0);
-            } else if (event.key === "End") {
-              event.preventDefault();
-              focusRow(barParts.rows.length - 1);
-            } else if (event.key === "Tab") {
-              closeMenu(false);
-            }
-          }
-          function framedElements() {
-            if (!session) return [];
-            var added = addedElements();
-            if (session.blocks.isContainer) return added;
-            var range = liveRange2();
-            var isFramed = !added.length || !!range && session.blocks.blockAt(range.startContainer) === openBlock() || isAnchorChanged();
-            return isFramed ? [openBlock()].concat(added) : added;
-          }
-          function isAnchorChanged() {
-            var sitting = session.reader.read();
-            return sitting.anchorTagAfter !== null || sitting.anchor.html !== session.openedAnchorHtml;
-          }
-          function unionRect(list) {
-            if (!list.length) return null;
-            var first = list[0].getBoundingClientRect();
-            var last2 = list[list.length - 1].getBoundingClientRect();
-            if (!session.extent || !extentStands(session.extent, list, first, last2)) session.extent = measureExtent(list, first, last2);
-            var kept2 = session.extent;
-            if (!kept2.isStacked) return kept2;
-            var range = liveRange2();
-            var typedIn = range ? session.blocks.blockAt(range.startContainer) : null;
-            var own = typedIn ? typedIn.getBoundingClientRect() : first;
-            return { top: first.top, bottom: last2.bottom, left: Math.min(kept2.left, own.left), right: Math.max(kept2.right, own.right) };
-          }
-          function extentStands(kept2, list, first, last2) {
-            if (!kept2.isStacked || kept2.list.length !== list.length) return false;
-            if (kept2.first.left !== first.left || kept2.first.right !== first.right) return false;
-            if (kept2.last.left !== last2.left || kept2.last.right !== last2.right) return false;
-            return kept2.list.every(function(el, i) {
-              return el === list[i];
-            });
-          }
-          function measureExtent(list, first, last2) {
-            var boxes = [first, last2].concat(
-              list.slice(1, -1).map(function(el) {
-                return el.getBoundingClientRect();
-              })
-            );
-            var box2 = { list, first, last: last2, top: Infinity, left: Infinity, right: -Infinity, bottom: -Infinity };
-            boxes.forEach(function(each) {
-              box2.top = Math.min(box2.top, each.top);
-              box2.left = Math.min(box2.left, each.left);
-              box2.right = Math.max(box2.right, each.right);
-              box2.bottom = Math.max(box2.bottom, each.bottom);
-            });
-            box2.isStacked = box2.top === first.top && box2.bottom === last2.bottom;
-            return box2;
-          }
-          function positionFrame() {
-            if (!barNode || !win) return null;
-            if (!session) {
-              if (editState) positionStateBar();
-              return frameNode;
-            }
-            if (!frameNode) return null;
-            keepRoom();
-            if (revealPending) {
-              revealPending = false;
-              revealCaret();
-            }
-            var framed = framedElements();
-            var rect = unionRect(framed) || openBlock().getBoundingClientRect();
-            var pad = 6;
-            frameNode.style.top = rect.top - pad + "px";
-            frameNode.style.left = rect.left - pad + "px";
-            frameNode.style.width = rect.right - rect.left + pad * 2 + "px";
-            frameNode.style.height = rect.bottom - rect.top + pad * 2 + "px";
-            var viewport = win.innerHeight || 768;
-            var barHeight = barNode.getBoundingClientRect().height || BAR_ROOM;
-            var frameTop = rect.top - pad;
-            var frameBottom = rect.bottom + pad;
-            var above = contentBottomAbove(framed, frameTop);
-            var ceiling = Math.max(0, above === null ? 0 : above);
-            var room = frameTop - ceiling;
-            var left = Math.round(Math.max(8, rect.left - pad));
-            barNode.style.left = left + "px";
-            if (room >= barHeight + BAR_GAP * 2) {
-              barNode.style.bottom = Math.round(viewport - (frameTop - BAR_GAP)) + "px";
-              barNode.style.top = "auto";
-              barNode.setAttribute("data-lahe-bar-side", "above");
-            } else {
-              var below = contentTopBelow(framed, frameBottom);
-              var spaceBelow = below === null ? Infinity : below - frameBottom;
-              var skip = spaceBelow >= LINE_HALF * 2 + barHeight + BAR_GAP * 3 ? LINE_HALF * 2 + BAR_GAP : 0;
-              var barTop = Math.max(0, Math.min(frameBottom + BAR_GAP + skip, viewport - barHeight - BAR_GAP));
-              var line = caretLineRect();
-              if (line && line.top < barTop + barHeight + BAR_GAP && line.bottom + BAR_GAP > barTop) {
-                barTop = line.top >= barHeight + BAR_GAP * 3 ? BAR_GAP : line.bottom + BAR_GAP;
-              }
-              barNode.style.top = Math.round(barTop) + "px";
-              barNode.style.bottom = "auto";
-              barNode.setAttribute("data-lahe-bar-side", "below");
-            }
-            fitBar(left);
-            return frameNode;
-          }
-          var ROOM_SHARE = 0.45;
-          var REVEAL_MARGIN = 24;
-          var revealPending = false;
-          var roomRelease = null;
-          function askReveal() {
-            if (session) revealPending = true;
-          }
-          function canRoom() {
-            return !!(win && doc && highlights && typeof highlights.setPageRoom === "function");
-          }
-          function keepRoom() {
-            if (!canRoom()) return;
-            stopRoomRelease();
-            var viewport = win.innerHeight || 768;
-            var want = Math.round(Math.max(viewport * ROOM_SHARE, BAR_ROOM + BAR_GAP * 2 + REVEAL_MARGIN * 3));
-            if (highlights.pageRoom() !== want) highlights.setPageRoom(want);
-          }
-          function roomStillNeeded() {
-            var el = doc.scrollingElement || doc.documentElement;
-            var room = highlights.pageRoom();
-            var natural = el.scrollHeight - room;
-            var reach = (win.scrollY || win.pageYOffset || 0) + (win.innerHeight || el.clientHeight);
-            return Math.max(0, Math.min(room, Math.ceil(reach - natural)));
-          }
-          function releaseRoom() {
-            if (!canRoom() || !highlights.pageRoom()) return;
-            var shrink = function() {
-              var need = roomStillNeeded();
-              if (need !== highlights.pageRoom()) highlights.setPageRoom(need);
-              if (!need) stopRoomRelease();
-            };
-            shrink();
-            if (!highlights.pageRoom() || roomRelease) return;
-            roomRelease = listeners2.on(win, "scroll", shrink, { passive: true }, LISTENER_GROUP);
-          }
-          function stopRoomRelease() {
-            if (roomRelease) roomRelease.off();
-            roomRelease = null;
-          }
-          function dropRoom() {
-            stopRoomRelease();
-            if (canRoom() && highlights.pageRoom()) highlights.setPageRoom(0);
-          }
-          function caretLineRect() {
-            if (!session || !win) return null;
-            var range = liveRange2();
-            if (!range || !inSession(range.startContainer)) return null;
-            var rects = range.getClientRects();
-            for (var i = rects.length - 1; i >= 0; i -= 1) {
-              if (rects[i].height) return { top: rects[i].top, bottom: rects[i].bottom };
-            }
-            var node = range.startContainer;
-            if (node.nodeType === 1 && node.childNodes[range.startOffset] && node.childNodes[range.startOffset].nodeType === 1) {
-              node = node.childNodes[range.startOffset];
-            }
-            var el = node.nodeType === 1 ? node : node.parentElement;
-            while (el && el !== doc.body && typeof win.getComputedStyle === "function" && /^inline/.test(win.getComputedStyle(el).display)) {
-              el = el.parentElement;
-            }
-            if (!el || typeof el.getBoundingClientRect !== "function") return null;
-            var r = el.getBoundingClientRect();
-            if (!r.height && !r.width) return null;
-            return { top: r.top, bottom: r.bottom };
-          }
-          function revealCaret() {
-            var line = caretLineRect();
-            if (!line) return;
-            var viewport = win.innerHeight || 768;
-            var barHeight = barNode && barNode.getBoundingClientRect().height || BAR_ROOM;
-            var limit = viewport - barHeight - BAR_GAP * 2 - REVEAL_MARGIN;
-            var by = 0;
-            if (line.bottom > limit) by = line.bottom - limit;
-            else if (line.top < 0) by = line.top - REVEAL_MARGIN;
-            if (!by) return;
-            var x = win.scrollX || win.pageXOffset || 0;
-            var y = (win.scrollY || win.pageYOffset || 0) + by;
-            try {
-              win.scrollTo({ left: x, top: y, behavior: "instant" });
-            } catch (err) {
-              win.scrollTo(x, y);
-            }
-          }
-          var BAR_ROOM = 40;
-          var BAR_GAP = 4;
-          function contentBottomAbove(list, top) {
-            if (!doc || !doc.body || !list.length) return null;
-            var first = list[0];
-            var walker = doc.createTreeWalker(doc.body, 4, null);
-            walker.currentNode = first;
-            var looked = 0;
-            for (var n = walker.previousNode(); n && looked < 200; n = walker.previousNode()) {
-              looked += 1;
-              if (!/\S/.test(n.nodeValue || "")) continue;
-              var parent = n.parentElement;
-              if (!parent || markers.isInsideOverlay(parent)) continue;
-              var r = doc.createRange();
-              r.selectNodeContents(n);
-              var rects = r.getClientRects();
-              var best = null;
-              for (var k = 0; k < rects.length; k += 1) {
-                var box2 = rects[k];
-                if (!box2.width && !box2.height) continue;
-                if (box2.bottom <= top + 1 && (best === null || box2.bottom > best)) best = box2.bottom;
-              }
-              if (best !== null) return best;
-            }
-            return null;
-          }
-          function contentTopBelow(list, bottom) {
-            if (!doc || !doc.body || !list.length) return null;
-            var last2 = list[list.length - 1];
-            var walker = doc.createTreeWalker(doc.body, 4, null);
-            walker.currentNode = last2;
-            var looked = 0;
-            for (var n = walker.nextNode(); n && looked < 200; n = walker.nextNode()) {
-              if (last2.contains(n)) continue;
-              looked += 1;
-              if (!/\S/.test(n.nodeValue || "")) continue;
-              var parent = n.parentElement;
-              if (!parent || markers.isInsideOverlay(parent)) continue;
-              var r = doc.createRange();
-              r.selectNodeContents(n);
-              var rects = r.getClientRects();
-              var best = null;
-              for (var k = 0; k < rects.length; k += 1) {
-                var box2 = rects[k];
-                if (!box2.width && !box2.height) continue;
-                if (box2.top >= bottom - 1 && (best === null || box2.top < best)) best = box2.top;
-              }
-              if (best !== null) return best;
-            }
-            return null;
-          }
-          function fitBar(left) {
-            if (!barParts || !win) return;
-            var room = (win.innerWidth || 1024) - left - 8 - railAllowance();
-            barParts.hint.style.display = "";
-            barParts.lastSep.style.display = "";
-            if (barNode.getBoundingClientRect().width > room && barParts.hint.getAttribute("data-lahe-notice") !== "true") {
-              barParts.hint.style.display = "none";
-              barParts.lastSep.style.display = "none";
-            }
-          }
-          function railAllowance() {
-            if (!doc || !win || typeof win.getComputedStyle !== "function") return 0;
-            var host = doc.getElementById(highlightModule.SURFACE_ID);
-            if (!host) return 0;
-            var px = parseFloat(win.getComputedStyle(host).getPropertyValue(highlightModule.RAIL_ALLOWANCE_PROP));
-            return isFinite(px) && px > 0 ? px : 0;
-          }
-          function watchFrame() {
-            if (frameRaf || !win) return;
-            var tick = function() {
-              if (!session && !editState) {
-                frameRaf = null;
-                return;
-              }
-              positionFrame();
-              frameRaf = win.requestAnimationFrame ? win.requestAnimationFrame(tick) : null;
-            };
-            frameRaf = win.requestAnimationFrame ? win.requestAnimationFrame(tick) : null;
-          }
-          function hideFrame() {
-            revealPending = false;
-            if (!isEditOpen()) removeLine();
-            releaseRoom();
-            if (menuOpen) closeMenu(false);
-            if (frameNode) frameNode.style.display = "none";
-            if (barNode && !editState) barNode.style.display = "none";
-            if (frameRaf && win && win.cancelAnimationFrame && !editState) {
-              win.cancelAnimationFrame(frameRaf);
-              frameRaf = null;
-            }
-            return true;
-          }
-          function frameRect() {
-            if (!frameNode || frameNode.style.display === "none") return null;
-            var r = frameNode.getBoundingClientRect();
-            return { x: r.x, y: r.y, width: r.width, height: r.height };
-          }
-          function frameLabel() {
-            if (!barNode || barNode.style.display === "none") return null;
-            return barNode.textContent;
-          }
-          function barInfo() {
-            if (!barNode || barNode.style.display === "none" || !barParts) return null;
-            var r = barNode.getBoundingClientRect();
-            var root = barNode.getRootNode();
-            var active = root && root.activeElement ? root.activeElement : null;
-            return {
-              rect: { x: r.x, y: r.y, width: r.width, height: r.height },
-              label: barNode.querySelector(".lahe-edit-bar__label").textContent,
-              hint: barParts.hint.style.display === "none" ? null : barParts.hint.textContent,
-              notice: barParts.hint.getAttribute("data-lahe-notice") === "true",
-              typeVisible: barParts.typeWrap.style.display !== "none",
-              typeLabel: barParts.typeBtn.textContent,
-              typeDisabled: barParts.typeBtn.disabled,
-              formatVisible: barParts.formatButtons[0].style.display !== "none",
-              deleteVisible: barParts.remove.style.display !== "none",
-              menuOpen,
-              menuUp: barParts.menu.classList.contains("lahe-edit-bar__menu--up"),
-              menuRect: menuOpen ? rectOf2(barParts.menu) : null,
-              typeRect: rectOf2(barParts.typeBtn),
-              focused: active === barParts.typeBtn ? "type" : barParts.rows.indexOf(active) !== -1 ? "row:" + barParts.rows[barParts.rows.indexOf(active)].getAttribute("data-lahe-type") : null,
-              rows: barParts.rows.map(function(row2) {
-                return {
-                  tag: row2.getAttribute("data-lahe-type"),
-                  label: row2.querySelector(".lahe-edit-bar__rowname").textContent,
-                  chord: row2.querySelector(".lahe-edit-bar__rowkey").textContent,
-                  markdown: row2.querySelector(".lahe-edit-bar__rowmd").textContent,
-                  disabled: row2.getAttribute("aria-disabled") === "true",
-                  rect: menuOpen ? rectOf2(row2) : null
-                };
-              })
-            };
-          }
-          function rectOf2(el) {
-            var r = el.getBoundingClientRect();
-            return { x: r.x, y: r.y, width: r.width, height: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 };
-          }
-          function buttonNode(name) {
-            if (!barNode) return null;
-            return barNode.querySelector('[data-lahe-command="' + String(name) + '"]');
-          }
           function scheduleReplay(reason) {
             var replay = typeof replayRef === "function" ? replayRef() : replayRef;
             if (!replay || typeof replay.schedule !== "function") return false;
@@ -2093,6 +1276,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             listenerHandles.push(listeners2.on(target, "mousemove", onLineMove, true, LISTENER_GROUP));
             listenerHandles.push(listeners2.on(target, "mouseout", onLineAway, true, LISTENER_GROUP));
             listenerHandles.push(listeners2.on(target, "focusin", onLineAway, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "scroll", onViewMoved, { capture: true, passive: true }, LISTENER_GROUP));
+            if (win) listenerHandles.push(listeners2.on(win, "resize", onViewMoved, false, LISTENER_GROUP));
             if (win) {
               listenerHandles.push(listeners2.on(win, "blur", onWindowBlur, false, LISTENER_GROUP));
             }
@@ -2104,6 +1289,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             records.retry();
             scheduleEmptyPage();
             return { bound: true, listeners: listenerHandles.length };
+          }
+          function onViewMoved() {
+            followFrame();
           }
           function unbind() {
             listenerHandles.forEach(function(handle) {
@@ -2155,7 +1343,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               pickMode: false,
               editing: !!session,
               editState: !!editState && !session,
-              blockMenuOpen: menuOpen,
+              blockMenuOpen: !!view && view.bar.isMenuOpen(),
               inBlock: event.type === "keydown" && !session ? caretInBlock() : void 0,
               inEditedBlock: inSession(event.target)
             };
@@ -2206,7 +1394,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               return;
             }
             if (session) session.lastKey = { key: event.key, shiftKey: event.shiftKey === true };
-            if (session && !event.metaKey && !event.ctrlKey && !event.altKey) askReveal();
+            followFrame();
+            if (!event.metaKey && !event.ctrlKey && !event.altKey) askReveal();
             if (session && onEditKeydown(event)) return;
             var got = gestures.gestureFor(describe3(event));
             if (got.gesture === gestures.GESTURE.EDIT_BLOCK) {
@@ -2238,18 +1427,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function onOwnFrame(event) {
             if (typeof event.clientX !== "number") return false;
-            var inside = function(node) {
-              if (!node || node.style.display === "none" || node.hidden) return false;
-              var r = node.getBoundingClientRect();
-              if (!r || r.width === 0 && r.height === 0) return false;
-              return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
-            };
-            if (lineNode && lineNode.getAttribute("data-lahe-show") === "true" && inside(lineNode)) return true;
-            if (menuOpen && barParts && inside(barParts.menu)) return true;
-            if (!barNode) return false;
-            var rect = barNode.getBoundingClientRect();
-            if (!rect || rect.width === 0 && rect.height === 0) return false;
-            return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+            if (!view) return false;
+            return view.line.holds(event.clientX, event.clientY) || view.bar.holds(event.clientX, event.clientY);
           }
           function onWindowBlur(event) {
             if (event && event.target && win && event.target !== win && event.target !== doc) return;
@@ -2270,7 +1449,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             if (!isEditOpen() || typeof event.clientX !== "number") return false;
             if (typeof event.button === "number" && event.button !== 0) return false;
             if (markers.isInsideOverlay(event.target) || pressedOnScrollbar(event)) return false;
-            var gap = gapAt(event.clientX, event.clientY, true);
+            var gap = editView2.gapAt(doc, event.clientX, event.clientY, { strict: true });
             if (!gap) return false;
             var target = event.target;
             if (!target || target.nodeType !== 1 || !target.contains(gap.block)) return false;
@@ -2315,27 +1494,16 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             unbind();
             unbindBlock();
             editState = false;
-            hideFrame();
-            dropRoom();
-            removeLine();
-            hidePlaceholder();
-            [frameNode, barNode, lineNode, placeholderNode, liveNode].forEach(function(node) {
-              if (node && node.parentNode) node.parentNode.removeChild(node);
-            });
-            frameNode = null;
-            barNode = null;
-            barParts = null;
-            lineNode = null;
-            placeholderNode = null;
-            liveNode = null;
-            menuOpen = false;
+            hideEditor();
+            if (view) {
+              view.room.drop();
+              view.line.remove();
+              view.frame.forget();
+              view.aids.forget();
+            }
             return true;
           }
           return {
-            FRAME_CLASS,
-            BAR_CLASS,
-            LABEL_EDITING,
-            HINT_FINISH,
             setPage,
             setNotes,
             isNotes: function() {
@@ -2363,21 +1531,34 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               return !!session;
             },
             state: sessionInfo,
-            frameRect,
-            frameLabel,
-            buttonNode,
-            barInfo,
+            frameRect: function() {
+              return view ? view.frame.rect() : null;
+            },
+            frameLabel: function() {
+              return view && view.bar.report() ? view.bar.node.textContent : null;
+            },
+            buttonNode: function(name) {
+              return view ? view.bar.buttonNode(String(name)) : null;
+            },
+            barInfo: function() {
+              return view ? view.bar.report() : null;
+            },
             // The anchor (unless it is a container) and the run, in order.
             sessionElements: function() {
               return session ? sessionBlocks() : [];
             },
-            lineInfo,
-            placeholderInfo,
+            lineInfo: function() {
+              return view ? view.line.report() : null;
+            },
+            placeholderInfo: function() {
+              return view ? view.aids.placeholder() : null;
+            },
             announcements: function() {
-              return announced.slice();
+              return view ? view.aids.said() : [];
             },
             liveText: function() {
-              return liveNode ? liveNode.textContent : null;
+              var said2 = view ? view.aids.said() : [];
+              return said2.length ? said2[said2.length - 1] : null;
             },
             enterEditState,
             leaveEditState,
@@ -2386,10 +1567,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             },
             openAfter,
             openEmptyPage,
-            openMenu: function() {
-              return openMenu(0);
-            },
-            closeMenu,
             setBlockType,
             items: function() {
               return store.read(reviewId);
@@ -2397,20 +1574,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           };
         }
         return {
-          FRAME_CLASS,
-          BAR_CLASS,
-          FRAME_STYLE,
-          LABEL_EDITING,
-          HINT_FINISH,
-          MODE,
-          HINT_EDIT_STATE,
-          INSERT_LINE_LABEL,
-          PLACEHOLDER,
-          CEILING_WARN,
-          CEILING_FULL,
-          ANNOUNCE,
-          FIRST_WORDS: FIRST_WORDS3,
-          TOOL_ATTR: markers.TOOL_ATTR,
           createEditing
         };
       });
@@ -2459,7 +1622,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+78e19a3888dd";
+        var VERSION = "0.4.0+6b0500727326";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -3227,16 +2390,16 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               rail.setStyleAvailable(false);
               return null;
             }
-            var shown = styleSwitch.shown();
+            var shown2 = styleSwitch.shown();
             rail.setStyleAvailable(true);
             return rail.setStyleView(
               ns.styleSwitch.panelView({
-                shown,
+                shown: shown2,
                 documentId: styleSwitch.documentStyle(),
                 list: styleList.styles,
                 listLoaded: styleList.loaded,
                 // Only a preview can be waiting, and reading the records copies all of them.
-                waiting: styleSwitch.isPreviewing() && ns.styleSwitch.isWaiting(scopedStore.read(reviewId), shown),
+                waiting: styleSwitch.isPreviewing() && ns.styleSwitch.isWaiting(scopedStore.read(reviewId), shown2),
                 removed: styleSwitch.removed(),
                 knownNames: knownStyleNames
               })
@@ -4641,11 +3804,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement21 = type === NODE_TYPE.ELEMENT;
-    if (!isElement21 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement22 = type === NODE_TYPE.ELEMENT;
+    if (!isElement22 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement21) {
+    if (isElement22) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -12711,9 +11874,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         survivors = verdict.survivors;
       }
     }
-    const nearest = sidesWithin(reading2, rings[0] ?? element, 1);
+    const nearest2 = sidesWithin(reading2, rings[0] ?? element, 1);
     return {
-      context: { level: 0, prefix: nearest.before, suffix: nearest.after },
+      context: { level: 0, prefix: nearest2.before, suffix: nearest2.after },
       unique: holding.length > 1 ? NOT_UNIQUE.SEVERAL : NOT_UNIQUE.NOT_FOUND
     };
   }
@@ -14590,7 +13753,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       }
     }
-    const shown = () => picked?.id ?? page.documentStyle();
+    const shown2 = () => picked?.id ?? page.documentStyle();
     function cancelLoading() {
       const was = loading;
       if (!was) return;
@@ -14603,7 +13766,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (mine !== latest2) return SUPERSEDED;
       settled = mine;
       positions.restore(position);
-      const result = { ok: true, shown: shown(), documentId: page.documentStyle(), previewing: picked !== null };
+      const result = { ok: true, shown: shown2(), documentId: page.documentStyle(), previewing: picked !== null };
       tell(settledListeners);
       tell(changeListeners);
       return result;
@@ -14672,7 +13835,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return {
       usesHouseStyle: () => page.usesHouseStyle(),
       documentStyle: () => page.documentStyle(),
-      shown,
+      shown: shown2,
       isPreviewing: () => picked !== null,
       previewName: () => picked?.name ?? null,
       removed: () => removed,
@@ -14707,7 +13870,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         return {
           usesHouseStyle: page.usesHouseStyle(),
           documentId: page.documentStyle(),
-          shown: shown(),
+          shown: shown2(),
           previewing: picked !== null,
           settled: settled === latest2,
           stored: reading2.state === "kept" ? reading2.id : null,
@@ -14760,17 +13923,17 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const { documentId, list, listLoaded, knownNames } = state;
     const installed2 = new Map(list.map((style) => [style.id, style]));
     const known2 = (id) => Object.hasOwn(knownNames, id) ? knownNames[id] ?? null : null;
-    let shown = state.shown;
+    let shown2 = state.shown;
     let removed = state.removed;
-    if (shown !== documentId && shown !== RESERVED_ID && listLoaded && !installed2.has(shown)) {
-      removed ??= { id: shown, name: known2(shown) };
-      shown = documentId;
+    if (shown2 !== documentId && shown2 !== RESERVED_ID && listLoaded && !installed2.has(shown2)) {
+      removed ??= { id: shown2, name: known2(shown2) };
+      shown2 = documentId;
     }
-    const previewing = shown !== documentId;
+    const previewing = shown2 !== documentId;
     const nameOf2 = (id) => id === RESERVED_ID ? RESERVED_NAME : installed2.get(id)?.name ?? known2(id) ?? id;
     const documentMissing = documentId !== RESERVED_ID && listLoaded && !installed2.has(documentId);
     const own = documentMissing ? RESERVED_ID : documentId;
-    const checked = previewing ? shown : own;
+    const checked = previewing ? shown2 : own;
     const entries = [{ id: RESERVED_ID, name: RESERVED_NAME, description: "", palette: [...HOUSE_PALETTE] }, ...list];
     if (checked !== RESERVED_ID && !installed2.has(checked)) {
       entries.push({ id: checked, name: nameOf2(checked), description: "", palette: [] });
@@ -14785,8 +13948,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }));
     const waiting = previewing && state.waiting;
     function statusLine() {
-      if (waiting) return shown === RESERVED_ID ? WORDS.waitingBack(RESERVED_NAME) : WORDS.waiting(nameOf2(shown));
-      if (previewing) return WORDS.previewing(nameOf2(shown), nameOf2(documentId));
+      if (waiting) return shown2 === RESERVED_ID ? WORDS.waitingBack(RESERVED_NAME) : WORDS.waiting(nameOf2(shown2));
+      if (previewing) return WORDS.previewing(nameOf2(shown2), nameOf2(documentId));
       return documentMissing ? "" : WORDS.uses(nameOf2(documentId));
     }
     const status = statusLine();
@@ -14815,12 +13978,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function mark2() {
       if (waiting) return { state: "waiting", text: status };
       if (previewing) {
-        const named = listLoaded || shown === RESERVED_ID || installed2.has(shown) || known2(shown) !== null;
-        return { state: "preview", text: named ? WORDS.indicator(nameOf2(shown)) : null };
+        const named = listLoaded || shown2 === RESERVED_ID || installed2.has(shown2) || known2(shown2) !== null;
+        return { state: "preview", text: named ? WORDS.indicator(nameOf2(shown2)) : null };
       }
       return removedText === null ? null : { state: "removed", text: removedText };
     }
-    const askId = previewing && !waiting ? shown : null;
+    const askId = previewing && !waiting ? shown2 : null;
     return {
       status,
       indicator: mark2(),
@@ -17824,8 +16987,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       banner,
       facts: () => ({ status, answer: answer2, now: now() }),
       pillWait: () => {
-        const { shown, agedMs, text: text2, check } = banner();
-        if (!shown) return { late: false, text: "", title: PILL_TITLE };
+        const { shown: shown2, agedMs, text: text2, check } = banner();
+        if (!shown2) return { late: false, text: "", title: PILL_TITLE };
         return { late: true, text: ageLabel(agedMs), title: [text2, check, PILL_TITLE].join(" ") };
       },
       setStatus: (next) => {
@@ -18061,7 +17224,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
 
   // src/browser/review-layer/rail/end-panel.ts
   var UNASKED = { confirmed: false, result: null };
-  function createEndPanel(doc, shown) {
+  function createEndPanel(doc, shown2) {
     const make = maker(doc);
     const node = make("div", "endpanel");
     node.setAttribute("role", "group");
@@ -18094,7 +17257,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function cancel() {
       if (running) return;
       node.setAttribute("data-shown", "false");
-      shown(false);
+      shown2(false);
       settle(UNASKED);
     }
     function paint2(result) {
@@ -18144,7 +17307,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         no.textContent = END_REVIEW.CANCEL;
         no.disabled = false;
         node.setAttribute("data-shown", "true");
-        shown(true);
+        shown2(true);
         no.focus();
         let settleAnswer = () => void 0;
         const answer2 = new Promise((resolve2) => {
@@ -19235,10 +18398,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     return {
       node: host,
-      draw: (shown, hidden) => {
+      draw: (shown2, hidden) => {
         const live = /* @__PURE__ */ new Set([more]);
         let before = more;
-        for (const toast of [...shown].reverse()) {
+        for (const toast of [...shown2].reverse()) {
           let entry = drawn.get(toast.id);
           if (!entry) {
             entry = build2(toast);
@@ -19258,7 +18421,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
         setText(more, hidden > 0 ? "+" + String(hidden) + " more" : "");
         setHidden(more, hidden < 1);
-        standing = shown.length;
+        standing = shown2.length;
         showHost();
       },
       leave: (id) => {
@@ -20852,9 +20015,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       node,
       field,
       paint: paint2,
-      show: (shown) => {
-        if (shown && node.hidden === true && !isFocused(field)) field.value = port.readDraft();
-        setHidden(node, !shown);
+      show: (shown2) => {
+        if (shown2 && node.hidden === true && !isFocused(field)) field.value = port.readDraft();
+        setHidden(node, !shown2);
         paint2();
       },
       takeOver: (from) => {
@@ -21043,7 +20206,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     setAttribute(node, "data-lahe-others", "");
     setAttribute(node, "aria-label", "Comments filed in another review");
     node.style.order = "8";
-    const shown = /* @__PURE__ */ new Set();
+    const shown2 = /* @__PURE__ */ new Set();
     function card(key, record, id) {
       const made = make("div", "lahe-rail-othercard");
       setAttribute(made, "data-lahe-other-card", key + ":" + id);
@@ -21072,7 +20235,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       for (const record of records) {
         if (!isJsonObject(record) || typeof record["id"] !== "string") continue;
         box2.appendChild(card(key, record, record["id"]));
-        shown.add(key + "\0" + record["id"]);
+        shown2.add(key + "\0" + record["id"]);
         cards += 1;
       }
       node.appendChild(box2);
@@ -21082,12 +20245,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       node,
       draw: (groups) => {
         node.textContent = "";
-        shown.clear();
+        shown2.clear();
         const cards = listOf3(groups).reduce((sum, value) => sum + group2(value), 0);
         setHidden(node, cards === 0);
         return cards;
       },
-      count: () => shown.size
+      count: () => shown2.size
     };
   }
 
@@ -22265,7 +21428,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function tell(item, isWaiting2) {
       const reply = item.reply;
       if (!reply) return null;
-      const shown = rail.showToast({
+      const shown2 = rail.showToast({
         key: KEY_START + item.id + ":" + (replyStamp(item) ?? "") + (isWaiting2 ? WAITING_END : ""),
         label: toastLabel(reply),
         text: toastText(reply),
@@ -22281,8 +21444,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           schedule2();
         }
       });
-      if (shown !== null) life.announced.add(item.id);
-      return shown;
+      if (shown2 !== null) life.announced.add(item.id);
+      return shown2;
     }
     function takeCountDown() {
       const count3 = life.count;
@@ -25362,7 +24525,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       page = "here";
       options.onStayed();
     }
-    function shown() {
+    function shown2() {
       if (page !== "gone") {
         personActed();
         return;
@@ -25377,12 +24540,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       start: () => {
         win?.addEventListener("beforeunload", mayLeave);
         win?.addEventListener("pagehide", leave);
-        win?.addEventListener("pageshow", shown);
+        win?.addEventListener("pageshow", shown2);
       },
       stop: () => {
         win?.removeEventListener("beforeunload", mayLeave);
         win?.removeEventListener("pagehide", leave);
-        win?.removeEventListener("pageshow", shown);
+        win?.removeEventListener("pageshow", shown2);
       }
     };
   }
@@ -25556,24 +24719,24 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     storageStatus: () => storageStatus
   });
   var STORED_GRACE_MS = 1e4;
-  function storageStatus({ now, shown, connectionFailed, heard, queued, dueSince }) {
+  function storageStatus({ now, shown: shown2, connectionFailed, heard, queued, dueSince }) {
     if (connectionFailed) return STATUS2.KEPT_LOCALLY;
     if (!heard) return STATUS2.KEPT_UNCONFIRMED;
     if (queued === 0) return STATUS2.STORED;
     const overdue = dueSince !== null && now - dueSince >= STORED_GRACE_MS;
-    return shown === STATUS2.STORED && !overdue ? STATUS2.STORED : STATUS2.KEPT_UNCONFIRMED;
+    return shown2 === STATUS2.STORED && !overdue ? STATUS2.STORED : STATUS2.KEPT_UNCONFIRMED;
   }
   function createStatusLine(options) {
-    let shown = null;
+    let shown2 = null;
     let timer = null;
     function stop() {
       if (timer !== null) clearTimeout(timer);
       timer = null;
     }
     function again() {
-      if (shown === null) return;
+      if (shown2 === null) return;
       try {
-        options.onStatus(shown);
+        options.onStatus(shown2);
       } catch {
         return;
       }
@@ -25582,15 +24745,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       stop();
       const now = Date.now();
       const facts = options.facts();
-      const next = storageStatus({ ...facts, now, shown });
+      const next = storageStatus({ ...facts, now, shown: shown2 });
       if (next === STATUS2.STORED && facts.queued > 0 && facts.dueSince !== null) {
         timer = setTimeout(refresh, facts.dueSince + STORED_GRACE_MS - now);
       }
-      if (next === shown) return;
-      shown = next;
+      if (next === shown2) return;
+      shown2 = next;
       again();
     }
-    return { refresh, again, now: () => shown, stop };
+    return { refresh, again, now: () => shown2, stop };
   }
 
   // src/browser/review-layer/review/sync/window-hold.ts
@@ -28457,7 +27620,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const page = options.document;
     const view = options.window;
     let built = null;
-    let shown = false;
+    let shown2 = false;
     let dragging = false;
     let placement = "above";
     let tipFor = null;
@@ -28481,7 +27644,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       built?.tip.setAttribute("data-lahe-shown", "false");
     };
     const showTip = (within2, action) => {
-      if (!built || !shown) return;
+      if (!built || !shown2) return;
       tipFor = action;
       const { node, tip, buttons } = built;
       tip.textContent = "";
@@ -28571,22 +27734,22 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       node.style.top = String(Math.round(spot.top)) + "px";
       node.style.left = String(Math.round(spot.left)) + "px";
     };
-    const visible = () => shown && built?.node.isConnected ? built : null;
+    const visible = () => shown2 && built?.node.isConnected ? built : null;
     return {
       show: (range, upward) => {
         const pill = made();
         if (!pill || !view) return;
         pill.node.setAttribute("data-lahe-shown", "true");
-        shown = true;
+        shown2 = true;
         hideTip();
         place2(pill.node, range, upward, view);
       },
       hide: () => {
-        shown = false;
+        shown2 = false;
         hideTip();
         built?.node.setAttribute("data-lahe-shown", "false");
       },
-      isShown: () => shown,
+      isShown: () => shown2,
       setDragging: (next) => {
         dragging = next;
         built?.node.setAttribute("data-lahe-drag", String(next));
@@ -28626,7 +27789,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       forget: () => {
         built = null;
-        shown = false;
+        shown2 = false;
       }
     };
   }
@@ -29925,10 +29088,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function firstWordsOf(html) {
     return firstWords(textOf(html), FIRST_WORDS2, "...");
   }
-  function runConflictLine(item, shown) {
+  function runConflictLine(item, shown2) {
     const count3 = listOf(item.new_blocks).length;
-    const many = shown ? SHOWN2 : WAITING;
-    const one = shown ? SHOWN_ONE : WAITING_ONE;
+    const many = shown2 ? SHOWN2 : WAITING;
+    const one = shown2 ? SHOWN_ONE : WAITING_ONE;
     return (count3 === 1 ? one : many.replace("{n}", String(count3))).replace("{type}", anchorTypeName(item));
   }
 
@@ -30093,11 +29256,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function flagConflict(item, element, clash, on2) {
     const { id } = item;
-    const { theirs, displaced, run = false, blockClash = false, shown = false, note = null } = clash;
+    const { theirs, displaced, run = false, blockClash = false, shown: shown2 = false, note = null } = clash;
     const yours = clash.yours ?? versionOf2(item);
     const before = flagged.get(id);
     if (!before) counters2.regionsConflicted += 1;
-    flagged.set(id, { id, yours, theirs, displaced, at: (/* @__PURE__ */ new Date()).toISOString(), run, blockClash, shown });
+    flagged.set(id, { id, yours, theirs, displaced, at: (/* @__PURE__ */ new Date()).toISOString(), run, blockClash, shown: shown2 });
     showOnCard(id, { yours, theirs, run: note, takeLabel: note ? TAKE_THEIRS_RUN_LABEL : TAKE_THEIRS_LABEL }, on2);
     const badge = { code: CODE, detail: { yours, theirs }, ...clash.message === void 0 ? {} : { message: clash.message } };
     setBadge(id, badge, on2, before?.theirs !== theirs || before.yours !== yours);
@@ -30512,11 +29675,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
     const placeOne = ({ index, status, elements }) => {
       const block = blocks[index];
-      const shown = elements[elements.length - 1] ?? null;
-      if (!block || later.handed[index]) return shown;
+      const shown2 = elements[elements.length - 1] ?? null;
+      if (!block || later.handed[index]) return shown2;
       if (status === "missing") return placeMissing(index, block);
-      if (status !== "whole" || !shown) return shown;
-      return fix(shown, block, showsEarlierRevision(item, index, shown.innerHTML));
+      if (status !== "whole" || !shown2) return shown2;
+      return fix(shown2, block, showsEarlierRevision(item, index, shown2.innerHTML));
     };
     for (const match of found.blocks) last2 = placeOne(match) ?? last2;
     return tally;
@@ -30646,15 +29809,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return acceptedPageTexts(item).some((text2) => foldTypography(text2) === words2);
   }
   function holdRun(item, view, { element, theirs, displaced }, on2) {
-    const shown = !runClashFor(on2.laterRun(item).item, element.ownerDocument, element);
-    const wrote = shown && wroteAny(placeRun(item, element, on2));
+    const shown2 = !runClashFor(on2.laterRun(item).item, element.ownerDocument, element);
+    const wrote = shown2 && wroteAny(placeRun(item, element, on2));
     if (wrote) counters2.regionsWritten += 1;
     const note = {
-      line: runConflictLine(item, shown),
+      line: runConflictLine(item, shown2),
       blocks: listOf(item.new_blocks).map(({ tag, html }) => ({ tag, words: plainText(html) }))
     };
     const message = ANCHOR_NOTE.replace("{type}", anchorTypeName(item));
-    const outcome = flagConflict(view, element, { theirs, displaced, run: true, note, shown, message }, on2);
+    const outcome = flagConflict(view, element, { theirs, displaced, run: true, note, shown: shown2, message }, on2);
     return outcome.kind === "conflict" ? { ...outcome, wrote } : outcome;
   }
   function holdBlockClash(item, anchor, clash, on2) {
@@ -31784,10 +30947,43 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   // src/browser/review-layer/editing/take-back.ts
   var take_back_exports = {};
   __export(take_back_exports, {
-    UNDO_ALREADY_TAKEN_BACK: () => UNDO_ALREADY_TAKEN_BACK,
     createTakeBack: () => createTakeBack
   });
+
+  // src/browser/review-layer/editing/edit-words.ts
+  var edit_words_exports = {};
+  __export(edit_words_exports, {
+    CEILING_FULL: () => CEILING_FULL,
+    CEILING_WARN: () => CEILING_WARN,
+    DELETE_BLOCK_LABEL: () => DELETE_BLOCK_LABEL,
+    DELETE_ITEM_LABEL: () => DELETE_ITEM_LABEL,
+    HINT_EDIT_STATE: () => HINT_EDIT_STATE,
+    HINT_FINISH: () => HINT_FINISH,
+    INSERT_LINE_LABEL: () => INSERT_LINE_LABEL,
+    LABEL_EDITING: () => LABEL_EDITING,
+    PLACEHOLDER: () => PLACEHOLDER,
+    SENT: () => SENT,
+    UNDO_ALREADY_TAKEN_BACK: () => UNDO_ALREADY_TAKEN_BACK,
+    WRITING_AT_START: () => WRITING_AT_START,
+    writingAfter: () => writingAfter
+  });
+  var LABEL_EDITING = "Editing";
+  var HINT_FINISH = "Cmd-Enter or Esc to finish";
+  var HINT_EDIT_STATE = "Click + Write here to add text. Esc to finish.";
+  var INSERT_LINE_LABEL = "+ Write here";
+  var DELETE_BLOCK_LABEL = "Delete block";
+  var DELETE_ITEM_LABEL = "Delete item";
+  var PLACEHOLDER = "Start writing";
+  var CEILING_WARN = "This edit is getting long. Press Esc to send it. Once the agent places it, you can keep writing.";
+  var CEILING_FULL = "This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.";
   var UNDO_ALREADY_TAKEN_BACK = "You already took this change back. The agent has been asked to remove it from the source.";
+  var WRITING_AT_START = "Writing at the start of the page";
+  var SENT = "Sent to the agent";
+  function writingAfter(blockWords2) {
+    return "Writing after: " + blockWords2;
+  }
+
+  // src/browser/review-layer/editing/take-back.ts
   var STORAGE_FULL = failure("STORAGE_QUOTA").message;
   function beforeOf2(item) {
     return { text: item.before, html: item.before_html };
@@ -32688,10 +31884,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function putAnchor(blocks, now, wanted) {
     if (isSameStep(now, wanted)) return;
     const anchor = blocks.anchor();
-    const shown = swapTag(anchor, wanted.tag) ?? anchor;
-    if (shown !== anchor) blocks.replace(anchor, shown);
-    shown.innerHTML = wanted.html;
-    blocks.touch(shown);
+    const shown2 = swapTag(anchor, wanted.tag) ?? anchor;
+    if (shown2 !== anchor) blocks.replace(anchor, shown2);
+    shown2.innerHTML = wanted.html;
+    blocks.touch(shown2);
   }
   function putAdded(at, now, wanted) {
     const { blocks } = at;
@@ -32923,6 +32119,1098 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.editRules = converted33;
 
+  // src/browser/review-layer/editing/edit-bar.ts
+  var edit_bar_exports = {};
+  __export(edit_bar_exports, {
+    createEditBar: () => createEditBar
+  });
+
+  // src/browser/review-layer/editing/edit-styles.ts
+  var edit_styles_exports = {};
+  __export(edit_styles_exports, {
+    BAR_CLASS: () => BAR_CLASS,
+    EDIT_STYLE: () => EDIT_STYLE,
+    FRAME_CLASS: () => FRAME_CLASS
+  });
+  var FRAME_CLASS = "lahe-edit-frame";
+  var BAR_CLASS = "lahe-edit-bar";
+  var ACCENT = "#3c56a5";
+  var ACCENT_INK = "#2c3f7d";
+  var ACCENT_DARK = "#93a7ea";
+  var ACCENT_INK_DARK = "#b7c4f2";
+  var INK = "#111111";
+  var PAPER = "#ffffff";
+  var PAPER_DARK = "#1b1b1d";
+  var INK_DARK = "#f2f2f2";
+  var BLACK_SHADE = "rgba(0, 0, 0, 0.4)";
+  var FRAME_WASH = "rgba(60, 86, 165, 0.045)";
+  var FRAME_HALO = "rgba(60, 86, 165, 0.10)";
+  var HOVER_WASH = "rgba(60, 86, 165, 0.09)";
+  var FRAME_WASH_DARK = "rgba(147, 167, 234, 0.10)";
+  var HALO_DARK = "rgba(147, 167, 234, 0.14)";
+  var INK_EDGE = "rgba(17, 17, 17, 0.10)";
+  var INK_RULE = "rgba(17, 17, 17, 0.12)";
+  var INK_SHADE = "rgba(17, 17, 17, 0.14)";
+  var INK_SOFT = "rgba(17, 17, 17, 0.5)";
+  var INK_FAINT = "rgba(17, 17, 17, 0.38)";
+  var INK_OFF = "rgba(17, 17, 17, 0.45)";
+  var INK_TIGHT = "rgba(17, 17, 17, 0.08)";
+  var DARK_EDGE = "rgba(255,255,255,0.16)";
+  var DARK_EDGE_TYPE = "rgba(255,255,255,0.18)";
+  var DARK_HINT = "rgba(242,242,242,0.55)";
+  var DARK_KEYS = "rgba(242,242,242,0.5)";
+  var DARK_OFF = "rgba(242,242,242,0.45)";
+  var DARK_FAINT = "rgba(242,242,242,0.38)";
+  var DARK_PLACEHOLDER = "rgba(242,242,242,0.4)";
+  var SANS = "ui-sans-serif, system-ui, -apple-system, sans-serif";
+  var MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
+  var DARK = ":host([data-lahe-scheme='dark']) ";
+  var EDIT_STYLE = [
+    ":host { --accent: " + ACCENT + "; --accent-ink: " + ACCENT_INK + "; }",
+    ":host([data-lahe-scheme='dark']) { --accent: " + ACCENT_DARK + "; --accent-ink: " + ACCENT_INK_DARK + "; }",
+    ":host, * { box-sizing: border-box; }",
+    "." + FRAME_CLASS + " {",
+    "  position: fixed;",
+    "  pointer-events: none;",
+    "  border-radius: 7px;",
+    "  border: 1.5px solid var(--accent);",
+    "  box-shadow: 0 0 0 4px " + FRAME_HALO + ", 0 6px 20px " + INK_EDGE + ";",
+    "  background: " + FRAME_WASH + ";",
+    "  transition: opacity 120ms ease;",
+    "  z-index: 1;",
+    "}",
+    "." + BAR_CLASS + " {",
+    "  position: fixed;",
+    "  pointer-events: auto;",
+    "  display: flex;",
+    "  align-items: center;",
+    "  gap: 8px;",
+    "  padding: 5px 8px;",
+    "  border-radius: 7px;",
+    "  border: 1px solid " + INK_EDGE + ";",
+    "  background: " + PAPER + ";",
+    "  box-shadow: 0 6px 20px " + INK_SHADE + ", 0 1px 2px " + INK_TIGHT + ";",
+    "  font: 12px/1.4 " + SANS + ";",
+    "  color: " + INK + ";",
+    "  z-index: 2;",
+    "}",
+    ".lahe-edit-bar__label {",
+    "  font-size: 10.5px;",
+    "  letter-spacing: 0.08em;",
+    "  text-transform: uppercase;",
+    "  color: var(--accent-ink);",
+    "  white-space: nowrap;",
+    "}",
+    ".lahe-edit-bar__sep { width: 1px; height: 16px; background: " + INK_RULE + "; }",
+    ".lahe-edit-bar__btn {",
+    "  border: 1px solid transparent;",
+    "  background: transparent;",
+    "  border-radius: 5px;",
+    "  padding: 3px 7px;",
+    "  font: inherit;",
+    "  color: inherit;",
+    "  cursor: pointer;",
+    "}",
+    ".lahe-edit-bar__btn:hover { background: " + HOVER_WASH + "; }",
+    ".lahe-edit-bar__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }",
+    ".lahe-edit-bar__btn[data-lahe-command='bold'] { font-weight: 700; }",
+    ".lahe-edit-bar__btn[data-lahe-command='italic'] { font-style: italic; }",
+    ".lahe-edit-bar__hint { color: " + INK_SOFT + "; white-space: nowrap; }",
+    DARK + "." + FRAME_CLASS + " { border-color: var(--accent); background: " + FRAME_WASH_DARK + ";",
+    "    box-shadow: 0 0 0 4px " + HALO_DARK + ", 0 6px 20px " + BLACK_SHADE + "; }",
+    DARK + "." + BAR_CLASS + " { background: " + PAPER_DARK + "; color: " + INK_DARK + "; border-color: " + DARK_EDGE + "; }",
+    DARK + ".lahe-edit-bar__label { color: var(--accent-ink); }",
+    DARK + ".lahe-edit-bar__hint { color: " + DARK_HINT + "; }",
+    DARK + ".lahe-edit-bar__sep { background: " + DARK_EDGE + "; }",
+    ".lahe-edit-bar__typewrap { position: relative; display: inline-flex; }",
+    ".lahe-edit-bar__type { border-color: " + INK_SHADE + "; min-width: 92px; text-align: left; }",
+    ".lahe-edit-bar__type::after { content: ''; display: inline-block; margin-left: 6px; vertical-align: 2px;",
+    "  border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-top: 4px solid currentColor; opacity: 0.6; }",
+    ".lahe-edit-bar__type[aria-expanded='true'] { background: " + HOVER_WASH + "; border-color: var(--accent); }",
+    ".lahe-edit-bar__type:disabled { cursor: default; color: " + INK_OFF + "; }",
+    ".lahe-edit-bar__type:disabled::after { display: none; }",
+    ".lahe-edit-bar__btn:disabled { cursor: default; opacity: 0.45; }",
+    ".lahe-edit-bar__btn:disabled:hover { background: transparent; }",
+    ".lahe-edit-bar__menu { position: absolute; top: calc(100% + 7px); left: 0; min-width: 236px; z-index: 3;",
+    "  display: flex; flex-direction: column; gap: 1px; padding: 5px; background: " + PAPER + ";",
+    "  border: 1px solid " + INK_EDGE + "; border-radius: 7px;",
+    "  box-shadow: 0 6px 20px " + INK_SHADE + ", 0 1px 2px " + INK_TIGHT + "; }",
+    ".lahe-edit-bar__menu[hidden] { display: none; }",
+    ".lahe-edit-bar__menu--up { top: auto; bottom: calc(100% + 7px); }",
+    ".lahe-edit-bar__row { display: grid; grid-template-columns: 1fr auto 2.2em; gap: 10px; align-items: baseline;",
+    "  width: 100%; text-align: left; white-space: nowrap; font: inherit; font-size: 12.5px; color: inherit;",
+    "  padding: 6px 9px; border: 0; border-radius: 5px; background: transparent; cursor: pointer; }",
+    ".lahe-edit-bar__row:hover, .lahe-edit-bar__row:focus-visible { background: " + HOVER_WASH + "; outline: none; }",
+    ".lahe-edit-bar__row[aria-checked='true'] .lahe-edit-bar__rowname { font-weight: 600; color: var(--accent-ink); }",
+    ".lahe-edit-bar__row[aria-disabled='true'] { cursor: default; color: " + INK_FAINT + "; background: transparent; }",
+    ".lahe-edit-bar__rowkey, .lahe-edit-bar__rowmd { font: 11px/1.4 " + MONO + "; color: " + INK_SOFT + "; }",
+    ".lahe-edit-bar__hint[data-lahe-notice='true'] { color: var(--accent-ink); white-space: normal; max-width: 420px; }",
+    ".lahe-insert-line { position: fixed; height: 28px; pointer-events: auto; cursor: text; opacity: 0;",
+    "  transition: opacity 120ms ease; z-index: 1; }",
+    ".lahe-insert-line[data-lahe-show='true'] { opacity: 1; }",
+    ".lahe-insert-line:not([data-lahe-show='true']) { pointer-events: none; }",
+    ".lahe-insert-line__rule { position: absolute; left: 0; right: 0; top: 13px; border-top: 1.5px solid var(--accent); }",
+    ".lahe-insert-line__label { position: absolute; left: 0; top: 5px; padding: 0 7px 0 0; background: " + PAPER + ";",
+    "  font: 600 11px/18px " + SANS + "; color: var(--accent); }",
+    ".lahe-edit-placeholder { position: fixed; pointer-events: none; color: " + INK_FAINT + "; display: none;",
+    "  white-space: nowrap; overflow: hidden; }",
+    ".lahe-edit-live { position: fixed; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);",
+    "  clip-path: inset(50%); white-space: nowrap; }",
+    "@media (prefers-reduced-motion: reduce) { ." + FRAME_CLASS + ", .lahe-insert-line { transition: none; } }",
+    DARK + ".lahe-edit-bar__type { border-color: " + DARK_EDGE_TYPE + "; }",
+    DARK + ".lahe-edit-bar__type[aria-expanded='true'] { background: " + HALO_DARK + "; border-color: var(--accent); }",
+    DARK + ".lahe-edit-bar__type:disabled { color: " + DARK_OFF + "; }",
+    DARK + ".lahe-edit-bar__menu { background: " + PAPER_DARK + "; border-color: " + DARK_EDGE + ";",
+    "  box-shadow: 0 6px 20px " + BLACK_SHADE + "; }",
+    DARK + ".lahe-edit-bar__row:hover, " + DARK + ".lahe-edit-bar__row:focus-visible { background: " + HALO_DARK + "; }",
+    DARK + ".lahe-edit-bar__row[aria-checked='true'] .lahe-edit-bar__rowname { color: var(--accent-ink); }",
+    DARK + ".lahe-edit-bar__row[aria-disabled='true'] { color: " + DARK_FAINT + "; }",
+    DARK + ".lahe-edit-bar__rowkey, " + DARK + ".lahe-edit-bar__rowmd { color: " + DARK_KEYS + "; }",
+    DARK + ".lahe-edit-bar__hint[data-lahe-notice='true'] { color: var(--accent-ink); }",
+    DARK + ".lahe-edit-bar__btn:hover, " + DARK + ".lahe-edit-bar__btn:focus-visible { outline-color: var(--accent); }",
+    DARK + ".lahe-insert-line__rule { border-top-color: var(--accent); }",
+    DARK + ".lahe-insert-line__label { background: " + PAPER_DARK + "; color: var(--accent); }",
+    DARK + ".lahe-edit-placeholder { color: " + DARK_PLACEHOLDER + "; }"
+  ].join("\n");
+
+  // src/browser/review-layer/editing/type-menu.ts
+  var type_menu_exports = {};
+  __export(type_menu_exports, {
+    createTypeMenu: () => createTypeMenu
+  });
+  var MENU_UP = "lahe-edit-bar__menu--up";
+  var MARGIN_BELOW = 8;
+  function createTypeMenu(options) {
+    const { document: page, platform, pick, backToText, keepCaret } = options;
+    let opened = false;
+    const button = page.createElement("button");
+    button.type = "button";
+    button.className = "lahe-edit-bar__btn lahe-edit-bar__type";
+    button.setAttribute("data-lahe-command", "block-type");
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    button.textContent = "Paragraph";
+    const list = page.createElement("div");
+    list.className = "lahe-edit-bar__menu";
+    list.setAttribute("role", "menu");
+    list.setAttribute("aria-label", "Block type");
+    list.hidden = true;
+    const close = () => {
+      if (!opened) return false;
+      opened = false;
+      list.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      return true;
+    };
+    const rows = BLOCK_TYPES.map((type) => {
+      const row2 = page.createElement("button");
+      row2.type = "button";
+      row2.className = "lahe-edit-bar__row";
+      row2.setAttribute("role", "menuitem");
+      row2.setAttribute("data-lahe-type", type.tag);
+      row2.tabIndex = -1;
+      const cell = (name, words2) => {
+        const span = page.createElement("span");
+        span.className = name;
+        span.textContent = words2;
+        row2.append(span);
+      };
+      cell("lahe-edit-bar__rowname", type.label);
+      cell("lahe-edit-bar__rowkey", chordLabelFor(type.tag, platform) ?? "");
+      cell("lahe-edit-bar__rowmd", type.shortcuts[0]?.trim() ?? "");
+      row2.addEventListener("click", () => {
+        if (row2.getAttribute("aria-disabled") === "true") return;
+        close();
+        backToText();
+        pick(type.tag);
+      });
+      list.append(row2);
+      return row2;
+    });
+    const focusRow = (at) => {
+      rows[(at % rows.length + rows.length) % rows.length]?.focus();
+    };
+    const open3 = (row2) => {
+      if (opened || button.disabled) return false;
+      keepCaret();
+      opened = true;
+      list.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      list.classList.remove(MENU_UP);
+      const bar = button.closest("." + BAR_CLASS);
+      const below = (bar ?? button).getBoundingClientRect().bottom + list.getBoundingClientRect().height + MARGIN_BELOW;
+      if (below > (page.defaultView?.innerHeight ?? Infinity)) list.classList.add(MENU_UP);
+      focusRow(row2);
+      return true;
+    };
+    button.addEventListener("click", () => {
+      if (!opened) open3(0);
+      else if (close()) backToText();
+    });
+    button.addEventListener("keydown", (event) => {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
+        event.preventDefault();
+        open3(event.key === "ArrowUp" ? rows.length - 1 : 0);
+      } else if (event.key === "Escape" || event.key === "Tab" && event.shiftKey) {
+        event.preventDefault();
+        backToText();
+      }
+    });
+    list.addEventListener("keydown", (event) => {
+      const root = list.getRootNode();
+      const at = rows.findIndex((row2) => "activeElement" in root && root.activeElement === row2);
+      const got = gestureFor({ type: "keydown", key: event.key, blockMenuOpen: true, editing: true });
+      if (got.gesture === GESTURE.CLOSE_MENU) {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        backToText();
+        return;
+      }
+      const to = (/* @__PURE__ */ new Map([
+        ["ArrowDown", at + 1],
+        ["ArrowUp", at - 1],
+        ["Home", 0],
+        ["End", rows.length - 1]
+      ])).get(event.key);
+      if (to !== void 0) {
+        event.preventDefault();
+        focusRow(to);
+      } else if (event.key === "Tab") close();
+    });
+    return {
+      button,
+      list,
+      rows,
+      allow: (label, current2, allowed) => {
+        button.textContent = label;
+        button.disabled = allowed.size === 0;
+        button.setAttribute("aria-disabled", button.disabled ? "true" : "false");
+        BLOCK_TYPES.forEach((type, at) => {
+          rows[at]?.setAttribute("aria-disabled", allowed.has(type.tag) ? "false" : "true");
+          rows[at]?.setAttribute("aria-checked", type.tag === current2 ? "true" : "false");
+        });
+      },
+      isOpen: () => opened,
+      open: open3,
+      close
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-bar.ts
+  function plainRect(element) {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, width, height, cx: x + width / 2, cy: y + height / 2 };
+  }
+  function shown(element, isShown5) {
+    element.style.display = isShown5 ? "" : "none";
+  }
+  function contains2(element, x, y) {
+    const box2 = element.getBoundingClientRect();
+    return (box2.width > 0 || box2.height > 0) && x >= box2.left && x <= box2.right && y >= box2.top && y <= box2.bottom;
+  }
+  function createEditBar(options) {
+    const { document: page, platform, actions } = options;
+    let fitted = null;
+    const node = page.createElement("div");
+    node.className = BAR_CLASS;
+    markChrome(node);
+    const span = (className, words2 = "") => {
+      const made = page.createElement("span");
+      made.className = className;
+      made.textContent = words2;
+      return made;
+    };
+    const button = (command, words2, press) => {
+      const made = page.createElement("button");
+      made.type = "button";
+      made.className = "lahe-edit-bar__btn";
+      made.setAttribute("data-lahe-command", command);
+      made.textContent = words2;
+      made.addEventListener("click", press);
+      return made;
+    };
+    const label = span("lahe-edit-bar__label", LABEL_EDITING);
+    const firstSep = span("lahe-edit-bar__sep");
+    const menu = createTypeMenu({
+      document: page,
+      platform,
+      pick: actions.setType,
+      backToText: actions.backToText,
+      keepCaret: actions.keepCaret
+    });
+    const typeWrap = span("lahe-edit-bar__typewrap");
+    typeWrap.append(menu.button, menu.list);
+    const typeSep = span("lahe-edit-bar__sep");
+    const formats = FORMAT_COMMANDS.map((command) => {
+      const made = button(command, command === "bold" ? "B" : "I", () => {
+        actions.format(command);
+      });
+      made.setAttribute("aria-label", command === "bold" ? "Bold" : "Italic");
+      return made;
+    });
+    const remove = button("delete", DELETE_BLOCK_LABEL, actions.remove);
+    const lastSep = span("lahe-edit-bar__sep");
+    const hint = span("lahe-edit-bar__hint", HINT_FINISH);
+    node.append(label, firstSep, typeWrap, typeSep, ...formats, remove, lastSep, hint);
+    node.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
+    const isShowing = () => node.style.display !== "none";
+    return {
+      node,
+      show: (state) => {
+        const isRun = state.mode === "run";
+        const hasBlock = state.mode !== "no block";
+        node.style.display = "flex";
+        node.setAttribute("data-lahe-edit-state", hasBlock ? "block" : "none");
+        shown(typeWrap, isRun);
+        shown(typeSep, isRun);
+        for (const each of [...formats, remove, firstSep]) shown(each, hasBlock);
+        if (state.type) menu.allow(state.type.label, state.type.tag, state.type.allowed);
+        remove.disabled = state.remove === "off";
+        const removeWords = state.remove === "item" ? DELETE_ITEM_LABEL : DELETE_BLOCK_LABEL;
+        if (remove.textContent !== removeWords) remove.textContent = removeWords;
+        const words2 = state.notice ?? (hasBlock ? HINT_FINISH : HINT_EDIT_STATE);
+        if (hint.textContent !== words2) hint.textContent = words2;
+        hint.setAttribute("data-lahe-notice", state.notice === null ? "false" : "true");
+        hint.setAttribute("role", state.notice === null ? "presentation" : "status");
+      },
+      hide: () => {
+        node.style.display = "none";
+        fitted = null;
+      },
+      fit: (room) => {
+        const key = [room, hint.textContent, hint.getAttribute("data-lahe-notice"), node.getAttribute("data-lahe-edit-state"), typeWrap.style.display, menu.button.textContent, remove.textContent].join("|");
+        if (key === fitted || !node.isConnected || !isShowing()) return;
+        fitted = key;
+        shown(hint, true);
+        shown(lastSep, true);
+        if (node.getBoundingClientRect().width > room && hint.getAttribute("data-lahe-notice") !== "true") {
+          shown(hint, false);
+          shown(lastSep, false);
+        }
+      },
+      focusFirst: () => {
+        if (menu.button.disabled) return false;
+        actions.keepCaret();
+        menu.button.focus();
+        return true;
+      },
+      isMenuOpen: menu.isOpen,
+      closeMenu: (returnFocus) => {
+        const closed = menu.close();
+        if (closed && returnFocus) actions.backToText();
+        return closed;
+      },
+      holds: (x, y) => menu.isOpen() && contains2(menu.list, x, y) || isShowing() && contains2(node, x, y),
+      buttonNode: (name) => node.querySelector('[data-lahe-command="' + name + '"]'),
+      report: () => {
+        if (!node.isConnected || !isShowing()) return null;
+        const root = node.getRootNode();
+        const active = "activeElement" in root ? root.activeElement : null;
+        const focusedRow = menu.rows.find((row2) => row2 === active);
+        return {
+          rect: plainRect(node),
+          label: label.textContent,
+          hint: hint.style.display === "none" ? null : hint.textContent,
+          notice: hint.getAttribute("data-lahe-notice") === "true",
+          typeVisible: typeWrap.style.display !== "none",
+          typeLabel: menu.button.textContent,
+          typeDisabled: menu.button.disabled,
+          formatVisible: formats[0]?.style.display !== "none",
+          deleteVisible: remove.style.display !== "none",
+          menuOpen: menu.isOpen(),
+          menuUp: menu.list.classList.contains("lahe-edit-bar__menu--up"),
+          menuRect: menu.isOpen() ? plainRect(menu.list) : null,
+          typeRect: plainRect(menu.button),
+          focused: active === menu.button ? "type" : focusedRow ? "row:" + (focusedRow.getAttribute("data-lahe-type") ?? "") : null,
+          rows: menu.rows.map((row2) => {
+            const cell = (name) => row2.querySelector(name)?.textContent ?? "";
+            return {
+              tag: row2.getAttribute("data-lahe-type") ?? "",
+              label: cell(".lahe-edit-bar__rowname"),
+              chord: cell(".lahe-edit-bar__rowkey"),
+              markdown: cell(".lahe-edit-bar__rowmd"),
+              disabled: row2.getAttribute("aria-disabled") === "true",
+              rect: menu.isOpen() ? plainRect(row2) : null
+            };
+          })
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/bar-place.ts
+  var bar_place_exports = {};
+  __export(bar_place_exports, {
+    BAR_GAP: () => BAR_GAP,
+    BAR_ROOM: () => BAR_ROOM,
+    FRAME_PAD: () => FRAME_PAD,
+    LINE_HALF: () => LINE_HALF,
+    barSpotFor: () => barSpotFor,
+    roomWanted: () => roomWanted,
+    scrollToReveal: () => scrollToReveal
+  });
+  var BAR_ROOM = 40;
+  var BAR_GAP = 4;
+  var FRAME_PAD = 6;
+  var LINE_HALF = 14;
+  var SIDE_MARGIN = 8;
+  var ROOM_SHARE = 0.45;
+  var REVEAL_MARGIN = 24;
+  function topBelow(facts) {
+    const { frame, barHeight, textBelow, caretLine: caretLine2, viewport } = facts;
+    const spaceBelow = textBelow === null ? Infinity : textBelow - frame.bottom;
+    const skip = spaceBelow >= LINE_HALF * 2 + barHeight + BAR_GAP * 3 ? LINE_HALF * 2 + BAR_GAP : 0;
+    const top = Math.max(0, Math.min(frame.bottom + BAR_GAP + skip, viewport.height - barHeight - BAR_GAP));
+    const coversCaret = caretLine2 !== null && caretLine2.top < top + barHeight + BAR_GAP && caretLine2.bottom + BAR_GAP > top;
+    if (!coversCaret) return top;
+    return caretLine2.top >= barHeight + BAR_GAP * 3 ? BAR_GAP : caretLine2.bottom + BAR_GAP;
+  }
+  function barSpotFor(facts) {
+    const { frame, barHeight, textAbove, viewport } = facts;
+    const left = Math.round(Math.max(SIDE_MARGIN, frame.left));
+    if (frame.top - Math.max(0, textAbove ?? 0) >= barHeight + BAR_GAP * 2) {
+      return { side: "above", left, top: null, bottom: Math.round(viewport.height - (frame.top - BAR_GAP)) };
+    }
+    return { side: "below", left, top: Math.round(topBelow(facts)), bottom: null };
+  }
+  function scrollToReveal(line, viewportHeight, barHeight) {
+    const limit = viewportHeight - barHeight - BAR_GAP * 2 - REVEAL_MARGIN;
+    if (line.bottom > limit) return line.bottom - limit;
+    return line.top < 0 ? line.top - REVEAL_MARGIN : 0;
+  }
+  function roomWanted(viewportHeight) {
+    return Math.round(Math.max(viewportHeight * ROOM_SHARE, BAR_ROOM + BAR_GAP * 2 + REVEAL_MARGIN * 3));
+  }
+
+  // src/browser/review-layer/editing/nearby-text.ts
+  var nearby_text_exports = {};
+  __export(nearby_text_exports, {
+    TEXTS_LOOKED_AT: () => TEXTS_LOOKED_AT,
+    caretLine: () => caretLine,
+    textBottomAbove: () => textBottomAbove,
+    textTopBelow: () => textTopBelow
+  });
+  var TEXTS_LOOKED_AT = 200;
+  var SHOW_TEXT2 = 4;
+  var ELEMENT_NODE18 = 1;
+  function isElement19(node) {
+    return node.nodeType === ELEMENT_NODE18;
+  }
+  function boxesOf(text2) {
+    const parent = text2.parentElement;
+    if (!/\S/.test(text2.nodeValue ?? "") || !parent || isInsideOverlay(parent)) return null;
+    const range = parent.ownerDocument.createRange();
+    range.selectNodeContents(text2);
+    return range.getClientRects();
+  }
+  function nearest(from, step, isSkipped2, pick) {
+    const walker = from.ownerDocument.createTreeWalker(from.ownerDocument.body, SHOW_TEXT2);
+    walker.currentNode = from;
+    let looked = 0;
+    for (let node = step(walker); node && looked < TEXTS_LOOKED_AT; node = step(walker)) {
+      if (isSkipped2(node)) continue;
+      looked += 1;
+      let best = null;
+      for (const box2 of boxesOf(node) ?? []) {
+        if (box2.width || box2.height) best = pick(box2, best);
+      }
+      if (best !== null) return best;
+    }
+    return null;
+  }
+  function textBottomAbove(first, edge) {
+    return nearest(
+      first,
+      (walker) => walker.previousNode(),
+      () => false,
+      (box2, best) => box2.bottom <= edge + 1 && (best === null || box2.bottom > best) ? box2.bottom : best
+    );
+  }
+  function textTopBelow(last2, edge) {
+    return nearest(
+      last2,
+      (walker) => walker.nextNode(),
+      (node) => last2.contains(node),
+      (box2, best) => box2.top >= edge - 1 && (best === null || box2.top < best) ? box2.top : best
+    );
+  }
+  function caretLine(range, view) {
+    if (!range) return null;
+    const rects = range.getClientRects();
+    for (let at = rects.length - 1; at >= 0; at -= 1) {
+      const rect = rects[at];
+      if (rect?.height) return { top: rect.top, bottom: rect.bottom };
+    }
+    let node = range.startContainer;
+    const child = isElement19(node) ? node.childNodes[range.startOffset] : void 0;
+    if (child && isElement19(child)) node = child;
+    let element = isElement19(node) ? node : node.parentElement;
+    while (element && element !== element.ownerDocument.body && view.getComputedStyle(element).display.startsWith("inline")) {
+      element = element.parentElement;
+    }
+    const box2 = element?.getBoundingClientRect();
+    return box2 && (box2.height || box2.width) ? { top: box2.top, bottom: box2.bottom } : null;
+  }
+
+  // src/browser/review-layer/editing/page-room.ts
+  var page_room_exports = {};
+  __export(page_room_exports, {
+    createPageRoom: () => createPageRoom
+  });
+  function createPageRoom(options) {
+    const { window: view, document: page, highlights, listeners: listeners2 } = options;
+    let shrinking = null;
+    const stop = () => {
+      shrinking?.off();
+      shrinking = null;
+    };
+    const stillNeeded = () => {
+      const scroller = page.scrollingElement ?? page.documentElement;
+      const room = highlights.pageRoom();
+      const reach = view.scrollY + (view.innerHeight || scroller.clientHeight);
+      return Math.max(0, Math.min(room, Math.ceil(reach - (scroller.scrollHeight - room))));
+    };
+    const shrink = () => {
+      const need = stillNeeded();
+      if (need !== highlights.pageRoom()) highlights.setPageRoom(need);
+      if (!need) stop();
+    };
+    return {
+      keep: () => {
+        stop();
+        const want = roomWanted(view.innerHeight);
+        if (highlights.pageRoom() !== want) highlights.setPageRoom(want);
+      },
+      release: () => {
+        if (!highlights.pageRoom()) return;
+        shrink();
+        if (highlights.pageRoom() && !shrinking) shrinking = listeners2.on(view, "scroll", shrink, { passive: true }, GROUP.EDITING);
+      },
+      drop: () => {
+        stop();
+        if (highlights.pageRoom()) highlights.setPageRoom(0);
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-frame.ts
+  var edit_frame_exports = {};
+  __export(edit_frame_exports, {
+    createEditFrame: () => createEditFrame,
+    railRoom: () => railRoom
+  });
+  var STATE_BAR_TOP = "12px";
+  var SIDE_MARGIN2 = 8;
+  function railRoom(surface, view) {
+    const host = surface()?.host;
+    if (!host) return 0;
+    const room = parseFloat(view.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
+    return Number.isFinite(room) && room > 0 ? room : 0;
+  }
+  function isSameBox(one, other) {
+    return one.top === other.top && one.left === other.left && one.right === other.right && one.bottom === other.bottom;
+  }
+  function extentStands(kept2, list, first, last2) {
+    if (!kept2.isStacked || kept2.list.length !== list.length) return false;
+    if (kept2.first.left !== first.left || kept2.first.right !== first.right) return false;
+    if (kept2.last.left !== last2.left || kept2.last.right !== last2.right) return false;
+    return kept2.list.every((element, at) => element === list[at]);
+  }
+  function measureExtent(list, first, last2) {
+    const boxes = [first, last2, ...list.slice(1, -1).map((element) => element.getBoundingClientRect())];
+    const top = Math.min(...boxes.map((box2) => box2.top));
+    const bottom = Math.max(...boxes.map((box2) => box2.bottom));
+    return {
+      list,
+      members: new Set(list),
+      first,
+      last: last2,
+      top,
+      bottom,
+      left: Math.min(...boxes.map((box2) => box2.left)),
+      right: Math.max(...boxes.map((box2) => box2.right)),
+      isStacked: top === first.top && bottom === last2.bottom
+    };
+  }
+  function memberHolding(members, from) {
+    for (let node = from; node; node = node.parentNode) {
+      if (members.has(node) && node instanceof Element) return node;
+    }
+    return null;
+  }
+  function createEditFrame(options) {
+    const { document: page, window: view, surface, bar, room, subject } = options;
+    const node = page.createElement("div");
+    node.className = FRAME_CLASS;
+    node.style.display = "none";
+    markChrome(node);
+    let loop = null;
+    let isShown5 = false;
+    let isDirty = false;
+    let isRevealing = false;
+    let watch = null;
+    let extent = null;
+    const attach2 = () => {
+      const root = surface();
+      if (!root) return;
+      if (node.getRootNode() !== root) root.append(node);
+      if (bar.node.getRootNode() !== root) root.append(bar.node);
+    };
+    const hostStyle = () => surface()?.host.getAttribute("style") ?? null;
+    const watched3 = (elements) => {
+      watch = { elements, boxes: elements.map((element) => element.getBoundingClientRect()), hostStyle: hostStyle() };
+    };
+    const hasMoved = () => {
+      if (!watch) return false;
+      if (node.getRootNode() !== surface() || hostStyle() !== watch.hostStyle) return true;
+      const { elements, boxes } = watch;
+      return elements.some((element, at) => {
+        const box2 = boxes[at];
+        return !box2 || !isSameBox(element.getBoundingClientRect(), box2);
+      });
+    };
+    const barHeight = () => bar.node.getBoundingClientRect().height || BAR_ROOM;
+    const fitBar = (left) => {
+      bar.fit(view.innerWidth - left - SIDE_MARGIN2 - railRoom(surface, view));
+    };
+    const placeStateBar = () => {
+      const main = page.querySelector("main") ?? page.body;
+      const left = Math.round(Math.max(SIDE_MARGIN2, main.getBoundingClientRect().left));
+      node.style.display = "none";
+      bar.node.style.top = STATE_BAR_TOP;
+      bar.node.style.bottom = "auto";
+      bar.node.style.left = String(left) + "px";
+      fitBar(left);
+      watched3([main]);
+    };
+    const reveal = (caret) => {
+      const line = caretLine(caret, view);
+      if (!line) return;
+      const by = scrollToReveal(line, view.innerHeight, barHeight());
+      if (by) view.scrollTo({ left: view.scrollX, top: view.scrollY + by, behavior: "instant" });
+    };
+    const unionOf = (list, first, last2, caret) => {
+      const firstBox = first.getBoundingClientRect();
+      const lastBox = last2.getBoundingClientRect();
+      if (!extent || !extentStands(extent, list, firstBox, lastBox)) extent = measureExtent(list, firstBox, lastBox);
+      if (!extent.isStacked) return extent;
+      const typedIn = caret ? memberHolding(extent.members, caret.startContainer) : null;
+      const own = typedIn ? typedIn.getBoundingClientRect() : firstBox;
+      return { top: firstBox.top, bottom: lastBox.bottom, left: Math.min(extent.left, own.left), right: Math.max(extent.right, own.right) };
+    };
+    const placeAround = ({ elements, caret }) => {
+      room.keep();
+      if (isRevealing) {
+        isRevealing = false;
+        reveal(caret);
+      }
+      const list = elements.filter((element) => element.isConnected);
+      const first = list[0];
+      const last2 = list[list.length - 1];
+      const ends = [elements[0], elements[elements.length - 1]].filter((element) => element !== void 0);
+      if (!first || !last2) {
+        node.style.display = "none";
+        watched3(ends);
+        return;
+      }
+      const box2 = unionOf(list, first, last2, caret);
+      const frame = {
+        top: box2.top - FRAME_PAD,
+        right: box2.right + FRAME_PAD,
+        bottom: box2.bottom + FRAME_PAD,
+        left: box2.left - FRAME_PAD
+      };
+      node.style.display = "block";
+      node.style.top = String(frame.top) + "px";
+      node.style.left = String(frame.left) + "px";
+      node.style.width = String(frame.right - frame.left) + "px";
+      node.style.height = String(frame.bottom - frame.top) + "px";
+      const spot = barSpotFor({
+        viewport: { width: view.innerWidth, height: view.innerHeight },
+        frame,
+        barHeight: barHeight(),
+        textAbove: textBottomAbove(first, frame.top),
+        textBelow: textTopBelow(last2, frame.bottom),
+        caretLine: caretLine(caret, view)
+      });
+      bar.node.style.left = String(spot.left) + "px";
+      bar.node.style.top = spot.top === null ? "auto" : String(spot.top) + "px";
+      bar.node.style.bottom = spot.bottom === null ? "auto" : String(spot.bottom) + "px";
+      bar.node.setAttribute("data-lahe-bar-side", spot.side);
+      fitBar(spot.left);
+      watched3(first === last2 ? [first] : [first, last2]);
+    };
+    const place2 = () => {
+      isDirty = false;
+      attach2();
+      const got = subject();
+      if (got) placeAround(got);
+      else placeStateBar();
+    };
+    const tick = () => {
+      loop = null;
+      if (!isShown5) return;
+      if (isDirty || hasMoved()) place2();
+      loop = view.requestAnimationFrame(tick);
+    };
+    const hide = () => {
+      isShown5 = false;
+      isRevealing = false;
+      watch = null;
+      extent = null;
+      if (loop !== null) view.cancelAnimationFrame(loop);
+      loop = null;
+      room.release();
+      bar.closeMenu(false);
+      node.style.display = "none";
+      bar.hide();
+    };
+    return {
+      show: () => {
+        isShown5 = true;
+        place2();
+        loop ??= view.requestAnimationFrame(tick);
+      },
+      hide,
+      changed: (request) => {
+        isDirty = true;
+        if (request?.reveal) isRevealing = true;
+      },
+      rect: () => {
+        if (!node.isConnected || node.style.display === "none") return null;
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x, y, width, height };
+      },
+      forget: () => {
+        hide();
+        node.remove();
+        bar.node.remove();
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/gap-finder.ts
+  var gap_finder_exports = {};
+  __export(gap_finder_exports, {
+    LINE_SLACK: () => LINE_SLACK,
+    gapAt: () => gapAt
+  });
+  var LINE_SLACK = 10;
+  var STEP = 6;
+  var COLUMNS = [0, -20, 20, -40, 40];
+  var COLUMN_REACH = 40;
+  var BELOW_REACH = 64;
+  var BELOW_LINE = 14;
+  var LIST_TAGS7 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  function leafAfter(body, from) {
+    return leavesAfter(body, from, 1)[0] ?? null;
+  }
+  function visibleAfter(body, block) {
+    for (let at = block; ; ) {
+      const next = leafAfter(body, { parent: at.parentNode, before: at.nextSibling });
+      if (!next || !isInsideOverlay(next) && next.getClientRects().length > 0) return next;
+      at = next;
+    }
+  }
+  function blockAround(body, hit2) {
+    let list = null;
+    let nearest2 = null;
+    for (let at = hit2; at && at !== body; at = at.parentElement) {
+      const tag = at.tagName.toLowerCase();
+      if (LIST_TAGS7.has(tag)) list = at;
+      if (!nearest2 && isBlockTag(tag)) nearest2 = at;
+    }
+    return list ?? nearest2;
+  }
+  function gapUnder(body, block, pointer) {
+    const { x, y, slack, isStrict } = pointer;
+    const box2 = block.getBoundingClientRect();
+    if (x < box2.left - COLUMN_REACH || x > box2.right + COLUMN_REACH) return null;
+    const isBelowIt = isStrict ? y > box2.bottom : y >= box2.bottom - slack;
+    if (!isBelowIt) return null;
+    const next = visibleAfter(body, block)?.getBoundingClientRect();
+    if (!next) {
+      if (y > box2.bottom + BELOW_REACH) return null;
+      return { block, y: box2.bottom + BELOW_LINE, top: box2.bottom, bottom: box2.bottom + BELOW_REACH, left: box2.left, right: box2.right };
+    }
+    if (next.top < box2.bottom - 1 || (isStrict ? y >= next.top : y > next.top + slack)) return null;
+    return {
+      block,
+      y: (box2.bottom + next.top) / 2,
+      top: box2.bottom,
+      bottom: next.top,
+      left: Math.min(box2.left, next.left),
+      right: Math.max(box2.right, next.right)
+    };
+  }
+  function elementAt2(page, x, y) {
+    const top = page.elementFromPoint(x, y);
+    if (!top || !isInsideOverlay(top)) return top;
+    return page.elementsFromPoint(x, y).find((element) => !isInsideOverlay(element)) ?? null;
+  }
+  function gapAt(page, x, y, options) {
+    const pointer = { x, y, slack: options.strict ? 0 : LINE_SLACK, isStrict: options.strict };
+    const body = page.body;
+    const endsTheSearch = /* @__PURE__ */ new Map();
+    for (let above = y; above >= 0; above -= STEP) {
+      for (const column of COLUMNS) {
+        const hit2 = elementAt2(page, x + column, above);
+        const block = hit2 ? blockAround(body, hit2) : null;
+        if (!block) continue;
+        let ends = endsTheSearch.get(block);
+        if (ends === void 0) {
+          const isLeaf2 = leafAfter(body, { parent: block.parentNode, before: block }) === block;
+          const gap = isLeaf2 ? gapUnder(body, block, pointer) : null;
+          if (gap) return gap;
+          ends = isLeaf2 && y > block.getBoundingClientRect().top + LINE_SLACK;
+          endsTheSearch.set(block, ends);
+        }
+        if (ends && column === 0) return null;
+      }
+    }
+    return null;
+  }
+
+  // src/browser/review-layer/editing/write-here-line.ts
+  var write_here_line_exports = {};
+  __export(write_here_line_exports, {
+    createWriteHereLine: () => createWriteHereLine
+  });
+  var SHOWN3 = "data-lahe-show";
+  var EDGE2 = 8;
+  var SHORTEST = 40;
+  var AFTER_WORDS = 80;
+  function createWriteHereLine(options) {
+    const { document: page, window: view, surface, isWanted, keepClearOf, write: write2 } = options;
+    let node = null;
+    let target = null;
+    let drawnAt = null;
+    let pointer = null;
+    let placing = null;
+    let watching = null;
+    const isShown5 = () => node?.getAttribute(SHOWN3) === "true";
+    const holds = (x, y) => {
+      if (!node || !target || !isShown5()) return false;
+      const box2 = node.getBoundingClientRect();
+      return x >= box2.left && x <= box2.right && y >= box2.top && y <= box2.bottom;
+    };
+    const stopWatch = () => {
+      if (watching !== null) view.cancelAnimationFrame(watching);
+      watching = null;
+    };
+    const hide = () => {
+      target = null;
+      drawnAt = null;
+      stopWatch();
+      node?.removeAttribute(SHOWN3);
+    };
+    const remove = () => {
+      hide();
+      pointer = null;
+      if (placing !== null) view.cancelAnimationFrame(placing);
+      placing = null;
+      node?.remove();
+      node = null;
+    };
+    const make = () => {
+      const made = page.createElement("div");
+      made.className = "lahe-insert-line";
+      made.setAttribute("role", "button");
+      made.setAttribute("aria-label", INSERT_LINE_LABEL);
+      markChrome(made);
+      const rule = page.createElement("span");
+      rule.className = "lahe-insert-line__rule";
+      const label = page.createElement("span");
+      label.className = "lahe-insert-line__label";
+      label.textContent = INSERT_LINE_LABEL;
+      made.append(rule, label);
+      made.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+      });
+      made.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (target) write2(target);
+      });
+      return made;
+    };
+    const drawn = () => {
+      const root = surface();
+      if (!root) return null;
+      if (!node?.isConnected) {
+        node = make();
+        root.append(node);
+      }
+      return node;
+    };
+    const isInPlace = () => {
+      if (!target?.isConnected || !drawnAt) return false;
+      const box2 = target.getBoundingClientRect();
+      return Math.abs(box2.bottom - drawnAt.bottom) <= 1 && Math.abs(box2.left - drawnAt.left) <= 1;
+    };
+    const watch = () => {
+      if (watching !== null) return;
+      const tick = () => {
+        watching = null;
+        if (!isWanted()) {
+          remove();
+          return;
+        }
+        if (!target) return;
+        if (!isInPlace()) place2();
+        watch();
+      };
+      watching = view.requestAnimationFrame(tick);
+    };
+    function place2() {
+      if (!isWanted()) {
+        remove();
+        return;
+      }
+      if (!pointer) {
+        hide();
+        return;
+      }
+      if (holds(pointer.x, pointer.y) && isInPlace()) return;
+      const gap = gapAt(page, pointer.x, pointer.y, { strict: false });
+      const line = gap ? drawn() : null;
+      if (!gap || !line) {
+        hide();
+        return;
+      }
+      const right = Math.min(gap.right, view.innerWidth - railRoom(surface, view) - EDGE2);
+      const { frame, bar } = keepClearOf();
+      const isOnFrame = frame !== null && gap.y - LINE_HALF < frame.y + frame.height && gap.y > frame.y;
+      const y = isOnFrame ? frame.y + frame.height + LINE_HALF : gap.y;
+      const isOnBar = bar !== null && bar.width > 0 && bar.y < y + LINE_HALF && bar.y + bar.height > y - LINE_HALF && bar.x + bar.width + EDGE2 < right - SHORTEST;
+      const left = isOnBar ? Math.max(gap.left, bar.x + bar.width + EDGE2) : gap.left;
+      target = gap.block;
+      line.style.top = String(Math.round(y - LINE_HALF)) + "px";
+      line.style.left = String(Math.round(left)) + "px";
+      line.style.width = String(Math.max(SHORTEST, Math.round(right - left))) + "px";
+      const { bottom, left: blockLeft } = gap.block.getBoundingClientRect();
+      drawnAt = { bottom, left: blockLeft };
+      line.setAttribute(SHOWN3, "true");
+      watch();
+    }
+    return {
+      pointerMoved: (event) => {
+        if (!isWanted()) {
+          if (node) remove();
+          return;
+        }
+        if (isInsideOverlay(event.target instanceof Node ? event.target : null)) {
+          if (!holds(event.clientX, event.clientY)) hide();
+          return;
+        }
+        pointer = { x: event.clientX, y: event.clientY };
+        placing ??= view.requestAnimationFrame(() => {
+          placing = null;
+          place2();
+        });
+      },
+      pointerAway: () => {
+        if (!node) return;
+        if (isWanted()) hide();
+        else remove();
+      },
+      holds,
+      remove,
+      report: () => {
+        if (!node || !isShown5()) return null;
+        const { x, y, width, height } = node.getBoundingClientRect();
+        const style = view.getComputedStyle(node);
+        return {
+          rect: { x, y, width, height, cx: x + width / 2, cy: y + height / 2 },
+          label: node.textContent,
+          opacity: style.opacity,
+          transition: style.transitionDuration,
+          after: target ? normalizeText(target.textContent).slice(0, AFTER_WORDS) : null
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/writing-aids.ts
+  var writing_aids_exports = {};
+  __export(writing_aids_exports, {
+    createWritingAids: () => createWritingAids
+  });
+  var SAID_KEPT = 50;
+  function createWritingAids(options) {
+    const { document: page, window: view, surface } = options;
+    const announced = [];
+    let live = null;
+    let empty = null;
+    const drawn = (kept2, className, fill3) => {
+      const root = surface();
+      if (kept2 || !root) return kept2;
+      const made = page.createElement("div");
+      made.className = className;
+      markChrome(made);
+      fill3(made);
+      root.append(made);
+      return made;
+    };
+    const hidePlaceholder = () => {
+      if (empty) empty.style.display = "none";
+    };
+    return {
+      placeholderOn: (unit) => {
+        if (!unit) {
+          hidePlaceholder();
+          return;
+        }
+        empty = drawn(empty, "lahe-edit-placeholder", (node) => {
+          node.setAttribute("aria-hidden", "true");
+          node.textContent = PLACEHOLDER;
+        });
+        if (!empty) return;
+        const box2 = unit.getBoundingClientRect();
+        const type = view.getComputedStyle(unit);
+        Object.assign(empty.style, {
+          top: String(box2.top) + "px",
+          left: String(box2.left + (parseFloat(type.paddingLeft) || 0)) + "px",
+          height: String(box2.height) + "px",
+          fontSize: type.fontSize,
+          lineHeight: type.lineHeight,
+          fontFamily: type.fontFamily,
+          display: "block"
+        });
+      },
+      say: (words2) => {
+        announced.push(words2);
+        if (announced.length > SAID_KEPT) announced.shift();
+        live = drawn(live, "lahe-edit-live", (node) => {
+          node.setAttribute("role", "status");
+          node.setAttribute("aria-live", "polite");
+        });
+        if (!live) return;
+        live.textContent = "";
+        live.textContent = words2;
+      },
+      forget: () => {
+        live?.remove();
+        empty?.remove();
+        live = null;
+        empty = null;
+      },
+      placeholder: () => {
+        if (!empty || empty.style.display === "none") return null;
+        const { x, y, width, height } = empty.getBoundingClientRect();
+        return { text: empty.textContent, rect: { x, y, width, height } };
+      },
+      said: () => announced.slice()
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/editing/edit-bar.ts
+  var converted34 = Object.assign({}, edit_bar_exports, edit_words_exports, edit_styles_exports, bar_place_exports, nearby_text_exports, page_room_exports, type_menu_exports, edit_frame_exports, gap_finder_exports, write_here_line_exports, writing_aids_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.editView = converted34;
+
   // lahe-entry.js
   var import_editing = __toESM(require_editing());
 
@@ -32963,17 +33251,17 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var PINCH_RATE = 0.01;
   var LINE_PX = 16;
   var PAGE_PX = 800;
-  var tooSmall = (shown) => shown.width < MIN_SIDE || shown.height < MIN_SIDE;
-  var isShrunk = (shown, own) => shown.width < own.width - 1 || shown.height < own.height - 1;
-  function svgQualifies(shown, own, mermaid) {
-    if (tooSmall(shown)) return false;
-    if (Math.min(shown.width, shown.height) >= SVG_MIN_SIDE || mermaid) return true;
-    if (Math.max(shown.width, shown.height) < IMG_MIN_LONG) return false;
-    return own !== null && isShrunk(shown, own);
+  var tooSmall = (shown2) => shown2.width < MIN_SIDE || shown2.height < MIN_SIDE;
+  var isShrunk = (shown2, own) => shown2.width < own.width - 1 || shown2.height < own.height - 1;
+  function svgQualifies(shown2, own, mermaid) {
+    if (tooSmall(shown2)) return false;
+    if (Math.min(shown2.width, shown2.height) >= SVG_MIN_SIDE || mermaid) return true;
+    if (Math.max(shown2.width, shown2.height) < IMG_MIN_LONG) return false;
+    return own !== null && isShrunk(shown2, own);
   }
-  function imgQualifies(shown, natural) {
-    if (!(natural.width > 0) || !(natural.height > 0) || tooSmall(shown)) return false;
-    return isShrunk(shown, natural) || Math.max(shown.width, shown.height) >= IMG_MIN_LONG;
+  function imgQualifies(shown2, natural) {
+    if (!(natural.width > 0) || !(natural.height > 0) || tooSmall(shown2)) return false;
+    return isShrunk(shown2, natural) || Math.max(shown2.width, shown2.height) >= IMG_MIN_LONG;
   }
   function buttonSpot(picture, window2, railLeft) {
     const right = Math.min(picture.right, window2.width, railLeft ?? window2.width);
@@ -33152,7 +33440,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
   var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
   var tagOf5 = (element) => element.tagName.toLowerCase();
-  var isElement19 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement20 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var isSvg2 = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
   var isImage = (element) => tagOf5(element) === "img";
   function pxOf(svg, name) {
@@ -33175,7 +33463,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return box2 === null ? null : { ...box2, viewBox: true };
   }
   function pictureOf(node) {
-    if (!isElement19(node) || isInsideOverlay(node)) return null;
+    if (!isElement20(node) || isInsideOverlay(node)) return null;
     if (isImage(node)) return node;
     let found = null;
     for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
@@ -33191,11 +33479,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var isMermaid = (svg) => svg.hasAttribute("aria-roledescription") || svg.closest(".mermaid") !== null;
   function earnsButton(picture, win) {
     if (!isShown4(picture, win)) return false;
-    const shown = picture.getBoundingClientRect();
+    const shown2 = picture.getBoundingClientRect();
     if (isImage(picture)) {
-      return picture.complete && imgQualifies(shown, { width: picture.naturalWidth, height: picture.naturalHeight });
+      return picture.complete && imgQualifies(shown2, { width: picture.naturalWidth, height: picture.naturalHeight });
     }
-    return svgQualifies(shown, svgOwnSize(picture), isMermaid(picture));
+    return svgQualifies(shown2, svgOwnSize(picture), isMermaid(picture));
   }
   function onlyPictureIn(node, win) {
     let found = null;
@@ -33513,7 +33801,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/rail/zoom.ts
-  var isElement20 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement21 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var canFocus3 = (node) => "focus" in node;
   function createZoom(options) {
     const page = options.document;
@@ -33631,7 +33919,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
     const onFocusIn = (event) => {
       const node = event.target;
-      if (isViewing() || isBlocked() || !isElement20(node) || isInsideOverlay(node)) return;
+      if (isViewing() || isBlocked() || !isElement21(node) || isInsideOverlay(node)) return;
       const own = pictureOf(node);
       const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
       waiting = null;
@@ -33761,9 +34049,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted34 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  var converted35 = Object.assign({}, zoom_exports, zoom_rules_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted34;
+  globalThis.LAHE.zoom = converted35;
 
   // src/browser/review-layer/review/page-check.ts
   var page_check_exports2 = {};
@@ -33821,9 +34109,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted35 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted36 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted35;
+  globalThis.LAHE.replay = converted36;
 
   // src/browser/review-layer/boot/inject.ts
   var inject_exports = {};
@@ -33991,9 +34279,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/boot/inject.ts
-  var converted36 = Object.assign({}, inject_exports);
+  var converted37 = Object.assign({}, inject_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.inject = converted36;
+  globalThis.LAHE.inject = converted37;
 
   // lahe-entry.js
   var import_layer = __toESM(require_layer());
