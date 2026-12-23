@@ -129,16 +129,16 @@ Other files changed:
 
 ### Keys, with a run
 
-Tried in Chromium, Firefox and WebKit: 96 cases, equal in all three except Shift-Tab. "Start", "middle" and "end" are the caret's place in its unit. H is `h1` to `h6`.
+Tried in Chromium, Firefox and WebKit: 96 cases, equal in all three except Shift-Tab. "Start", "middle" and "end" are the caret's place in its unit.
 
 - **K1. Letters, and Backspace or Delete inside a unit,** are the browser's own.
-- **K2. Enter.**
+- **K2. Enter.** A run can only grow after its anchor, so a title or quote cannot be pushed down by an empty line; there Enter at the start is refused.
 
   | Unit | Start | Middle | End |
   | --- | --- | --- | --- |
   | paragraph | an empty one stays above, the caret goes on in the text | two paragraphs | a new empty paragraph |
   | `h2` to `h4` | the same, both headings | two headings | a new empty **paragraph** |
-  | `h1`, `h5`, `h6`, quote, `pre`, other blocks | as in the middle | the rest becomes a **paragraph**. **New** (D1) | a new empty paragraph |
+  | `h1`, `h5`, `h6`, quote, `pre`, other blocks | nothing happens. **New** (D1): today the whole text goes into a second block and is lost | the rest becomes a **paragraph**. **New** (D1) | a new empty paragraph |
   | list item | an empty item above | two items | a new item; in an empty last item: ends the list, new paragraph after it |
 
   The space at the split goes. Bold around the split goes on in both halves. A selection is deleted first.
@@ -247,7 +247,7 @@ Tried in Chromium, Firefox and WebKit: 96 cases, equal in all three except Shift
 - **J3. In this order,** in the same task: clear the listener groups `document`, `navigation`, `comments`, `editing`; put the host back if it is gone; bind again; merge the store; ask for a replay pass. Clearing first is the point: a hundred morphs leave the count of listeners as it was.
 - **J4. What survives:** the surface host with rail, boxes, bar (the same node is put back), open comments, the open edit (its listeners are bound again; protection returns its blocks), waiting words, marks. **What is built again:** listeners; the page's name; the rail's cards when the page is another one. Only when the host itself is lost is the surface made new; boxes are then closed, drafts kept.
 - **J5. A client-side move** with an edit open does not end it. Its words belong to the page it was opened on (S5).
-- **J6. A history call that names the same page costs nothing. New** (D19). Today each one is a whole remount. Many pages call `replaceState` while scrolling: 20 calls with 100 comments were 20 remounts and 19 long tasks of 69 to 88 ms. Same page means the same `pageKeyFor`; the host must be there. Changes to the page itself are the observer's.
+- **J6. A history call that names the same page costs nothing. New** (D19). Today each one is a whole remount. Many pages call `replaceState` while scrolling: 20 calls with 100 comments were 20 remounts and 19 long tasks of 68 to 88 ms. Same page means the same `pageKeyFor`; the host must be there. Changes to the page itself are the observer's.
 - **J7. `popstate`, `turbo:load`, a morph and a restore** always remount, as today.
 - **J8. The first copy wins. New** (D21). When the script is run a second time (two tags, or a framework that runs body scripts at each visit), nothing of the second copy is registered or started. Today it replaces every module on `window.LAHE` and then throws: replay stops, and edits no longer come back. Shown.
 - **J9. `watchForCspRefusal`** counts refusals of the helper's address, for the page's status. The chip is sync's.
@@ -290,7 +290,7 @@ Chromium, one idle Linux machine, `large-review.html` (10,092 elements), 41 to 6
 
 | Operation | Today | Grows with | New |
 | --- | --- | --- | --- |
-| Opening an edit | 20,926 attributes, **one task of 234 ms** (142 to 173 for `editBlock` alone) | the page; records | One page reading, not five (O8). With B5c's kept reading `editBlock` took 40 and 74 ms with the old file. The rest is the search below |
+| Opening an edit | 20,926 attributes, **one task of 234 ms** (142 to 173 for `editBlock` alone) | the page; records | One page reading, not one for each fact (O8). With B5c's kept reading `editBlock` took 40 and 74 ms with the old file. The rest is the search below |
 | Is there a record for this block? | 13.5 ms, twice; then each run record reads the page again | records times page | Remembered elements first; the others inside one reading. 0.2 ms with B5c |
 | **A mouse move over the page with an edit open** | **28,018 attributes, 2,800 markup reads (367,740 characters), 2,803 boxes, each frame. 65 to 112 ms** | the page | About 30 hit tests upward from the pointer, then the block found and the one after it: 3 ms (below) |
 | The same on a press (`writeInGap`) | the same | the page | the same |
@@ -301,7 +301,7 @@ Chromium, one idle Linux machine, `large-review.html` (10,092 elements), 41 to 6
 | Enter with 300 new blocks | 605 markup reads, 203,748 characters, **88 ms** | the edit | The two blocks of the split. The record's exact size is measured only when the estimate passes 90% |
 | A commit | 36,896 attributes, 2,906 texts; 17 ms here, then replay and the rail | the page | No scan in the commit's task (below) |
 | The first key of a burst | a copy of every block's markup | the edit | A step keeps the strings of blocks not touched |
-| Undo of a record | 40,328 attributes, 13 ms | the page | one reading; 0.7 ms with B5c |
+| Undo of a record | 40,328 attributes, 13 ms, to find the place (it was refused, D2) | the page | the remembered element, else one reading; 0.7 ms with B5c |
 | `replaceState` by the page | a remount: 40 to 51 ms in the call and a pass of about 70 | records, page | nothing (J6) |
 | A remount | listeners, store, a pass | records | the same |
 
@@ -1761,7 +1761,7 @@ Read each long comment before its code goes, and check it against this text; a r
 >
 > **`run-fields.ts`, `moved-words.ts`.** A literal agent must be able to follow the record word for word. Splitting a paragraph moves the page's words into a new block; marked `from_anchor`, they are not added again. With one typed word in it, the whole block is new: the anchor's markup leaves the moved words out, so each word is there once. A block that cannot be stored as it is, is stored as a paragraph. It was once left out, and Enter in a title deleted half of it.
 >
-> **`record-finder.ts`.** An edit's reference holds the words from before the edit. The page now shows the words after it. Searching for the first alone found nothing, and undo refused nearly every rewording for three releases. The specs had only ever typed at a block's end.
+> **`record-finder.ts`.** An edit's reference holds the words from before the edit. The page now shows the words after it. Searching for the first alone found nothing, and undo refused nearly every rewording since at least v0.3.0. The undo specs passed because their edits left the old text whole.
 >
 > **`take-back.ts`.** Undo asks nobody. What it leaves depends on whether the agent has acted: if not, the record goes; if so, the agent must be asked to take the words out, or the next rebuild brings them back. The answer can come after the undo, even after a reload. A block of the page that carries the words of a run's later block is not the reviewer's and stays.
 >
