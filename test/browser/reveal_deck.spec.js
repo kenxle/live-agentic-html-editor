@@ -601,6 +601,13 @@ test.describe("a real reveal.js deck under review", () => {
       expect(popups, "and " + which + " opened no notes window").toHaveLength(0);
     }
 
+    // The rewording is sent before the agent answers: an answer that comes while
+    // a comment is still being reworded waits for it.
+    expect((await focusRailField(page, "card-note", item.id)).focused).toBe(true);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const sent = (await itemsIn(page)).find((row) => row.id === item.id);
+    expect(sent.state, "the reworded comment is sent").toBe("ready");
+
     const folded = await foldReply(page, item.id);
     expect(folded.map((entry) => entry.kind)).toEqual(["folded"]);
 

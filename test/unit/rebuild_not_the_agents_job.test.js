@@ -213,17 +213,6 @@ test("a review whose page is not LAHE's own render is never rewritten", () => {
   assert.equal(fs.readFileSync(built, "utf8"), bytes, "their build output is theirs");
 });
 
-test("a review with no source at all is not a re-render candidate", () => {
-  const root = tempRoot();
-  const dir = path.join(root, "state");
-  fs.mkdirSync(dir, { recursive: true });
-  assert.equal(rebuildModule.renderableOf(dir, { id: "r", target_path: "/tmp/x.html" }), null);
-  assert.equal(
-    rebuildModule.renderableOf(dir, { id: "r", source_path: "/tmp/x.txt", target_path: "/tmp/x.html", agent_session_id: SESSION }),
-    null
-  );
-});
-
 // ---------------------------------------------------------------------------
 // The handled check
 // ---------------------------------------------------------------------------

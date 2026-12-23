@@ -732,6 +732,18 @@ test("servedVia is on_disk for a static page no site serves, and site with its a
   assert.equal(status.servedVia(dir, Object.assign({}, review, { session: "s_other" }), status.sitePages(dir, ready)).via, "site");
 });
 
+test("a page served from an outer folder's site is named with its folders in the address", () => {
+  const dir = tempState();
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-status-outer-")));
+  fs.mkdirSync(path.join(root, "docs", "plan"), { recursive: true });
+  const page = path.join(root, "docs", "plan", "report.html");
+  fs.writeFileSync(page, "<!doctype html><title>r</title>");
+  const bound = siteFor(dir, root, "docs/plan/report.html");
+  const served = status.servedVia(dir, { targets: [page], source: null, notes: false, session: "s1" },
+    status.sitePages(dir, { pages: { port: 1483 } }));
+  assert.deepEqual(served, { via: "site", address: "http://" + bound.name + ".lahe.localhost:1483/docs/plan/report.html" });
+});
+
 test("a folder review reads unserved with no site, and site once its folder has one", () => {
   const dir = tempState();
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-status-folder-")));

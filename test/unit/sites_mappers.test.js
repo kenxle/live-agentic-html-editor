@@ -469,7 +469,7 @@ test("V70: aliases are this site's root's old loopback origins, from the helper'
   oldRecord(w.dir, "s_one", other, [52000]);
   const origin = await w.serve(folder, "page.html");
   const site = w.sites.get(/^http:\/\/(.+)\.lahe\.localhost/.exec(origin)[1]);
-  const aliases = pageRoutes.aliasesFor(w.dir, site);
+  const aliases = pageRoutes.aliasesFor(pageRoutes.registryFor(w.dir), site);
   assert.deepEqual(aliases.slice().sort(), [
     "http://127.0.0.1:51001", "http://127.0.0.1:51002", "http://127.0.0.1:51003",
     "http://localhost:51001", "http://localhost:51002", "http://localhost:51003"
@@ -486,7 +486,7 @@ test("V70: at most 16 aliases, the newest ports first", async (t) => {
   oldRecord(w.dir, "s_one", folder, ports);
   const origin = await w.serve(folder, "page.html");
   const site = w.sites.get(/^http:\/\/(.+)\.lahe\.localhost/.exec(origin)[1]);
-  const aliases = pageRoutes.aliasesFor(w.dir, site);
+  const aliases = pageRoutes.aliasesFor(pageRoutes.registryFor(w.dir), site);
   assert.equal(aliases.length, 16);
   assert.ok(aliases.includes("http://127.0.0.1:53019"));
   assert.ok(!aliases.includes("http://127.0.0.1:53000"));
@@ -498,7 +498,7 @@ test("V70: a record's odd root or port never becomes an alias", async (t) => {
   oldRecord(w.dir, "s_one", folder, [51001, "51002\"><script>", 0, 70000, -1], { host: "evil.example" });
   const origin = await w.serve(folder, "page.html");
   const site = w.sites.get(/^http:\/\/(.+)\.lahe\.localhost/.exec(origin)[1]);
-  assert.deepEqual(pageRoutes.aliasesFor(w.dir, site).sort(), ["http://127.0.0.1:51001", "http://localhost:51001"]);
+  assert.deepEqual(pageRoutes.aliasesFor(pageRoutes.registryFor(w.dir), site).sort(), ["http://127.0.0.1:51001", "http://localhost:51001"]);
 });
 
 

@@ -392,10 +392,10 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 
 | Module | Owner | What is real now |
 | --- | --- | --- |
-| `layer/replay.js` | 2C | The reason enum, `PASS_ORDER`, the **counters**, and the four-branch `compare(item, domText)`. `applyRecord` writes nothing |
+| `browser/review-layer/review/replay.ts` | 2C, TypeScript B5 | **Real**: the reason enum, the **counters** and the four-branch compare (`record-compare.ts`) |
 | `browser/review-layer/anchoring/anchor.ts` and `mint-reference.ts` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
 | `layer/overlay.js` | 1B | The rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`) |
-| `layer/protect.js` | 2B | `mark`, `veto`, `snapshot`, `restore`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
+| `browser/review-layer/protection/protect.ts` | 2B, TypeScript B5 | **Real**: `mark`, `veto`, `snapshot`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
 | `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). `layer/store.js` forwards to it |
 | `layer/comments.js` | 1D | **Real**: a minimal focused comment box that writes a draft on every keystroke and marks ready on Cmd-Enter |
 | `test/support/data/record-fixtures.ts` | 0A-kernel | Realistic records for 2B and 2C, including the **twice-reworded** edit branch three needs |
@@ -771,7 +771,7 @@ reads it into its config as `notes: true` and hands it to editing as the `notes`
 empty page opens for typing only on a notes review. Any other value, or no attribute, is false.
 
 **A page the helper serves itself carries `data-lahe-document="true"`** (`protocol.SCRIPT_ATTR.DOCUMENT`,
-`protocol.DOCUMENT_ON`; choice buttons). `page_routes.js` passes the opt-in on every response it
+`protocol.DOCUMENT_ON`; choice buttons). `served-tag.ts` passes the opt-in on every response it
 builds: rendered Markdown, an HTML page under a site, a `lahe write` page, and a file that already
 carries this review's own tag (`markServedAsDocument` adds the attribute to the served copy; the file
 on disk is never written). `lahe add` and `heal.js` never pass it, so a dev-server page never has it.
@@ -801,7 +801,7 @@ of the written one.**
   tracks `dist/`. For a dev server the fallback path is a printed convention
   (`/lahe-layer.js`) the application has to serve.
 - The line the helper injects into the RESPONSE for a page at a stable address
-  (`src/service/page_routes.js`, `injectForMatch`) names the reserved library route
+  (`src/server/sites/served-tag.ts`, `withReviewTag`) names the reserved library route
   `/.lahe-library/lahe-layer.js` on the page's own address as the primary, and the
   helper's loopback origin as the fallback. Nothing relative to the page is named,
   because nothing is written beside the page. A root-absolute path resolves back to
@@ -1013,9 +1013,11 @@ into the reviewer's working tree for nothing), and the post-write mtime becomes 
 helper never re-examines its own write. That single mtime bump is what the page reloads on, so the rail
 comes back with no command run by anyone.
 
-`target_mtime` is null while a changed Markdown page's new render is not ready, so the page reloads
-once, onto the finished render. The poll waits up to half a second for it first. A page loaded in that
-time is the last good render. Every rendered page carries `<meta name="lahe-drawn-from">` with the time
+While a changed Markdown page's new render is not ready, `target_mtime` is the time of the version the
+page shows, so the page reloads once, onto the finished render. The poll waits up to half a second for
+it first. A page loaded in that time is the last good render. A page drawn plain because pandoc was slow,
+and then drawn properly from the same source, is dated one millisecond later, so an open page reloads
+onto it. Every rendered page carries `<meta name="lahe-drawn-from">` with the time
 of the version it shows, and the layer starts its reload check from that value instead of from its first
 poll. A tab that gets the same version back after reloading away from it starts from the poll, so it
 never reloads in a loop.

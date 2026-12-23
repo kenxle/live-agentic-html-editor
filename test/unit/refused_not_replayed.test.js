@@ -30,6 +30,7 @@ function el(tag, opts) {
     attrs: options.attrs || {},
     children: [],
     parentElement: null,
+    isConnected: true,
     ownText: typeof options.text === "string" ? options.text : "",
     ownHtml: null,
     getAttribute: function (name) {

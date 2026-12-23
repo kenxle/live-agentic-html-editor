@@ -58,6 +58,7 @@ interface Due {
 }
 
 export interface FakeClock extends MarkClock {
+  now(): number;
   frame(): void;
   advance(ms: number): void;
   readonly waiting: { readonly timers: number; readonly frames: number };
@@ -71,6 +72,7 @@ export function fakeClock(): FakeClock {
   let now = 0;
   let next = 0;
   return {
+    now: () => now,
     setTimeout: (run, ms) => {
       asked.timers += 1;
       next += 1;

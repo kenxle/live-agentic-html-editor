@@ -279,36 +279,57 @@ function createReviews(options) {
     var known = files.held(entry.name);
     if (known && known.token) return hold(entry.name, known);
     // Nothing usable was read: find out why, and recover what can be.
+    readFromDisk(entry.name);
+  }
+
+  // Reviews that are on disk and could not be read, with the reason. A file
+  // that cannot be opened for a moment (no file handles left, say) is not a
+  // damaged one: the log does not know the pages, the source or --only, so
+  // making the review again from it would lose them for good. It is left as it
+  // is, read again when asked for, and never given a new token (create).
+  var unread = new Map();
+
+  function readFromDisk(id) {
+    unread.delete(id);
     var metaPath;
     try {
-      metaPath = metaFor(entry.name);
+      metaPath = metaFor(id);
     } catch (err) {
       log.helperLog("ignoring a review directory the path rules refuse: " + err.message);
       return;
     }
-    if (!fs.existsSync(metaPath)) {
-      // No meta at all, but a directory named like a review. Its log may still
-      // hold everything needed to bring it back. Fail loud, then recover.
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is missing");
+    var text;
+    try {
+      text = fs.readFileSync(metaPath, "utf8");
+    } catch (err) {
+      if (err.code === "ENOENT") {
+        // No meta at all, but a directory named like a review. Its log may still
+        // hold everything needed to bring it back. Fail loud, then recover.
+        recoverFromLog(id, "its " + stateDir.FILES.meta + " is missing", null);
+        return;
+      }
+      unread.set(id, err.message);
+      loud("review " + id + ": its " + stateDir.FILES.meta + " could not be read just now (" + err.message +
+        "). Nothing was changed, and it is read again when it is asked for");
       return;
     }
     var parsed = null;
     try {
-      parsed = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+      parsed = JSON.parse(text);
     } catch (err) {
-      // NEW-3: an unreadable meta.json used to silently de-register the whole
+      // NEW-3: a damaged meta.json used to silently de-register the whole
       // review, leaving its edits unreachable in events.jsonl. That is exactly
       // the silent loss this tool exists to remove. Fail LOUD (the operator
       // sees it) and recover the token and origins from the append-only log.
-      loud("review " + entry.name + " has an unreadable " + stateDir.FILES.meta + " (" + err.message + ")");
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is corrupt");
+      loud("review " + id + " has a damaged " + stateDir.FILES.meta + " (" + err.message + ")");
+      recoverFromLog(id, "its " + stateDir.FILES.meta + " is corrupt", text);
       return;
     }
     if (parsed && typeof parsed.token === "string" && parsed.token) {
-      hold(entry.name, parsed);
+      hold(id, parsed);
     } else {
-      loud("review " + entry.name + " has a " + stateDir.FILES.meta + " with no usable token");
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " carries no token");
+      loud("review " + id + " has a " + stateDir.FILES.meta + " with no usable token");
+      recoverFromLog(id, "its " + stateDir.FILES.meta + " carries no token", text);
     }
   }
 
@@ -352,11 +373,14 @@ function createReviews(options) {
   // gone or corrupt. The token rides the REVIEW_CREATED event, origins ride the
   // ORIGIN_REGISTERED events. If the log has neither, the review's edits are
   // genuinely unreachable, and that is said loudly rather than swallowed.
-  function recoverFromLog(reviewId, why) {
+  // `damaged` is what the old meta.json held, kept beside the new one: it may
+  // still name the pages, which the log does not.
+  function recoverFromLog(reviewId, why, damaged) {
     var events;
     try {
       events = log.read(reviewId);
     } catch (err) {
+      unread.set(reviewId, err.message);
       loud("review " + reviewId + " could not be recovered (" + why + "): the log is unreadable (" + err.message + ")");
       return null;
     }
@@ -404,6 +428,7 @@ function createReviews(options) {
     reviews[reviewId] = recovered;
     // Re-persist a clean meta so the next restart is not another recovery.
     try {
+      if (damaged !== null) stateDir.writeAtomic(metaFor(reviewId) + ".damaged", damaged);
       persist(recovered);
     } catch (err) {
       loud("review " + reviewId + " was recovered from its log but its " + stateDir.FILES.meta + " could not be rewritten (" + err.message + ")");
@@ -541,7 +566,11 @@ function createReviews(options) {
     var id = spec.id || mintReviewId();
     stateDir.assertSafeReviewId(id);
 
+    if (!get(id) && unread.has(id)) readFromDisk(id);
     var existing = get(id);
+    if (!existing && unread.has(id)) {
+      throw new Error("review " + id + " is on disk and could not be read (" + unread.get(id) + "). Nothing was changed. Run the command again");
+    }
     if (existing) {
       // A Library pick-up of a review from before sessions takes it into the
       // agent's session (adopt). Only a legacy review: a real owner stands.
@@ -969,7 +998,7 @@ function createReviews(options) {
   // for an agent that edited the source and did not rerun the review command.
   // It is the only way the page ever moves for that agent, so it must not be
   // conditional on anything the agent does. See src/service/rebuild.js.
-  var rebuilder = rebuildModule.createRebuilder({ dir: dir, log: log, clock: clock, ttlMs: MTIME_TTL_MS });
+  var rebuilder = rebuildModule.createRebuilder({ dir: dir, log: log });
 
   /**
    * The origin the healed script line names the helper by.
@@ -1076,15 +1105,15 @@ function createReviews(options) {
     // runs first, so the artifact an older address reads stays current too.
     // STAT ONLY: a site's page gets its script line in the response.
     var siteFile = pageRoutesModule.fileForPage(dir, pageOrigin, pagePath);
-    // A RENDER THAT IS NOT READY SAYS NOTHING (null), here and for a linked
-    // page: the page reloads once, onto the new render, and not onto a wait.
+    // WHILE A RENDER IS BEING DRAWN the number is the version the page shows,
+    // here and for a linked page: the page reloads once, onto the new render.
     if (siteFile && !reviewFormatModule.isLinkedPage(pagePath)) {
       try {
-        if (rebuildModule.waitsFor(rebuilder.refresh(review), siteFile) || pageRoutesModule.stillDrawing(siteFile)) return null;
+        rebuilder.refresh(review);
       } catch (error) {
         log.helperLog("review " + review.id + ": the re-render trigger threw and was ignored: " + error.message);
       }
-      return healModule.fileMtimeIso(siteFile);
+      return pageRoutesModule.pageTime(siteFile);
     }
     // A LINKED DOCUMENT RELOADS ON ITS OWN FILE (spec 20260922.02, requirement
     // 7). A page under a /.lahe-source/ mount rides the review of the page that
@@ -1095,13 +1124,8 @@ function createReviews(options) {
     // script line goes into the response, and a linked file is somebody's own
     // document. A path the lookup cannot vouch for reloads nothing.
     if (reviewFormatModule.isLinkedPage(pagePath)) {
-      var linkedFile = null;
-      try {
-        linkedFile = pageRoutesModule.linkedFileForPage(dir, review.id, pagePath);
-      } catch (error) {
-        linkedFile = null;
-      }
-      return linkedFile && !pageRoutesModule.stillDrawing(linkedFile) ? healModule.fileMtimeIso(linkedFile) : null;
+      var linkedFile = linkedFileOf(review.id, pagePath);
+      return linkedFile ? pageRoutesModule.pageTime(linkedFile) : null;
     }
     var paths = targetPathsOf(review);
     if (paths.length === 0) return null;
@@ -1160,6 +1184,25 @@ function createReviews(options) {
     // instead of making one page reload for another page's write.
     if (!selected) return paths.length === 1 ? newest : null;
     return byPath[selected] || null;
+  }
+
+  /** The linked document a page path names for this review, or null. */
+  function linkedFileOf(reviewId, pagePath) {
+    try {
+      return pageRoutesModule.linkedFileForPage(dir, reviewId, pagePath);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /** True while the Markdown page asking is being drawn again. */
+  function pageIsBehind(reviewId, pagePath, pageOrigin) {
+    var review = get(reviewId);
+    if (!review) return false;
+    var file = reviewFormatModule.isLinkedPage(pagePath)
+      ? linkedFileOf(review.id, pagePath)
+      : pageRoutesModule.fileForPage(dir, pageOrigin, pagePath);
+    return !!file && pageRoutesModule.isBehind(file);
   }
 
   /**
@@ -1755,6 +1798,7 @@ function createReviews(options) {
     touch: touch,
     lastSeenAt: lastSeenAt,
     targetMtime: targetMtime,
+    pageIsBehind: pageIsBehind,
     sourcePath: sourcePath,
     lastHealAt: lastHealAt,
     configOf: configOf,

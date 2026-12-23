@@ -238,6 +238,13 @@ test.describe("page hotkeys are fenced out of the library's text fields", () => 
       expect(text, "the words landed in " + which).toContain("a spaced sentence");
     }
 
+    // The rewording is sent before the agent answers: an answer that comes while
+    // a comment is still being reworded waits for it.
+    expect((await focusRailField(page, "card-note", item.id)).focused).toBe(true);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const sent = (await itemsIn(page)).find((row) => row.id === item.id);
+    expect(sent.state, "the reworded comment is sent").toBe("ready");
+
     // And the Done tab's follow-up composer, which only exists once an agent has
     // answered. The reply is folded the way the poll loop folds one.
     const folded = await page.evaluate(function (args) {
