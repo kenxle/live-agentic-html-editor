@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+9b29f48a828d
+ * version 0.4.0+84e0599a9b4b
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+9b29f48a828d";
+  g.LAHE.version = "0.4.0+84e0599a9b4b";
 })();
 (() => {
   var __create = Object.create;
@@ -3610,12 +3610,12 @@
             var inDoc = el("span", "stylepanel__doc", STYLE_WORDS.IN_DOCUMENT);
             label.appendChild(name);
             label.appendChild(inDoc);
-            var strip = el("span", "stylepanel__strip");
-            strip.setAttribute("aria-hidden", "true");
+            var strip2 = el("span", "stylepanel__strip");
+            strip2.setAttribute("aria-hidden", "true");
             row2.appendChild(input);
             row2.appendChild(label);
-            row2.appendChild(strip);
-            return { node: row2, input, name, inDoc, strip, swatches: null };
+            row2.appendChild(strip2);
+            return { node: row2, input, name, inDoc, strip: strip2, swatches: null };
           }
           function renderStyleRows(rows) {
             var known = dom.styleRows;
@@ -4013,7 +4013,7 @@
             '[contenteditable="true"]',
             '[tabindex]:not([tabindex="-1"])'
           ].join(",");
-          function isShown2(node) {
+          function isShown3(node) {
             if (!node || node.hidden === true) return false;
             if (typeof node.getClientRects !== "function") return true;
             return node.getClientRects().length > 0;
@@ -4023,7 +4023,7 @@
             var found = root.querySelectorAll(FOCUSABLE);
             for (var i = 0; i < found.length; i += 1) {
               if (skipFilter && typeof found[i].closest === "function" && found[i].closest(".panehead")) continue;
-              if (isShown2(found[i]) && typeof found[i].focus === "function") return found[i];
+              if (isShown3(found[i]) && typeof found[i].focus === "function") return found[i];
             }
             return null;
           }
@@ -11645,7 +11645,7 @@
           gestures.BLOCK_TYPES.forEach(function(t) {
             TYPE_LABELS[t.tag] = t.label;
           });
-          function tagOf3(el) {
+          function tagOf4(el) {
             return el && typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
           }
           function isRun() {
@@ -11660,9 +11660,9 @@
             return out;
           }
           function unitsOf(block) {
-            if (LIST_TAGS3[tagOf3(block)]) {
+            if (LIST_TAGS3[tagOf4(block)]) {
               var items = [];
-              for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf3(c) === "li") items.push(c);
+              for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf4(c) === "li") items.push(c);
               return items.length ? items : [block];
             }
             return [block];
@@ -11697,15 +11697,15 @@
             if (!session || !node) return null;
             var blocks2 = sessionBlocks();
             var el = node.nodeType === 1 ? node : node.parentNode;
-            while (el && tagOf3(el) !== "li") {
+            while (el && tagOf4(el) !== "li") {
               if (blocks2.indexOf(el) !== -1) return null;
               el = el.parentNode;
             }
             if (!el || !inSession(el)) return null;
             var list = el.parentNode;
-            if (!list || !LIST_TAGS3[tagOf3(list)]) return null;
+            if (!list || !LIST_TAGS3[tagOf4(list)]) return null;
             if (unitsOf(list).length > 1) return el;
-            if (blocks2.indexOf(list) === -1 && tagOf3(list.parentNode) === "li") return list;
+            if (blocks2.indexOf(list) === -1 && tagOf4(list.parentNode) === "li") return list;
             return null;
           }
           function runEntryOf(el) {
@@ -11793,7 +11793,7 @@
             entry.moved = parent.moved;
           }
           function entryBlocks(r) {
-            var tag = tagOf3(r.el);
+            var tag = tagOf4(r.el);
             var whole = runBlockHtml(r.el);
             if (whole === null) return [];
             if (!r.fromAnchor || !r.moved) return [{ tag, html: whole }];
@@ -11954,7 +11954,7 @@
                 continue;
               }
               if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
-              var tag = tagOf3(child);
+              var tag = tagOf4(child);
               var inline = normalize.inlineTagFor(tag);
               if (tag === "br") out += "<br>";
               else if (tag === "li") out += "<li>" + inlineMarkup(child) + "</li>";
@@ -11964,7 +11964,7 @@
             return out;
           }
           function runBlockHtml(el) {
-            var cleaned = normalize.cleanBlock(tagOf3(el), inlineMarkup(el));
+            var cleaned = normalize.cleanBlock(tagOf4(el), inlineMarkup(el));
             return typeof cleaned.html === "string" ? cleaned.html : null;
           }
           function anchorMarkup() {
@@ -11991,7 +11991,7 @@
               });
             });
             var anchorHtml = anchorMarkup();
-            var tag = session.container ? null : tagOf3(session.anchor);
+            var tag = session.container ? null : tagOf4(session.anchor);
             var tagAfter = !session.container && tag !== session.anchorTag ? tag : null;
             var built = record.buildRunAfter(anchorHtml, list);
             return {
@@ -12103,8 +12103,8 @@
           function anchorBlockFor(el) {
             var node = el;
             while (node && node.nodeType === 1) {
-              if (LIST_TAGS3[tagOf3(node)]) return node;
-              if (tagOf3(node) === "li") {
+              if (LIST_TAGS3[tagOf4(node)]) return node;
+              if (tagOf4(node) === "li") {
                 node = node.parentElement;
                 continue;
               }
@@ -12194,13 +12194,13 @@
               persist(item, "opened");
             }
             var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf3(anchorEl);
+            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf4(anchorEl);
             var host = blocks.hostFor(anchorEl, placement);
             session = {
               mode: MODE.RUN,
               block: anchorEl,
               anchor: anchorEl,
-              anchorTag: container ? tagOf3(anchorEl) : mintedTag,
+              anchorTag: container ? tagOf4(anchorEl) : mintedTag,
               container,
               placement,
               host,
@@ -12341,7 +12341,7 @@
               if (!unit) return false;
             }
             var block = blockOf(unit);
-            var inItem = tagOf3(unit) === "li";
+            var inItem = tagOf4(unit) === "li";
             var intent = gestures.enterIntentFor({
               shiftKey,
               atEnd: atUnitEnd(range, unit),
@@ -12392,7 +12392,7 @@
                 insertAfterBlock(block, sib, false);
                 setCaret(sib, 0);
               } else {
-                var tail = extractTail(range, unit, tagOf3(unit));
+                var tail = extractTail(range, unit, tagOf4(unit));
                 insertAfterBlock(block, tail, isFromAnchor(block));
                 markSplit(block, tail);
                 setCaret(tail, 0);
@@ -12405,12 +12405,12 @@
             var spot = at ? { node: at, offset: at.nodeValue.length } : null;
             var lastEl = a.lastChild;
             while (lastEl && lastEl.nodeType === 3 && lastEl.nodeValue === "") lastEl = lastEl.previousSibling;
-            if (lastEl && tagOf3(lastEl) === "br") a.removeChild(lastEl);
+            if (lastEl && tagOf4(lastEl) === "br") a.removeChild(lastEl);
             var firstMoved = null;
             while (b.firstChild) {
               var child = b.firstChild;
               if (!firstMoved) firstMoved = child;
-              if (tagOf3(child) === "br" && !child.nextSibling) {
+              if (tagOf4(child) === "br" && !child.nextSibling) {
                 b.removeChild(child);
                 continue;
               }
@@ -12503,7 +12503,7 @@
             range.deleteContents();
             range.insertNode(node);
             var next = node.nextSibling;
-            if (next && tagOf3(next) === "br" && !next.nextSibling && text) next.parentNode.removeChild(next);
+            if (next && tagOf4(next) === "br" && !next.nextSibling && text) next.parentNode.removeChild(next);
             setCaret(node, node.nodeValue.length);
             markDirtyAt(node);
             return true;
@@ -12548,7 +12548,7 @@
             var unit = unitOf(range.startContainer);
             var block = blockOf(unit);
             epoch2.write("editing.run:paste_break", function() {
-              if (tagOf3(unit) === "li") {
+              if (tagOf4(unit) === "li") {
                 var li = extractTail(range, unit, "li");
                 unit.parentNode.insertBefore(li, unit.nextSibling);
                 setCaret(li, 0);
@@ -12560,7 +12560,7 @@
                 setCaret(p, 0);
                 return;
               }
-              var tail = extractTail(range, unit, tagOf3(unit));
+              var tail = extractTail(range, unit, tagOf4(unit));
               insertAfterBlock(block, tail, isFromAnchor(block));
               markSplit(block, tail);
               setCaret(tail, 0);
@@ -12579,14 +12579,14 @@
             if (!unit && session.caretUnit && session.caretUnit.isConnected) unit = session.caretUnit;
             if (!unit) return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag: null };
             var block = blockOf(unit);
-            var tag = tagOf3(block);
+            var tag = tagOf4(block);
             if (!Object.prototype.hasOwnProperty.call(TYPE_LABELS, tag)) {
               return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag };
             }
             if (LIST_TAGS3[tag]) {
               enabled.ul = true;
               enabled.ol = true;
-              enabled.p = tagOf3(unit) === "li" && !unit.nextElementSibling;
+              enabled.p = tagOf4(unit) === "li" && !unit.nextElementSibling;
             } else {
               Object.keys(enabled).forEach(function(k) {
                 enabled[k] = true;
@@ -12614,8 +12614,8 @@
             var unit = range ? unitOf(range.startContainer) : session.caretUnit;
             if (!unit) return false;
             var block = blockOf(unit);
-            var current2 = tagOf3(block);
-            if (current2 === tag && !(tag === "p" && tagOf3(unit) === "li")) return false;
+            var current2 = tagOf4(block);
+            if (current2 === tag && !(tag === "p" && tagOf4(unit) === "li")) return false;
             var caret = saveCaret();
             pushHistory();
             var caretBlockIndex = sessionBlocks().indexOf(block);
@@ -12670,7 +12670,7 @@
             var range = liveRange();
             if (!range || !range.collapsed) return false;
             var unit = unitOf(range.startContainer);
-            if (!unit || tagOf3(unit) === "li") return false;
+            if (!unit || tagOf4(unit) === "li") return false;
             var head = doc.createRange();
             head.setStart(unit, 0);
             head.setEnd(range.startContainer, range.startOffset);
@@ -12708,10 +12708,10 @@
             var anchorHtml = session.container ? null : share(prev && prev.anchorHtml, session.anchor.innerHTML);
             var run = session.run.map(function(r, i) {
               var was = prev && prev.run[i];
-              return { tag: tagOf3(r.el), html: share(was && was.html, r.el.innerHTML), fromAnchor: r.fromAnchor, moved: r.moved || null };
+              return { tag: tagOf4(r.el), html: share(was && was.html, r.el.innerHTML), fromAnchor: r.fromAnchor, moved: r.moved || null };
             });
             return {
-              anchorTag: session.container ? null : tagOf3(session.anchor),
+              anchorTag: session.container ? null : tagOf4(session.anchor),
               anchorHtml,
               run,
               caret: saveCaret(),
@@ -12780,7 +12780,7 @@
           function applyState(state) {
             epoch2.write("editing.run:history", function() {
               if (!session.container) {
-                if (tagOf3(session.anchor) !== state.anchorTag) replaceBlock(session.anchor, blocks.swapTag(session.anchor, state.anchorTag));
+                if (tagOf4(session.anchor) !== state.anchorTag) replaceBlock(session.anchor, blocks.swapTag(session.anchor, state.anchorTag));
                 session.anchor.innerHTML = state.anchorHtml;
               }
               session.run.slice().forEach(function(r) {
@@ -13097,7 +13097,7 @@
             leaveEditState();
             var existing = itemFor(block) || itemFor(anchorBlockFor(block));
             var existingEl = existing ? elementFor(existing) : null;
-            if (existing && (isOldShape(existing) || tagOf3(existingEl) === "li")) return openLegacy(block, existing);
+            if (existing && (isOldShape(existing) || tagOf4(existingEl) === "li")) return openLegacy(block, existing);
             if (existing && record.hasRunFields(existing) && existingEl) {
               return openRun(existingEl, {
                 existing,
@@ -13251,10 +13251,10 @@
             };
             if (isRun()) {
               var t = typeState();
-              info.anchorTag = session.container ? null : tagOf3(session.anchor);
+              info.anchorTag = session.container ? null : tagOf4(session.anchor);
               info.placement = session.placement;
               info.runTags = session.run.map(function(r) {
-                return tagOf3(r.el);
+                return tagOf4(r.el);
               });
               info.menuLabel = t.label;
               info.menuDisabled = t.other;
@@ -13623,9 +13623,9 @@
             epoch2.write("editing.run:tidy", function() {
               open3.run.forEach(function(r) {
                 if (!r.el.parentNode) return;
-                if (LIST_TAGS3[tagOf3(r.el)]) {
+                if (LIST_TAGS3[tagOf4(r.el)]) {
                   unitsOf(r.el).forEach(function(li) {
-                    if (tagOf3(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
+                    if (tagOf4(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
                   });
                 }
                 if (r.html === null || isEmptyUnit(r.el)) r.el.parentNode.removeChild(r.el);
@@ -13703,7 +13703,7 @@
               var item = deletableItemAt(range ? range.startContainer : unit);
               if (item) {
                 pushHistory();
-                var nested = tagOf3(item) !== "li";
+                var nested = tagOf4(item) !== "li";
                 var above = nested ? item.parentNode : item.previousElementSibling;
                 var below = nested ? null : item.nextElementSibling;
                 structural("delete_item", function() {
@@ -13891,8 +13891,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted31 = convertResets(command, authors);
-            if (converted31) return true;
+            var converted32 = convertResets(command, authors);
+            if (converted32) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -13902,7 +13902,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted31 = 0;
+            var converted32 = 0;
             var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -13917,11 +13917,11 @@
               } else {
                 marker3.appendChild(el);
               }
-              converted31 += 1;
+              converted32 += 1;
               last2 = marker3;
             }
             if (last2) selectContents(last2);
-            return converted31;
+            return converted32;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -14100,14 +14100,14 @@
             var own = record.isRunRecord(item) ? ownRunElements(item, el) : [];
             var container = item[record.FIELD.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER;
             var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var oldTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf3(el);
+            var oldTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf4(el);
             var beforeHtml = item[record.FIELD.BEFORE_HTML];
             epoch2.write("editing.undo_run", function() {
               own.forEach(function(node) {
                 if (node !== el && node.parentNode) node.parentNode.removeChild(node);
               });
               if (container) return;
-              if (tagOf3(el) !== oldTag) {
+              if (tagOf4(el) !== oldTag) {
                 var swapped = blocks.swapTag(el, oldTag);
                 if (swapped) el = swapped;
               }
@@ -14843,7 +14843,7 @@
             if (!session) return [];
             if (!isRun()) return [session.block];
             var out = [];
-            var anchorChanged = !session.container && (tagOf3(session.anchor) !== session.anchorTag || anchorMarkup() !== session.openedAnchorHtml);
+            var anchorChanged = !session.container && (tagOf4(session.anchor) !== session.anchorTag || anchorMarkup() !== session.openedAnchorHtml);
             if (anchorChanged) out.push(session.anchor);
             session.run.forEach(function(r) {
               out.push(r.el);
@@ -15529,802 +15529,6 @@
     }
   });
 
-  // src/layer/zoom.js
-  var require_zoom = __commonJS({
-    "src/layer/zoom.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.zoom = factory(root.LAHE.markers, root.LAHE.listeners, root.LAHE.highlight, root.LAHE.railParts);
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("./listeners.js"),
-            __require("./highlight.js"),
-            __require("./rail_parts.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, listeners2, highlightModule, railParts) {
-        "use strict";
-        var SVG_MIN_SIDE = 120;
-        var IMG_MIN_LONG = 300;
-        var MIN_SIDE = 40;
-        var MARGIN2 = 48;
-        var MIN_SCALE = 0.1;
-        var MAX_SCALE = 20;
-        var KEY_ZOOM = 1.25;
-        var PAN_STEP = 48;
-        var DRAG_SLOP = 4;
-        var WHEEL_RATE = 2e-3;
-        var PINCH_RATE = 0.01;
-        var LINE_PX = 16;
-        var BUTTON_SIZE = 30;
-        var BUTTON_INSET = 8;
-        var HIDE_DELAY_MS = 250;
-        var WORDS2 = {
-          OPEN: "Zoom: open a full-screen view",
-          DIALOG: "Zoomed view",
-          TOOLBAR: "Zoom controls",
-          ZOOM_IN: "Zoom in",
-          ZOOM_OUT: "Zoom out",
-          FIT: "Fit to window",
-          ACTUAL: "Actual size",
-          CLOSE: "Close (Esc)"
-        };
-        var MAGNIFIER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5M10.5 7.75v5.5M7.75 10.5h5.5"/></svg>';
-        var CSS = [
-          // Fixed, and one above the rail's own host (overlay.js, z-index
-          // 2147483000), so the open view covers the rail and its pill instead of
-          // being drawn under them. pointer-events stays off on the host itself; the
-          // button and the open view turn it back on.
-          ":host{all:initial;position:fixed;inset:0;z-index:2147483001;pointer-events:none;",
-          "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
-          railParts.RAIL_TOKENS + ";--dim:rgba(18,20,26,.74)}",
-          ":host([data-lahe-scheme='dark']){",
-          railParts.RAIL_TOKENS_DARK + ";--dim:rgba(0,0,0,.8)}",
-          "*{box-sizing:border-box;margin:0;padding:0}",
-          "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}",
-          ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
-          // --- the button -----------------------------------------------------------
-          // visibility rides the opacity transition, so a faded button can be neither
-          // clicked nor tabbed to, and comes back without a flash.
-          ".zbtn{position:fixed;top:0;left:0;width:" + BUTTON_SIZE + "px;height:" + BUTTON_SIZE + "px;",
-          "display:flex;align-items:center;justify-content:center;border-radius:8px;",
-          "background:var(--paper);color:var(--ink-soft);border:1px solid var(--line);box-shadow:var(--shadow);",
-          "pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}",
-          ".zbtn[data-shown='true']{opacity:1;visibility:visible;transition:opacity .15s}",
-          ".zbtn:hover{color:var(--ink);background:var(--surface)}",
-          // --- the viewer -----------------------------------------------------------
-          ".zv{position:fixed;inset:0;pointer-events:auto;background:var(--dim);overflow:hidden;",
-          "cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;outline:none}",
-          ".zv[hidden]{display:none}",
-          ".zv[data-dragging='true']{cursor:grabbing}",
-          ".zv__content{position:absolute;left:0;top:0;box-shadow:0 10px 40px rgba(0,0,0,.35)}",
-          ".zv__content>svg,.zv__content>img{display:block;width:100%;height:100%;max-width:none;max-height:none}",
-          ".zv__bar{position:absolute;top:16px;right:16px;display:flex;align-items:center;gap:2px;padding:4px;",
-          "background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;",
-          "box-shadow:var(--shadow);font-size:12.5px;cursor:default}",
-          ".zv__btn{min-width:30px;height:28px;padding:0 8px;border-radius:7px;color:var(--ink-soft);",
-          "font-size:13px;font-weight:550;display:flex;align-items:center;justify-content:center}",
-          ".zv__btn:hover{background:var(--surface);color:var(--ink)}",
-          ".zv__pct{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}",
-          ".zv__sep{width:1px;height:18px;background:var(--line);margin:0 4px}"
-        ].join("");
-        function clampScale(s) {
-          if (!(s > MIN_SCALE)) return MIN_SCALE;
-          if (s > MAX_SCALE) return MAX_SCALE;
-          return s;
-        }
-        function svgQualifies(shown, own, mermaid) {
-          if (!shown || shown.width < MIN_SIDE || shown.height < MIN_SIDE) return false;
-          if (Math.min(shown.width, shown.height) >= SVG_MIN_SIDE) return true;
-          if (mermaid) return true;
-          if (Math.max(shown.width, shown.height) < IMG_MIN_LONG) return false;
-          return !!own && (shown.width < own.width - 1 || shown.height < own.height - 1);
-        }
-        function imgQualifies(shown, natural) {
-          if (!shown || !natural || !(natural.width > 0) || !(natural.height > 0)) return false;
-          if (shown.width < MIN_SIDE || shown.height < MIN_SIDE) return false;
-          if (shown.width < natural.width - 1 || shown.height < natural.height - 1) return true;
-          return Math.max(shown.width, shown.height) >= IMG_MIN_LONG;
-        }
-        function buttonSpot(r, vw, vh, railLeft) {
-          var right = Math.min(r.right, vw);
-          if (railLeft !== null && railLeft !== void 0) right = Math.min(right, railLeft);
-          var left = Math.max(r.left, 0);
-          var top = Math.max(r.top, 0);
-          var bottom = Math.min(r.bottom, vh);
-          var need = BUTTON_SIZE + 2 * BUTTON_INSET;
-          if (right - left < need || bottom - top < need) return null;
-          return { left: right - BUTTON_INSET - BUTTON_SIZE, top: top + BUTTON_INSET };
-        }
-        function fitView(vw, vh, w, h, margin) {
-          var m = margin === void 0 ? MARGIN2 : margin;
-          var scale = clampScale(Math.min((vw - 2 * m) / w, (vh - 2 * m) / h));
-          return { scale, x: (vw - w * scale) / 2, y: (vh - h * scale) / 2 };
-        }
-        function zoomAbout(view, nextScale, px, py) {
-          var scale = clampScale(nextScale);
-          var ratio = scale / view.scale;
-          return { scale, x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio };
-        }
-        function wheelFactor(deltaY, deltaMode, ctrlKey, pageHeight) {
-          var dy = deltaY;
-          if (deltaMode === 1) dy *= LINE_PX;
-          else if (deltaMode === 2) dy *= pageHeight || 800;
-          return Math.exp(-dy * (ctrlKey ? PINCH_RATE : WHEEL_RATE));
-        }
-        function percentLabel(scale) {
-          return Math.round(scale * 100) + "%";
-        }
-        function tagOf3(node) {
-          return node && node.nodeType === 1 ? String(node.tagName || "").toLowerCase() : "";
-        }
-        function outermostSvg(node) {
-          var found = null;
-          var current2 = node;
-          while (current2 && current2.nodeType === 1) {
-            if (tagOf3(current2) === "svg") found = current2;
-            current2 = current2.parentElement;
-          }
-          return found;
-        }
-        function pxAttr(svg, name) {
-          var raw = svg.getAttribute(name);
-          var m = raw === null || raw === void 0 ? null : String(raw).trim().match(/^(\d+(?:\.\d+)?|\.\d+)(px)?$/i);
-          return m ? Number(m[1]) : 0;
-        }
-        function svgOwnSize(svg) {
-          var vb = null;
-          try {
-            var base = svg.viewBox && svg.viewBox.baseVal;
-            if (base && base.width > 0 && base.height > 0) vb = base;
-          } catch (e) {
-          }
-          var w = pxAttr(svg, "width");
-          var h = pxAttr(svg, "height");
-          if (w > 0 && h > 0) return { width: w, height: h, viewBox: !!vb };
-          if (vb) return { width: vb.width, height: vb.height, viewBox: true };
-          return null;
-        }
-        function inertCopy(root) {
-          var nodes2 = [root];
-          var all = root.querySelectorAll ? root.querySelectorAll("*") : [];
-          for (var i = 0; i < all.length; i += 1) nodes2.push(all[i]);
-          nodes2.forEach(function(node) {
-            var names = [];
-            for (var j = 0; j < node.attributes.length; j += 1) names.push(node.attributes[j].name);
-            names.forEach(function(name) {
-              var lower = name.toLowerCase();
-              if (lower === "href" || lower === "xlink:href" || lower.indexOf("on") === 0) node.removeAttribute(name);
-            });
-          });
-          return root;
-        }
-        function isMermaid(svg) {
-          if (svg.hasAttribute("aria-roledescription")) return true;
-          return typeof svg.closest === "function" && !!svg.closest(".mermaid");
-        }
-        function isShown2(el, win) {
-          if (!el.getClientRects || el.getClientRects().length === 0) return false;
-          var cs = win && win.getComputedStyle ? win.getComputedStyle(el) : null;
-          if (cs && (cs.visibility === "hidden" || cs.visibility === "collapse" || Number(cs.opacity) === 0)) return false;
-          return true;
-        }
-        function backdropOf(el, win) {
-          var node = el;
-          while (node && node.nodeType === 1) {
-            var bg = win.getComputedStyle(node).backgroundColor;
-            var m = String(bg).replace(/\s+/g, "").match(/^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i);
-            if (m && (m[4] === void 0 || Number(m[4]) >= 0.5)) return bg;
-            node = node.parentElement;
-          }
-          return "#ffffff";
-        }
-        function createZoom(options) {
-          var opts = options || {};
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          var win = opts.window || doc && doc.defaultView || (typeof window !== "undefined" ? window : null);
-          var highlights = opts.highlights || highlightModule.shared;
-          var registry = opts.listeners || listeners2.shared;
-          var blockedBy = typeof opts.blocked === "function" ? opts.blocked : function() {
-            return false;
-          };
-          var railOpen = typeof opts.railOpen === "function" ? opts.railOpen : function() {
-            return false;
-          };
-          var dom = null;
-          var handles = [];
-          var bound = false;
-          var target = null;
-          var shown = false;
-          var overButton = false;
-          var hideTimer = null;
-          var focusOrigin = null;
-          var openOn = null;
-          var view = { scale: 1, x: 0, y: 0 };
-          var press = null;
-          var gestureBase = 1;
-          var returnFocus = null;
-          function blocked() {
-            if (typeof highlights.isHidden === "function" && highlights.isHidden()) return true;
-            try {
-              return blockedBy() === true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function el(tag, className, text) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text !== void 0) node.textContent = text;
-            return node;
-          }
-          function ensureDom() {
-            if (dom && dom.host.isConnected) return dom;
-            if (dom) {
-              openOn = null;
-              shown = false;
-            }
-            dom = null;
-            if (!doc || !doc.body) return null;
-            var surface = highlights.surface();
-            var surfaceRoot = surface.root || surface.host;
-            if (!surfaceRoot) return null;
-            var host = doc.createElement("div");
-            markers.markChrome(host);
-            host.setAttribute(highlightModule.SCHEME_ATTR, highlights.pageScheme());
-            var shadow = host.attachShadow({ mode: "closed" });
-            highlightModule.fenceTypingKeys(shadow);
-            var style = doc.createElement("style");
-            style.textContent = CSS;
-            shadow.appendChild(style);
-            var button = el("button", "zbtn");
-            button.type = "button";
-            button.setAttribute("aria-label", WORDS2.OPEN);
-            button.title = WORDS2.OPEN;
-            button.innerHTML = MAGNIFIER_ICON;
-            shadow.appendChild(button);
-            var viewer = el("div", "zv");
-            viewer.hidden = true;
-            viewer.tabIndex = -1;
-            viewer.setAttribute("role", "dialog");
-            viewer.setAttribute("aria-modal", "true");
-            viewer.setAttribute("aria-label", WORDS2.DIALOG);
-            var content = el("div", "zv__content");
-            viewer.appendChild(content);
-            var bar = el("div", "zv__bar");
-            bar.setAttribute("role", "toolbar");
-            bar.setAttribute("aria-label", WORDS2.TOOLBAR);
-            var controls = {};
-            function control(name, label, text) {
-              var b = el("button", "zv__btn", text);
-              b.type = "button";
-              b.setAttribute("aria-label", label);
-              b.title = label;
-              controls[name] = b;
-              return b;
-            }
-            var pct = el("span", "zv__pct", "100%");
-            pct.setAttribute("aria-live", "polite");
-            bar.appendChild(control("out", WORDS2.ZOOM_OUT, "\u2212"));
-            bar.appendChild(pct);
-            bar.appendChild(control("in", WORDS2.ZOOM_IN, "+"));
-            bar.appendChild(el("span", "zv__sep"));
-            bar.appendChild(control("fit", WORDS2.FIT, "Fit"));
-            bar.appendChild(control("actual", WORDS2.ACTUAL, "100%"));
-            bar.appendChild(el("span", "zv__sep"));
-            bar.appendChild(control("close", WORDS2.CLOSE, "\xD7"));
-            viewer.appendChild(bar);
-            shadow.appendChild(viewer);
-            surfaceRoot.appendChild(host);
-            dom = { host, shadow, button, viewer, content, bar, pct, controls };
-            wireButton();
-            wireViewer();
-            return dom;
-          }
-          function targetFor(node) {
-            if (!node || node.nodeType !== 1 || markers.isInsideOverlay(node)) return null;
-            var tag = tagOf3(node);
-            var candidate = tag === "img" ? node : outermostSvg(node);
-            if (!candidate || !isShown2(candidate, win)) return null;
-            var r = candidate.getBoundingClientRect();
-            if (tagOf3(candidate) === "img") {
-              if (!candidate.complete) return null;
-              return imgQualifies(r, { width: candidate.naturalWidth, height: candidate.naturalHeight }) ? candidate : null;
-            }
-            return svgQualifies(r, svgOwnSize(candidate), isMermaid(candidate)) ? candidate : null;
-          }
-          function targetInside(node) {
-            if (!node || node.nodeType !== 1 || typeof node.querySelectorAll !== "function") return null;
-            var found = null;
-            var list = node.querySelectorAll("img, svg");
-            for (var i = 0; i < list.length; i += 1) {
-              var t = targetFor(list[i]);
-              if (t && t !== found) {
-                if (found) return null;
-                found = t;
-              }
-            }
-            return found;
-          }
-          function railLeft() {
-            if (!railOpen()) return null;
-            var host = doc.getElementById(highlightModule.SURFACE_ID);
-            if (!host) return null;
-            var px = parseFloat(win.getComputedStyle(host).getPropertyValue(highlightModule.RAIL_ALLOWANCE_PROP));
-            return isFinite(px) && px > 0 ? win.innerWidth - px : null;
-          }
-          function placeButton() {
-            if (!dom || !target) return false;
-            var spot = buttonSpot(target.getBoundingClientRect(), win.innerWidth, win.innerHeight, railLeft());
-            if (!spot) return false;
-            dom.button.style.transform = "translate(" + Math.round(spot.left) + "px," + Math.round(spot.top) + "px)";
-            return true;
-          }
-          function cancelHide() {
-            if (hideTimer !== null) {
-              win.clearTimeout(hideTimer);
-              hideTimer = null;
-            }
-          }
-          function showFor(next, origin) {
-            if (openOn || blocked()) return;
-            if (!ensureDom()) return;
-            cancelHide();
-            if (next !== target || !shown) {
-              dom.host.setAttribute(highlightModule.SCHEME_ATTR, highlights.pageScheme());
-            }
-            target = next;
-            focusOrigin = origin || null;
-            if (!placeButton()) {
-              hideNow();
-              return;
-            }
-            dom.button.setAttribute("data-shown", "true");
-            shown = true;
-          }
-          function hideNow() {
-            cancelHide();
-            if (dom && dom.shadow.activeElement === dom.button) dom.button.blur();
-            if (dom) dom.button.removeAttribute("data-shown");
-            shown = false;
-            target = null;
-            focusOrigin = null;
-            overButton = false;
-          }
-          function scheduleHide() {
-            if (!shown || hideTimer !== null) return;
-            hideTimer = win.setTimeout(function() {
-              hideTimer = null;
-              if (overButton || dom && dom.shadow.activeElement === dom.button) return;
-              hideNow();
-            }, HIDE_DELAY_MS);
-          }
-          function wireButton() {
-            var b = dom.button;
-            b.addEventListener("pointerenter", function() {
-              overButton = true;
-              cancelHide();
-            });
-            b.addEventListener("pointerleave", function() {
-              overButton = false;
-              scheduleHide();
-            });
-            b.addEventListener("click", function(event) {
-              event.preventDefault();
-              event.stopPropagation();
-              if (target) open3(target);
-            });
-            b.addEventListener("keydown", function(event) {
-              if (event.key !== "Tab" || !focusOrigin || !focusOrigin.isConnected) return;
-              if (event.shiftKey) event.preventDefault();
-              focusOrigin.focus();
-            });
-            b.addEventListener("blur", function() {
-              if (!overButton) scheduleHide();
-            });
-          }
-          var lastNode = null;
-          var lastTarget = null;
-          var movesSeen = 0;
-          function onPointerMove(event) {
-            movesSeen += 1;
-            if (openOn) return;
-            if (blocked()) {
-              if (shown) hideNow();
-              return;
-            }
-            if (event.target !== lastNode) {
-              lastNode = event.target;
-              lastTarget = targetFor(lastNode);
-            }
-            var next = lastTarget;
-            if (next) {
-              if (next !== target || !shown) showFor(next, null);
-              else cancelHide();
-              return;
-            }
-            if (overButton) {
-              cancelHide();
-              return;
-            }
-            scheduleHide();
-          }
-          function onPointerOut(event) {
-            if (!event.relatedTarget) {
-              overButton = false;
-              scheduleHide();
-            }
-          }
-          function onFocusIn(event) {
-            if (openOn || blocked()) return;
-            var node = event.target;
-            if (markers.isInsideOverlay(node)) return;
-            var next = targetFor(node) || targetInside(node);
-            pendingFocus = null;
-            if (next) {
-              showFor(next, node);
-              if (!shown) pendingFocus = { node, target: next };
-            } else if (shown && !overButton) scheduleHide();
-          }
-          function onKeyDown(event) {
-            if (event.key !== "Tab" || event.shiftKey || !shown || !focusOrigin || openOn) return;
-            if (doc.activeElement !== focusOrigin || !dom) return;
-            event.preventDefault();
-            dom.button.focus();
-          }
-          var placeFrame = null;
-          var pendingFocus = null;
-          function onScrollOrResize() {
-            lastNode = null;
-            if (!shown && !pendingFocus || openOn || placeFrame !== null) return;
-            placeFrame = win.requestAnimationFrame(function() {
-              placeFrame = null;
-              if (openOn) return;
-              if (!shown && pendingFocus) {
-                var p = pendingFocus;
-                if (doc.activeElement !== p.node || !p.node.isConnected) pendingFocus = null;
-                else {
-                  showFor(p.target, p.node);
-                  if (shown) pendingFocus = null;
-                }
-                return;
-              }
-              if (shown && !placeButton()) hideNow();
-            });
-          }
-          function viewport() {
-            return { width: win.innerWidth, height: win.innerHeight };
-          }
-          function paint2() {
-            if (!dom || !openOn) return;
-            var c = dom.content.style;
-            c.left = view.x + "px";
-            c.top = view.y + "px";
-            c.width = openOn.width * view.scale + "px";
-            c.height = openOn.height * view.scale + "px";
-            dom.pct.textContent = percentLabel(view.scale);
-          }
-          function fit() {
-            var vp = viewport();
-            view = fitView(vp.width, vp.height, openOn.width, openOn.height, MARGIN2);
-            paint2();
-          }
-          function actualSize() {
-            var vp = viewport();
-            view = { scale: 1, x: (vp.width - openOn.width) / 2, y: (vp.height - openOn.height) / 2 };
-            paint2();
-          }
-          function zoomBy(factor, px, py) {
-            var vp = viewport();
-            var x = px === void 0 ? vp.width / 2 : px;
-            var y = py === void 0 ? vp.height / 2 : py;
-            view = zoomAbout(view, view.scale * factor, x, y);
-            paint2();
-          }
-          function panBy(dx, dy) {
-            view = { scale: view.scale, x: view.x + dx, y: view.y + dy };
-            paint2();
-          }
-          function copyOf2(source) {
-            if (tagOf3(source) === "img") {
-              var img = doc.createElement("img");
-              img.src = source.currentSrc || source.src;
-              img.alt = source.alt || "";
-              img.draggable = false;
-              return { node: img, kind: "img", width: source.naturalWidth, height: source.naturalHeight };
-            }
-            var own = svgOwnSize(source);
-            var r = source.getBoundingClientRect();
-            var width = own ? own.width : r.width;
-            var height = own ? own.height : r.height;
-            var clone = inertCopy(source.cloneNode(true));
-            if (!own || !own.viewBox) clone.setAttribute("viewBox", "0 0 " + width + " " + height);
-            clone.setAttribute("width", "100%");
-            clone.setAttribute("height", "100%");
-            clone.style.maxWidth = "none";
-            clone.style.maxHeight = "none";
-            var cs = win.getComputedStyle(source);
-            clone.style.color = cs.color;
-            clone.style.fontFamily = cs.fontFamily;
-            return { node: clone, kind: "svg", width, height };
-          }
-          function open3(source) {
-            if (!source || openOn || blocked() || !ensureDom()) return false;
-            var copy = copyOf2(source);
-            if (!(copy.width > 0) || !(copy.height > 0)) return false;
-            returnFocus = dom.shadow.activeElement === dom.button ? { button: true, target: source, origin: focusOrigin } : { node: doc.activeElement };
-            hideNow();
-            dom.host.setAttribute(highlightModule.SCHEME_ATTR, highlights.pageScheme());
-            dom.content.textContent = "";
-            dom.content.style.background = backdropOf(source, win);
-            dom.content.appendChild(copy.node);
-            openOn = { el: source, kind: copy.kind, width: copy.width, height: copy.height, node: copy.node };
-            dom.viewer.hidden = false;
-            fit();
-            dom.viewer.focus();
-            return true;
-          }
-          function close() {
-            if (!openOn) return false;
-            openOn = null;
-            press = null;
-            if (dom) {
-              dom.viewer.hidden = true;
-              dom.viewer.removeAttribute("data-dragging");
-              dom.content.textContent = "";
-            }
-            var back = returnFocus;
-            returnFocus = null;
-            if (back && back.button && back.target && back.target.isConnected && !blocked()) {
-              showFor(back.target, back.origin);
-              if (dom) dom.button.focus();
-            } else if (back && back.node && back.node !== doc.body && typeof back.node.focus === "function" && back.node.isConnected) {
-              back.node.focus();
-            }
-            return true;
-          }
-          function insideRect(node, x, y) {
-            var r = node.getBoundingClientRect();
-            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-          }
-          function onBackdrop(x, y) {
-            return !insideRect(dom.content, x, y) && !insideRect(dom.bar, x, y);
-          }
-          function wireViewer() {
-            var v = dom.viewer;
-            var c = dom.controls;
-            c["in"].addEventListener("click", function() {
-              zoomBy(KEY_ZOOM);
-            });
-            c.out.addEventListener("click", function() {
-              zoomBy(1 / KEY_ZOOM);
-            });
-            c.fit.addEventListener("click", fit);
-            c.actual.addEventListener("click", actualSize);
-            c.close.addEventListener("click", close);
-            v.addEventListener(
-              "wheel",
-              function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                if (!openOn) return;
-                zoomBy(wheelFactor(event.deltaY, event.deltaMode, event.ctrlKey, win.innerHeight), event.clientX, event.clientY);
-              },
-              { passive: false }
-            );
-            v.addEventListener("gesturestart", function(event) {
-              event.preventDefault();
-              gestureBase = view.scale;
-            });
-            v.addEventListener("gesturechange", function(event) {
-              event.preventDefault();
-              if (!openOn) return;
-              view = zoomAbout(view, gestureBase * event.scale, event.clientX, event.clientY);
-              paint2();
-            });
-            v.addEventListener("touchmove", function(event) {
-              event.preventDefault();
-            }, { passive: false });
-            v.addEventListener("pointerdown", function(event) {
-              if (!openOn || event.button !== 0) return;
-              if (dom.bar.contains(event.target)) return;
-              event.preventDefault();
-              press = {
-                id: event.pointerId,
-                sx: event.clientX,
-                sy: event.clientY,
-                vx: view.x,
-                vy: view.y,
-                moved: false,
-                backdrop: onBackdrop(event.clientX, event.clientY)
-              };
-              try {
-                v.setPointerCapture(event.pointerId);
-              } catch (err) {
-              }
-              v.focus();
-            });
-            v.addEventListener("pointermove", function(event) {
-              if (!press || event.pointerId !== press.id) return;
-              var dx = event.clientX - press.sx;
-              var dy = event.clientY - press.sy;
-              if (!press.moved && Math.abs(dx) + Math.abs(dy) > DRAG_SLOP) {
-                press.moved = true;
-                v.setAttribute("data-dragging", "true");
-              }
-              view = { scale: view.scale, x: press.vx + dx, y: press.vy + dy };
-              paint2();
-            });
-            function release2(event) {
-              if (!press || event.pointerId !== press.id) return;
-              var was = press;
-              press = null;
-              v.removeAttribute("data-dragging");
-              if (event.type === "pointerup" && !was.moved && was.backdrop && onBackdrop(event.clientX, event.clientY)) close();
-            }
-            v.addEventListener(
-              "click",
-              function(event) {
-                if (!dom.bar.contains(event.target)) event.preventDefault();
-              },
-              true
-            );
-            v.addEventListener("pointerup", release2);
-            v.addEventListener("pointercancel", release2);
-          }
-          function onViewerKey(event) {
-            if (!openOn || !dom) return;
-            event.stopPropagation();
-            var key = event.key;
-            var handled = true;
-            var step = event.shiftKey ? PAN_STEP * 4 : PAN_STEP;
-            if (key === "Escape") close();
-            else if (key === "+" || key === "=") zoomBy(KEY_ZOOM);
-            else if (key === "-" || key === "_") zoomBy(1 / KEY_ZOOM);
-            else if (key === "0") fit();
-            else if (key === "1") actualSize();
-            else if (key === "ArrowLeft") panBy(step, 0);
-            else if (key === "ArrowRight") panBy(-step, 0);
-            else if (key === "ArrowUp") panBy(0, step);
-            else if (key === "ArrowDown") panBy(0, -step);
-            else if (key === "Tab") trapTab(event);
-            else if (key !== " " && key !== "PageUp" && key !== "PageDown" && key !== "Home" && key !== "End") handled = false;
-            if (handled) event.preventDefault();
-          }
-          function trapTab(event) {
-            var list = ["out", "in", "fit", "actual", "close"].map(function(k) {
-              return dom.controls[k];
-            });
-            var at = list.indexOf(dom.shadow.activeElement);
-            var next = event.shiftKey ? at <= 0 ? list.length - 1 : at - 1 : at === -1 || at === list.length - 1 ? 0 : at + 1;
-            event.preventDefault();
-            list[next].focus();
-          }
-          function bind2() {
-            if (bound || !doc || !win) return;
-            bound = true;
-            var group2 = listeners2.GROUP.OVERLAY;
-            handles.push(registry.on(doc, "pointermove", onPointerMove, { capture: true, passive: true }, group2));
-            handles.push(registry.on(doc, "pointerout", onPointerOut, { capture: true, passive: true }, group2));
-            handles.push(registry.on(doc, "focusin", onFocusIn, true, group2));
-            handles.push(registry.on(doc, "keydown", onKeyDown, true, group2));
-            handles.push(registry.on(win, "keydown", onViewerKey, true, group2));
-            handles.push(registry.on(win, "scroll", onScrollOrResize, { capture: true, passive: true }, group2));
-            handles.push(registry.on(win, "resize", onScrollOrResize, { passive: true }, group2));
-          }
-          function unbind() {
-            handles.forEach(function(h) {
-              h.off();
-            });
-            handles = [];
-            bound = false;
-          }
-          function teardown() {
-            if (placeFrame !== null) win.cancelAnimationFrame(placeFrame);
-            placeFrame = null;
-            close();
-            hideNow();
-            unbind();
-            if (dom && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
-            dom = null;
-          }
-          function rectOf(node) {
-            var r = node.getBoundingClientRect();
-            return { x: r.left, y: r.top, width: r.width, height: r.height };
-          }
-          function info() {
-            var live = dom && dom.host.isConnected ? dom : null;
-            var isOpen = !!(live && openOn);
-            var out = {
-              button: {
-                shown: !!(live && shown),
-                focused: !!(live && live.shadow.activeElement === live.button),
-                // A fade is waiting to start, and the button's opacity as drawn.
-                hidePending: hideTimer !== null,
-                opacity: live ? Number(win.getComputedStyle(live.button).opacity) : 0,
-                movesSeen,
-                rect: live && shown ? rectOf(live.button) : null,
-                targetId: shown && target ? target.id || null : null,
-                targetTag: shown && target ? tagOf3(target) : null
-              },
-              viewer: { open: isOpen }
-            };
-            if (isOpen) {
-              var v = out.viewer;
-              v.kind = openOn.kind;
-              v.scale = view.scale;
-              v.x = view.x;
-              v.y = view.y;
-              v.width = openOn.width;
-              v.height = openOn.height;
-              v.label = live.pct.textContent;
-              v.scheme = live.host.getAttribute(highlightModule.SCHEME_ATTR);
-              v.contentRect = rectOf(live.content);
-              v.markup = openOn.kind === "svg" ? openOn.node.outerHTML : null;
-              v.src = openOn.kind === "img" ? openOn.node.src : null;
-              v.controls = {};
-              Object.keys(live.controls).forEach(function(k) {
-                v.controls[k] = rectOf(live.controls[k]);
-              });
-            }
-            return out;
-          }
-          function probeRect(selector) {
-            if (!openOn || !dom) return null;
-            var node = dom.content.querySelector(selector);
-            return node ? rectOf(node) : null;
-          }
-          function probe(selector, property) {
-            if (!openOn || !dom) return null;
-            var node = dom.content.querySelector(selector);
-            return node ? win.getComputedStyle(node).getPropertyValue(property) : null;
-          }
-          return {
-            bind: bind2,
-            unbind,
-            teardown,
-            open: open3,
-            close,
-            isOpen: function() {
-              return !!openOn;
-            },
-            hideButton: hideNow,
-            info,
-            probe,
-            probeRect
-          };
-        }
-        return {
-          SVG_MIN_SIDE,
-          IMG_MIN_LONG,
-          MIN_SIDE,
-          BUTTON_SIZE,
-          BUTTON_INSET,
-          buttonSpot,
-          MARGIN: MARGIN2,
-          MIN_SCALE,
-          MAX_SCALE,
-          KEY_ZOOM,
-          PAN_STEP,
-          HIDE_DELAY_MS,
-          WORDS: WORDS2,
-          svgQualifies,
-          svgOwnSize,
-          imgQualifies,
-          fitView,
-          zoomAbout,
-          wheelFactor,
-          percentLabel,
-          createZoom
-        };
-      });
-    }
-  });
-
   // src/layer/inject.js
   var require_inject = __commonJS({
     "src/layer/inject.js"(exports, module) {
@@ -16605,7 +15809,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+9b29f48a828d";
+        var VERSION = "0.4.0+84e0599a9b4b";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -18768,11 +17972,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement8 = type === NODE_TYPE.ELEMENT;
-    if (!isElement8 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement10 = type === NODE_TYPE.ELEMENT;
+    if (!isElement10 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement8) {
+    if (isElement10) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -31714,7 +30918,845 @@
   // lahe-entry.js
   var import_comments = __toESM(require_comments());
   var import_editing = __toESM(require_editing());
-  var import_zoom = __toESM(require_zoom());
+
+  // src/browser/review-layer/rail/zoom.ts
+  var zoom_exports = {};
+  __export(zoom_exports, {
+    createZoom: () => createZoom
+  });
+
+  // src/browser/review-layer/rail/zoom-rules.ts
+  var zoom_rules_exports = {};
+  __export(zoom_rules_exports, {
+    BUTTON_SIZE: () => BUTTON_SIZE,
+    KEY_ZOOM: () => KEY_ZOOM,
+    MARGIN: () => MARGIN2,
+    MAX_SCALE: () => MAX_SCALE,
+    MIN_SCALE: () => MIN_SCALE,
+    PAN_STEP: () => PAN_STEP,
+    buttonSpot: () => buttonSpot,
+    fitView: () => fitView,
+    imgQualifies: () => imgQualifies,
+    percentLabel: () => percentLabel,
+    svgQualifies: () => svgQualifies,
+    wheelFactor: () => wheelFactor,
+    zoomAbout: () => zoomAbout
+  });
+  var MARGIN2 = 48;
+  var MIN_SCALE = 0.1;
+  var MAX_SCALE = 20;
+  var KEY_ZOOM = 1.25;
+  var PAN_STEP = 48;
+  var BUTTON_SIZE = 30;
+  var SVG_MIN_SIDE = 120;
+  var IMG_MIN_LONG = 300;
+  var MIN_SIDE = 40;
+  var BUTTON_INSET = 8;
+  var WHEEL_RATE = 2e-3;
+  var PINCH_RATE = 0.01;
+  var LINE_PX = 16;
+  var PAGE_PX = 800;
+  var tooSmall = (shown) => shown.width < MIN_SIDE || shown.height < MIN_SIDE;
+  var isShrunk = (shown, own) => shown.width < own.width - 1 || shown.height < own.height - 1;
+  function svgQualifies(shown, own, mermaid) {
+    if (tooSmall(shown)) return false;
+    if (Math.min(shown.width, shown.height) >= SVG_MIN_SIDE || mermaid) return true;
+    if (Math.max(shown.width, shown.height) < IMG_MIN_LONG) return false;
+    return own !== null && isShrunk(shown, own);
+  }
+  function imgQualifies(shown, natural) {
+    if (!(natural.width > 0) || !(natural.height > 0) || tooSmall(shown)) return false;
+    return isShrunk(shown, natural) || Math.max(shown.width, shown.height) >= IMG_MIN_LONG;
+  }
+  function buttonSpot(picture, window2, railLeft) {
+    const right = Math.min(picture.right, window2.width, railLeft ?? window2.width);
+    const left = Math.max(picture.left, 0);
+    const top = Math.max(picture.top, 0);
+    const bottom = Math.min(picture.bottom, window2.height);
+    const need = BUTTON_SIZE + 2 * BUTTON_INSET;
+    if (right - left < need || bottom - top < need) return null;
+    return { left: right - BUTTON_INSET - BUTTON_SIZE, top: top + BUTTON_INSET };
+  }
+  function clampScale(scale) {
+    if (!(scale > MIN_SCALE)) return MIN_SCALE;
+    return Math.min(scale, MAX_SCALE);
+  }
+  function fitView(window2, picture) {
+    const scale = clampScale(
+      Math.min((window2.width - 2 * MARGIN2) / picture.width, (window2.height - 2 * MARGIN2) / picture.height)
+    );
+    return { scale, x: (window2.width - picture.width * scale) / 2, y: (window2.height - picture.height * scale) / 2 };
+  }
+  function zoomAbout(view, scale, x, y) {
+    const next = clampScale(scale);
+    const ratio = next / view.scale;
+    return { scale: next, x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio };
+  }
+  function wheelFactor(event, pageHeight) {
+    const unit = event.deltaMode === 1 ? LINE_PX : event.deltaMode === 2 ? pageHeight || PAGE_PX : 1;
+    return Math.exp(-event.deltaY * unit * (event.ctrlKey ? PINCH_RATE : WHEEL_RATE));
+  }
+  function percentLabel(scale) {
+    return String(Math.round(scale * 100)) + "%";
+  }
+
+  // src/browser/review-layer/rail/zoom-css.ts
+  var ZOOM_WORDS = {
+    OPEN: "Zoom: open a full-screen view",
+    DIALOG: "Zoomed view",
+    TOOLBAR: "Zoom controls",
+    ZOOM_IN: "Zoom in",
+    ZOOM_OUT: "Zoom out",
+    FIT: "Fit to window",
+    ACTUAL: "Actual size",
+    CLOSE: "Close (Esc)"
+  };
+  var MAGNIFIER_ICON = [
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ',
+    'stroke-linecap="round" aria-hidden="true" focusable="false">',
+    '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5M10.5 7.75v5.5M7.75 10.5h5.5"/>',
+    "</svg>"
+  ].join("");
+  var ZOOM_CSS = [
+    ":host{all:initial;position:fixed;inset:0;z-index:2147483001;pointer-events:none;",
+    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
+    RAIL_TOKENS + ";--dim:rgba(18,20,26,.74)}",
+    ":host([data-lahe-scheme='dark']){",
+    RAIL_TOKENS_DARK + ";--dim:rgba(0,0,0,.8)}",
+    "*{box-sizing:border-box;margin:0;padding:0}",
+    "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}",
+    ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+    ".zbtn{position:fixed;top:0;left:0;width:" + String(BUTTON_SIZE) + "px;height:" + String(BUTTON_SIZE) + "px;",
+    "display:flex;align-items:center;justify-content:center;border-radius:8px;",
+    "background:var(--paper);color:var(--ink-soft);border:1px solid var(--line);box-shadow:var(--shadow);",
+    "pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}",
+    ".zbtn[data-shown='true']{opacity:1;visibility:visible;transition:opacity .15s}",
+    ".zbtn:hover{color:var(--ink);background:var(--surface)}",
+    ".zv{position:fixed;inset:0;pointer-events:auto;background:var(--dim);overflow:hidden;",
+    "cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;outline:none}",
+    ".zv[hidden]{display:none}",
+    ".zv[data-dragging='true']{cursor:grabbing}",
+    ".zv__content{position:absolute;left:0;top:0;box-shadow:0 10px 40px rgba(0,0,0,.35)}",
+    ".zv__content>svg,.zv__content>img{display:block;width:100%;height:100%;max-width:none;max-height:none}",
+    ".zv__bar{position:absolute;top:16px;right:16px;display:flex;align-items:center;gap:2px;padding:4px;",
+    "background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;",
+    "box-shadow:var(--shadow);font-size:12.5px;cursor:default}",
+    ".zv__btn{min-width:30px;height:28px;padding:0 8px;border-radius:7px;color:var(--ink-soft);",
+    "font-size:13px;font-weight:550;display:flex;align-items:center;justify-content:center}",
+    ".zv__btn:hover{background:var(--surface);color:var(--ink)}",
+    ".zv__pct{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}",
+    ".zv__sep{width:1px;height:18px;background:var(--line);margin:0 4px}"
+  ].join("");
+
+  // src/browser/review-layer/rail/zoom-button.ts
+  var HIDE_DELAY_MS = 250;
+  var canFocus2 = (node) => "focus" in node;
+  function createZoomButton(options) {
+    const node = options.document.createElement("button");
+    node.className = "zbtn";
+    node.type = "button";
+    node.setAttribute("aria-label", ZOOM_WORDS.OPEN);
+    node.title = ZOOM_WORDS.OPEN;
+    node.innerHTML = MAGNIFIER_ICON;
+    let on2 = null;
+    let from = null;
+    let pointerOn = false;
+    let timer = null;
+    const hasFocus = () => {
+      const root = node.getRootNode();
+      return "activeElement" in root && root.activeElement === node;
+    };
+    const keep = () => {
+      if (timer !== null) options.window.clearTimeout(timer);
+      timer = null;
+    };
+    const hide = () => {
+      keep();
+      if (hasFocus()) node.blur();
+      node.removeAttribute("data-shown");
+      on2 = null;
+      from = null;
+      pointerOn = false;
+    };
+    const leave = () => {
+      if (pointerOn) {
+        keep();
+        return;
+      }
+      if (on2 === null || timer !== null) return;
+      timer = options.window.setTimeout(() => {
+        timer = null;
+        if (!pointerOn && !hasFocus()) hide();
+      }, HIDE_DELAY_MS);
+    };
+    const place = (picture) => {
+      const spot = options.spot(picture);
+      if (spot === null) return false;
+      node.style.transform = "translate(" + String(Math.round(spot.left)) + "px," + String(Math.round(spot.top)) + "px)";
+      return true;
+    };
+    node.addEventListener("pointerenter", () => {
+      pointerOn = true;
+      keep();
+    });
+    node.addEventListener("pointerleave", () => {
+      pointerOn = false;
+      leave();
+    });
+    node.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (on2 !== null) options.open(on2);
+    });
+    node.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab" || !from?.isConnected || !canFocus2(from)) return;
+      if (event.shiftKey) event.preventDefault();
+      from.focus();
+    });
+    node.addEventListener("blur", () => {
+      if (!pointerOn) leave();
+    });
+    return {
+      node,
+      show: (picture, origin) => {
+        keep();
+        on2 = picture;
+        from = origin;
+        if (!place(picture)) {
+          hide();
+          return false;
+        }
+        node.setAttribute("data-shown", "true");
+        return true;
+      },
+      keep,
+      leave,
+      hide,
+      follow: () => {
+        if (on2 !== null && !place(on2)) hide();
+      },
+      picture: () => on2,
+      origin: () => from,
+      isWaitingToHide: () => timer !== null
+    };
+  }
+
+  // src/browser/review-layer/rail/zoom-picture.ts
+  var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
+  var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
+  var tagOf3 = (element) => element.tagName.toLowerCase();
+  var isElement7 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isSvg = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
+  var isImage = (element) => tagOf3(element) === "img";
+  function pxOf(svg, name) {
+    const found = svg.getAttribute(name)?.trim().match(PX);
+    return found ? Number(found[1]) : 0;
+  }
+  function viewBoxOf(svg) {
+    try {
+      const { width, height } = svg.viewBox.baseVal;
+      return width > 0 && height > 0 ? { width, height } : null;
+    } catch {
+      return null;
+    }
+  }
+  function svgOwnSize(svg) {
+    const box2 = viewBoxOf(svg);
+    const width = pxOf(svg, "width");
+    const height = pxOf(svg, "height");
+    if (width > 0 && height > 0) return { width, height, viewBox: box2 !== null };
+    return box2 === null ? null : { ...box2, viewBox: true };
+  }
+  function pictureOf(node) {
+    if (!isElement7(node) || isInsideOverlay(node)) return null;
+    if (isImage(node)) return node;
+    let found = null;
+    for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
+      if (isSvg(current2)) found = current2;
+    }
+    return found;
+  }
+  function isShown(element, win) {
+    if (element.getClientRects().length === 0) return false;
+    const style = win.getComputedStyle(element);
+    return style.visibility !== "hidden" && style.visibility !== "collapse" && Number(style.opacity) !== 0;
+  }
+  var isMermaid = (svg) => svg.hasAttribute("aria-roledescription") || svg.closest(".mermaid") !== null;
+  function earnsButton(picture, win) {
+    if (!isShown(picture, win)) return false;
+    const shown = picture.getBoundingClientRect();
+    if (isImage(picture)) {
+      return picture.complete && imgQualifies(shown, { width: picture.naturalWidth, height: picture.naturalHeight });
+    }
+    return svgQualifies(shown, svgOwnSize(picture), isMermaid(picture));
+  }
+  function onlyPictureIn(node, win) {
+    let found = null;
+    for (const inside of node.querySelectorAll("img, svg")) {
+      const picture = pictureOf(inside);
+      if (picture === null || picture === found || !earnsButton(picture, win)) continue;
+      if (found !== null) return null;
+      found = picture;
+    }
+    return found;
+  }
+  function backdropOf(picture, win) {
+    for (let current2 = picture; current2 !== null; current2 = current2.parentElement) {
+      const color = win.getComputedStyle(current2).backgroundColor;
+      const found = color.replace(/\s+/g, "").match(RGB2);
+      if (found && (found[4] === void 0 || Number(found[4]) >= 0.5)) return color;
+    }
+    return "#ffffff";
+  }
+  function strip(svg) {
+    for (const element of [svg, ...svg.querySelectorAll("*")]) {
+      for (const { name } of Array.from(element.attributes)) {
+        const lower = name.toLowerCase();
+        if (lower === "href" || lower === "xlink:href" || lower.startsWith("on")) element.removeAttribute(name);
+      }
+    }
+  }
+  function imageCopy(source, win) {
+    const node = source.ownerDocument.createElement("img");
+    node.src = source.currentSrc || source.src;
+    node.alt = source.alt;
+    node.draggable = false;
+    return {
+      node,
+      kind: "img",
+      width: source.naturalWidth,
+      height: source.naturalHeight,
+      backdrop: backdropOf(source, win)
+    };
+  }
+  function drawingCopy(source, win) {
+    const node = source.cloneNode(true);
+    if (!isSvg(node)) return null;
+    const own = svgOwnSize(source);
+    const { width, height } = own ?? source.getBoundingClientRect();
+    strip(node);
+    if (!own?.viewBox) node.setAttribute("viewBox", "0 0 " + String(width) + " " + String(height));
+    node.setAttribute("width", "100%");
+    node.setAttribute("height", "100%");
+    node.style.maxWidth = "none";
+    node.style.maxHeight = "none";
+    const inherited = win.getComputedStyle(source);
+    node.style.color = inherited.color;
+    node.style.fontFamily = inherited.fontFamily;
+    return { node, kind: "svg", width, height, backdrop: backdropOf(source, win) };
+  }
+  function copyOf2(picture, win) {
+    const copy = isImage(picture) ? imageCopy(picture, win) : drawingCopy(picture, win);
+    return copy !== null && copy.width > 0 && copy.height > 0 ? copy : null;
+  }
+
+  // src/browser/review-layer/rail/zoom-report.ts
+  function boxOf(node) {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+  }
+
+  // src/browser/review-layer/rail/zoom-view.ts
+  var DRAG_SLOP = 4;
+  var VIEW_KEYS = /* @__PURE__ */ new Set([" ", "PageUp", "PageDown", "Home", "End"]);
+  var TAB_ORDER = ["out", "in", "fit", "actual", "close"];
+  var isNode3 = (target) => target !== null && "nodeType" in target;
+  var gestureOf = (event) => "scale" in event && "clientX" in event && "clientY" in event ? { scale: Number(event.scale), x: Number(event.clientX), y: Number(event.clientY) } : { scale: 1, x: 0, y: 0 };
+  function createZoomView(options) {
+    const page = options.document;
+    const win = options.window;
+    const element = (tag, className, text) => {
+      const made = page.createElement(tag);
+      made.className = className;
+      if (text !== void 0) made.textContent = text;
+      return made;
+    };
+    const control = (label, text) => {
+      const made = element("button", "zv__btn", text);
+      made.type = "button";
+      made.setAttribute("aria-label", label);
+      made.title = label;
+      return made;
+    };
+    const node = element("div", "zv");
+    node.hidden = true;
+    node.tabIndex = -1;
+    node.setAttribute("role", "dialog");
+    node.setAttribute("aria-modal", "true");
+    node.setAttribute("aria-label", ZOOM_WORDS.DIALOG);
+    const content = element("div", "zv__content");
+    const bar = element("div", "zv__bar");
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", ZOOM_WORDS.TOOLBAR);
+    const percent = element("span", "zv__pct", "100%");
+    percent.setAttribute("aria-live", "polite");
+    const controls = {
+      out: control(ZOOM_WORDS.ZOOM_OUT, "\u2212"),
+      in: control(ZOOM_WORDS.ZOOM_IN, "+"),
+      fit: control(ZOOM_WORDS.FIT, "Fit"),
+      actual: control(ZOOM_WORDS.ACTUAL, "100%"),
+      close: control(ZOOM_WORDS.CLOSE, "\xD7")
+    };
+    bar.append(
+      controls.out,
+      percent,
+      controls.in,
+      element("span", "zv__sep"),
+      controls.fit,
+      controls.actual,
+      element("span", "zv__sep"),
+      controls.close
+    );
+    node.append(content, bar);
+    let open3 = null;
+    let press = null;
+    let gestureBase = 1;
+    const size = () => ({ width: win.innerWidth, height: win.innerHeight });
+    const paint2 = (next) => {
+      if (open3 === null) return;
+      open3.view = next;
+      content.style.left = String(next.x) + "px";
+      content.style.top = String(next.y) + "px";
+      content.style.width = String(open3.copy.width * next.scale) + "px";
+      content.style.height = String(open3.copy.height * next.scale) + "px";
+      percent.textContent = percentLabel(next.scale);
+    };
+    const fit = () => {
+      if (open3 !== null) paint2(fitView(size(), open3.copy));
+    };
+    const actual = () => {
+      if (open3 === null) return;
+      paint2({ scale: 1, x: (win.innerWidth - open3.copy.width) / 2, y: (win.innerHeight - open3.copy.height) / 2 });
+    };
+    const zoomTo = (scale, x, y) => {
+      if (open3 !== null) paint2(zoomAbout(open3.view, scale, x, y));
+    };
+    const zoomBy = (factor, x = win.innerWidth / 2, y = win.innerHeight / 2) => {
+      zoomTo((open3?.view.scale ?? 1) * factor, x, y);
+    };
+    const panBy = (dx, dy) => {
+      if (open3 !== null) paint2({ scale: open3.view.scale, x: open3.view.x + dx, y: open3.view.y + dy });
+    };
+    const close = () => {
+      if (open3 === null) return;
+      open3 = null;
+      press = null;
+      node.hidden = true;
+      node.removeAttribute("data-dragging");
+      content.textContent = "";
+      options.closed();
+    };
+    const tab = (back) => {
+      const root = node.getRootNode();
+      const focused = "activeElement" in root ? root.activeElement : null;
+      const at = TAB_ORDER.findIndex((name2) => controls[name2] === focused);
+      const last2 = TAB_ORDER.length - 1;
+      const next = back ? at <= 0 ? last2 : at - 1 : at === -1 || at === last2 ? 0 : at + 1;
+      const name = TAB_ORDER[next];
+      if (name !== void 0) controls[name].focus();
+    };
+    const act = (event) => {
+      const step = event.shiftKey ? PAN_STEP * 4 : PAN_STEP;
+      switch (event.key) {
+        case "Escape":
+          close();
+          return true;
+        case "+":
+        case "=":
+          zoomBy(KEY_ZOOM);
+          return true;
+        case "-":
+        case "_":
+          zoomBy(1 / KEY_ZOOM);
+          return true;
+        case "0":
+          fit();
+          return true;
+        case "1":
+          actual();
+          return true;
+        case "ArrowLeft":
+          panBy(step, 0);
+          return true;
+        case "ArrowRight":
+          panBy(-step, 0);
+          return true;
+        case "ArrowUp":
+          panBy(0, step);
+          return true;
+        case "ArrowDown":
+          panBy(0, -step);
+          return true;
+        case "Tab":
+          tab(event.shiftKey);
+          return true;
+        default:
+          return VIEW_KEYS.has(event.key);
+      }
+    };
+    const isOnGround = (x, y) => [content, bar].every((part) => {
+      const rect = part.getBoundingClientRect();
+      return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
+    });
+    const inBar = (target) => isNode3(target) && bar.contains(target);
+    const capture = (pointerId) => {
+      try {
+        node.setPointerCapture(pointerId);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const release2 = (event) => {
+      if (press === null || event.pointerId !== press.id) return;
+      const was = press;
+      press = null;
+      node.removeAttribute("data-dragging");
+      const clicked = event.type === "pointerup" && !was.moved && was.onGround;
+      if (clicked && isOnGround(event.clientX, event.clientY)) close();
+    };
+    controls.in.addEventListener("click", () => {
+      zoomBy(KEY_ZOOM);
+    });
+    controls.out.addEventListener("click", () => {
+      zoomBy(1 / KEY_ZOOM);
+    });
+    controls.fit.addEventListener("click", fit);
+    controls.actual.addEventListener("click", actual);
+    controls.close.addEventListener("click", close);
+    node.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        zoomBy(wheelFactor(event, win.innerHeight), event.clientX, event.clientY);
+      },
+      { passive: false }
+    );
+    node.addEventListener("gesturestart", (event) => {
+      event.preventDefault();
+      gestureBase = open3?.view.scale ?? 1;
+    });
+    node.addEventListener("gesturechange", (event) => {
+      event.preventDefault();
+      const gesture = gestureOf(event);
+      zoomTo(gestureBase * gesture.scale, gesture.x, gesture.y);
+    });
+    node.addEventListener(
+      "touchmove",
+      (event) => {
+        event.preventDefault();
+      },
+      { passive: false }
+    );
+    node.addEventListener("pointerdown", (event) => {
+      if (open3 === null || event.button !== 0 || inBar(event.target)) return;
+      event.preventDefault();
+      press = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        from: open3.view,
+        onGround: isOnGround(event.clientX, event.clientY),
+        moved: false
+      };
+      capture(event.pointerId);
+      node.focus();
+    });
+    node.addEventListener("pointermove", (event) => {
+      if (press === null || event.pointerId !== press.id) return;
+      const dx = event.clientX - press.x;
+      const dy = event.clientY - press.y;
+      if (!press.moved && Math.abs(dx) + Math.abs(dy) > DRAG_SLOP) {
+        press.moved = true;
+        node.setAttribute("data-dragging", "true");
+      }
+      if (open3 !== null) paint2({ scale: open3.view.scale, x: press.from.x + dx, y: press.from.y + dy });
+    });
+    node.addEventListener("pointerup", release2);
+    node.addEventListener("pointercancel", release2);
+    node.addEventListener(
+      "click",
+      (event) => {
+        if (!inBar(event.target)) event.preventDefault();
+      },
+      true
+    );
+    return {
+      node,
+      content,
+      controls,
+      open: (copy) => {
+        content.textContent = "";
+        content.style.background = copy.backdrop;
+        content.append(copy.node);
+        open3 = { copy, view: { scale: 1, x: 0, y: 0 } };
+        node.hidden = false;
+        fit();
+        node.focus();
+      },
+      close,
+      key: (event) => {
+        if (open3 === null) return;
+        event.stopPropagation();
+        if (act(event)) event.preventDefault();
+      },
+      shown: () => open3 === null ? null : { copy: open3.copy, view: open3.view, label: percent.textContent }
+    };
+  }
+
+  // src/browser/review-layer/rail/zoom.ts
+  var isElement8 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var canFocus3 = (node) => "focus" in node;
+  function createZoom(options) {
+    const page = options.document;
+    const win = options.window;
+    const highlights = options.highlights ?? shared4;
+    const registry = options.listeners ?? shared;
+    let built = null;
+    let handles = [];
+    let back = null;
+    let earned = null;
+    let waiting = null;
+    let frame = null;
+    let movesSeen = 0;
+    const isBlocked = () => {
+      if (highlights.isHidden()) return true;
+      try {
+        return options.blocked();
+      } catch {
+        return false;
+      }
+    };
+    const live = () => built?.host.isConnected ? built : null;
+    const isViewing = () => (live()?.view.shown() ?? null) !== null;
+    const isUp = () => (live()?.button.picture() ?? null) !== null;
+    const railLeft = () => {
+      const host = options.railOpen() ? page.getElementById(SURFACE_ID) : null;
+      if (host === null) return null;
+      const taken2 = parseFloat(win.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
+      return Number.isFinite(taken2) && taken2 > 0 ? win.innerWidth - taken2 : null;
+    };
+    const spotFor = (picture) => buttonSpot(picture.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight }, railLeft());
+    const ensureBuilt = () => {
+      if (built?.host.isConnected) return built;
+      built?.button.hide();
+      built = null;
+      back = null;
+      const surface = highlights.surface();
+      const within = surface.root ?? surface.host;
+      if (within === null) return null;
+      const host = page.createElement("div");
+      markChrome(host);
+      host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      const shadow = host.attachShadow({ mode: "closed" });
+      fenceTypingKeys(shadow);
+      const style = page.createElement("style");
+      style.textContent = ZOOM_CSS;
+      const button = createZoomButton({ document: page, window: win, spot: spotFor, open: (picture) => open3(picture) });
+      const view = createZoomView({ document: page, window: win, closed: () => {
+        giveBack();
+      } });
+      shadow.append(style, button.node, view.node);
+      within.append(host);
+      built = { host, shadow, button, view };
+      return built;
+    };
+    const show2 = (picture, origin) => {
+      if (isViewing() || isBlocked()) return;
+      const made = ensureBuilt();
+      if (made === null) return;
+      made.button.keep();
+      if (picture !== made.button.picture()) made.host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      made.button.show(picture, origin);
+    };
+    const giveBack = () => {
+      const to = back;
+      back = null;
+      if (to?.kind === "button") {
+        if (!to.picture.isConnected || isBlocked()) return;
+        show2(to.picture, to.origin);
+        live()?.button.node.focus();
+        return;
+      }
+      const node = to?.node;
+      if (node && node !== page.body && node.isConnected && canFocus3(node)) node.focus();
+    };
+    function open3(picture) {
+      if (isViewing() || isBlocked()) return false;
+      const made = ensureBuilt();
+      const copy = made === null ? null : copyOf2(picture, win);
+      if (made === null || copy === null) return false;
+      back = made.shadow.activeElement === made.button.node ? { kind: "button", picture, origin: made.button.origin() } : { kind: "page", node: page.activeElement };
+      made.button.hide();
+      made.host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      made.view.open(copy);
+      return true;
+    }
+    const close = () => {
+      const made = live();
+      if (made === null || made.view.shown() === null) return false;
+      made.view.close();
+      return true;
+    };
+    const hideButton = () => {
+      built?.button.hide();
+    };
+    const judge2 = (node) => {
+      const picture = pictureOf(node);
+      if (picture !== earned) earned = picture !== null && earnsButton(picture, win) ? picture : null;
+      return earned;
+    };
+    const onPointerMove = (event) => {
+      movesSeen += 1;
+      if (isViewing()) return;
+      if (isBlocked()) {
+        if (isUp()) hideButton();
+        return;
+      }
+      const picture = judge2(event.target);
+      if (picture === null) live()?.button.leave();
+      else if (picture === live()?.button.picture()) live()?.button.keep();
+      else show2(picture, null);
+    };
+    const onPointerOut = (event) => {
+      if (!event.relatedTarget) live()?.button.leave();
+    };
+    const onFocusIn = (event) => {
+      const node = event.target;
+      if (isViewing() || isBlocked() || !isElement8(node) || isInsideOverlay(node)) return;
+      const own = pictureOf(node);
+      const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
+      waiting = null;
+      if (picture === null) {
+        live()?.button.leave();
+        return;
+      }
+      show2(picture, node);
+      if (!isUp()) waiting = { node, picture };
+    };
+    const onKeyDown = (event) => {
+      const button = live()?.button;
+      const origin = button?.origin();
+      if (event.key !== "Tab" || event.shiftKey || !button || !origin || isViewing()) return;
+      if (page.activeElement !== origin) return;
+      event.preventDefault();
+      button.node.focus();
+    };
+    const onViewKey = (event) => {
+      live()?.view.key(event);
+    };
+    const onFrame = () => {
+      frame = null;
+      if (isViewing()) return;
+      if (isUp() || waiting === null) {
+        live()?.button.follow();
+        return;
+      }
+      if (page.activeElement !== waiting.node || !waiting.node.isConnected) {
+        waiting = null;
+        return;
+      }
+      show2(waiting.picture, waiting.node);
+      if (isUp()) waiting = null;
+    };
+    const onScrollOrResize = () => {
+      earned = null;
+      if (!isUp() && waiting === null || isViewing() || frame !== null) return;
+      frame = win.requestAnimationFrame(onFrame);
+    };
+    const bind2 = () => {
+      if (handles.length > 0) return;
+      const group2 = GROUP.OVERLAY;
+      const still = { capture: true, passive: true };
+      handles = [
+        registry.on(page, "pointermove", onPointerMove, still, group2),
+        registry.on(page, "pointerout", onPointerOut, still, group2),
+        registry.on(page, "focusin", onFocusIn, true, group2),
+        registry.on(page, "keydown", onKeyDown, true, group2),
+        registry.on(win, "keydown", onViewKey, true, group2),
+        registry.on(win, "scroll", onScrollOrResize, still, group2),
+        registry.on(win, "resize", onScrollOrResize, { passive: true }, group2)
+      ];
+    };
+    const teardown = () => {
+      if (frame !== null) win.cancelAnimationFrame(frame);
+      frame = null;
+      close();
+      hideButton();
+      for (const handle of handles) handle.off();
+      handles = [];
+      built?.host.remove();
+      built = null;
+    };
+    const info = () => {
+      const made = live();
+      const picture = made?.button.picture() ?? null;
+      const viewing = made?.view.shown() ?? null;
+      const button = {
+        shown: picture !== null,
+        focused: made !== null && made.shadow.activeElement === made.button.node,
+        hidePending: made?.button.isWaitingToHide() ?? false,
+        opacity: made === null ? 0 : Number(win.getComputedStyle(made.button.node).opacity),
+        movesSeen,
+        rect: made !== null && picture !== null ? boxOf(made.button.node) : null,
+        targetId: picture?.id || null,
+        targetTag: picture?.tagName.toLowerCase() ?? null
+      };
+      if (made === null || viewing === null) return { button, viewer: { open: false } };
+      const { copy, view, label } = viewing;
+      const { controls } = made.view;
+      return {
+        button,
+        viewer: {
+          open: true,
+          kind: copy.kind,
+          scale: view.scale,
+          x: view.x,
+          y: view.y,
+          width: copy.width,
+          height: copy.height,
+          label,
+          scheme: made.host.getAttribute(SCHEME_ATTR),
+          contentRect: boxOf(made.view.content),
+          markup: copy.kind === "svg" ? copy.node.outerHTML : null,
+          src: "src" in copy.node ? copy.node.src : null,
+          controls: {
+            out: boxOf(controls.out),
+            in: boxOf(controls.in),
+            fit: boxOf(controls.fit),
+            actual: boxOf(controls.actual),
+            close: boxOf(controls.close)
+          }
+        }
+      };
+    };
+    const inCopy = (selector) => {
+      const made = live();
+      return made === null || made.view.shown() === null ? null : made.view.content.querySelector(selector);
+    };
+    return {
+      bind: bind2,
+      teardown,
+      open: open3,
+      close,
+      hideButton,
+      info,
+      probe: (selector, property) => {
+        const node = inCopy(selector);
+        return node === null ? null : win.getComputedStyle(node).getPropertyValue(property);
+      },
+      probeRect: (selector) => {
+        const node = inCopy(selector);
+        return node === null ? null : boxOf(node);
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/zoom.ts
+  var converted30 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.zoom = converted30;
 
   // src/browser/review-layer/review/replay.ts
   var replay_exports = {};
@@ -32452,7 +32494,7 @@
   function remember(item, changes, found) {
     return { version: changes?.version() ?? null, ref: JSON.stringify(item.region.ref), found };
   }
-  function isShown(id, place, on2) {
+  function isShown2(id, place, on2) {
     if (place.wholeSection) return true;
     const highlights = highlightsOn(on2);
     return highlights === null || !("rangeFor" in highlights) || highlights.rangeFor(id) !== null;
@@ -32465,7 +32507,7 @@
     if (!isGuessable(item) || !item.region.ref) return null;
     const known = guesses.get(item.id);
     if (stillHolds(known, item, changes) && known.found?.element.isConnected !== false) {
-      if (known.found && !isShown(item.id, known.found, on2)) show(item, known.found, on2);
+      if (known.found && !isShown2(item.id, known.found, on2)) show(item, known.found, on2);
       return known.found;
     }
     const guess = askGuess(item, on2);
@@ -33002,12 +33044,12 @@
   });
   var ELEMENT_NODE12 = 1;
   var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
-  function isElement7(node) {
+  function isElement9(node) {
     return node.nodeType === ELEMENT_NODE12;
   }
   function nextBlock(element) {
     for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (isElement7(node)) {
+      if (isElement9(node)) {
         if (!isToolNode(node)) return node;
       } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
         return null;
@@ -33032,7 +33074,7 @@
     const wanted = fold ? foldedWords(piece) : piece;
     const runs = [];
     for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (!isElement7(child) || isToolNode(child)) continue;
+      if (!isElement9(child) || isToolNode(child)) continue;
       const text = blockTextFromNode(child);
       const words = normalizeText(textOf(text));
       if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;
@@ -33827,9 +33869,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted30 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted31 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted30;
+  globalThis.LAHE.replay = converted31;
 
   // lahe-entry.js
   var import_inject = __toESM(require_inject());

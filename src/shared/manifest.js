@@ -369,8 +369,10 @@ var LAYER_FILES = [
     why: "per-block edit state into records. Needs selection, anchor, store, overlay"
   },
   {
-    path: "src/layer/zoom.js",
-    owner: "zoom viewer",
+    path: "src/browser/review-layer/rail/zoom.ts",
+    owner: "TypeScript B7a",
+    registers: ["zoom"],
+    modules: ["src/browser/review-layer/rail/zoom.ts", "src/browser/review-layer/rail/zoom-rules.ts"],
     why: "the magnifier button on graphs and large images, and the full-screen zoom and pan view it opens. Needs listeners, markers and highlight's surface; index.js hands it the editing, pick mode and presenting gates"
   },
   {
@@ -567,6 +569,11 @@ var FORWARDERS = [
     path: "src/layer/rail_parts.js",
     owner: "TypeScript B6a",
     why: "forwards to the sixteen registered modules of rail/, for overlay.js and zoom.js in Node; goes in B6c"
+  },
+  {
+    path: "src/layer/zoom.js",
+    owner: "TypeScript B7a",
+    why: "forwards to the two registered modules of rail/, for index.js and the tests in Node"
   },
   {
     path: "src/layer/conflict_toast.js",

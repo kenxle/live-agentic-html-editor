@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, choices, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -69,6 +69,10 @@ const EXPORTS = {
   ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
+  zoom: [
+    "BUTTON_SIZE", "KEY_ZOOM", "MARGIN", "MAX_SCALE", "MIN_SCALE", "PAN_STEP", "buttonSpot", "createZoom", "fitView",
+    "imgQualifies", "percentLabel", "svgQualifies", "wheelFactor", "zoomAbout"
+  ],
   styleSwitch: ["HOUSE_ID", "HOUSE_NAME", "WORDS", "createStyleSwitch", "isHexColour", "isWaiting", "noteWords", "panelView"],
   exporter: [
     "SCOPE", "SLICE_LABEL", "configure", "createExport", "exportRecords", "filenameFor", "recordsFromBody",
@@ -89,6 +93,7 @@ const FORWARDED = {
   railParts: "rail_parts",
   store: "store",
   styleSwitch: "style_switch",
+  zoom: "zoom",
   exporter: "export"
 };
 

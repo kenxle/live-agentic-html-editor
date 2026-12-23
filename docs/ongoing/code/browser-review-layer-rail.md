@@ -58,7 +58,7 @@ Both files register as `LAHE.highlight` with the modules in `protection/`, the n
 
 ## The rail's words and rules
 
-The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../../features/20261112.01_typescript_migration/slices/B6-spec.md)). The first moved what it says, what it decides and how it looks into modules with no page behind them. `overlay.js` and `zoom.js` read them as one object, `LAHE.railParts`, or `src/layer/rail_parts.js` in Node, until the third part.
+The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../../features/20261112.01_typescript_migration/slices/B6-spec.md)). The first moved what it says, what it decides and how it looks into modules with no page behind them. `overlay.js` reads them as one object, `LAHE.railParts`, or `src/layer/rail_parts.js` in Node, until the third part. The zoom viewer imports `rail-theme.ts` itself.
 
 **`rail-types.ts`.** The tabs, replay and the entry file are written against this interface. Everything a caller may do is here; what only specs ask of the rail stays out of it, because the rail's root is closed and nothing outside can look in.
 
@@ -79,3 +79,17 @@ The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../..
 **`turn.ts`.** The one builder for every turn on every card, so the reviewer's words and the agent's look the same everywhere.
 
 **`toast-swipe.ts`.** A flick is a shortcut past the full throw, not a way to lose a message with a twitch. Speed is read over 12 ms, because WebKit and Firefox deliver several moves in one millisecond.
+
+## `zoom.ts` and its parts
+
+The button and not the click, because on an app page a picture is often a link. The page's DOM is only read. The copy lives in a closed root, where the ids that Mermaid styles by cannot meet the original's. It is laid out at its zoomed size and not scaled, so the browser draws the lines again. Keys are caught on the window, before the layer's own chords: the edit chord over an open view once started an edit behind it.
+
+**What earns a button.** A wide flowchart shrunk to the page width is often under 120 px tall, so a shrunk drawing, or one Mermaid drew, earns one below that. A shrunk drawing also needs 300 px on its longer side: a 64 px logo drawn from a 512 px viewBox is shrunk, and is an icon. A drawing's width and height in px come before its `viewBox`, which is in user units and not pixels.
+
+**Where it stands.** On the part of the picture in sight, left of the open rail. The picture's own corner is off screen on a tall graph scrolled past its top, and under the rail on a wide one. Whether the rail is open comes from the entry file: the room the rail publishes on the page stays published while it is collapsed.
+
+**A picture is judged once** while the pointer stays on it, because judging measures it and reads its computed style, and a diagram has hundreds of parts to move over. A scroll or a resize changes what is under a still pointer, so the answer is forgotten then. Only a yes is kept: a picture that is still loading or fading in is judged again at the next move.
+
+**The keyboard.** WebKit tells the focus before it scrolls the focused element into view; Chromium and Firefox scroll first. So a picture below the fold has no part in sight yet, and the button is tried again at the scroll that follows.
+
+**Nothing in the copy acts.** A Mermaid `click` node is a link or a handler, and in the view it would take the reviewed page away or run its script. So the links and handlers are removed, and a click in the view is also refused.
