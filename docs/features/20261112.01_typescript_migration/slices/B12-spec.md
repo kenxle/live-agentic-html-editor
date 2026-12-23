@@ -1429,3 +1429,18 @@ One Linux machine, 4 cores, Node 24.24.0, headless Chromium. Scripts are outside
 **Proved by running,** in Chromium: every fault above, the overwritten edit, the start that throws, listeners left by a teardown, Ready while held for replay's changes, the swapped body's fix, and all counts. The load in pieces was tried on a scratch copy: longest task 58 to 61 ms, from 179 to 292; no typed word was lost in five slowed loads. All signatures compile against the real modules. The stale Hold count no longer happens.
 
 **Only read:** the page cache, the takeover paths, the page check when a review comes back, a slow style, the server's answer to a repeat, Firefox, WebKit, a Mac. The smaller file (about 14 percent) is an estimate. `expectCards`, the doubling step and every module of section 1 are not built.
+
+## 18. Decisions of the orchestrator
+
+These win over the sections above.
+
+1. **The nine questions of section 16 are settled as recommended,** with these changes.
+2. **Question 2, the browser without the Highlight API (D4), is the owner's.** The binding architecture names that API as the one thing Lahe needs. Build D4 whole, behavior and sentence, as the last code commit of part a, alone, so that it can be held out by one revert. Nothing else may rest on it.
+3. **D2: keys for editing are bound when the first pass has ended, also when it ended with an error.** One record that cannot be placed (F5) must never leave the page without editing. A test for that.
+4. **D7, the page that throws Lahe out.** The count that starts again after 15 quiet seconds is kept by the time of the last put-back, not by a timer. When the page's own work makes the machine slow, five put-backs in one task and five in 15 seconds are not the same thing. Both lead to the first wait of 250 ms, and no wait is ever longer than 15 seconds. The reviewer's own act (the chord that shows the rail, or a comment chord) puts the host back at once, whatever the wait.
+5. **D12: nothing is sent again at a load until a real server has shown that no agent is woken twice** for one revision, and that a record the agent has answered is not opened again. If either fails, keep only the part while the page lives, and say so in the record.
+6. **D15 needs `editing.waiting()`, which B11d adds.** Part a leaves D15 out. B11d makes it, with the line in `isBusy`.
+7. **D18 and D19** are part c. No check is changed by them.
+8. **L8, the empty-page question, is one small commit** and the largest single gain. It moves to part a, as its first commit after step 1.
+9. **The order of the parts:** a now, beside B11b, B11c and B11d; b when a is merged; c when b and B11d are merged. The owner uses b for a while before c is merged, if that costs no waiting.
+
