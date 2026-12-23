@@ -15,10 +15,11 @@ const ok = (body: unknown): Answer => ({ kind: "ok", status: 200, body });
 function rig(t: TestContext) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000000 });
   const asked: { readonly at: number; readonly query: Ask["query"]; answer(answer: Answer): void }[] = [];
-  const page: { attention: Attention; throwOn: string | null; throwAll: boolean } = {
+  const page: { attention: Attention; throwOn: string | null; throwAll: boolean; judged: () => Promise<void> } = {
     attention: "focused",
     throwOn: null,
-    throwAll: false
+    throwAll: false,
+    judged: () => Promise.resolve()
   };
   const log: string[] = [];
   const handled: string[] = [];
@@ -34,7 +35,7 @@ function rig(t: TestContext) {
     attention: () => page.attention,
     onAnswer: (answer) => {
       log.push("answer " + answer.kind);
-      return Promise.resolve();
+      return page.judged();
     },
     onStillWaiting: () => undefined,
     onFileTime: (value) => {
@@ -210,4 +211,17 @@ test("a stopped poll asks nothing, and an answer that comes after is not handled
   await r.tick(60000);
   assert.equal(r.asked.length, 1);
   assert.deepEqual(r.handled, []);
+});
+
+test("polling goes on after an answer that nothing could read, and after one that could not be judged", async (t) => {
+  const r = rig(t);
+  r.poll.start();
+  await r.tick(1000);
+  await r.answer({ agent_liveness: { state: { toString: 1, valueOf: 1 } } });
+  await r.tick(1000);
+  assert.equal(r.asked.length, 2, "a field that is no text");
+  r.page.judged = () => Promise.reject(new Error("judge"));
+  await r.answer({});
+  await r.tick(1000);
+  assert.equal(r.asked.length, 3, "a judge that failed");
 });

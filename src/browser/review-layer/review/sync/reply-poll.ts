@@ -121,7 +121,7 @@ export function createReplyPoll(options: {
   function noteAgentLiveness(value: unknown): boolean {
     if (!isJsonObject(value)) return false;
     liveness = value;
-    const key = DRAWN_FIELDS.map((field) => String(value[field])).join("|");
+    const key = JSON.stringify(DRAWN_FIELDS.map((field) => value[field] ?? null));
     if (key === livenessKey) return false;
     livenessKey = key;
     runs(() => {
@@ -164,6 +164,12 @@ export function createReplyPoll(options: {
     if (seq !== null) cursor = seq;
   }
 
+  async function hear(answer: Answer, at: number): Promise<void> {
+    const told = options.onAnswer(answer, at);
+    if (answer.kind === "ok") read(parsePollBody(answer.body));
+    await told;
+  }
+
   function ask(): Promise<unknown> {
     clear();
     polls += 1;
@@ -171,17 +177,16 @@ export function createReplyPoll(options: {
     const at = sentAt;
     const path = options.pagePath();
     const query = { review: options.review, since: cursor, ...(path === null || path === "" ? {} : { page_path: path }) };
-    const asked = options.requests.send("replies.poll", { query, onStillWaiting: options.onStillWaiting }).then(async (answer) => {
-      if (!stopped) {
-        const told = options.onAnswer(answer, at);
-        if (answer.kind === "ok") read(parsePollBody(answer.body));
-        await told;
-      }
-      out = null;
-      if (stopped) return;
-      options.after();
-      pace();
-    });
+    const asked = options.requests
+      .send("replies.poll", { query, onStillWaiting: options.onStillWaiting })
+      .then((answer) => (stopped ? undefined : hear(answer, at)))
+      .catch(() => undefined)
+      .then(() => {
+        out = null;
+        if (stopped) return;
+        runs(options.after);
+        pace();
+      });
     out = asked;
     return asked;
   }
