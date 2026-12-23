@@ -3,7 +3,7 @@
  */
 
 import path from "node:path";
-import { RENDER_NOTE_NAME } from "../../contract/markers.ts";
+import { RENDER_NOTE, RENDER_NOTE_NAME } from "../../contract/markers.ts";
 import { RESERVED_ID } from "../../contract/style-rules.ts";
 import type { StyleId } from "../../contract/style-rules.ts";
 import { DOC_STYLE_ATTR, MERMAID_ASSET, MERMAID_INIT, styleSheet } from "./doc-style.ts";
@@ -18,10 +18,14 @@ import { assetPrefix, ownMounts, readParts, sourceFolder } from "./markdown-sour
 import { pandocBody } from "./pandoc-body.ts";
 import { render as drawWithPandoc } from "./pandoc.ts";
 import type { RenderOutcome } from "./pandoc.ts";
+import type { SourceParts } from "./frontmatter.ts";
 import { linkTag } from "./styles.ts";
 import { TAB_ICON_LINK } from "./tab-icon.ts";
 
-const RENDER_NOTE_META = '<meta name="' + RENDER_NOTE_NAME + '" content="pandoc">';
+function renderNoteMeta(reason: "missing" | "unreadable" | "too-old" | "failed" | "slow"): string {
+  const value = reason === "slow" ? RENDER_NOTE.SLOW : reason === "failed" ? RENDER_NOTE.FAILED : RENDER_NOTE.MISSING;
+  return '<meta name="' + RENDER_NOTE_NAME + '" content="' + value + '">';
+}
 
 export interface PageOptions {
   readonly assetPrefix?: string | undefined;
@@ -31,6 +35,7 @@ export interface PageOptions {
   readonly engine?: "marked" | "pandoc" | undefined;
   readonly note?: string | undefined;
   readonly readOnlyNote?: boolean | undefined;
+  readonly parts?: SourceParts | undefined;
 }
 
 export interface RenderedPage {
@@ -39,6 +44,7 @@ export interface RenderedPage {
   readonly engine: "pandoc" | "marked";
   readonly note: string | null;
   readonly mermaid: boolean;
+  readonly askAgainAt: number | null;
 }
 
 export function sourceNote(sourcePath: string): string {
@@ -65,11 +71,6 @@ export function hasFencedDiv(body: string): boolean {
   return false;
 }
 
-export function prepare(source: string, options: { readonly noFollow?: boolean | undefined } = {}): void {
-  const resolved = path.resolve(source);
-  drawWithPandoc(readParts(resolved, options.noFollow === true).body, { background: resolved });
-}
-
 function titleOf(source: string, body: string): BodyTitle {
   const heading = /^#\s+(.+)$/m.exec(body)?.[1];
   const text = heading === undefined ? path.basename(source) : heading.replace(/[*_`]/g, "").trim();
@@ -88,7 +89,7 @@ function rewriteRelativeUrls(html: string, prefix: string): string {
 
 export function renderPage(source: string, options: PageOptions = {}): RenderedPage {
   const resolved = path.resolve(source);
-  const parts = readParts(resolved, options.noFollow === true);
+  const parts = options.parts ?? readParts(resolved, options.noFollow === true);
   const prefix = options.assetPrefix || assetPrefix(resolved);
   const sourceDir = sourceFolder(resolved);
   const registry = options.links ?? createRegistry({ mounts: ownMounts(prefix, sourceDir) });
@@ -109,7 +110,7 @@ export function renderPage(source: string, options: PageOptions = {}): RenderedP
     const html = pandocBody(outcome.html, title, writeLink);
     drawn = { html, mermaid: html.includes('<pre class="mermaid">') };
   }
-  const noted = outcome.html === null && outcome.reason !== "forced" && hasFencedDiv(parts.body);
+  const plainFor = outcome.html === null && outcome.reason !== "forced" && hasFencedDiv(parts.body) ? outcome.reason : null;
 
   const style = styleFromFrontmatter(parts.frontmatter);
   const styleId = style !== null && style.id !== RESERVED_ID ? style.id : null;
@@ -129,7 +130,7 @@ export function renderPage(source: string, options: PageOptions = {}): RenderedP
     styleSheet(),
     "</style>" +
       (styleId === null ? "" : linkTag(styleId)) +
-      (noted ? RENDER_NOTE_META : "") +
+      (plainFor === null ? "" : renderNoteMeta(plainFor)) +
       '</head><body><main data-container="Markdown document">',
     options.note ?? (options.readOnlyNote === true ? sourceNote(resolved) : ""),
     rewriteRelativeUrls(drawn.html, prefix),
@@ -142,8 +143,9 @@ export function renderPage(source: string, options: PageOptions = {}): RenderedP
     html,
     styleId,
     engine: outcome.html === null ? "marked" : "pandoc",
-    note: noted || outcome.reason === "failed" ? outcome.note : null,
-    mermaid: drawn.mermaid
+    note: plainFor !== null || outcome.reason === "failed" || outcome.reason === "slow" ? outcome.note : null,
+    mermaid: drawn.mermaid,
+    askAgainAt: outcome.reason === "slow" ? outcome.askAgainAt : null
   };
 }
 

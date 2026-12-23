@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/sites/`: serving the pages a site publishes
 
-This folder holds the server code that names a site, serves its pages and keeps the lahe script line in them. It holds `sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts`, `site-index.ts`, `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `static-servers.ts` and `folder-pages.ts`. The rest of the folder arrives with a later server slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `page-routes` and `rebuild`.
+This folder holds the server code that names a site, serves its pages and keeps the lahe script line in them. It holds `sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts`, `site-index.ts`, `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `static-servers.ts`, `folder-pages.ts`, the modules that map an address to a file and a review, and the modules that draw and serve a page: `page-routes.ts`, `own-address.ts`, `page-render.ts` (described in [server-rendering.md](server-rendering.md)), `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` and `rebuild.ts`. The old `page_routes.js` and `rebuild.js` only forward.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -188,3 +188,48 @@ This review's committed records, under any address the file had, and committed r
 
 It reads the finished page, not the source, because what the browser will ask for is what has to be served, from both renderers and from raw HTML. Links come first, so the ones kept under the limit of 256 are the ones the link writer kept. A stylesheet is read one level deep, and only up to 512 KB. A file is named only when it is a regular file inside its own mount by real path and is no secret path; a linked HTML page brings files from its own folder only.
 
+## `page-routes.ts`: one request
+
+A site is what one page server used to serve, and paths under it are the paths that server had. Only the origin changed, so every old link and recorded path works.
+
+The checks run in a fixed order, and the order matters: names first, then where the path lands, then the file's real path, then what may be served. A check by spelling does not replace one by real path. The state folder is refused though no root may be inside it, because a root above it would reach every token. Hidden files are served like others. A request makes no name and changes no review; it may add the mounts, files and links of the page it drew.
+
+| Step | When | Answer |
+| --- | --- | --- |
+| 1 | no site by this name | Lahe's own files, else 404 with the unknown-name page |
+| 2 | not GET or HEAD | 405 |
+| 3 | the address does not start with `/` | 400 |
+| 4 | the path is refused (`decodePath`) | 404 |
+| 5 | one of Lahe's own files | it |
+| 6 | the path lands nowhere (`locate`) | 404 |
+| 7 | no candidate, or in the state folder as spelled | 404 |
+| 8 | the file is not there | a mount: 404. Else its copy or its new address, else 410 |
+| 9 | the real path leaves the base, is in the state folder or is no file | 404, or a page load of a moved page goes to the new address |
+| 10 | a secret path, by real path | 404, one log line |
+| 11 | a mount, and no page of the site names the file | 404, one log line |
+| 12 | a mounted page with a review of its own | a page load: its own address. Else read-only, its review tag taken out |
+| 13 | Markdown | the drawn page |
+| 14 | HTML | the page with its review's tag |
+| 15 | anything else | the file |
+
+A mounted file is somebody else's folder. It is served only when a page of the site names it, and it carries a rail only when a review linked it. A linked page with a review of its own shows no rail there, so a new comment is never filed in the wrong review.
+
+Every redirect is built from the registry and the file's path. Nothing from the request goes into it.
+
+**Not there is not gone.** A build that empties its folder first has no page for a while, and longer on a busy computer. The page says what is known and asks again every 15 seconds. Only "no such file" and "not a folder" count as not there. Any other error in looking or reading is a 500 that names the file and logs once, so a permission or disk fault is not mistaken for a move. A plain file is opened before the answer starts, so the same rule holds for it.
+
+`own-address.ts` answers where a file's own page is: the deepest site that holds it, whether a review of its own answers there, and whether a gone file's review followed it. It is apart from the request so each of them is one lookup.
+
+## `served-tag.ts` and `page-answers.ts`: what is sent
+
+The tag goes into the answer and not into the file, so no review id or token lands in the reviewer's folder. The library comes from the page's own address, which cannot be down: it just answered. Another review's tag in a file was put there on purpose.
+
+Every answer is `no-store`, may be read only by its own origin, and may be framed only by itself. A reveal.js speaker-notes window frames its own deck, which is same-origin; any other page framing a reviewed page, and its token, is refused. Only that one directive, so a page's own policy is untouched. A CSV or TSV is sent as plain text: browsers download `text/csv`, and a reviewer following an evidence link wants to read the rows.
+
+Lahe's own files (the library, the house style, fonts, the diagram script, installed styles) come from the clone or the state folder, before anything in the served folder is looked at, on every name, known or not.
+
+## `rebuild.ts`: drawing the saved copy
+
+An agent that edits the Markdown and does nothing else used to leave the page as it was, and then the reviewer's edit disappeared. So the server draws the saved copy itself, when it is asked, with the same function `lahe review` uses. A look when asked and not a watcher: two looks cost nothing, and a watcher has a life of its own to manage. Nothing here may cost the reviewer their poll. Only Lahe's own saved copy is written, matched by its exact path; any other file belongs to someone's build.
+
+A copy this process drew is current only while the source has the time and size it was drawn from, so a save during the drawing is drawn by the next ask. A copy another process drew is current when it is not older than the source. A draw that failed is tried again when the source changes, or after a minute. There used to be a half second in which a second ask got no look, which lost a save and judged a fix inside it "not on the page".
