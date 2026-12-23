@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+767c9a5a06f4
+ * version 0.4.0+d2edac0a0b3f
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+767c9a5a06f4";
+  g.LAHE.version = "0.4.0+d2edac0a0b3f";
 })();
 (() => {
   var __create = Object.create;
@@ -5731,7 +5731,7 @@
           };
           var requests = syncParts.createRequests({
             review: review || "",
-            token,
+            token: token || "",
             helperOrigin,
             fetch: fetchImpl,
             isLeaving: function() {
@@ -11500,7 +11500,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+767c9a5a06f4";
+        var VERSION = "0.4.0+d2edac0a0b3f";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
