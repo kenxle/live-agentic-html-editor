@@ -43,8 +43,7 @@ function world(t: TestContext): World {
   };
 }
 
-/** Reading this file fails as it does when a process has no file handles left. */
-function refusing(t: TestContext): (file: string) => void {
+function withoutFileHandles(t: TestContext): (file: string) => void {
   let refused = "";
   const { readdirSync, openSync, readFileSync } = fs;
   const refuse = (file: unknown): void => {
@@ -147,7 +146,7 @@ test("a part says whether one of its review's own files could not be read, or on
   const servers = path.join(w.dir, "agent-sessions", "s1", "static-servers");
   const log = path.join(w.dir, "reviews", "r1", "review.json");
   fs.mkdirSync(servers);
-  const refuse = refusing(t);
+  const refuse = withoutFileHandles(t);
   const said = (blocked: string): object => {
     refuse(blocked);
     const { notRead, partial, info } = createReader({ dir: w.dir }).reviewPart("r1");
@@ -180,7 +179,7 @@ for (const [name, thread] of [
     fs.writeFileSync(page, "<title>A</title>");
     w.review("r1", { agent_session_id: "s1", target_path: page }, 2);
     const log = path.join(w.dir, "reviews", "r1", "events.jsonl");
-    const refuse = refusing(t);
+    const refuse = withoutFileHandles(t);
     const reader = createReader({ dir: w.dir });
     await reader.list(NOW);
     assert.equal(reader.describeReview("r1", NOW)?.session, "s1");

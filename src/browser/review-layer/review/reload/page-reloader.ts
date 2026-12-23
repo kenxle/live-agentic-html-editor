@@ -30,6 +30,7 @@ export interface ReloaderOptions<E extends PlacedElement & PathElement = Element
   readonly window: ReloadingWindow<E> | null;
   readonly isBusy: () => boolean;
   readonly onPageChanged: () => void;
+  readonly onPutOff: () => void;
   readonly railState: (() => RailState) | null;
   readonly debounceMs?: number | undefined;
   readonly noticeMs?: number | undefined;
@@ -59,7 +60,7 @@ function attempt(run: () => void): void {
 export function createPageReloader<E extends PlacedElement & PathElement = Element>(
   options: ReloaderOptions<E>
 ): PageReloader {
-  const { review, window: win, isBusy, onPageChanged, railState } = options;
+  const { review, window: win, isBusy, onPageChanged, onPutOff, railState } = options;
   const debounceMs = options.debounceMs ?? RELOAD_DEBOUNCE_MS;
   const noticeMs = options.noticeMs ?? RELOAD_NOTICE_MS;
   const version = createPageVersion(win);
@@ -92,13 +93,18 @@ export function createPageReloader<E extends PlacedElement & PathElement = Eleme
     checks += 1;
     if (busy()) return;
     pending = false;
-    fired += 1;
     attempt(onPageChanged);
     notice = setTimeout(leave, noticeMs);
   }
 
   function leave(): void {
     notice = null;
+    if (busy()) {
+      pending = true;
+      attempt(onPutOff);
+      return;
+    }
+    fired += 1;
     if (!win?.location?.reload) return;
     let blocks: readonly PageBlock<E>[] = [];
     attempt(() => {

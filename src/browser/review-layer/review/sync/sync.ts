@@ -156,6 +156,9 @@ export function createSync(options: SyncOptions): Sync {
     window: win,
     isBusy: options.isBusy ?? (() => false),
     onPageChanged: options.onPageChanged ?? (() => undefined),
+    onPutOff: () => {
+      statusLine.again();
+    },
     railState: options.railState ?? null,
     debounceMs: options.reloadDebounceMs,
     noticeMs: options.reloadNoticeMs
