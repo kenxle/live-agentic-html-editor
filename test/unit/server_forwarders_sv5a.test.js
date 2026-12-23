@@ -10,7 +10,11 @@ const FORWARDERS = {
     "../../src/server/library/requests.ts",
     "../../src/server/library/attach.ts"
   ],
-  "../../src/service/catalog_store.js": ["../../src/server/library/store.ts"]
+  "../../src/service/catalog_store.js": ["../../src/server/library/store.ts"],
+  "../../src/service/catalog_launch.js": [
+    "../../src/server/library/launch.ts",
+    "../../src/server/library/launch-handoff.ts"
+  ]
 };
 
 for (const [old, modules] of Object.entries(FORWARDERS)) {
