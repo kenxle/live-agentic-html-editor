@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { DRAWN_AT_ONCE, SLICE_MS, createLoading } from "../../../../../src/browser/review-layer/boot/loading.ts";
+import { DRAWN_AT_ONCE, LONGEST_SLICE_MS, SLICE_MS, createLoading } from "../../../../../src/browser/review-layer/boot/loading.ts";
 import type { LoadStage, LoadWork, Loading } from "../../../../../src/browser/review-layer/boot/loading.ts";
 import { KIND, STATE } from "../../../../../src/contract/record.ts";
 import type { Item } from "../../../../../src/contract/record.ts";
@@ -21,7 +21,7 @@ const edit = (minute: number): Item => fixtures.edit({ state: STATE.READY, creat
 const many = (count: number, make: (minute: number) => Item): readonly Item[] => [...Array(count).keys()].map((minute) => make(minute));
 const ids = (items: readonly Item[]): readonly string[] => items.map((item) => item.id);
 
-interface Costs { readonly pass?: number; readonly mark?: number; readonly card?: number; readonly blocks?: number }
+interface Costs { readonly between?: number; readonly pass?: number; readonly mark?: number; readonly card?: number; readonly blocks?: number }
 
 function world(records: readonly Item[], costs: Costs = {}, broken: Partial<Record<keyof LoadWork, () => boolean>> = {}) {
   let now = 0;
@@ -56,6 +56,10 @@ function world(records: readonly Item[], costs: Costs = {}, broken: Partial<Reco
     },
     {
       records: () => page.records,
+      readPage: () => {
+        log.push("page");
+        breaks("readPage");
+      },
       placeEdits: pass("placeEdits"),
       placeAll: pass("placeAll"),
       readBlocks: () => {
@@ -75,12 +79,16 @@ function world(records: readonly Item[], costs: Costs = {}, broken: Partial<Reco
         }
         return count;
       },
-      drawCards: () => {
+      drawCards: (items) => {
         log.push("cards");
-        const fresh = loading.admitted(page.records).filter((item) => !drawn.has(item.id));
-        now += fresh.length * (costs.card ?? 0);
+        now += items.length * (costs.card ?? 0);
         breaks("drawCards");
-        for (const item of fresh) drawn.add(item.id);
+        for (const item of items) drawn.add(item.id);
+      },
+      refreshCards: () => {
+        log.push("refresh");
+        breaks("refreshCards");
+        for (const item of loading.admitted(page.records)) drawn.add(item.id);
       },
       failed: (error) => {
         said.push(error);
@@ -92,6 +100,7 @@ function world(records: readonly Item[], costs: Costs = {}, broken: Partial<Reco
     const run = task;
     if (!run) return false;
     task = null;
+    now += costs.between ?? 0;
     const [stage, began, had] = [loading.stage(), now, drawn.size];
     run();
     tasks.push({ stage, took: now - began, drew: drawn.size - had });
@@ -111,16 +120,16 @@ describe("the order of the pieces", () => {
     const it = world(many(60, open));
     it.loading.start();
     assert.deepEqual(it.log, []);
-    assert.equal(it.loading.stage(), "edits");
+    assert.equal(it.loading.stage(), "page");
   });
 
-  test("edits, places, blocks, marks, open cards, done cards, each in a task of its own", () => {
+  test("the page, edits, places, blocks, marks, open cards, done cards, each in a task of its own", () => {
     const it = world([...many(40, open), ...many(40, done)]);
     it.loading.start();
     it.toEnd();
     const stages = it.tasks.map((task) => task.stage);
-    assert.deepEqual([...new Set(stages)], ["edits", "places", "blocks", "marks", "open cards", "done cards"]);
-    for (const once of ["placeEdits", "placeAll", "blocks"]) assert.equal(it.log.filter((what) => what === once).length, 1, once);
+    assert.deepEqual([...new Set(stages)], ["page", "edits", "places", "blocks", "marks", "open cards", "done cards"]);
+    for (const once of ["page", "placeEdits", "placeAll", "blocks"]) assert.equal(it.log.filter((what) => what === once).length, 1, once);
     assert.equal(it.loading.stage(), "in");
   });
 
@@ -138,6 +147,16 @@ describe("the order of the pieces", () => {
     it.loading.start();
     it.toEnd();
     assert.equal(it.passes.length, 1);
+  });
+
+  test("a piece draws the records it lets in and no others, and one refresh ends the load", () => {
+    const it = world([...many(100, open), ...many(100, done)]);
+    it.loading.start();
+    it.toEnd();
+    assert.equal(it.log.filter((what) => what === "refresh").length, 1);
+    assert.equal(it.log.at(-1), "refresh");
+    assert.equal(it.tasks.reduce((sum, task) => sum + task.drew, 0), 200);
+    assert.equal(it.tasks.at(-1)?.drew, 0, "nothing was left for the refresh");
   });
 
   test("open cards come first, the newest first, so that each comes in below the last", () => {
@@ -198,6 +217,18 @@ describe("how long a piece takes", () => {
     assert.ok(steps(5).every((drew) => drew === 5));
   });
 
+  test("where the page itself takes long between two pieces, a piece may take as long, up to forty", () => {
+    const longest = (between: number): number => {
+      const it = world(many(600, open), { between, card: 1, mark: 1 });
+      it.loading.start();
+      it.toEnd();
+      return Math.max(...it.tasks.map((task) => task.took));
+    };
+    assert.equal(longest(0), 12, "marks fill the slice");
+    assert.equal(longest(25), 25);
+    assert.equal(longest(400), LONGEST_SLICE_MS);
+  });
+
   test("a slower machine gets more pieces and the same cards", () => {
     const records = [...many(100, open), ...many(100, done)];
     const run = (card: number) => {
@@ -220,7 +251,7 @@ describe("a small review", () => {
     assert.equal(it.loading.admitted(it.page.records).length, DRAWN_AT_ONCE);
     it.loading.start();
     it.toEnd();
-    assert.deepEqual(it.log, ["placeEdits", "placeAll", "blocks", "paint"]);
+    assert.deepEqual(it.log, ["page", "placeEdits", "placeAll", "blocks", "paint", "refresh"]);
     assert.equal(world(many(DRAWN_AT_ONCE + 1, open)).loading.coming().length, DRAWN_AT_ONCE + 1);
   });
 
@@ -232,13 +263,13 @@ describe("a small review", () => {
     });
     it.loading.start();
     it.toEnd();
-    assert.deepEqual(it.log, ["placeEdits", "blocks"]);
+    assert.deepEqual(it.log, ["placeEdits", "blocks", "refresh"]);
     assert.equal(ended, 1);
   });
 });
 
 describe("letting a record in by name", () => {
-  for (const stage of ["edits", "places", "blocks", "marks", "open cards", "done cards"] as const) {
+  for (const stage of ["page", "edits", "places", "blocks", "marks", "open cards", "done cards"] as const) {
     test("in the stage " + stage + ", its card is drawn before letIn answers", () => {
       const it = world([...many(40, done), ...many(40, open)]);
       it.loading.start();
@@ -283,14 +314,14 @@ describe("a page that moves while the load runs", () => {
       it.loading.start();
       for (let done = 0; done < piece; done += 1) it.turn();
       const [passesBefore, paintedBefore] = [it.passes.length, it.painted.length];
-      const drewBefore = it.drawn.size;
+      it.drawn.clear();
       it.page.records = next;
       it.loading.again();
       it.toEnd();
       const theirs = new Set(ids(left));
       assert.ok(it.passes.slice(passesBefore).every((pass) => pass.every((id) => !theirs.has(id))), "a pass at piece " + String(piece));
       assert.ok(it.painted.slice(paintedBefore).every((id) => !theirs.has(id)), "a mark at piece " + String(piece));
-      assert.ok([...it.drawn].slice(drewBefore).every((id) => !theirs.has(id)), "a card at piece " + String(piece));
+      assert.ok([...it.drawn].every((id) => !theirs.has(id)), "a card at piece " + String(piece));
       assert.ok(ids(next).every((id) => it.drawn.has(id)), "every card at piece " + String(piece));
       assert.equal(it.loading.stage(), "in");
     }
@@ -333,7 +364,7 @@ describe("a page that moves while the load runs", () => {
 });
 
 describe("a piece that fails", () => {
-  const works = ["placeEdits", "placeAll", "readBlocks", "paint", "drawCards"] as const;
+  const works = ["readPage", "placeEdits", "placeAll", "readBlocks", "paint", "drawCards", "refreshCards"] as const;
   for (const what of works) {
     test(what + ": the pieces after it run, it is said once, and every record is in", () => {
       const records = [edit(90), ...many(40, open), ...many(40, done)];
@@ -346,7 +377,7 @@ describe("a piece that fails", () => {
       assert.deepEqual(told, ["placed", "in"]);
       assert.equal(it.said.length, 1);
       assert.equal(it.loading.coming().length, 0);
-      for (const other of ["placeEdits", "placeAll", "blocks", "paint", "cards"]) assert.ok(it.log.includes(other), other);
+      for (const other of ["page", "placeEdits", "placeAll", "blocks", "paint", "cards", "refresh"]) assert.ok(it.log.includes(other), other);
     });
 
     test(what + ", once: nothing is missing at the end", () => {
@@ -390,11 +421,12 @@ describe("who waits for the load", () => {
     const told: string[] = [];
     it.loading.whenPlaced(() => told.push(it.log.join(" ")));
     it.loading.start();
+    it.turn();
     assert.equal(told.length, 0);
     it.turn();
-    assert.equal(told.join(), "placeEdits");
+    assert.equal(told.join(), "page placeEdits");
     it.loading.whenPlaced(() => told.push("late"));
-    assert.equal(told.join(), "placeEdits,late", "whoever asks later is told at once");
+    assert.equal(told.join(), "page placeEdits,late", "whoever asks later is told at once");
     it.toEnd();
     assert.equal(told.length, 2);
   });
@@ -427,7 +459,7 @@ describe("who waits for the load", () => {
 });
 
 describe("ending it", () => {
-  const stages = ["edits", "places", "blocks", "marks", "open cards", "done cards"] as const;
+  const stages = ["page", "edits", "places", "blocks", "marks", "open cards", "done cards"] as const;
   for (const stage of stages) {
     test("finishNow in the stage " + stage + " does all that is left, in one go", () => {
       const it = world([edit(90), ...many(100, open), ...many(100, done)], { mark: 5, card: 5 });
@@ -449,7 +481,7 @@ describe("ending it", () => {
       it.loading.start();
       it.until(stage);
       const told: string[] = [];
-      if (stage === "edits") it.loading.whenPlaced(() => told.push("placed"));
+      if (stage === "page" || stage === "edits") it.loading.whenPlaced(() => told.push("placed"));
       it.loading.whenIn(() => told.push("in"));
       const had = it.log.length;
       it.loading.stop();
@@ -468,6 +500,7 @@ describe("ending it", () => {
       it.loading.stop();
     });
     it.loading.start();
+    it.until("edits");
     it.turn();
     assert.ok(it.isAsleep());
   });

@@ -491,3 +491,18 @@ test("known answers name nobody; a new one, and one to an old revision, name the
   assert.deepEqual(coming.named, [fresh.id, stale.id]);
   assert.ok(w.rail.facts(stale.id)?.notice, "the notice about the old revision is on its card");
 });
+
+test("cards that come in during a load are drawn alone; the list is read only when one may wear a new mark", () => {
+  const records = [done(), done(), unread(), done()];
+  const coming = comingIn();
+  const w = world(records, coming);
+  w.tab.mount();
+  w.state.lists = 0;
+  w.tab.drawNew(records.slice(0, 2));
+  assert.equal(w.tab.rowCount(), 2);
+  assert.equal(w.state.lists, 0);
+  w.tab.drawNew(records.slice(2, 3));
+  assert.equal(w.tab.rowCount(), 3);
+  assert.equal(w.state.lists, 1);
+  assert.deepEqual(w.tab.markedIds(), [records[2]?.id]);
+});

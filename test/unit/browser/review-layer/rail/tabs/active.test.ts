@@ -376,3 +376,20 @@ test("a read-only window locks every box and writes nothing", () => {
   field.fire("input");
   assert.equal(w.log.filter((line) => line.startsWith("append")).length, 0);
 });
+
+test("cards that come in during a load are drawn without a look at the others, and drop none of them", () => {
+  const w = world([ready("it_first")]);
+  w.tab.mount();
+  const records = [...Array(300).keys()].map((at) => ready("it_" + String(at)));
+  w.state.items.push(...records);
+  w.rail.calls.length = 0;
+  w.log.length = 0;
+  const handled: Item = { ...ready("it_done"), state: "handled" };
+  w.tab.drawNew([ready("it_1"), ready("it_2"), fixtures.edit({ id: "it_e" }), handled]);
+  assert.equal(w.tab.rowCount(), 3, "an edit and a handled comment are other tabs'");
+  assert.deepEqual(w.log, [], "the list is not read");
+  assert.deepEqual(w.rail.calls.filter((call) => call.startsWith("upsert")), ["upsert it_1", "upsert it_2"]);
+  assert.ok(w.row("it_first"));
+  w.tab.refresh();
+  assert.equal(w.tab.rowCount(), 301);
+});

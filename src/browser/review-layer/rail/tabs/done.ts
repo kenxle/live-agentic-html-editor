@@ -7,7 +7,7 @@ import { tolerateStorageQuota } from "../../../../contract/failures.ts";
 import type { Item } from "../../../../contract/record.ts";
 import { isSafeId } from "../../../../contract/safe-id.ts";
 import { randomId } from "../../../../domain/mint.ts";
-import { unseenReplyIds } from "../../../../domain/reply-unread.ts";
+import { needsToSeeReply, unseenReplyIds } from "../../../../domain/reply-unread.ts";
 import { paneForItem } from "../card-place.ts";
 import { TAB, TABS } from "../rail-names.ts";
 import type { TabName } from "../rail-names.ts";
@@ -194,6 +194,15 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
     paintUnseen(items);
   }
 
+  function drawNew(items: readonly Item[]): void {
+    if (!mounted) return;
+    const day = new Date().toDateString();
+    drawEach(items, (item) => {
+      cards.draw(item, day);
+    });
+    if (items.some((item) => needsToSeeReply(item.reply))) paintUnseen(records.items());
+  }
+
   function showContinued(sent: Continued, stays: boolean): void {
     if (sent.kind === "refused") return;
     const { next, quiet, notice } = sent;
@@ -307,6 +316,7 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
     mount,
     readOpenTab,
     refresh,
+    drawNew,
     applyReplies,
     unmount: () => {
       for (const stop of unwatch) stop();

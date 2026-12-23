@@ -59,6 +59,7 @@ export interface DoneTab {
   readOpenTab: () => void;
   unmount: () => void;
   refresh: () => void;
+  drawNew: (items: readonly Item[]) => void;
   applyReplies: (events: unknown) => readonly Applied[];
   reopen: (id: string, options?: ReopenOptions) => Item | null;
   followUp: (id: string, words: string) => Item | null;

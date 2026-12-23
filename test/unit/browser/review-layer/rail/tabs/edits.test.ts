@@ -263,3 +263,16 @@ test("a failed export answers ok false and never rejects", async () => {
   assert.equal(answer.count, 1);
   assert.equal(answer.text, null);
 });
+
+test("edits that come in during a load are drawn alone, and a comment among them is not", () => {
+  const [first, second, third] = [fixtures.edit(), fixtures.edit(), fixtures.edit()];
+  const w = world([first]);
+  w.tab.mount();
+  w.state.items = [first, second, third];
+  w.rail.calls.length = 0;
+  w.tab.drawNew([second, fixtures.comment()]);
+  assert.deepEqual(upserts(w.rail.calls), ["upsert " + second.id]);
+  assert.equal(w.tab.rowCount(), 2);
+  w.tab.refresh();
+  assert.equal(w.tab.rowCount(), 3);
+});

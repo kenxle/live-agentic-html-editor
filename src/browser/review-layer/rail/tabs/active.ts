@@ -36,6 +36,7 @@ export interface ActiveTab {
   mount: () => void;
   unmount: () => void;
   refresh: () => void;
+  drawNew: (items: readonly Item[]) => void;
   setReadOnly: () => void;
   ensureNoteBox: () => NoteHandle | null;
   noteBox: () => NoteHandle | null;
@@ -184,6 +185,12 @@ export function createActiveTab(options: ActiveTabOptions): ActiveTab {
       noteHandle = null;
     },
     refresh,
+    drawNew: (items) => {
+      if (!mounted || !port) return;
+      drawEach(items.filter((item) => item.state !== STATE.HANDLED && drawnHere(item)), (item) => {
+        draw(item, besides(item));
+      });
+    },
     setReadOnly: () => {
       for (const row of rows.values()) row.lock();
     },

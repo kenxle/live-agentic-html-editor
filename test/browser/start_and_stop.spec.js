@@ -828,6 +828,10 @@ test.describe("a load in pieces", () => {
       while (window.__piece()) pieces += 1;
       return pieces;
     };
+    /** The pieces up to the end of the first pass, which puts the saved edits back. */
+    window.__firstPass = () => {
+      while (["page", "edits"].includes(window.__lahe.handle.loading.stage())) window.__piece();
+    };
     /** What the tabs say, and what they should: a wrong number at any piece is kept. */
     window.__wrong = [];
     window.__numbers = () => {
@@ -1190,8 +1194,10 @@ test.describe("a load in pieces", () => {
       return page.evaluate(() => window.__lahe.isEditing());
     };
     await openAt(page, doc, 0);
-    expect(await chord(), "before the first pass").toBe(false);
+    expect(await chord(), "before the page is read").toBe(false);
     await page.evaluate(() => window.__piece());
+    expect(await chord(), "before the first pass").toBe(false);
+    await page.evaluate(() => window.__firstPass());
     expect(await chord(), "after it").toBe(true);
     await page.keyboard.type("Again. ");
     await page.keyboard.press("Escape");
@@ -1208,7 +1214,7 @@ test.describe("a load in pieces", () => {
     await open(page);
     await placeCaret(page, { selector: "#p1", offset: 0 });
     await page.keyboard.press("ControlOrMeta+Shift+KeyE");
-    expect(await page.evaluate(() => [window.__lahe.handle.loading.stage(), window.__lahe.isEditing()])).toEqual(["edits", true]);
+    expect(await page.evaluate(() => [window.__lahe.handle.loading.stage(), window.__lahe.isEditing()])).toEqual(["page", true]);
   });
 
   test("a first pass that fails still gives the keys for editing, and the load goes on", async ({ page, browser }) => {
@@ -1230,7 +1236,7 @@ test.describe("a load in pieces", () => {
     await openAt(page, doc, 0);
     await page.evaluate(() => {
       window.__breakPass();
-      window.__piece();
+      window.__firstPass();
     });
     await placeCaret(page, { selector: "#b55", offset: 0 });
     await page.keyboard.press("ControlOrMeta+Shift+KeyE");
@@ -1535,7 +1541,7 @@ test.describe("a load in pieces", () => {
       await openAt(page, doc, 0);
       expect(await cards(page)).toEqual([]);
       const [id, words] = await page.evaluate(() => {
-        window.__piece();
+        window.__firstPass();
         const [one] = window.LAHE.replay.conflictIds();
         return [one, window.__lahe.rail.cardNode(one).textContent];
       });

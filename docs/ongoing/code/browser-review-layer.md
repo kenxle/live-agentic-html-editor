@@ -68,10 +68,11 @@ A person opens a page with hundreds of comments many times a day, often on a com
 | Stage | Work |
 | --- | --- |
 | the first task | the rail's frame, the note box, the numbers, the comment keys, the sync client |
+| `page` | the reading of the page that every pass uses, begun on its own because it is the longest single step |
 | `edits` | the first pass, over hand edits and decisions only |
-| `places` | a pass over every record, on the reading of the page the first one began |
+| `places` | a pass over every record |
 | `blocks` | the first reading of the page's blocks, for the next reload to compare with |
-| `marks` | the marks of open comments, as many as fit in 12 ms |
+| `marks` | the marks of open comments, as many as fit |
 | `open cards`, `done cards` | cards, the newest open one first |
 | `in` | the scroll and the focus of a rail that a reload kept; then whatever waited for the load |
 
@@ -79,13 +80,15 @@ A person opens a page with hundreds of comments many times a day, often on a com
 
 **No piece holds a list.** Each reads the book again. A page that moves on in the middle of a load is therefore loaded as the page it is now, and nothing of the page that was left comes in. A remount does over what the load has done so far (`marked`, `admitted`), and the load goes on from its stage. It does not start over: a page that remounts at every change would never have its cards.
 
-**Naming a record lets it in.** An answer, a clash, a notice, a change that was just saved: each draws that record's card before it does anything else (`letIn`), or a line that is said once would be lost on a card that is not there. Answers the page already holds name nobody, because the first poll brings all of them. Several names are one drawing.
+**Naming a record lets it in.** An answer, a clash, a notice, a change that was just saved: each draws that record's card before it does anything else (`letIn`), or a line that is said once would be lost on a card that is not there. Answers the page already holds name nobody, because the first poll brings all of them. Several names are one drawing, and what a pass says about cards that are not in is said at its end (`cards-by-name.ts`): a hundred clashes once drew the rail a hundred times in one task.
 
 **Only the drawing is narrowed.** The Active tab and the edit rows get lists without the records that are not in yet. The Done tab gets the whole list and asks `isIn` as it draws: it writes its read marks from the list it is given, and a shorter one would make every old answer new again. `readItem`, the comments, the editor, Copy and Export see every record all the time.
 
 **The numbers are the rail's.** The tabs and the pill count records from the first task on, not the cards that happen to be there (`expectCards`, in [browser-review-layer-rail.md](browser-review-layer-rail.md)).
 
-**The size of a step follows the time the last one took,** between 5 and 80 cards. The clock decides how much a task does and never what is shown: a slow machine gets more and smaller pieces and the same cards. A fixed step of ten took more than two and a half seconds on a slow machine, because each drawing compares the cards that are already there.
+**The size of a step follows the time the last one took,** between 5 and 80 cards. The clock decides how much a task does and never what is shown: a slow machine gets more and smaller pieces and the same cards. A piece draws the records it lets in and looks at no other card; when each one compared all the cards already there, a slow machine needed twenty seconds for 400. One refresh of all tabs at the end picks up what a failed piece left out.
+
+A piece may take 12 ms. Where the browser itself needs longer than that between two pieces, to lay out and paint what came in, a piece may take as long as the browser does, up to 40 ms. Smaller pieces would not make the page answer sooner there, only the load longer.
 
 **At most thirty records are drawn in the first task,** so a small review never fills in front of the reader.
 

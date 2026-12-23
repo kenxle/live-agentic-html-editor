@@ -52,7 +52,7 @@ function laidOver(stored: Item, waiting: Waiting): Item {
   };
 }
 
-export function newestFirst(items: readonly Item[]): readonly Item[] {
+function newestFirst(items: readonly Item[]): readonly Item[] {
   const when = (item: Item): string => item.updated_at || item.created_at;
   return [...items].reverse().sort((a, b) => when(b).localeCompare(when(a)));
 }

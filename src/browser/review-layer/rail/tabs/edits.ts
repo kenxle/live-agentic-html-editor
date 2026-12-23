@@ -62,6 +62,7 @@ export interface EditsTab {
   mount: () => void;
   unmount: () => void;
   refresh: () => void;
+  drawNew: (items: readonly Item[]) => void;
   rowCount: () => number;
   rows: () => readonly EditRowReport[];
   exportList: () => Promise<ListExport>;
@@ -198,6 +199,12 @@ export function createEditsTab(options: EditsTabOptions): EditsTab {
       mounted = false;
     },
     refresh,
+    drawNew: (items) => {
+      if (!mounted || !page || !host) return;
+      drawEach(items.filter(isHandEdit), (item) => {
+        draw(page, item);
+      });
+    },
     rowCount: () => rows.size,
     rows: () =>
       [...handEdits()].reverse().map((item) => ({

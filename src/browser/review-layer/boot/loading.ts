@@ -12,14 +12,16 @@ export interface Breath {
   readonly now: () => number;
   readonly nextTask: (run: () => void) => () => void;
 }
-export type LoadStage = "edits" | "places" | "blocks" | "marks" | "open cards" | "done cards" | "in";
+export type LoadStage = "page" | "edits" | "places" | "blocks" | "marks" | "open cards" | "done cards" | "in";
 export interface LoadWork {
   readonly records: () => readonly Item[];
+  readonly readPage: () => void;
   readonly placeEdits: () => void;
   readonly placeAll: () => void;
   readonly readBlocks: () => void;
   readonly paint: (items: readonly Item[], hasTime: () => boolean) => number;
-  readonly drawCards: () => void;
+  readonly drawCards: (items: readonly Item[]) => void;
+  readonly refreshCards: () => void;
   readonly failed: (error: unknown) => void;
 }
 export interface Loading {
@@ -45,9 +47,9 @@ interface Moment {
 }
 
 export const SLICE_MS = 12;
+export const LONGEST_SLICE_MS = 40;
 export const DRAWN_AT_ONCE = 30;
 
-const QUICK_MS = 6;
 const FEWEST = 5;
 const MOST = 80;
 
@@ -79,8 +81,11 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
   const said = new Set<string>();
   const placed = createMoment(attempt);
   const allIn = createMoment(attempt);
-  let stage: LoadStage = "edits";
+  let stage: LoadStage = "page";
   let step = FEWEST;
+  let slice = SLICE_MS;
+  let endedAt: number | null = null;
+  let isRefreshed = false;
   let isHurried = false;
   let cancelTask: (() => void) | null = null;
 
@@ -96,9 +101,10 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
   }
 
   const isOver = (): boolean => stage === "in";
+  const isBeforeEdits = (): boolean => stage === "page" || stage === "edits";
   const isIn = (id: string): boolean => isOver() || drawn.has(id);
   const admitted = (items: readonly Item[]): readonly Item[] => (isOver() ? items : items.filter((item) => drawn.has(item.id)));
-  const forPass = (items: readonly Item[]): readonly Item[] => (stage === "edits" ? items.filter(isPutBack) : items);
+  const forPass = (items: readonly Item[]): readonly Item[] => (isBeforeEdits() ? items.filter(isPutBack) : items);
   const notIn = (): readonly Item[] => (isOver() ? [] : work.records().filter((item) => !drawn.has(item.id)));
   const coming = (): readonly Item[] => comingOrder(notIn());
 
@@ -117,8 +123,21 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
     const asked = new Set(ids);
     const named = work.records().filter(({ id }) => asked.has(id) && !drawn.has(id));
     if (named.length === 0) return;
-    for (const { id } of named) drawn.add(id);
-    attempt(work.drawCards);
+    draw(named);
+  }
+
+  function draw(items: readonly Item[]): void {
+    isRefreshed = false;
+    for (const { id } of items) drawn.add(id);
+    attempt(() => {
+      work.drawCards(items);
+    });
+  }
+
+  function readPage(): void {
+    stage = "edits";
+    if (work.records().length === 0) placeEdits();
+    else attempt(work.readPage);
   }
 
   function placeEdits(): void {
@@ -145,7 +164,7 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
     let count = 0;
     if (left.length > 0) {
       attempt(() => {
-        count = work.paint(left, () => isHurried || breath.now() - began < SLICE_MS);
+        count = work.paint(left, () => isHurried || breath.now() - began < slice);
       });
     }
     for (const { id } of left.slice(0, Math.max(count, 1))) painted.add(id);
@@ -154,8 +173,7 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
 
   function toCards(): void {
     if (isOver()) return;
-    const [next] = coming();
-    stage = next && paneForItem(next) === TAB.ACTIVE ? "open cards" : "done cards";
+    stage = notIn().some((item) => paneForItem(item) === TAB.ACTIVE) ? "open cards" : "done cards";
   }
 
   function drawSome(): void {
@@ -165,21 +183,28 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
       return;
     }
     const began = breath.now();
-    for (const { id } of left.slice(0, isHurried ? left.length : step)) drawn.add(id);
-    attempt(work.drawCards);
+    draw(left.slice(0, isHurried ? left.length : step));
     const took = breath.now() - began;
-    if (took < QUICK_MS) step = Math.min(step * 2, MOST);
-    else if (took > SLICE_MS) step = Math.max(Math.floor(step / 2), FEWEST);
+    if (took < slice / 2) step = Math.min(step * 2, MOST);
+    else if (took > slice) step = Math.max(Math.floor(step / 2), FEWEST);
     toCards();
   }
 
   function end(): void {
+    if (!isRefreshed) {
+      isRefreshed = true;
+      attempt(work.refreshCards);
+      return;
+    }
     stage = "in";
     allIn.tell();
   }
 
   function piece(): void {
     switch (stage) {
+      case "page":
+        readPage();
+        return;
       case "edits":
         placeEdits();
         return;
@@ -205,7 +230,10 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
     if (isOver() || cancelTask) return;
     cancelTask = breath.nextTask(() => {
       cancelTask = null;
+      const gap = endedAt === null ? 0 : breath.now() - endedAt;
+      slice = Math.min(Math.max(gap, SLICE_MS), LONGEST_SLICE_MS);
       piece();
+      endedAt = breath.now();
       goOn();
     });
   }
@@ -231,7 +259,7 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
     forPass,
     marked: (items) => {
       if (stage === "marks") return items.filter(({ id }) => painted.has(id));
-      return stage === "edits" || stage === "places" || stage === "blocks" ? [] : items;
+      return isBeforeEdits() || stage === "places" || stage === "blocks" ? [] : items;
     },
     whenPlaced: placed.when,
     whenIn: allIn.when,

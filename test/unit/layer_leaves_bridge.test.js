@@ -34,7 +34,7 @@ const EXPORTS = {
   replay: [
     "BRANCH", "CONFLICT_TITLE", "CHECK_REOPEN_COOLDOWN_MS", "EARLIER_REVISION_MESSAGE", "KEEP_MINE_PARTIAL_MESSAGE", "PAGE_CHECK_REASON",
     "QUIET_MAX_WAIT_MS", "QUIET_MS", "REASON", "SETTLE_AFTER_CHANGE_MS", "SETTLE_MAX_MS", "SETTLE_MS", "STAMP_LOST_NOTE",
-    "applyItem", "applyRecord", "bindElement", "boundIds", "cancelQuietPass", "clearConflict", "compare", "configure",
+    "applyItem", "applyRecord", "beginReading", "bindElement", "boundIds", "cancelQuietPass", "clearConflict", "compare", "configure",
     "conflictFor", "conflictIds", "context", "counters", "createMutationGate", "createSettling", "dropConflict",
     "elementOf", "endDisplaced", "flagConflict", "followingTexts", "formattingLost", "isInertBatch", "isSettling", "lastPass",
     "letGoOfConflicts", "locate", "markupSaysAfter", "missingEmphasis", "noteMutations", "noteSettling", "onSettled",
@@ -100,8 +100,8 @@ const EXPORTS = {
   ],
   tabDone: ["createDoneTab"],
   bootRules: [
-    "DRAWN_AT_ONCE", "FRAMED_REASON", "INTERACTION_BUSY_MS", "PUT_BACK_AT_ONCE", "PUT_BACK_WAIT_MS", "SKIPPED_FRAMED", "SLICE_MS", "asksForOldRecords", "bindRailChords", "bringOldRecords", "chordAct", "clearOthers",
-    "createAccess", "createAfterSave", "createCheckOnce", "createLoading", "createPageStore", "createReaderActivity", "createRecordBook",
+    "DRAWN_AT_ONCE", "FRAMED_REASON", "INTERACTION_BUSY_MS", "LONGEST_SLICE_MS", "PUT_BACK_AT_ONCE", "PUT_BACK_WAIT_MS", "SKIPPED_FRAMED", "SLICE_MS", "asksForOldRecords", "bindRailChords", "bringOldRecords", "chordAct", "clearOthers",
+    "createAccess", "createAfterSave", "createCardsByName", "createCheckOnce", "createLoading", "createPageStore", "createReaderActivity", "createRecordBook",
     "createStyleDesk", "createSurfaceKeeper", "createThisPage", "drawQueued", "endReview", "frameDecision", "isFramed", "markWhatChanged", "mayComment", "mayEdit",
     "pageBreath", "postOptions", "putRailBack", "putReaderBack", "queue", "readScriptConfig", "repaintOpen", "resolveConfig", "showOnPage", "takeReviewHere"
   ],

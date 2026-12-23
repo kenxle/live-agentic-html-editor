@@ -100,7 +100,8 @@
           require("../browser/review-layer/boot/reader-place.ts"),
           require("../browser/review-layer/boot/surface-keeper.ts"),
           require("../browser/review-layer/boot/loading.ts"),
-          require("../browser/review-layer/boot/page-breath.ts")
+          require("../browser/review-layer/boot/page-breath.ts"),
+          require("../browser/review-layer/rail/cards-by-name.ts")
         )
       }),
       null
@@ -352,12 +353,9 @@
     // task. Made before the tabs, which draw only the records that are in.
     var loading = rules.createLoading(rules.pageBreath(win), {
       records: book.all,
-      placeEdits: function () {
-        ns.replay.schedule(ns.replay.REASON.BOOT, { immediate: true });
-      },
-      placeAll: function () {
-        ns.replay.schedule(ns.replay.REASON.BOOT, { immediate: true });
-      },
+      readPage: ns.replay.beginReading,
+      placeEdits: firstPass,
+      placeAll: firstPass,
       readBlocks: function () {
         // A rebuild that lands before the page has settled compares with this one.
         // Two readings are what tells a countdown from an agent's edit.
@@ -368,11 +366,19 @@
       },
       // The open rows go on a new card before Done's question, and the edit rows
       // after what Done puts there.
-      drawCards: function () {
+      drawCards: function (items) {
+        rail.batchCards(function () {
+          tab.drawNew(items);
+          done.drawNew(items);
+          if (editsTab) editsTab.drawNew(items);
+        });
+      },
+      // Once, at the end: what a piece that failed left out.
+      refreshCards: function () {
         rail.batchCards(function () {
           tab.refresh();
           done.refresh();
-          if (editsTab) editsTab.refresh();
+          editsTab.refresh();
         });
       },
       failed: function (error) {
@@ -383,31 +389,16 @@
     });
     rail.expectCards(loading.coming());
 
-    // The rail for whoever names one record: its card is drawn first.
-    function named(method) {
-      return {
-        value: function (id) {
-          loading.letIn([typeof id === "string" ? id : id.id]);
-          return rail[method].apply(rail, arguments);
-        }
-      };
+    // Everything a pass says about cards that are not in yet is said at its end:
+    // a hundred clashes are one drawing.
+    function firstPass() {
+      cardsByName.together(function () {
+        ns.replay.schedule(ns.replay.REASON.BOOT, { immediate: true });
+      });
     }
-    var cardsByName = Object.create(rail, {
-      upsertCard: named("upsertCard"),
-      setCardState: named("setCardState"),
-      setCardNotice: named("setCardNotice"),
-      setCardBadge: named("setCardBadge"),
-      attachCardNode: named("attachCardNode"),
-      // Replay asks each open record's card for the badges it put there itself.
-      // rail.cardBadges adds a refusal by the helper, which costs a storage read
-      // for each card at every pass, and replay has no use for it.
-      cardBadges: {
-        value: function (id) {
-          var card = rail.getCard(id);
-          return card ? card.badges : [];
-        }
-      }
-    });
+
+    // The rail for whoever names one record: its card is drawn first.
+    var cardsByName = rules.createCardsByName(rail, loading);
 
     // The Active tab's contents live INSIDE the rail's own Active pane, so
     // there is one rail on the page and one host under it.
@@ -881,7 +872,11 @@
     // Done tab folds an answer that waited before anything here draws the record.
     var after = rules.createAfterSave({
       book: book,
-      rail: cardsByName,
+      rail: Object.assign({
+        removeCard: function (id) {
+          return rail.removeCard(id);
+        }
+      }, cardsByName),
       sync: sync,
       write: function (item) {
         var refused = failures.tolerateStorageQuota(function () {
@@ -1006,7 +1001,15 @@
       items: function () {
         return loading.forPass(book.all());
       },
-      cards: cardsByName,
+      // Replay asks each open record's card for the badges it put there itself.
+      // rail.cardBadges adds a refusal by the helper, which costs a storage read
+      // for each card at every pass, and replay has no use for it.
+      cards: Object.assign(Object.create(rail), cardsByName, {
+        cardBadges: function (id) {
+          var card = rail.getCard(id);
+          return card ? card.badges : [];
+        }
+      }),
       protect: protect,
       document: doc,
       // For one thing only: the conflict card's "take the page's" button, which
