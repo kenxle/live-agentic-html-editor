@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor Library page
- * version 0.4.0+d1bb835bfdcf
+ * version 0.4.0+1142154dfab3
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -61,7 +61,6 @@
   var CATALOG = {
     REQUEST_EXPIRY_MS: 18e5,
     LIBRARY_SEEN_MS: 12e4,
-    WORKING_MS: 12e4,
     LIBRARY_SESSION_IDLE_MS: 18e5,
     CREATED_BY_LIBRARY: "library",
     QUEUE_CAP: 5,

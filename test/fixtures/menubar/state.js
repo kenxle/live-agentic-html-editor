@@ -205,9 +205,9 @@ function createState() {
     }, null, 2) + "\n");
   }
 
-  /** A reader over this folder, with every monitor pid alive. */
-  function reader() {
-    return catalogReader.createReader({ dir: dir, home: home, pidAlive: function () { return true; } });
+  /** A reader over this folder, with every monitor pid alive unless told otherwise. */
+  function reader(pidAlive) {
+    return catalogReader.createReader({ dir: dir, home: home, pidAlive: pidAlive || function () { return true; } });
   }
 
   return {

@@ -549,6 +549,96 @@ test.describe("a large review stays responsive", () => {
     expect(counted.upserts, "cards drawn by a refresh with nothing changed").toBe(0);
   });
 
+  /** Count every node write, storage write and card drawn while `body` runs in the page, in one task. */
+  function workOf(page, body) {
+    return page.evaluate((run) => {
+      const rail = window.__laheEdits.rail;
+      const work = { cards: [], done: [], nodes: 0, stored: 0 };
+      const undo = [];
+      const count = (owner, name, tell) => {
+        const real = owner[name];
+        owner[name] = function () {
+          tell(arguments[0]);
+          return real.apply(this, arguments);
+        };
+        undo.push(() => {
+          owner[name] = real;
+        });
+      };
+      count(rail, "upsertCard", (item) => {
+        work.cards.push(item.id);
+        if (item.state === "handled") work.done.push(item.id);
+      });
+      count(Storage.prototype, "setItem", () => (work.stored += 1));
+      const node = () => (work.nodes += 1);
+      for (const name of ["setAttribute", "removeAttribute"]) count(Element.prototype, name, node);
+      for (const name of ["appendChild", "insertBefore", "removeChild"]) count(Node.prototype, name, node);
+      const text = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      Object.defineProperty(Node.prototype, "textContent", {
+        ...text,
+        set(words) {
+          node();
+          text.set.call(this, words);
+        }
+      });
+      try {
+        new Function("done", "items", run)(window.__laheEdits.doneTab(), window.__laheEdits.items());
+      } finally {
+        Object.defineProperty(Node.prototype, "textContent", text);
+        for (const back of undo) back();
+      }
+      return { ...work, cards: Array.from(new Set(work.cards)), done: Array.from(new Set(work.done)) };
+    }, body);
+  }
+
+  /** The poll's own shape of an answer, for a script run in the page. */
+  const AS_EVENT =
+    "const asEvent = (item, reply) => ({ event: 'reply.folded', item: item.id, rev: item.rev, ts: reply.at, accepted: true," +
+    " state: 'handled', handled_not_on_page: false, reply });";
+
+  test("a refresh of the Done tab with nothing changed writes nothing", async ({ page }) => {
+    await seedLargeReview(page, "large-done-still", pages);
+    const work = await workOf(page, "done.refresh();");
+    expect(work).toEqual({ cards: [], done: [], nodes: 0, stored: 0 });
+  });
+
+  test("one answer upserts one card", async ({ page }) => {
+    await seedLargeReview(page, "large-one-answer", pages);
+    const open = await page.evaluate(() => window.__laheEdits.items().find((item) => item.state === "ready" && item.kind === "comment").id);
+    const work = await workOf(
+      page,
+      AS_EVENT +
+        "const item = items.find((one) => one.state === 'ready' && one.kind === 'comment');" +
+        "done.applyReplies([asEvent(item, { status: 'handled', agent: 'claude', text: 'Done.', at: new Date().toISOString() })]);"
+    );
+    expect(work.cards).toEqual([open]);
+  });
+
+  test("320 known answers write nothing to storage", async ({ page }) => {
+    await seedLargeReview(page, "large-known", pages);
+    const answered = "items.filter((one) => one.reply)";
+    expect(await page.evaluate(() => window.__laheEdits.items().filter((one) => one.reply).length)).toBe(DONE_COMMENTS + DONE_EDITS);
+    const work = await workOf(page, AS_EVENT + "done.applyReplies(" + answered + ".map((one) => asEvent(one, one.reply)));");
+    expect(work).toEqual({ cards: [], done: [], nodes: 0, stored: 0 });
+  });
+
+  test("a commit upserts no Done card", async ({ page }) => {
+    await seedLargeReview(page, "large-commit-done", pages);
+    await openEdit(page, "s11p3");
+    await page.keyboard.type(" Committed words.", { delay: 5 });
+    await page.evaluate(() => {
+      window.__doneDrawn = [];
+      const rail = window.__laheEdits.rail;
+      const upsert = rail.upsertCard;
+      rail.upsertCard = function (item) {
+        if (item.state === "handled") window.__doneDrawn.push(item.id);
+        return upsert.apply(this, arguments);
+      };
+    });
+    await commitEdit(page);
+    expect(await page.evaluate(() => window.__doneDrawn)).toEqual([]);
+  });
+
   test("typing in a comment box repaints one card, never the Done tab, with no long task", async ({ page }) => {
     await seedLargeReview(page, "large-comment", pages);
     await startCounting(page);

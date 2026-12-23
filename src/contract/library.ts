@@ -8,7 +8,6 @@ import type { EventType } from "./events.ts";
 export const CATALOG: {
   readonly REQUEST_EXPIRY_MS: 1800000;
   readonly LIBRARY_SEEN_MS: 120000;
-  readonly WORKING_MS: 120000;
   readonly LIBRARY_SESSION_IDLE_MS: 1800000;
   readonly CREATED_BY_LIBRARY: "library";
   readonly QUEUE_CAP: 5;
@@ -22,7 +21,6 @@ export const CATALOG: {
 } = {
   REQUEST_EXPIRY_MS: 1800000,
   LIBRARY_SEEN_MS: 120000,
-  WORKING_MS: 120000,
   LIBRARY_SESSION_IDLE_MS: 1800000,
   CREATED_BY_LIBRARY: "library",
   QUEUE_CAP: 5,

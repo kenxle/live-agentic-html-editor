@@ -46,6 +46,7 @@ var perfHooks = require("node:perf_hooks");
 
 var protocol = require("../shared/protocol.js");
 var stateDir = require("./state_dir.js");
+var foundFile = require("../server/store/found-file.ts");
 var catalogReader = require("./catalog_reader.js");
 
 // The answer's version. The app sends the one it was built for; a mismatch is
@@ -135,23 +136,51 @@ function createSummary(options) {
   // The day-one cutoff
   // -------------------------------------------------------------------------
 
+  // The cutoff as last read or worked out, and whether it still has to be
+  // written.
+  var cutoffMs = null;
+  var cutoffOwed = false;
+  var cutoffFile = path.join(dir, SUMMARY_FILE);
+
+  /** summary.json's `seeded_at` in ms (NaN when it holds none), and what was found. */
+  function findSeed() {
+    var found = foundFile.findJson(cutoffFile);
+    var held = found.state === "read" ? found.value : null;
+    var ms = held && held.version === SUMMARY_VERSION && typeof held.seeded_at === "string" ? Date.parse(held.seeded_at) : NaN;
+    return { found: found, ms: ms };
+  }
+
   /**
    * `seeded_at` in ms, written on the first summary.read rather than at helper
    * start: seeding at start would count every reply between this code landing
-   * and the app being installed. A missing or unreadable file starts fresh at
-   * `nowMs`, which can only make the count smaller.
+   * and the app being installed. A missing or damaged file starts fresh at
+   * `nowMs`, which can only make the count smaller. One that cannot be read
+   * just now is left alone, since writing it new would drop every waiting
+   * reply for good; the held time counts, and with none this is an error.
    */
   function seededAt(nowMs) {
-    var file = path.join(dir, SUMMARY_FILE);
-    try {
-      var held = JSON.parse(fs.readFileSync(file, "utf8"));
-      var ms = held && held.version === SUMMARY_VERSION && typeof held.seeded_at === "string" ? Date.parse(held.seeded_at) : NaN;
-      if (!Number.isNaN(ms)) return ms;
-    } catch (err) {
-      // Missing or corrupt: seeded fresh below.
+    var seed = findSeed();
+    if (!Number.isNaN(seed.ms)) {
+      cutoffMs = seed.ms;
+      cutoffOwed = false;
+      return cutoffMs;
     }
-    stateDir.writeAtomic(file, JSON.stringify({ version: SUMMARY_VERSION, seeded_at: iso(nowMs) }, null, 2) + "\n");
-    return nowMs;
+    if (seed.found.state === "unreadable") {
+      if (cutoffMs === null) throw new Error("summary.json could not be read: " + seed.found.why);
+      return cutoffMs;
+    }
+    if (!cutoffOwed) cutoffMs = nowMs;
+    try {
+      stateDir.writeAtomic(cutoffFile, JSON.stringify({ version: SUMMARY_VERSION, seeded_at: iso(cutoffMs) }, null, 2) + "\n");
+      cutoffOwed = false;
+    } catch (err) {
+      // A folder in the file's place never heals by itself: the poll fails.
+      if (err.code === "EISDIR") throw err;
+      // A full disk: held, and written on a later beat.
+      if (!cutoffOwed) log("summary: could not write summary.json, and will try again: " + err.message);
+      cutoffOwed = true;
+    }
+    return cutoffMs;
   }
 
   // -------------------------------------------------------------------------
@@ -163,13 +192,10 @@ function createSummary(options) {
    * only, for warm(): the cutoff is written by the first summary.read alone.
    */
   function heldSeed() {
-    try {
-      var held = JSON.parse(fs.readFileSync(path.join(dir, SUMMARY_FILE), "utf8"));
-      var ms = held && held.version === SUMMARY_VERSION && typeof held.seeded_at === "string" ? Date.parse(held.seeded_at) : NaN;
-      return Number.isNaN(ms) ? null : ms;
-    } catch (err) {
-      return null;
-    }
+    var seed = findSeed();
+    if (Number.isNaN(seed.ms)) return null;
+    cutoffMs = seed.ms;
+    return seed.ms;
   }
 
   // review id -> the three files its key stats. Resolved once: resolving
@@ -209,9 +235,10 @@ function createSummary(options) {
    * other section changes when a file goes. A changed meta.json, which is
    * where the document's path lives, moves the key on its own.
    *
-   * ONE UNREADABLE REVIEW IS LEFT OUT, never the whole answer: null, and one
-   * line in the helper log until it reads again. Every beat tries it again:
-   * its files need not change for a read that failed once to work.
+   * ONE UNREADABLE REVIEW NEVER COSTS THE WHOLE ANSWER: it stays as it was,
+   * or is left out (null) when it was never read, with one line in the helper
+   * log until it reads again. Every beat tries it again: its files need not
+   * change for a read that failed once to work.
    */
   /**
    * The file a part's page shows: a moved document's main copy (spec
@@ -222,25 +249,30 @@ function createSummary(options) {
   }
 
   function partOf(reviewId, sinceMs, rebuilt) {
+    var hit = cache[reviewId];
     try {
-      var hit = cache[reviewId];
       var stateKey = stateKeyOf(reviewId, sinceMs);
       if (hit && hit.stateKey === stateKey && (hit.part.unread.count === 0 || hit.docKey === statKey(docOf(hit.part)))) {
+        delete unreadable[reviewId];
         return hit.part;
       }
       var part = reader.reviewPart(reviewId, { since: sinceMs });
-      cache[reviewId] = { stateKey: stateKey, docKey: statKey(docOf(part)), part: part };
+      if (part.notRead) throw new Error("one of its files could not be read just now");
+      // Placed without something it could not read (its session's files, say):
+      // counted as it is, with no key, so that it is read again.
+      cache[reviewId] = { stateKey: part.partial ? null : stateKey, docKey: statKey(docOf(part)), part: part };
       noteSets(reviewId, part);
       rebuilt.push(reviewId);
-      delete unreadable[reviewId];
+      if (part.partial) unreadable[reviewId] = true;
+      else delete unreadable[reviewId];
       return part;
     } catch (err) {
-      forget(reviewId);
+      if (!hit) forget(reviewId);
       if (!unreadable[reviewId]) {
         unreadable[reviewId] = true;
-        log("summary: left out review " + reviewId + ", which could not be read: " + err.message);
+        log("summary: " + (hit ? "kept" : "left out") + " review " + reviewId + ", which could not be read: " + err.message);
       }
-      return null;
+      return hit ? hit.part : null;
     }
   }
 
@@ -389,6 +421,9 @@ function createSummary(options) {
   var sessionIdList = [];
   var sessionsRoot = stateDir.agentSessionsRoot(dir);
   var sessionsRootKey = null;
+  // Whether each folder has ever been listed.
+  var reviewsListed = false;
+  var sessionsListed = false;
   // session id -> what reader.sessionAt said at its last look.
   var sessionEntries = Object.create(null);
   var touchedIds = Object.create(null);
@@ -467,9 +502,14 @@ function createSummary(options) {
     var since = heldSeed();
     if (since === null) return Promise.resolve(false);
     sinceMs = since;
-    sessionIdList = reader.sessionIds();
+    try {
+      lookAtSessionList(true);
+      lookAtReviewList(true);
+    } catch (err) {
+      log("summary: the background look at reviews did not start: " + err.message);
+      return Promise.resolve(false);
+    }
     var sessionQueue = sessionIdList.slice();
-    ids = reader.reviewIds();
     pending = ids.slice();
     pendingAt = 0;
     warming = new Promise(function (resolve) {
@@ -482,7 +522,7 @@ function createSummary(options) {
           // reviews, never a full pass of either.
           while (sessionQueue.length && rows === null && workClock() < deadline) {
             var sid = sessionQueue.shift();
-            if (!sessionEntries[sid]) sessionEntries[sid] = reader.sessionAt(sid, now());
+            if (!sessionEntries[sid]) keepSession(sid, now());
           }
           if (sessionQueue.length && rows === null) return schedule(step);
           lookAtPending(deadline, built);
@@ -565,6 +605,8 @@ function createSummary(options) {
       if (folded && workClock() >= deadline) return;
       var held = replyState[id];
       var sig = replySignature(id, held);
+      // The folder would not list: looked at again next poll.
+      if (!sig) return;
       replyState[id] = sig;
       if (!sig.key) return;
       var due = held === undefined ? sig.newestMs >= statMtime(stateDir.eventsPath(dir, id)) : held.key !== sig.key;
@@ -601,6 +643,7 @@ function createSummary(options) {
       try {
         names = fs.readdirSync(folder).filter(function (name) { return protocol.REPLY_FILE.PATTERN.test(name); });
       } catch (err) {
+        if (!foundFile.isMissing(err)) return null;
         names = [];
       }
     }
@@ -627,9 +670,7 @@ function createSummary(options) {
    * the rest.
    */
   function lookAtSessions(first, nowMs) {
-    var key = settledKey(sessionsRoot);
-    if (first || key === null || key !== sessionsRootKey) sessionIdList = reader.sessionIds();
-    sessionsRootKey = key;
+    lookAtSessionList(first);
     var listed = Object.create(null);
     var slice = Object.create(null);
     sessionIdList.forEach(function (id) { listed[id] = true; });
@@ -645,15 +686,43 @@ function createSummary(options) {
       // as it was until something is written into its folder: only a
       // heartbeat or a command makes an agent listening or working.
       if (held && !slice[id] && (held.closed || (held.settled && reader.sessionKey(id) === held.key))) return;
-      sessionEntries[id] = reader.sessionAt(id, nowMs);
+      keepSession(id, nowMs);
     });
   }
 
   /** The beat's look at the list of reviews: again only when its folder moved. */
   function lookAtReviewList(first) {
     var key = settledKey(reviewsRoot);
-    if (first || key === null || key !== reviewsRootKey) ids = reader.reviewIds();
+    if (!first && key !== null && key === reviewsRootKey) return;
+    try {
+      ids = reader.reviewIds();
+    } catch (err) {
+      // What was listed stays. Never listed: the answer would be empty.
+      if (!reviewsListed) throw err;
+      return;
+    }
+    reviewsListed = true;
     reviewsRootKey = key;
+  }
+
+  /** The same for the list of sessions. */
+  function lookAtSessionList(first) {
+    var key = settledKey(sessionsRoot);
+    if (!first && key !== null && key === sessionsRootKey) return;
+    try {
+      sessionIdList = reader.sessionIds();
+    } catch (err) {
+      if (!sessionsListed) throw err;
+      return;
+    }
+    sessionsListed = true;
+    sessionsRootKey = key;
+  }
+
+  /** Keep what a session's folder says now, unless it could not be read at all. */
+  function keepSession(id, nowMs) {
+    var entry = reader.sessionAt(id, nowMs);
+    if (!entry.unknown) sessionEntries[id] = entry;
   }
 
   // -------------------------------------------------------------------------
@@ -672,15 +741,18 @@ function createSummary(options) {
     var first = rows === null;
     var full = first || nowMs - lastFullMs >= BEAT_MS || nowMs < lastFullMs;
     var changed = first;
-    var written = Object.keys(touchedIds);
-    touchedIds = Object.create(null);
     var looking;
+    // What may fail comes before anything is taken off a queue.
     if (full) {
       var seeded = seededAt(nowMs);
       if (seeded !== sinceMs) changed = true;
       sinceMs = seeded;
       lookAtReviewList(first);
       lookAtSessions(first, nowMs);
+    }
+    var written = Object.keys(touchedIds);
+    touchedIds = Object.create(null);
+    if (full) {
       lastFullMs = nowMs;
       // Every review, once, through the queue (see budgetMs); then this
       // turn's slice, every review with an unread reply, and the ones the

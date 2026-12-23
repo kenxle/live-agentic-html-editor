@@ -53,6 +53,7 @@ var catalogRequests = require("./catalog_requests.js");
 var catalogSites = require("./catalog_sites.js");
 var catalogLaunch = require("./catalog_launch.js");
 var reviewFiles = require("./review_files.js");
+var foundFile = require("../server/store/found-file.ts");
 var reviewOwnersModule = require("./review_owners.js");
 
 var C = protocol.CATALOG;
@@ -559,12 +560,14 @@ function createCatalogActions(options) {
       var held = sessionsSeen[id];
       if (!key || !held || held.key !== key) {
         var session = null;
+        var readKey = key;
         try {
           session = sessions.read(id);
         } catch (err) {
-          session = null;
+          // Not kept: it may only be unreadable just now.
+          readKey = null;
         }
-        held = sessionsSeen[id] = { key: key, session: session };
+        held = sessionsSeen[id] = { key: readKey, session: session };
       }
       if (held.session) out.push(held.session);
     }
@@ -574,12 +577,19 @@ function createCatalogActions(options) {
     return out.sort(function (a, b) { return a.id.localeCompare(b.id); });
   }
 
-  /** The sessions that own at least one review, off the reviews' meta.json files. */
+  /**
+   * The sessions that own at least one review, off the reviews' meta.json
+   * files. Null when the helper cannot tell: the reviews folder would not
+   * list, or a meta.json could not be read.
+   */
   function owners() {
     // The helper holds them all, and knows at once of one it just made.
     if (reviewFiles.isHeld(dir)) {
+      var world = reviewFiles.worldOf(dir);
+      var all = world.read();
+      if (world.cannotTell()) return null;
       var held = Object.create(null);
-      reviewFiles.read(dir).forEach(function (one) {
+      all.forEach(function (one) {
         if (typeof one.meta.agent_session_id === "string") held[one.meta.agent_session_id] = true;
       });
       return held;
@@ -588,15 +598,22 @@ function createCatalogActions(options) {
     try {
       names = fs.readdirSync(stateDir.reviewsRoot(dir));
     } catch (err) {
-      return Object.create(null);
+      return foundFile.isMissing(err) ? Object.create(null) : null;
     }
     var owned = Object.create(null);
     reviewOwners.owners(dir, names.filter(protocol.isSafeId)).forEach(function (id) { owned[id] = true; });
     return owned;
   }
 
-  function monitorLive(sessionId, session, nowMs) {
-    return agentSessions.monitorAlive(sessions.readMonitor(sessionId), agentSessions.handoffRev(session), pidAlive, nowMs - os.uptime() * 1000);
+  /** A session's heartbeat or last command: null when it is not there, or not a record. */
+  function sessionRecord(pathOf, sessionId) {
+    var found = foundFile.findJson(pathOf(dir, sessionId));
+    if (found.state === "unreadable") throw new Error(found.why);
+    return found.state === "read" ? found.value : null;
+  }
+
+  function monitorLive(monitor, session, nowMs) {
+    return agentSessions.monitorAlive(monitor, agentSessions.handoffRev(session), pidAlive, nowMs - os.uptime() * 1000);
   }
 
   /**
@@ -618,26 +635,34 @@ function createCatalogActions(options) {
       return out;
     }
     // Asked only when a Library session is a candidate, and once per sweep.
-    var owning = null;
+    var owning;
     for (var i = 0; i < all.length; i += 1) {
       var session = all[i];
       if (!session || session.closed_at || session.created_by !== C.CREATED_BY_LIBRARY) continue;
       var sessionId = session.id;
       if (agentSessions.handoffRev(session) > 0) continue;
-      if (owning === null) owning = owners();
+      if (owning === undefined) owning = owners();
+      // What cannot be told closes nothing.
+      if (owning === null) {
+        out.kept.push(sessionId);
+        continue;
+      }
       if (owning[sessionId]) continue;
-      if (monitorLive(sessionId, session, nowMs)) {
+      var monitor;
+      var activity;
+      try {
+        monitor = sessionRecord(stateDir.monitorPath, sessionId);
+        activity = sessionRecord(stateDir.activityPath, sessionId);
+      } catch (err) {
+        out.kept.push(sessionId);
+        continue;
+      }
+      if (monitorLive(monitor, session, nowMs)) {
         out.kept.push(sessionId);
         continue;
       }
       var quietSince = Date.parse(session.created_at);
       if (Number.isNaN(quietSince)) quietSince = 0;
-      var activity = null;
-      try {
-        activity = sessions.readActivity(sessionId);
-      } catch (err) {
-        activity = null;
-      }
       var lastCommand = activity ? Date.parse(activity[protocol.MONITOR.ACTIVITY_FIELD.AT]) : NaN;
       if (!Number.isNaN(lastCommand)) quietSince = Math.max(quietSince, lastCommand);
       if (nowMs - quietSince < C.LIBRARY_SESSION_IDLE_MS) {

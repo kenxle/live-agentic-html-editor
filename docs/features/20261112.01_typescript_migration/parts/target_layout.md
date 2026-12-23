@@ -85,6 +85,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `routes.js` | `server/http/`: `routes.ts`, `route-match.ts`, `route-types.ts`, `request-bodies.ts`, `review-routes.ts`, `read-routes.ts`, `write-route.ts`, `cli-routes.ts`, `library-routes.ts`, `wake-lines.ts`, `agent-answer.ts` | SV5 |
 | `reviews.js` | `server/store/window-table.ts`, `window-holders.ts`, `ready-file.ts`, `server/system/stall-clock.ts` (SV5b1), `server/store/review-record.ts`, `review-reading.ts`, `review-shelf.ts`, `review-changes.ts`, `reviews.ts`, `server/sites/page-times.ts` (SV5b2) | SV5 |
 | `catalog_actions.js` | `server/library/actions.ts` | SV6 |
+| (new, under the old files) | `server/store/found-file.ts` | SV6-0 |
 | `catalog_reader.js` | `server/library/catalog.ts` | SV6 |
 | `summary.js` | `server/menu-bar/summary.ts` | SV6 |
 | `index.js` | `server/main.ts` | SV7 |
@@ -111,7 +112,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `tab_active.js` | `browser/review-layer/rail/tabs/active.ts`, with `active-types.ts`, `active-row.ts`, `choice-row.ts`, `row-parts.ts`, `filed-elsewhere.ts`, `message-box.ts`, `record-memory.ts`, `held-chip.ts`, `active-css.ts` | B7 |
 | `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts`, with `edit-view.ts`, `edit-row.ts`, `edit-wash.ts`, `edit-css.ts` | B7 |
 | `tab_done.js`, the rules | `browser/review-layer/rail/tabs/`: `reply-events.ts`, `reply-fold.ts`, `record-keeper.ts`, `read-marks.ts`, `visits.ts`, `reply-words.ts`, `reply-toasts.ts`, `thread-view.ts`, `proofread.ts`, `continuing.ts`, `record-memory.ts` | B8a |
-| `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts` | B8b |
+| `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts`, with `arrivals.ts`, `done-cards.ts`, `thread-node.ts`, `question-node.ts`, `turn-time.ts`, `done-types.ts`, `done-css.ts` | B8b |
 | `sync.js`, the reload | `browser/review-layer/review/reload/`: `tab-memory.ts`, `block-scan.ts`, `changed-blocks.ts`, `reading-place.ts`, `steady-page.ts`, `rail-marker.ts`, `page-version.ts`, `page-reloader.ts` | B9a |
 | `sync.js`, the rest | `browser/review-layer/review/sync/`: `sync.ts`, `sync-types.ts`, `attention.ts`, `requests.ts`, `item-events.ts`, `refusals.ts`, `claim-answer.ts`, `connection-words.ts`, `post-plan.ts`, `poster.ts`, `connection-judge.ts`, `connection.ts`, `storage-status.ts`, `reply-poll.ts`, `held-records.ts`, `window-hold.ts`, `page-leaving.ts` | B9b, B9c |
 | `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |

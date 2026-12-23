@@ -80,7 +80,7 @@ function setup(options) {
   const T = Date.now();
   if (o.seed !== false) state.seed(T - MINUTE);
   const clock = { ms: T };
-  const reader = state.reader();
+  const reader = state.reader(o.pidAlive);
   const held = o.holders || {};
   const summary = summaryModule.createSummary({
     dir: state.dir,
@@ -923,8 +923,9 @@ test("a write the helper did not make shows on the next beat; one it made shows 
   assert.deepEqual(waitingIds(answer).sort(), ["r_a", "r_b"], "the beats find it");
 });
 
-test("an open session nobody watched shows connected on the next beat after its first heartbeat, and drops out when the heartbeat goes stale", () => {
-  const { state, summary, clock, T } = setup();
+test("an open session nobody watched shows connected on the next beat after its first heartbeat, and drops out when its monitor's process is gone", () => {
+  let running = true;
+  const { state, summary, clock, T } = setup({ pidAlive: () => running });
   state.clock.iso = iso(T);
   state.sessions.create({ id: "s_quiet", name: "quiet" });
   const connected = () => summary.read().sessions.connected.items.map((s) => s.session);
@@ -934,8 +935,11 @@ test("an open session nobody watched shows connected on the next beat after its 
   state.sessions.writeMonitor("s_quiet", { pid: process.pid, handoff_rev: 0, at: iso(clock.ms) });
   clock.ms += BEAT;
   assert.deepEqual(connected(), ["s_quiet"], "the heartbeat moved its folder");
-  clock.ms += 10 * MINUTE;
-  assert.deepEqual(connected(), [], "a heartbeat ten minutes old is nobody listening");
+  clock.ms += 2 * protocol.MONITOR.HEARTBEAT_FRESH_MS;
+  assert.deepEqual(connected(), ["s_quiet"], "an old heartbeat from a process still running is listening");
+  running = false;
+  clock.ms += BEAT;
+  assert.deepEqual(connected(), [], "no process is nobody listening");
 });
 
 // ---------------------------------------------------------------------------

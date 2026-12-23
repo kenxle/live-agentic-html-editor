@@ -657,3 +657,48 @@ test.describe("a round of a thread folds too", () => {
     }
   });
 });
+
+test("the earlier line keeps its focus, its place and its fold through answers to another card and to this one", async ({ page }) => {
+  const { app, helper, token } = await startBoth();
+  try {
+    await bootedPage(page, app, helper, token);
+    const item = await commentOn(page, "p.lede", "cut this to one sentence");
+    const other = await commentOn(page, "#feed-queue p", "this queue is longer than the day is");
+    const kept = await page.evaluate(
+      ([id, otherId]) => {
+        const done = window.__lahe.handle.doneTab();
+        const answer = (target, rev, text, second) =>
+          done.applyReplies([
+            { event: "reply.folded", item: target, rev, ts: "2026-08-19T10:00:" + second + ".000Z", accepted: true, state: "handled", reply: { status: "handled", agent: "claude", text } }
+          ]);
+        for (let round = 1; round <= 3; round += 1) {
+          answer(id, round, "answer " + round, "0" + round);
+          done.followUp(id, "follow up " + round);
+        }
+        window.__lahe.rail.selectTab("active");
+        const thread = done.thread(id);
+        const earlier = thread.querySelector(".lahe-thread-earlier");
+        const last = thread.querySelectorAll(".lahe-thread-round")[2];
+        earlier.click();
+        earlier.focus();
+        const said = () => ({
+          sameLine: thread.querySelector(".lahe-thread-earlier") === earlier,
+          sameRound: thread.querySelectorAll(".lahe-thread-round")[2] === last,
+          focused: earlier.getRootNode().activeElement === earlier,
+          text: earlier.textContent
+        });
+        answer(otherId, 1, "done", "10");
+        const afterOther = said();
+        answer(id, 4, "answer 4", "11");
+        return { afterOther, afterOwn: said() };
+      },
+      [item.id, other.id]
+    );
+    const still = { sameLine: true, sameRound: true, focused: true, text: "Hide earlier messages" };
+    expect(kept.afterOther).toEqual(still);
+    expect(kept.afterOwn).toEqual(still);
+  } finally {
+    await helper.kill9();
+    await app.close();
+  }
+});
