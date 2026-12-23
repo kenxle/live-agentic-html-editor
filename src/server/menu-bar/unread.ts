@@ -38,6 +38,7 @@ interface Counted {
 
 const NONE: Unread = { count: 0, questions: 0, newest_at: null };
 const NEWLINE = 0x0a;
+const SWEEP_EVERY_MS = 60_000;
 
 function readPiece(file: string, ino: number, from: number, end: number): Buffer | "replaced" | null {
   const fd = fs.openSync(file, "r");
@@ -104,6 +105,7 @@ function tally(fold: ReviewFold, sinceMs: number): Unread {
 export function createUnreadReplies(options: { readonly dir: string; readonly now: () => number }): UnreadReplies {
   const folds = new Map<string, Folded>();
   const counts = new Map<string, Counted>();
+  let sweptMs = -Infinity;
 
   function forget(reviewId: string): void {
     folds.delete(reviewId);
@@ -111,8 +113,11 @@ export function createUnreadReplies(options: { readonly dir: string; readonly no
   }
 
   function dropIdle(): void {
+    const nowMs = options.now();
+    if (nowMs - sweptMs < SWEEP_EVERY_MS && nowMs >= sweptMs) return;
+    sweptMs = nowMs;
     for (const [id, kept] of folds) {
-      if (options.now() - kept.grownMs > FOLD_KEPT_MS) folds.delete(id);
+      if (nowMs - kept.grownMs > FOLD_KEPT_MS) folds.delete(id);
     }
   }
 

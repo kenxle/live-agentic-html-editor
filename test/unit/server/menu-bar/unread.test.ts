@@ -245,6 +245,20 @@ test("a rewritten log is folded from the top", (t) => {
   assert.equal(count(w).count, 1);
 });
 
+test("a new file in the log's place is never continued, however much longer it is", (t) => {
+  const w = world(t);
+  w.reply(w.ask("gone"));
+  assert.equal(count(w).count, 1);
+  const before = fs.statSync(w.file).size;
+  w.ask("filler", "f".repeat(2000));
+  w.reply(w.ask("kept"));
+  const lines = fs.readFileSync(w.file, "utf8").split("\n").filter(Boolean);
+  fs.writeFileSync(w.file + ".new", lines.slice(2).join("\n") + "\n");
+  fs.renameSync(w.file + ".new", w.file);
+  assert.ok(fs.statSync(w.file).size > before);
+  assert.equal(count(w).count, 1);
+});
+
 test("a line still being written is read once it is whole", (t) => {
   const w = world(t);
   w.reply(w.ask("a"));

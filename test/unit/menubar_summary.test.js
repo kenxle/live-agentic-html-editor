@@ -1057,3 +1057,16 @@ test("reply folds keep to the read's budget, one always allowed; the rest fold o
   assert.deepEqual(perPoll, [1, 1, 1], "one fold a poll when each costs more than the budget");
   assert.deepEqual(folds.slice().sort(), ["r_a", "r_b", "r_c"]);
 });
+
+test("a review folder that is a link is not listed, so nothing in it is counted", () => {
+  const { state, summary, T } = setup();
+  state.review("r_real", { session: "s_one", title: "Real" });
+  const it = state.item("r_real", { page_title: "Real" });
+  state.reply("r_real", it, { status: "question", ts: iso(T - 5 * SECOND) });
+  const outside = path.join(state.root, "moved-out");
+  fs.renameSync(stateDir.reviewDir(state.dir, "r_real"), outside);
+  fs.symlinkSync(outside, path.join(stateDir.reviewsRoot(state.dir), "r_link"));
+  const answer = summary.read();
+  assert.equal(answer.waiting_on_you.count, 0);
+  assert.deepEqual(answer.recent.items, []);
+});
