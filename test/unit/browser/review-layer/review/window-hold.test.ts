@@ -311,8 +311,11 @@ test("a takeover says why it failed: refused, no answer, an older server", async
   r.world.say = "refuse";
   assert.deepEqual(await r.hold.takeover(), { ok: false, why: "refused", reason: "The helper says open elsewhere" });
   r.world.say = "silence";
-  const unanswered = await r.hold.takeover();
-  assert.equal(unanswered.ok ? null : unanswered.why, "no_answer");
+  assert.deepEqual(await r.hold.takeover(), {
+    ok: false,
+    why: "no_answer",
+    reason: "Lahe did not answer, so this window is still read-only. Try again in a moment."
+  });
   assert.equal(r.hold.isReadOnly(), false, "the window that holds the review goes on holding it");
 });
 

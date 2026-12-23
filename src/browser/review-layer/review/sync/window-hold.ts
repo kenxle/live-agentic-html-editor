@@ -18,6 +18,8 @@ import type { HealthAnswer, Requests } from "./requests.ts";
 export const REFUSALS_BEFORE_READ_ONLY = 3;
 export const CLAIM_RETRY_MS = 1200;
 export const HEARTBEAT_MS = 10000;
+export const TAKEOVER_UNANSWERED =
+  "Lahe did not answer, so this window is still read-only. Try again in a moment.";
 
 export type RefusedBy = "lock" | "helper" | "contract";
 
@@ -350,7 +352,7 @@ export function createWindowHold(options: {
       const said = await claim({ takeover: true });
       if (said.kind !== "no_answer") options.onHeard();
       if (said.kind === "refused") return { ok: false, why: "refused", reason: said.reason };
-      if (said.kind === "no_answer") return { ok: false, why: "no_answer", reason: "the helper could not be reached" };
+      if (said.kind === "no_answer") return { ok: false, why: "no_answer", reason: TAKEOVER_UNANSWERED };
       if (!gone) takeBack();
       return { ok: true };
     },
