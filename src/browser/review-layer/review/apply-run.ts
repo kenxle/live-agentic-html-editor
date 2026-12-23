@@ -4,25 +4,26 @@
 
 import { PLACEMENT, isRevert } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
-import { blockText, blockTextFromNode } from "../../../domain/block-text.ts";
+import { blockText } from "../../../domain/block-text.ts";
 import { runClashFor } from "../anchoring/blocks.ts";
 import { scopeOf } from "../anchoring/page-tree.ts";
 import { pageStampOf } from "../anchoring/kept-reading.ts";
 import { clearConflict, endDisplaced } from "./conflicts.ts";
 import { clearLost, markLost } from "./lost-state.ts";
 import { replaceLeaf, writeRunAnchor } from "./page-write.ts";
-import { placeRun, wroteAny } from "./place-run.ts";
+import { NOTHING_PLACED, placeRun, wroteAny } from "./place-run.ts";
 import { forgetGuess, guessedRunAnchor, isGuessedRunAnchor } from "./probable-place.ts";
+import { compareAnchor, endRunPlacesPass, runPlaceOf } from "./run-anchor.ts";
 import { BRANCH, compare } from "./record-compare.ts";
 import type { Branch, Verdict } from "./record-compare.ts";
 import { createRecordMemory } from "./record-memory.ts";
 import type { Basis } from "./record-memory.ts";
-import { bindings, boundPlace, committedPlace, containerPlace, movedTo, placeOf } from "./record-place.ts";
+import { bindings, boundPlace, committedPlace, containerPlace, movedTo } from "./record-place.ts";
 import type { CertainPlace, Refusal } from "./record-place.ts";
 import { counters } from "./replay-context.ts";
 import type { Outcome, PageWatch, Replaying } from "./replay-context.ts";
 import { clashAccepted, clashingBlocks, holdBlockClash, holdRun } from "./run-conflict.ts";
-import { anchorUntouched, runAnchorView, runBlocksWritable, runTagHint } from "./run-view.ts";
+import { anchorUntouched, isTakeBack, runAnchorView, runBlocksWritable, runTagHint } from "./run-view.ts";
 import { blockHolding } from "./swappable-block.ts";
 
 type FoundAnchor =
@@ -57,7 +58,7 @@ function anchorOf(item: Item, view: Item, on: Replaying, page: PageWatch): Found
     if (container) return { kind: "found", place: container };
   } else {
     const undone = isRevert(item) && item.reverts !== null ? on.itemWithId(item.reverts) : null;
-    const place = placeOf(view, on, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
+    const place = runPlaceOf(item, view, on, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
     if (place.kind === "no reference") return place;
     if (place.kind === "certain") return { kind: "found", place };
     refusal = place.refusal;
@@ -77,6 +78,7 @@ const standingRuns = createRecordMemory<StandingRun>();
 
 export function endRunsPass(): void {
   standingRuns.endPass();
+  endRunPlacesPass();
 }
 
 function basisOfRun(on: Replaying): Basis | null {
@@ -92,11 +94,6 @@ function runStands(item: Item, { element, branch }: StandingRun, on: Replaying):
   clearConflict(item.id, on);
   counters.regionsSkippedEqual += 1;
   return { kind: "run placed", element, branch, wrote: false };
-}
-
-function compareAnchor(view: Item, element: Element): { readonly verdict: Verdict; readonly theirs: string } {
-  const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
-  return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
 }
 
 export function applyRun(item: Item, on: Replaying, page: PageWatch): Outcome {
@@ -164,7 +161,8 @@ function writeRun(item: Item, view: Item, place: CertainPlace, verdict: Verdict 
     }
   }
   clearConflict(id, on);
-  const placed = placeRun(item, element, on);
+  const isUndone = isTakeBack(item) && verdict?.branch === BRANCH.ALREADY_APPLIED && !isTagWrong;
+  const placed = isUndone ? NOTHING_PLACED : placeRun(item, element, on);
   if (wroteAny(placed)) wrote = true;
   bindings.bind(id, element);
   if (wrote) counters.regionsWritten += 1;

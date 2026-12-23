@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+1175b3c0f2bb
+ * version 0.4.0+8a209884728d
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+1175b3c0f2bb";
+  g.LAHE.version = "0.4.0+8a209884728d";
 })();
 (() => {
   var __create = Object.create;
@@ -1645,7 +1645,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+1175b3c0f2bb";
+        var VERSION = "0.4.0+8a209884728d";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -8949,6 +8949,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     insertPointAfter: () => insertPointAfter,
     isContainerAnchor: () => isContainerAnchor,
     leafWalk: () => leafWalk,
+    leavesAbove: () => leavesAbove,
     leavesAfter: () => leavesAfter,
     runClashFor: () => runClashFor,
     runElementsFor: () => runElementsFor,
@@ -9046,6 +9047,29 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       next = parent.nextSibling;
     }
     for (const level of levels) takeLeaves(elementFrom(level), limit, out);
+    return out;
+  }
+  function takeLeavesBack(last2, limit, out) {
+    let left = limit;
+    for (let el = last2; el !== null && left > 0; el = el.previousElementSibling) {
+      if (isPassedOver(el)) continue;
+      if (!isLeaf(el)) {
+        left = takeLeavesBack(el.lastElementChild, left, out);
+        continue;
+      }
+      const words2 = wordsOf(el);
+      out.push({ element: el, words: words2 });
+      if (words2 !== "") left -= 1;
+    }
+    return left;
+  }
+  function leavesAbove(root, below, limit) {
+    const out = [];
+    const top = root;
+    let left = limit;
+    for (let at = below; at !== null && at !== top; at = at.parentNode) {
+      if (isElement2(at)) left = takeLeavesBack(at.previousElementSibling, left, out);
+    }
     return out;
   }
   function kindBesideAnchor(node) {
@@ -18706,13 +18730,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         const watch = (tab) => {
           typed[tab] = of(tab);
           draw(tab);
-          const search = createPaneSearch(win, (words2) => {
+          const search2 = createPaneSearch(win, (words2) => {
             says[tab] = words2;
             draw(tab);
           });
-          search.watch(panes[tab]);
-          search.set(typed[tab], filter);
-          return search;
+          search2.watch(panes[tab]);
+          search2.set(typed[tab], filter);
+          return search2;
         };
         watching = { [TAB.ACTIVE]: watch(TAB.ACTIVE), [TAB.DONE]: watch(TAB.DONE) };
       },
@@ -18947,7 +18971,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return tab;
   }
   function createRailView(host) {
-    const { memory: memory2, popovers, highlights, search, size } = host;
+    const { memory: memory2, popovers, highlights, search: search2, size } = host;
     const tabbed = createListeners();
     const folded = createListeners();
     const presented = createListeners();
@@ -18989,7 +19013,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return filter;
     }
     function setSearch(name, text2) {
-      const now = search.set(tabNamed(name, "setSearch"), text2 ?? "", memory2.read().filter);
+      const now = search2.set(tabNamed(name, "setSearch"), text2 ?? "", memory2.read().filter);
       host.cards().paneShown();
       return now;
     }
@@ -19041,7 +19065,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       tabNewCount: (name) => fresh[name],
       pillNewCount: () => fresh.active + fresh.done,
       currentFilter: () => memory2.read().filter,
-      searchFor: (name) => search.of(name),
+      searchFor: (name) => search2.of(name),
       revealCard: (id) => {
         const card = host.cards().getCard(id);
         const { filter } = memory2.read();
@@ -19275,7 +19299,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const memory2 = createRailMemory(store, reviewId);
     const popovers = createPopovers();
     const toasts = createToastStack(toastClock(win));
-    const search = createRailSearch();
+    const search2 = createRailSearch();
     const activated = createListeners();
     const folded = createListeners();
     const closers = [];
@@ -19303,7 +19327,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       memory: memory2,
       popovers,
       highlights,
-      search,
+      search: search2,
       size,
       parts,
       drawTally,
@@ -19367,7 +19391,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     });
     function drawTally() {
       draw.tally();
-      search.filterChanged(memory2.read().filter);
+      search2.filterChanged(memory2.read().filter);
     }
     function batched(run) {
       return (...args) => refresh.batch(() => run(...args));
@@ -19426,7 +19450,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       refresh.batch(() => {
         cards.mount(frame.shadow, frame.panes, popovers);
       });
-      search.mount(page, frame.panes, frame.heads, memory2.read().filter);
+      search2.mount(page, frame.panes, frame.heads, memory2.read().filter);
       frame.chips.draw(failures.list());
       draw.holdAndEverySend();
       messages.drawStatus();
@@ -19464,7 +19488,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       unmount: () => {
         popovers.closeAll();
-        search.unmount();
+        search2.unmount();
         drawn?.end.drop();
         toasts.unmount();
         drawn?.pill.release();
@@ -29405,107 +29429,21 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return true;
   }
 
-  // src/browser/review-layer/review/place-run.ts
-  var WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
-  var ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
-  var LIST_TAGS3 = /* @__PURE__ */ new Set(["ul", "ol"]);
-  var swappedBack = /* @__PURE__ */ new Map();
-  function wroteAny({ inserted, removed, rewritten }) {
-    return inserted + removed + rewritten > 0;
+  // src/browser/review-layer/anchoring/exact-places.ts
+  function onlyOneInContext(stored, elements, root) {
+    const saved = readReference(stored);
+    const scope = scopeOf(root);
+    if (!scope || saved.kind === "choice") return null;
+    const verdict = selectUnique(candidatesAmong(pageReadingOf(scope), elements, saved.probe, saved), saved);
+    return elements.find((element) => element === verdict.key) ?? null;
   }
-  function sayNotes(id, notes, on2) {
-    const standing = (swappedBack.get(id) ?? []).filter((element) => element.isConnected);
-    if (standing.length > 0) swappedBack.set(id, standing);
-    else swappedBack.delete(id);
-    if (notes.wrongTag !== null) setBadge(id, { code: WRONG_TAG, detail: null, message: notes.wrongTag }, on2);
-    else if (standing.length === 0) clearBadges(id, [WRONG_TAG], on2);
-    if (notes.elsewhere !== null) setBadge(id, { code: ELSEWHERE, detail: null, message: notes.elsewhere }, on2);
-    else clearBadges(id, [ELSEWHERE], on2);
-  }
-  function fixBlock(id, found, block, isStale, notes) {
-    const pageTag = found.tagName.toLowerCase();
-    const swapped = pageTag === block.tag ? null : swapBlockTag(found, block.tag);
-    const element = swapped ?? found;
-    if (swapped) {
-      swappedBack.set(id, [...swappedBack.get(id) ?? [], swapped]);
-      notes.wrongTag = "The agent placed '" + firstWordsOf(block.html) + "' as a " + blockTypeName(pageTag) + ". You wrote a " + blockTypeName(block.tag) + ", so Lahe sent it back.";
-    }
-    const isRebuilt = isStale || LIST_TAGS3.has(pageTag) !== LIST_TAGS3.has(block.tag);
-    const refilled = (isRebuilt || missingEmphasis(block.html, element.innerHTML)) && refillBlock(element, block);
-    return { element, wrote: swapped !== null || refilled };
-  }
-  function leavesOfEarlierRevisions(item, anchor) {
-    const leaves = /* @__PURE__ */ new Map();
-    const current2 = listOf(item.new_blocks);
-    for (const entry of listOf(item.after_history).toReversed()) {
-      const prior = listOf(entry.new_blocks);
-      if (entry.rev === item.rev || prior.length === 0) continue;
-      const source = { new_blocks: [...prior], ...item.placement ? { placement: item.placement } : {} };
-      for (const { index, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
-        const [leaf] = elements;
-        if (status !== "whole" || !leaf || leaves.has(index)) continue;
-        const now = current2[index];
-        if (now && blockWords(prior[index]?.html) !== blockWords(now.html)) leaves.set(index, leaf);
-      }
-    }
-    return leaves;
-  }
-  function takeOff(item, anchor) {
-    const whole = runElementsFor(item, anchor.ownerDocument, anchor).blocks.filter(({ status }) => status === "whole");
-    const gone = whole.flatMap(({ elements }) => elements.slice(0, 1));
-    for (const element of gone) removeBlock(element);
-    return gone.length;
-  }
-  function placeRun(item, anchor, on2) {
-    const notes = { wrongTag: null, elsewhere: null };
-    const placed = isTakeBack(item) ? { inserted: 0, removed: takeOff(item, anchor), rewritten: 0, elsewhere: 0 } : placeBlocks(item, anchor, on2, notes);
-    sayNotes(item.id, notes, on2);
-    return placed;
-  }
-  function placeBlocks(item, anchor, on2, notes) {
-    const later = on2.laterRun(item);
-    const blocks = listOf(later.item.new_blocks);
-    const tally = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
-    if (blocks.length === 0) return tally;
-    const doc = anchor.ownerDocument;
-    const found = runElementsFor(later.item, doc, anchor);
-    const seen = new Set(found.blocks.flatMap(({ elements }) => elements));
-    const isAnyMissing = found.blocks.some(({ status }) => status === "missing");
-    const earlier = isAnyMissing ? leavesOfEarlierRevisions(item, anchor) : /* @__PURE__ */ new Map();
-    let last2 = null;
-    const fix = (element, block, isStale) => {
-      const fixed = fixBlock(item.id, element, block, isStale, notes);
-      if (fixed.wrote) tally.rewritten += 1;
-      seen.add(fixed.element);
-      return fixed.element;
-    };
-    const placeMissing = (index, block) => {
-      const words2 = blockWords(block.html);
-      const prior = earlier.get(index);
-      if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
-      const next = last2 && nextLeafAfter(last2);
-      if (next && !seen.has(next) && leafWords(next) === words2) return fix(next, block, false);
-      if (words2.split(" ").length >= SHORT_BLOCK_WORDS && on2.leaves.holds(words2, seen)) {
-        tally.elsewhere += 1;
-        notes.elsewhere = "'" + firstWordsOf(block.html) + "' is already further down the page, so Lahe did not add it again.";
-        return null;
-      }
-      const inserted = insertBlock(last2 ? insertPointAfter(last2) : found.start, block, doc);
-      if (!inserted) return null;
-      tally.inserted += 1;
-      seen.add(inserted);
-      return inserted;
-    };
-    const placeOne = ({ index, status, elements }) => {
-      const block = blocks[index];
-      const shown2 = elements[elements.length - 1] ?? null;
-      if (!block || later.handed[index]) return shown2;
-      if (status === "missing") return placeMissing(index, block);
-      if (status !== "whole" || !shown2) return shown2;
-      return fix(shown2, block, showsEarlierRevision(item, index, shown2.innerHTML));
-    };
-    for (const match of found.blocks) last2 = placeOne(match) ?? last2;
-    return tally;
+  function elementsSaying(text2, root) {
+    const words2 = normalizeText(text2);
+    const scope = scopeOf(root);
+    if (!scope || words2 === "") return [];
+    const reading2 = pageReadingOf(scope);
+    const saying = reading2.innermostWithWords(words2).filter((element) => reading2.words(element) === words2);
+    return saying.flatMap((element) => isInside(scope, element) ? [element] : []);
   }
 
   // src/browser/review-layer/review/bindings.ts
@@ -29562,6 +29500,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function placeOf(item, on2, options) {
     return remembered(item, on2, options, () => findPlace(item, on2, options));
   }
+  function placesOf(item, on2, options) {
+    const { ref } = item.region;
+    if (!ref) return [];
+    const found = textsOf(item, ref).map((probe) => resolve({ ...ref, probe }, on2.root, options).element);
+    return [...new Set(found)].flatMap((element) => element ? [certain(element)] : []);
+  }
   function findPlace(item, on2, options) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
@@ -29613,6 +29557,239 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function movedTo(place2, element) {
     return { ...place2, element };
+  }
+
+  // src/browser/review-layer/review/run-anchor.ts
+  var MOST_RIVALS = 50;
+  var NOTHING_STANDS = { blocks: 0, isWhole: false, elements: /* @__PURE__ */ new Set() };
+  var runPlaces = createRecordMemory2();
+  function endRunPlacesPass() {
+    runPlaces.endPass();
+  }
+  function compareAnchor(view, element) {
+    const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
+    return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
+  }
+  function certain2(element) {
+    return { kind: "certain", element };
+  }
+  function soughtFor(item, view, on2) {
+    const isBack = isTakeBack(item);
+    const known2 = isBack ? [view.before_html] : [view.after_html, ...priorAfters(view, "after_html")];
+    const says = known2.flatMap((html) => typeof html === "string" ? [html] : []);
+    return {
+      item: isBack ? item : on2.laterRun(item).item,
+      view,
+      blocks: listOf(isBack ? item.remove_blocks : on2.laterRun(item).item.new_blocks),
+      says,
+      versions: new Set(says.map(blockWords)),
+      on: on2
+    };
+  }
+  function runBelow({ item }, anchor) {
+    const doc = anchor.ownerDocument;
+    const { start, blocks } = runElementsFor(item, doc, anchor);
+    const present = blocks.filter(({ status }) => status !== MATCH_STATUS.MISSING);
+    const clash = runClashFor(item, doc, anchor);
+    const elements = /* @__PURE__ */ new Set([...present.flatMap((block) => block.elements), ...clash ? [clash.element] : []]);
+    const [next] = leavesAfter(doc.body, start, 1);
+    if (!next || !elements.has(next)) return NOTHING_STANDS;
+    return { blocks: present.length, isWhole: blocks.every(({ status }) => status === MATCH_STATUS.WHOLE), elements };
+  }
+  function endsWithWords(text2, words2) {
+    return text2 === words2 || text2.endsWith(" " + words2);
+  }
+  function stoodBefore({ item, view }, words2, above) {
+    const saved = readReference(view.region.ref);
+    const before = saved.kind === "region" ? foldTypography(saved.prefix ?? "") : "";
+    if (words2 === "" || !endsWithWords(before, words2)) return false;
+    if (above === void 0 || !endsWithWords(before, above.words)) return true;
+    return isTakeBack(item) && above.words === words2;
+  }
+  function mayBeEmptyAnchor({ view }, element) {
+    const tag = element.tagName.toLowerCase();
+    return tag === view.region.ref?.fingerprint?.tag || tag === view.anchor_tag_after;
+  }
+  function anchorAbove(sought, found) {
+    const block = blockHolding(found) ?? found;
+    const words2 = leafWords(block);
+    const at = sought.blocks.findLastIndex(({ html }) => words2.includes(blockWords(html)));
+    if (words2 === "" || at === -1) return null;
+    const above = leavesAbove(block.ownerDocument.body, block, at + 2 + RUN_WALK_SLACK);
+    let best = null;
+    for (const [index, { element, words: says }] of above.entries()) {
+      if (!sought.versions.has(says) || says === "" && !mayBeEmptyAnchor(sought, element)) continue;
+      if (stoodBefore(sought, says, above.slice(index + 1).find((leaf) => leaf.words !== ""))) continue;
+      const below = runBelow(sought, element);
+      if (!below.elements.has(block) || isTakeBack(sought.item) && !below.isWhole) continue;
+      if (!best || below.blocks > best.blocks) best = { element, blocks: below.blocks };
+    }
+    return best?.element ?? null;
+  }
+  function leafAbove(element) {
+    return leavesAbove(element.ownerDocument.body, element, 1).find(({ words: words2 }) => words2 !== "");
+  }
+  function rivalsOf({ says, blocks, on: on2 }) {
+    const texts = says.some((html) => blockWords(html) === "") ? blocks.slice(0, 1).map(({ html }) => html) : says;
+    const found = new Set(texts.flatMap((html) => elementsSaying(textOf(html), on2.root)));
+    return found.size > MOST_RIVALS ? [] : [...found].map((element) => blockHolding(element) ?? element);
+  }
+  function anchorAnywhere(sought) {
+    let best = [];
+    let most = 1;
+    for (const rival of rivalsOf(sought)) {
+      const words2 = leafWords(rival);
+      const isAnchor = sought.versions.has(words2) && !stoodBefore(sought, words2, leafAbove(rival));
+      const element = isAnchor ? rival : anchorAbove(sought, rival);
+      const below = element && runBelow(sought, element);
+      if (!below || below.blocks < most || isTakeBack(sought.item) && !below.isWhole) continue;
+      best = below.blocks > most ? [element] : [...best, element];
+      most = below.blocks;
+    }
+    if (isTakeBack(sought.item) && best.length > 1) return onlyOneInContext(sought.view.region.ref, best, sought.on.root);
+    return closest(sought, best);
+  }
+  function closest({ item, view, on: on2 }, elements) {
+    const [first, second] = elements;
+    if (!first || !second) return first ?? null;
+    const others = new Set(bindings.ids().flatMap((id) => id === item.id ? [] : [bindings.live(id)]));
+    const free = elements.filter((element) => !others.has(element));
+    const [only, another] = free.length > 0 ? free : elements;
+    if (only && !another) return only;
+    return onlyOneInContext(view.region.ref, free.length > 0 ? free : elements, on2.root) ?? only ?? first;
+  }
+  function search(item, view, on2, options) {
+    const first = placeOf(view, on2, options);
+    if (first.kind === "no reference") return first;
+    const sought = soughtFor(item, view, on2);
+    const isBack = isTakeBack(item);
+    const known2 = [];
+    for (const { element } of first.kind === "certain" ? [first, ...placesOf(view, on2, options)] : []) {
+      if (known2.includes(element)) continue;
+      const above = anchorAbove(sought, element);
+      if (above) return certain2(above);
+      if (compareAnchor(view, element).verdict.branch === BRANCH.CONTENT_CHANGED) continue;
+      if (isBack) return certain2(element);
+      if (sought.versions.has(leafWords(element)) && runBelow(sought, element).blocks > 0) return certain2(element);
+      known2.push(element);
+    }
+    const standing = anchorAnywhere(sought);
+    const chosen2 = closest(sought, standing ? [standing, ...known2] : known2);
+    return chosen2 ? certain2(chosen2) : first;
+  }
+  function runPlaceOf(item, view, on2, options) {
+    const bound = boundPlace(item);
+    if (bound && !isGuessedRunAnchor(item.id, bound.element) && typeof view.after_html === "string") {
+      if (leafWords(bound.element) === blockWords(view.after_html)) return bound;
+    }
+    const stamp2 = pageStampOf(on2.root);
+    const basis = stamp2 && [on2.root, stamp2.page, on2.recordsToken(), options.placement ?? null, options.tagAfter ?? null];
+    return runPlaces.recall(item.id, basis, () => search(item, view, on2, options));
+  }
+
+  // src/browser/review-layer/review/place-run.ts
+  var NOTHING_PLACED = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
+  var WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
+  var ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
+  var LIST_TAGS3 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var swappedBack = /* @__PURE__ */ new Map();
+  function wroteAny({ inserted, removed, rewritten }) {
+    return inserted + removed + rewritten > 0;
+  }
+  function sayNotes(id, notes, on2) {
+    const standing = (swappedBack.get(id) ?? []).filter((element) => element.isConnected);
+    if (standing.length > 0) swappedBack.set(id, standing);
+    else swappedBack.delete(id);
+    if (notes.wrongTag !== null) setBadge(id, { code: WRONG_TAG, detail: null, message: notes.wrongTag }, on2);
+    else if (standing.length === 0) clearBadges(id, [WRONG_TAG], on2);
+    if (notes.elsewhere !== null) setBadge(id, { code: ELSEWHERE, detail: null, message: notes.elsewhere }, on2);
+    else clearBadges(id, [ELSEWHERE], on2);
+  }
+  function fixBlock(id, found, block, isStale, notes) {
+    const pageTag = found.tagName.toLowerCase();
+    const swapped = pageTag === block.tag ? null : swapBlockTag(found, block.tag);
+    const element = swapped ?? found;
+    if (swapped) {
+      swappedBack.set(id, [...swappedBack.get(id) ?? [], swapped]);
+      notes.wrongTag = "The agent placed '" + firstWordsOf(block.html) + "' as a " + blockTypeName(pageTag) + ". You wrote a " + blockTypeName(block.tag) + ", so Lahe sent it back.";
+    }
+    const isRebuilt = isStale || LIST_TAGS3.has(pageTag) !== LIST_TAGS3.has(block.tag);
+    const refilled = (isRebuilt || missingEmphasis(block.html, element.innerHTML)) && refillBlock(element, block);
+    return { element, wrote: swapped !== null || refilled };
+  }
+  function leavesOfEarlierRevisions(item, anchor) {
+    const leaves = /* @__PURE__ */ new Map();
+    const current2 = listOf(item.new_blocks);
+    for (const entry of listOf(item.after_history).toReversed()) {
+      const prior = listOf(entry.new_blocks);
+      if (entry.rev === item.rev || prior.length === 0) continue;
+      const source = { new_blocks: [...prior], ...item.placement ? { placement: item.placement } : {} };
+      for (const { index, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
+        const [leaf] = elements;
+        if (status !== "whole" || !leaf || leaves.has(index)) continue;
+        const now = current2[index];
+        if (now && blockWords(prior[index]?.html) !== blockWords(now.html)) leaves.set(index, leaf);
+      }
+    }
+    return leaves;
+  }
+  function takeOff(item, anchor) {
+    if (runBelow({ item }, anchor).blocks === 0) return 0;
+    const whole = runElementsFor(item, anchor.ownerDocument, anchor).blocks.filter(({ status }) => status === "whole");
+    const gone = whole.flatMap(({ elements }) => elements.slice(0, 1));
+    for (const element of gone) removeBlock(element);
+    return gone.length;
+  }
+  function placeRun(item, anchor, on2) {
+    const notes = { wrongTag: null, elsewhere: null };
+    const placed = isTakeBack(item) ? { inserted: 0, removed: takeOff(item, anchor), rewritten: 0, elsewhere: 0 } : placeBlocks(item, anchor, on2, notes);
+    sayNotes(item.id, notes, on2);
+    return placed;
+  }
+  function placeBlocks(item, anchor, on2, notes) {
+    const later = on2.laterRun(item);
+    const blocks = listOf(later.item.new_blocks);
+    const tally = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
+    if (blocks.length === 0) return tally;
+    const doc = anchor.ownerDocument;
+    const found = runElementsFor(later.item, doc, anchor);
+    const seen = new Set(found.blocks.flatMap(({ elements }) => elements));
+    const isAnyMissing = found.blocks.some(({ status }) => status === "missing");
+    const earlier = isAnyMissing ? leavesOfEarlierRevisions(item, anchor) : /* @__PURE__ */ new Map();
+    let last2 = null;
+    const fix = (element, block, isStale) => {
+      const fixed = fixBlock(item.id, element, block, isStale, notes);
+      if (fixed.wrote) tally.rewritten += 1;
+      seen.add(fixed.element);
+      return fixed.element;
+    };
+    const placeMissing = (index, block) => {
+      const words2 = blockWords(block.html);
+      const prior = earlier.get(index);
+      if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
+      const next = last2 && nextLeafAfter(last2);
+      if (next && !seen.has(next) && leafWords(next) === words2) return fix(next, block, false);
+      if (words2.split(" ").length >= SHORT_BLOCK_WORDS && on2.leaves.holds(words2, seen)) {
+        tally.elsewhere += 1;
+        notes.elsewhere = "'" + firstWordsOf(block.html) + "' is already further down the page, so Lahe did not add it again.";
+        return null;
+      }
+      const inserted = insertBlock(last2 ? insertPointAfter(last2) : found.start, block, doc);
+      if (!inserted) return null;
+      tally.inserted += 1;
+      seen.add(inserted);
+      return inserted;
+    };
+    const placeOne = ({ index, status, elements }) => {
+      const block = blocks[index];
+      const shown2 = elements[elements.length - 1] ?? null;
+      if (!block || later.handed[index]) return shown2;
+      if (status === "missing") return placeMissing(index, block);
+      if (status !== "whole" || !shown2) return shown2;
+      return fix(shown2, block, showsEarlierRevision(item, index, shown2.innerHTML));
+    };
+    for (const match of found.blocks) last2 = placeOne(match) ?? last2;
+    return tally;
   }
 
   // src/browser/review-layer/review/run-conflict.ts
@@ -29697,7 +29874,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (container) return { kind: "found", place: container };
     } else {
       const undone = isRevert(item) && item.reverts !== null ? on2.itemWithId(item.reverts) : null;
-      const place2 = placeOf(view, on2, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
+      const place2 = runPlaceOf(item, view, on2, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
       if (place2.kind === "no reference") return place2;
       if (place2.kind === "certain") return { kind: "found", place: place2 };
       refusal2 = place2.refusal;
@@ -29711,6 +29888,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var standingRuns = createRecordMemory2();
   function endRunsPass() {
     standingRuns.endPass();
+    endRunPlacesPass();
   }
   function basisOfRun(on2) {
     const stamp2 = on2.commit || on2.element ? null : pageStampOf(on2.root);
@@ -29724,10 +29902,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     clearConflict(item.id, on2);
     counters2.regionsSkippedEqual += 1;
     return { kind: "run placed", element, branch, wrote: false };
-  }
-  function compareAnchor(view, element) {
-    const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
-    return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
   }
   function applyRun(item, on2, page) {
     const { id } = item;
@@ -29787,7 +29961,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       }
     }
     clearConflict(id, on2);
-    const placed = placeRun(item, element, on2);
+    const isUndone2 = isTakeBack(item) && verdict?.branch === BRANCH.ALREADY_APPLIED && !isTagWrong;
+    const placed = isUndone2 ? NOTHING_PLACED : placeRun(item, element, on2);
     if (wroteAny(placed)) wrote = true;
     bindings.bind(id, element);
     if (wrote) counters2.regionsWritten += 1;

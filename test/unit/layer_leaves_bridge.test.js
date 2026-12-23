@@ -52,7 +52,7 @@ const EXPORTS = {
     "placeCaretAtStart", "selectedRange"
   ],
   blocks: [
-    "CONTAINER_TAGS", "canHoldRun", "hostFor", "insertPointAfter", "isContainerAnchor", "leafWalk", "leavesAfter", "runClashFor",
+    "CONTAINER_TAGS", "canHoldRun", "hostFor", "insertPointAfter", "isContainerAnchor", "leafWalk", "leavesAbove", "leavesAfter", "runClashFor",
     "runElementsFor", "startPointIn", "swapTag", "writeBlock"
   ],
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],

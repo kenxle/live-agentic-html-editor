@@ -65,6 +65,13 @@ export function placeOf(item: Item, on: Replaying, options?: ResolveOptions): Pl
   return remembered(item, on, options, () => findPlace(item, on, options));
 }
 
+export function placesOf(item: Item, on: Pick<Replaying, "root">, options?: ResolveOptions): readonly CertainPlace[] {
+  const { ref } = item.region;
+  if (!ref) return [];
+  const found = textsOf(item, ref).map((probe) => resolve<Element>({ ...ref, probe }, on.root, options).element);
+  return [...new Set(found)].flatMap((element) => (element ? [certain(element)] : []));
+}
+
 export function findPlace(item: Item, on: Pick<Replaying, "root">, options?: ResolveOptions): Place {
   const { ref } = item.region;
   if (!ref) return { kind: "no reference" };
