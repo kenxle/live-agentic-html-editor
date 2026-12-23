@@ -104,6 +104,12 @@ test.describe("a comment whose words are gone points at its probable place", () 
     fs.utimesSync(filePath, later, later);
   }
 
+  /** The page is about to be opened: a file dated ahead of that reloads it once. */
+  function builtBeforeOpening() {
+    const built = new Date(Date.now() - 1000);
+    fs.utimesSync(filePath, built, built);
+  }
+
   function reviewJson() {
     const file = path.join(service.stateDir, "reviews", REVIEW, "review.json");
     if (!fs.existsSync(file)) return null;
@@ -250,6 +256,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
     page
   }) => {
     rebuild("First edition", TARGET, TAIL, null);
+    builtBeforeOpening();
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
@@ -374,6 +381,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
     const page = await context.newPage();
     const note = "Say this one more plainly, please.";
     rebuild("Reword edition", TARGET, TAIL, null);
+    builtBeforeOpening();
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
@@ -452,6 +460,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
       "Rest days are training days, and the plan counts them as such.",
       "Nobody gets faster on a tired week, however good the numbers look."
     ]);
+    builtBeforeOpening();
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
@@ -517,6 +526,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
 
   test("an edit in the same situation stays lost, with nothing painted anywhere", async ({ page }) => {
     rebuild("Edit edition", TARGET, TAIL, null);
+    builtBeforeOpening();
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
