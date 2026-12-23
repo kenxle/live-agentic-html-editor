@@ -23,7 +23,7 @@ import { readPage } from "./page-reading.ts";
 import type { PageReading } from "./page-reading.ts";
 import { checkable, verdictFor } from "./page-verdict.ts";
 import type { PageShows } from "./replies.ts";
-import { metaOf } from "./review-files.ts";
+import { metaOnDisk } from "./review-files.ts";
 
 export interface HandledCheck {
   readonly pageShows: PageShows;
@@ -169,7 +169,7 @@ export function createHandledCheck(options: HandledCheckOptions): HandledCheck {
 
   function judge(reviewId: string, item: Item): boolean | null {
     if (!checkable(item)) return null;
-    const review = metaOf(dir, reviewId);
+    const review = metaOnDisk(dir, reviewId);
     if (review === null) return null;
     const refreshed = refresh(reviewId, review);
     if (isLinkedPage(item[FIELD.PAGE_PATH])) return linkedShows(reviewId, item);

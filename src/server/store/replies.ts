@@ -277,17 +277,20 @@ export function createReplyFolder(options: ReplyFolderOptions): ReplyFolder {
       held.waiting = [];
       held.seenBefore = 0;
     }
-    const lines = [...held.waiting, ...read.lines];
-    const isKnown = (text: string): boolean => log.has(reviewId, foldEventId(reviewId, entry.file, text));
-    const history = (read.refolded || !held.tried) && lines.some(isKnown) ? lines.length : held.seenBefore;
+    const lines = [...held.waiting, ...read.lines].map((text) => ({
+      text,
+      first: text.trim() === "" ? null : foldEventId(reviewId, entry.file, text)
+    }));
+    const readBefore =
+      (read.refolded || !held.tried) && lines.some(({ first }) => first !== null && log.has(reviewId, first));
+    const history = readBefore ? lines.length : held.seenBefore;
     held.tried = true;
 
     const added = new Map<string, number>();
     let pending: FoldSummary["pending"] = null;
     let done = 0;
-    for (const text of lines) {
-      if (text.trim() !== "") {
-        const first = foldEventId(reviewId, entry.file, text);
+    for (const { text, first } of lines) {
+      if (first !== null) {
         const time = (held.copies.get(first) ?? 0) + (added.get(first) ?? 0) + 1;
         const line: Line = {
           review: reviewId,
@@ -313,7 +316,7 @@ export function createReplyFolder(options: ReplyFolderOptions): ReplyFolder {
     for (const [id, count] of added) held.copies.set(id, (held.copies.get(id) ?? 0) + count);
     held.offset = read.offset;
     held.line += done;
-    held.waiting = lines.slice(done);
+    held.waiting = lines.slice(done).map(({ text }) => text);
     held.seenBefore = Math.max(0, history - done);
     return { refolded: read.refolded, pending };
   }

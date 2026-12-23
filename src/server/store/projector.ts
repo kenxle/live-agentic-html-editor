@@ -20,7 +20,7 @@ import { createHandledCheck } from "./handled-check.ts";
 import type { HandledCheck } from "./handled-check.ts";
 import { createReplyFolder } from "./replies.ts";
 import type { FoldSummary, HeldReply } from "./replies.ts";
-import { metaOf } from "./review-files.ts";
+import { metaOnDisk } from "./review-files.ts";
 import { continuesFold, createFold, foldEvents, itemsOf } from "./review-fold.ts";
 import type { ReviewFold } from "./review-fold.ts";
 import { projectFold } from "./review-projection.ts";
@@ -129,7 +129,7 @@ export function createProjector(options: ProjectorOptions): Projector {
       if (copy !== null) return copy;
     }
     if (real !== null && real === path.resolve(file)) return null;
-    const meta = metaOf(dir, reviewId);
+    const meta = metaOnDisk(dir, reviewId);
     return meta === null ? null : movedFileOf(dir, meta, file);
   }
 
