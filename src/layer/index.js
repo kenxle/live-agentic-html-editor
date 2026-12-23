@@ -98,7 +98,10 @@
           require("../browser/review-layer/review/check-once.ts"),
           require("../browser/review-layer/boot/old-address.ts"),
           require("../browser/review-layer/boot/reader-place.ts"),
-          require("../browser/review-layer/boot/surface-keeper.ts")
+          require("../browser/review-layer/boot/surface-keeper.ts"),
+          require("../browser/review-layer/boot/loading.ts"),
+          require("../browser/review-layer/boot/page-breath.ts"),
+          require("../browser/review-layer/rail/cards-by-name.ts")
         )
       }),
       null
@@ -250,7 +253,15 @@
       page = thisPage.now();
       if (handle) handle.page = page;
       // As at a start, the open rows go on a new card before Done's question does.
+      readRecords();
       tab.refresh();
+    }
+
+    // The list of this page's records as storage has it now. A load that is under
+    // way goes on with it, and the rail hears whose cards are still to come.
+    function readRecords() {
+      book.reread();
+      rail.expectCards(loading.again());
     }
 
     // This page's records only. The rail, sync, Copy and Export get the whole
@@ -300,14 +311,17 @@
       }
     });
 
-    // Who may write. Made before the tabs, which ask it as they mount. Keys are
-    // bound by access.placed(), once everything they reach is made.
+    // Who may write. Made before the tabs, which ask it as they mount. The comment
+    // keys are bound by access.arm(), once everything they reach is made, and the
+    // edit keys by access.placed(), once the saved edits are back.
     var access = rules.createAccess({
       isPresenting: rail.isPresenting,
-      armGestures: function () {
+      armComments: function () {
         comments.bind({ page: page });
-        editing.bind({ page: page });
         tab.ensureNoteBox();
+      },
+      armEdits: function () {
+        editing.bind({ page: page });
       },
       disarmGestures: function () {
         comments.closeAll();
@@ -335,6 +349,57 @@
       }
     });
 
+    // The load in pieces (boot/loading.ts): what a start does after its first
+    // task. Made before the tabs, which draw only the records that are in.
+    var loading = rules.createLoading(rules.pageBreath(win), {
+      records: book.all,
+      readPage: ns.replay.beginReading,
+      placeEdits: firstPass,
+      placeAll: firstPass,
+      readBlocks: function () {
+        // A rebuild that lands before the page has settled compares with this one.
+        // Two readings are what tells a countdown from an agent's edit.
+        ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+      },
+      paint: function (items, hasTime) {
+        return rules.repaintOpen(items, { document: doc, comments: comments, hasTime: hasTime });
+      },
+      // The open rows go on a new card before Done's question, and the edit rows
+      // after what Done puts there.
+      drawCards: function (items) {
+        rail.batchCards(function () {
+          tab.drawNew(items);
+          done.drawNew(items);
+          if (editsTab) editsTab.drawNew(items);
+        });
+      },
+      // Once, at the end: what a piece that failed left out.
+      refreshCards: function () {
+        rail.batchCards(function () {
+          tab.refresh();
+          done.refresh();
+          editsTab.refresh();
+        });
+      },
+      failed: function (error) {
+        queueMicrotask(function () {
+          throw error;
+        });
+      }
+    });
+    rail.expectCards(loading.coming());
+
+    // Everything a pass says about cards that are not in yet is said at its end:
+    // a hundred clashes are one drawing.
+    function firstPass() {
+      cardsByName.together(function () {
+        ns.replay.schedule(ns.replay.REASON.BOOT, { immediate: true });
+      });
+    }
+
+    // The rail for whoever names one record: its card is drawn first.
+    var cardsByName = rules.createCardsByName(rail, loading);
+
     // The Active tab's contents live INSIDE the rail's own Active pane, so
     // there is one rail on the page and one host under it.
     var tab = createTab();
@@ -347,7 +412,13 @@
       var made = ns.tabActive.createActiveTab({
         store: scopedStore,
         reviewId: reviewId,
-        comments: comments,
+        comments: Object.create(comments, {
+          outstanding: {
+            value: function () {
+              return loading.admitted(comments.outstanding());
+            }
+          }
+        }),
         overlay: rail,
         host: rail.tabBody(ns.overlay.TAB.ACTIVE),
         // The same answer the Done tab gets: a refused window locks its
@@ -387,6 +458,9 @@
           }
         },
         isReadOnly: access.isReadOnly,
+        // It draws the cards that are in, and reads every record: its read marks
+        // and its counts are about the whole page.
+        coming: loading,
         // Present mode. A reply that folds while the reviewer is presenting
         // must not toast over a slide, and must still be waiting for them when
         // they come back: see the onPresent handler below, which asks the Done
@@ -503,7 +577,7 @@
       // What the rail is showing, read at the last moment before the document
       // goes away, so the page that replaces it can put it back.
       railState: function () {
-        return rail.railState();
+        return railState();
       },
       // Said before the document goes away, so the reload is announced rather
       // than a surprise. The reviewer's outstanding work is replayed onto the
@@ -617,7 +691,7 @@
         keeper.bringBack();
       }
     });
-    access.placed();
+    access.arm();
 
     // The zoom viewer: a magnifier button on graphs and large images, opening a
     // full-screen view to zoom and pan (docs/features/20261007.01_zoom_viewer).
@@ -663,10 +737,15 @@
     // gives them the RAIL back: open or closed as it actually was, the same
     // tab, the same scroll offset, the same card focused. Consumed once, and
     // only when this tool wrote it on its own way out, so a reload the reviewer
-    // asked for themselves is untouched. Here, because every tab has drawn its
-    // cards by now and the card to focus exists to be focused.
-    var railBack = ns.sync.restoreRailAfterReload(win, reviewId);
-    if (railBack) rail.applyRailState(railBack);
+    // asked for themselves is untouched. The scroll and the focus wait for the
+    // last card (boot/reader-place.ts).
+    var railState = rules.putRailBack(ns.sync.restoreRailAfterReload(win, reviewId), {
+      rail: rail,
+      loading: loading,
+      hasActed: function () {
+        return activity.since() < Infinity;
+      }
+    });
 
     // -------------------------------------------------------------------------
     // Present mode
@@ -731,7 +810,9 @@
         },
         sync: sync,
         rail: rail,
+        // The list of hand edits is the whole page's.
         edits: function () {
+          loading.finishNow();
           return editsTab;
         }
       });
@@ -739,7 +820,11 @@
 
     function makeEditsTab() {
       var made = ns.tabEdits.createEditsTab({
-        store: scopedStore,
+        store: {
+          read: function (review) {
+            return loading.admitted(scopedStore.read(review));
+          }
+        },
         reviewId: reviewId,
         overlay: rail,
         host: rail.tabBody(ns.overlay.TAB.ACTIVE),
@@ -753,11 +838,13 @@
     }
 
     // The load-merge: what browser storage holds for this page is what the rail
-    // and the page show. It runs at a start and after every remount. Each tab
-    // draws what changed and lets go of what is not here, so a remount on the same
-    // page names no card, and a move leaves none of the page that was left.
+    // and the page show. It runs after every remount; a start is loading's. Each
+    // tab draws what changed and lets go of what is not here, so a remount on the
+    // same page names no card, and a move leaves none of the page that was left.
+    // While a load is under way it goes over what the load has done; the load
+    // reads the book at every piece and goes on with the page that is here now.
     function merge() {
-      book.reread();
+      readRecords();
       done.refresh();
       tab.refresh();
       editsTab.refresh();
@@ -768,17 +855,28 @@
 
     // The marks of open comments, found again on the page as it is now.
     function repaintMarks() {
-      rules.repaintOpen(book.all(), { document: doc, comments: comments });
+      rules.repaintOpen(loading.marked(book.all()), { document: doc, comments: comments });
     }
 
-    merge();
+    // The keys for editing wait until the saved edits are back on the page: words
+    // typed before that would be saved over them. With none to put back they are
+    // bound here. Every piece is a later task, so what it reaches is made by then.
+    loading.whenPlaced(access.placed);
+    loading.whenIn(function () {
+      rail.expectCards([]);
+    });
+    loading.start();
 
     // What follows a saved change: queue it, then draw it, in the order
     // review/after-save.ts gives for each kind. It listens after the tabs do: the
     // Done tab folds an answer that waited before anything here draws the record.
     var after = rules.createAfterSave({
       book: book,
-      rail: rail,
+      rail: Object.assign({
+        removeCard: function (id) {
+          return rail.removeCard(id);
+        }
+      }, cardsByName),
       sync: sync,
       write: function (item) {
         var refused = failures.tolerateStorageQuota(function () {
@@ -896,24 +994,22 @@
     // refreshing the rail run on their own schedules (replies on the sync poll,
     // merge on remount, rail on onChange), so a replay pass may raise a
     // provisional collision that a later fold clears. That is the intended trade.
-    // Replay asks each open record's card for the badges it put there itself.
-    // rail.cardBadges adds a refusal by the helper, which costs a storage read
-    // for each card at every pass, and replay has no use for it. The rest is the
-    // rail's own, read through it so that a spec can count the calls.
-    var replayCards = Object.create(rail, {
-      cardBadges: {
-        value: function (id) {
-          var card = rail.getCard(id);
-          return card ? card.badges : [];
-        }
-      }
-    });
-
     ns.replay.configure({
       // The document, not the body of this moment: a page can swap its body.
       root: doc,
-      items: book.all,
-      cards: replayCards,
+      // Until the saved edits are back, only the records that write to the page.
+      items: function () {
+        return loading.forPass(book.all());
+      },
+      // Replay asks each open record's card for the badges it put there itself.
+      // rail.cardBadges adds a refusal by the helper, which costs a storage read
+      // for each card at every pass, and replay has no use for it.
+      cards: Object.assign(Object.create(rail), cardsByName, {
+        cardBadges: function (id) {
+          var card = rail.getCard(id);
+          return card ? card.badges : [];
+        }
+      }),
       protect: protect,
       document: doc,
       // For one thing only: the conflict card's "take the page's" button, which
@@ -1113,10 +1209,6 @@
       done.readOpenTab();
     }
 
-    // The first pass. Replay is what puts committed edits back on a page that
-    // was reloaded, so it runs on boot and not only on a later repaint.
-    ns.replay.schedule(ns.replay.REASON.BOOT);
-
     // V31: COMMENTS FROM THIS PAGE'S OLD ADDRESS. Browser storage belongs to one
     // origin, so a comment made at 127.0.0.1:<old port> is in that origin's
     // storage and never in this one's. The helper holds it. On a stable address
@@ -1158,13 +1250,6 @@
       });
     }
 
-    // The first reading of this page's blocks, so that a rebuild landing before
-    // the settling window closes still has something to compare the reload-time
-    // reading against. The settled reading replaces it below; this is the one a
-    // fast rebuild falls back to. Two readings of the same page are what tells a
-    // countdown timer from an agent's edit.
-    ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
-
     // The reviewer's marks get the same second chance replay's lost verdicts
     // get. A page that finishes drawing itself after load (mermaid rendering a
     // diagram over a section, a chart library swapping a figure in) throws away
@@ -1180,11 +1265,23 @@
     // comments.repaint now paints the reviewer's own words rather than the
     // resolved element, and declines a whole-element paint that is far larger
     // than the region. See "What a repaint is allowed to cover" in comments.js.
-    ns.replay.onSettled(function () {
+    // On a slow machine the window can close before the load is in, and the pass
+    // over every record opens it again. So both are asked for.
+    ns.replay.onSettled(function whenSettled() {
+      loading.whenIn(function () {
+        if (ns.replay.isSettling()) ns.replay.onSettled(whenSettled);
+        else afterSettled();
+      });
+    });
+
+    function afterSettled() {
       // A torn-down library paints nothing: teardown drops `current`.
       if (!handle || current !== handle) return;
-      repaintMarks();
-      settledOnce = true;
+      try {
+        repaintMarks();
+      } finally {
+        settledOnce = true;
+      }
       checkPage();
       // And what the agent changed, now that the page has finished drawing
       // itself and replay has put the reviewer's own records back, so that a
@@ -1196,7 +1293,7 @@
       });
       counters.changesPainted += painted.marked;
       if (painted.texts) ns.sync.noteStableBlocks(painted.texts);
-    });
+    }
 
     // The page check: once for each record in a load (review/check-once.ts).
     var checkOnce = rules.createCheckOnce({
@@ -1282,6 +1379,10 @@
         return comments.highlights ? comments.highlights.changedKeys() : [];
       },
       sync: sync,
+      // Which piece the load has reached, and a way to end it at once.
+      loading: loading,
+      // What a reload would keep of the rail now.
+      railState: railState,
       exporter: exporter,
       editing: editing,
       choices: choices,
@@ -1299,6 +1400,7 @@
         // heartbeat and liveness timers, and releases the window lock and the
         // window-registered unload listeners, all of which used to leak.
         sync.stop();
+        loading.stop();
         if (choices) choices.unbind();
         injector.teardown();
         keeper.stop();

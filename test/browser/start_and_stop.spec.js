@@ -112,7 +112,8 @@ async function open(page, options) {
 
 /**
  * Lahe's server, answered inside the page. `window.__server` holds what it says:
- * `refuse` turns the window's claim away, `events` go out with the next poll.
+ * `refuse` turns the window's claim away, `deposed` takes the review from a window
+ * that has it, `events` go out with the next poll.
  */
 function answerInPage(page, said) {
   return page.addInitScript(
@@ -132,6 +133,7 @@ function answerInPage(page, said) {
           return json({ accepted: events.map((event) => event.event_id), rejected: [], seq: server.seq });
         }
         if (route === "/window") {
+          if (server.deposed) return json({ granted: false, deposed: true, reason: "another window took it.", heartbeat_seconds: 1 });
           if (server.refuse) return json({ granted: false, reason: "another window has it.", heartbeat_seconds: 1 });
           return json({ granted: true, session_secret: "stand-in", heartbeat_seconds: 1, quiet_heartbeat_seconds: 1 });
         }
@@ -780,5 +782,928 @@ test.describe("going away and starting again", () => {
     }, answered(id));
     expect(await page.evaluate(() => typeof window.__lahe)).toBe("undefined");
     expect(errors).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The load in pieces (src/browser/review-layer/boot/loading.ts)
+// ---------------------------------------------------------------------------
+//
+// The browser's next task is a MessageChannel. Here the page's own is swapped for
+// one that waits, so that a test runs the pieces one by one and puts something
+// between any two of them. Nothing depends on how fast the machine is.
+
+test.describe("a load in pieces", () => {
+  const COMMENTS = 40;
+  const EDITS = 3;
+  const DONE = 24;
+  const NEXT_PAGE = 36;
+  const BLOCKS = 60;
+  const block = (at) => "Paragraph number " + at + " says something that no other paragraph of this page says.";
+  const body = "<main>" + Array.from({ length: BLOCKS }, (unused, at) => '<p id="b' + at + '">' + block(at) + "</p>").join("") + "</main>";
+  let seeded = null;
+
+  // The site of the last worker is gone, and its address is in every record.
+  test.beforeAll(() => {
+    seeded = null;
+  });
+
+  function holdThePieces() {
+    const held = [];
+    window.MessageChannel = class {
+      constructor() {
+        const mine = { onmessage: null, close() {} };
+        this.port1 = mine;
+        this.port2 = { postMessage: () => held.push(mine) };
+      }
+    };
+    /** The next piece, if there is one. */
+    window.__piece = () => {
+      const port = held.shift();
+      if (port && port.onmessage) port.onmessage({ data: null });
+      return !!port;
+    };
+    window.__toEnd = () => {
+      let pieces = 0;
+      while (window.__piece()) pieces += 1;
+      return pieces;
+    };
+    /** The pieces up to the end of the first pass, which puts the saved edits back. */
+    window.__firstPass = () => {
+      while (["page", "edits"].includes(window.__lahe.handle.loading.stage())) window.__piece();
+    };
+    /** What the tabs say, and what they should: a wrong number at any piece is kept. */
+    window.__wrong = [];
+    window.__numbers = () => {
+      const root = window.__lahe.rail.tabBody("active").getRootNode();
+      const [active, done] = [...root.querySelectorAll('[role="tab"] .count')].map((node) => Number(node.textContent));
+      const note = window.__lahe.handle.tab().noteBox();
+      const here = window.__lahe.items().filter((item) => !(note && item.id === note.id));
+      const want = here.filter((item) => item.state !== "handled").length;
+      if (active !== want || done !== here.length - want) window.__wrong.push([active, done, want, here.length - want]);
+      const tab = window.__lahe.rail.currentTab();
+      const says = [...window.__lahe.rail.tabBody(tab).querySelectorAll(".empty, .filterempty, .searchempty")].filter((node) => node.getClientRects().length > 0);
+      if (says.length > 0 && (tab === "active" ? want : here.length - want) > 0) window.__wrong.push(says.map((node) => node.textContent));
+    };
+  }
+
+  /** The review every load starts with: made once by the real gestures, then copied. */
+  async function seed(browser) {
+    if (seeded) return seeded;
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await answerInPage(page);
+    const doc = await open(page, { page: { body } });
+    await page.evaluate((count) => {
+      const { comments } = window.__lahe.handle;
+      for (let at = 0; at < count; at += 1) {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById("b" + at));
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        const box = comments.commentOnSelection();
+        box.type("Comment number " + at + ".");
+        box.markReady();
+        box.close();
+      }
+    }, COMMENTS);
+    for (let at = 0; at < EDITS; at += 1) await edit(page, "#b" + (COMMENTS + at), "Edited " + at + ". ");
+    await pollPage(page, () => window.__lahe.handle.allStore.pendingCount(window.__lahe.review) === 0, undefined, {
+      message: "the records to be stored",
+      timeoutMs: 40000
+    });
+    const storage = await page.evaluate(
+      ({ done, next }) => {
+        const review = window.__lahe.review;
+        const items = window.__lahe.allItems();
+        window.__lahe.teardown();
+        const time = (minute) => new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
+        const clone = (from, id, more) => Object.assign(JSON.parse(JSON.stringify(from)), { id: "itm_" + String(id).padStart(24, "0") }, more);
+        // Two and two share a time, which leaves their order to the rail.
+        const at = (n) => ({ created_at: time(n >> 1), updated_at: time(n >> 1) });
+        const all = items.map((item, n) => Object.assign(item, at(n)));
+        const comments = all.filter((item) => item.kind === "comment");
+        for (let n = 0; n < done; n += 1) {
+          const from = n % 8 === 0 ? all[all.length - 1] : comments[n];
+          const reply = { status: "handled", agent: "claude", reason: null, text: "Done, number " + n + ".", files: [], at: time(100 + (n >> 1)) };
+          all.push(clone(from, n, Object.assign(at(n), { state: "handled", reply, user_needs: false })));
+        }
+        const question = { status: "question", agent: "claude", reason: null, text: "Which one?", files: [], at: time(90) };
+        Object.assign(comments[3], { reply: question });
+        for (let n = 0; n < next; n += 1) all.push(clone(comments[n], 1000 + n, Object.assign(at(n), { page_path: "/next-page.html", reply: null })));
+        for (const item of all) localStorage.setItem("lahe.item.v2:" + review + ":" + item.id, JSON.stringify(item));
+        localStorage.setItem("lahe.index.v2:" + review, JSON.stringify({ ids: all.map((item) => item.id), removed: [] }));
+        return Object.entries(localStorage);
+      },
+      { done: DONE, next: NEXT_PAGE }
+    );
+    await context.close();
+    seeded = { doc, storage };
+    return seeded;
+  }
+
+  async function prepare(page, browser, init) {
+    const { doc, storage } = await seed(browser);
+    await answerInPage(page);
+    await page.addInitScript(holdThePieces);
+    await page.addInitScript((entries) => {
+      if (location.protocol !== "http:") return;
+      localStorage.clear();
+      sessionStorage.clear();
+      for (const [key, value] of entries) localStorage.setItem(key, value);
+    }, storage);
+    if (init) await page.addInitScript(init);
+    return doc;
+  }
+
+  /** Opens the page and runs this many pieces. Says whether the load had that many. */
+  async function openAt(page, doc, pieces) {
+    await page.goto(doc.url);
+    await booted(page);
+    return page.evaluate((count) => {
+      window.__numbers();
+      for (let ran = 0; ran < count; ran += 1) {
+        if (!window.__piece()) return false;
+        window.__numbers();
+      }
+      return true;
+    }, pieces);
+  }
+
+  /** The rest of the load and the end of the settling, and then all there is to see. */
+  async function atTheEnd(page) {
+    return page.evaluate(async () => {
+      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const run = () => {
+        window.__numbers();
+        while (window.__piece()) window.__numbers();
+      };
+      run();
+      await frames();
+      run();
+      window.LAHE.replay.noteSettling(0);
+      await frames();
+      run();
+      const { rail, handle } = window.__lahe;
+      const known = new Set(JSON.parse(localStorage.getItem("lahe.index.v2:" + window.__lahe.review)).ids);
+      const cardsIn = (tab) =>
+        [...rail.tabBody(tab).querySelectorAll("[data-card-id]")].map((card) => {
+          const id = card.getAttribute("data-card-id");
+          const item = window.__lahe.itemById(id);
+          // A record that the test made has another id at every run.
+          return [item && item.created_at > "2026-06" ? "new" : id, card.textContent.replace(/\s+/g, " ")];
+        });
+      const [active, done] = [cardsIn("active"), cardsIn("done")];
+      const note = handle.tab().noteBox();
+      const here = window.__lahe.items().filter((item) => known.has(item.id) && !(note && item.id === note.id)).map((item) => item.id);
+      const drawn = ["active", "done"].flatMap((tab) => [...rail.tabBody(tab).querySelectorAll("[data-card-id]")].map((card) => card.getAttribute("data-card-id")));
+      return {
+        settled: window.__lahe.settled(),
+        stage: handle.loading ? handle.loading.stage() : "in",
+        oneCardEach: JSON.stringify([...here].sort()) === JSON.stringify([...drawn].sort()),
+        wrong: window.__wrong,
+        active,
+        done,
+        tab: rail.currentTab(),
+        folded: rail.collapsedCardIds().length,
+        held: rail.heldCount(),
+        found: rail.searchFor("done") ? [...rail.tabBody("done").querySelectorAll("[data-card-id]")].filter((card) => card.getClientRects().length > 0).map((card) => card.getAttribute("data-card-id")) : [],
+        pill: rail.geometry().pillCount,
+        painted: handle.comments.highlights.paintedIds().filter((id) => known.has(id) && window.__lahe.itemById(id).created_at < "2026-06").sort(),
+        page: document.body.innerText
+      };
+    });
+  }
+
+  /** Does `act` once the load is over, then between every two pieces, and compares what is there at the end. */
+  async function atEveryPiece(page, browser, act, options) {
+    const errors = errorsOn(page);
+    const doc = await prepare(page, browser, options && options.init);
+    // Where the storage lags behind the cards, the numbers and the marks cannot be judged by it.
+    const seen = async () => Object.assign(await atTheEnd(page), options && options.lags ? { wrong: [], painted: [] } : {});
+    await openAt(page, doc, 1000);
+    await act(page);
+    const want = await seen();
+    expect(want).toMatchObject({ settled: true, stage: "in", oneCardEach: true, wrong: [] });
+    let pieces = 0;
+    for (; await openAt(page, doc, pieces); pieces += 1) {
+      await act(page);
+      expect(await seen(), "after piece " + pieces).toEqual(want);
+    }
+    expect(pieces, "pieces walked").toBeGreaterThan(8);
+    expect(errors).toEqual((options && options.errors) || []);
+    return want;
+  }
+
+  /** The oldest open comment: the last open card to come. */
+  const lastOpen = (page) =>
+    page.evaluate(() => {
+      const open = window.__lahe.items().filter((item) => item.kind === "comment" && item.state === "ready" && !item.reply);
+      return open.sort((a, b) => (a.updated_at < b.updated_at ? -1 : 1))[0].id;
+    });
+
+  test("nothing but the load: every number is right from the first piece on, and each record has one card", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const end = await atEveryPiece(page, browser, async () => {});
+    expect(end.active).toHaveLength(COMMENTS + EDITS);
+    expect(end.done).toHaveLength(DONE);
+    expect(end.painted).toHaveLength(COMMENTS);
+  });
+
+  test("an answer that arrives", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const end = await atEveryPiece(page, browser, async () => {
+      const id = await lastOpen(page);
+      await page.evaluate((event) => {
+        window.__server.events.push(event);
+        return window.__lahe.handle.sync.poll();
+      }, answered(id, { ts: "2026-03-01T00:00:00.000Z" }));
+    });
+    expect(end.done).toHaveLength(DONE + 1);
+  });
+
+  test("the reader sends a comment", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const end = await atEveryPiece(page, browser, () => comment(page, "#b50", "Typed while it loads."));
+    expect(end.active[0][1]).toContain("Typed while it loads.");
+  });
+
+  test("the reader deletes a comment", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    await atEveryPiece(page, browser, async () => {
+      const id = await lastOpen(page);
+      await page.evaluate((one) => window.__lahe.handle.comments.remove(one), id);
+    });
+  });
+
+  test("the reader takes an edit back", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    await atEveryPiece(page, browser, async () => {
+      await page.evaluate(() => {
+        const item = window.__lahe.items().find((one) => one.kind === "edit" && one.state === "ready");
+        return window.__lahe.handle.editing.undo(item.id);
+      });
+    });
+  });
+
+  test("the reader opens Done, folds all of it, and searches", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const end = await atEveryPiece(page, browser, async () => {
+      await page.evaluate(() => {
+        const { rail } = window.__lahe;
+        rail.collapse(false);
+        rail.selectTab("done");
+        rail.setCardsCollapsed("done", true);
+        rail.setSearch("done", "number 7");
+      });
+    });
+    expect(end.tab).toBe("done");
+    expect(end.folded).toBe(DONE);
+    expect(end.found).toHaveLength(2);
+  });
+
+  test("the reader starts to present, and comes back", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    await atEveryPiece(page, browser, async () => {
+      await page.evaluate(() => {
+        window.__lahe.present(true);
+        window.__piece();
+        window.__lahe.present(false);
+      });
+    });
+  });
+
+  test("the review is lost to another window, and taken back", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const errors = errorsOn(page);
+    const doc = await prepare(page, browser);
+    const readOnly = (wanted) => pollPage(page, (want) => window.__lahe.handle.sync.isReadOnly() === want, wanted, { message: "read-only: " + wanted });
+    const chord = async () => {
+      await placeCaret(page, { selector: "#b55", offset: 0 });
+      await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+      return page.evaluate(() => window.__lahe.isEditing());
+    };
+    await openAt(page, doc, 1000);
+    const want = await atTheEnd(page);
+    let pieces = 0;
+    for (; await openAt(page, doc, pieces); pieces += 1) {
+      await page.evaluate(() => {
+        window.__server.deposed = true;
+      });
+      await readOnly(true);
+      expect(await chord(), "an edit in a window that lost the review, piece " + pieces).toBe(false);
+      await page.evaluate(() => window.__toEnd());
+      expect(await chord(), "and after its load, piece " + pieces).toBe(false);
+      await page.evaluate(() => {
+        window.__server.deposed = false;
+        return window.__lahe.handle.sync.takeover();
+      });
+      await readOnly(false);
+      expect(await atTheEnd(page), "after piece " + pieces).toEqual(want);
+      expect(await chord(), "with the review again, piece " + pieces).toBe(true);
+    }
+    expect(pieces).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("the page swaps its body, and Turbo says so twice", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    await atEveryPiece(page, browser, async () => {
+      await swapBody(page, body);
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event("turbo:load"));
+        document.dispatchEvent(new Event("turbo:morph"));
+      });
+    });
+  });
+
+  test("the page comes back from the browser's page cache", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    await atEveryPiece(page, browser, () =>
+      page.evaluate(() => {
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      })
+    );
+  });
+
+  test("the page moves to another address: nothing of the page that was left comes in", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const end = await atEveryPiece(page, browser, () =>
+      page.evaluate((html) => {
+        const left = new Set(window.__lahe.items().map((item) => item.id));
+        history.pushState({}, "", "/next-page.html");
+        document.querySelector("main").outerHTML = html;
+        const { rail } = window.__lahe;
+        const upsert = rail.upsertCard;
+        rail.upsertCard = function (item) {
+          if (left.has(item.id)) window.__wrong.push("a card of the page that was left: " + item.id);
+          return upsert.apply(this, arguments);
+        };
+      }, body)
+    );
+    expect(end.active).toHaveLength(NEXT_PAGE);
+    expect(end.done).toHaveLength(0);
+    expect(end.painted).toHaveLength(NEXT_PAGE);
+  });
+
+  test("the page moves away and back", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    await atEveryPiece(page, browser, () =>
+      page.evaluate((html) => {
+        const home = location.pathname;
+        for (const where of ["/next-page.html", home]) {
+          history.pushState({}, "", where);
+          document.querySelector("main").outerHTML = html;
+          window.__piece();
+        }
+      }, body)
+    );
+  });
+
+  test("Lahe goes away: no piece runs after it, and a start after that is whole", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const errors = errorsOn(page);
+    const doc = await prepare(page, browser);
+    await openAt(page, doc, 1000);
+    const want = await atTheEnd(page);
+    let pieces = 0;
+    for (; await openAt(page, doc, pieces); pieces += 1) {
+      const gone = await page.evaluate((config) => {
+        const groups = window.__lahe.listenerGroups;
+        const { loading } = window.__lahe.handle;
+        window.__lahe.teardown();
+        window.__toEnd();
+        const left = { groups: groups(), lahe: typeof window.__lahe, hosts: document.querySelectorAll("#lahe-surface-root").length };
+        loading.letIn(["itm_" + "0".repeat(24)]);
+        window.LAHE.layer.boot({ review: config.review, token: config.token, helper: config.helper });
+        return left;
+      }, doc.config);
+      expect(gone, "after piece " + pieces).toEqual({ groups: {}, lahe: "undefined", hosts: 0 });
+      expect(await atTheEnd(page), "after piece " + pieces).toEqual(want);
+    }
+    expect(pieces).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("keys sent before the saved edits are back open no edit, and after that the block has the saved words", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const doc = await prepare(page, browser);
+    const chord = async () => {
+      await placeCaret(page, { selector: "#b" + COMMENTS, offset: 0 });
+      await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+      return page.evaluate(() => window.__lahe.isEditing());
+    };
+    await openAt(page, doc, 0);
+    expect(await chord(), "before the page is read").toBe(false);
+    await page.evaluate(() => window.__piece());
+    expect(await chord(), "before the first pass").toBe(false);
+    await page.evaluate(() => window.__firstPass());
+    expect(await chord(), "after it").toBe(true);
+    await page.keyboard.type("Again. ");
+    await page.keyboard.press("Escape");
+    const words = await page.evaluate(() => {
+      window.__toEnd();
+      return window.__lahe.items().filter((item) => item.kind === "edit" && item.state === "ready" && item.after.includes("number 40")).map((item) => item.after);
+    });
+    expect(words).toHaveLength(1);
+    expect(words[0]).toContain("Again. Edited 0. ");
+  });
+
+  test("with no saved edit the keys for editing work from the first task", async ({ page }) => {
+    await page.addInitScript(holdThePieces);
+    await open(page);
+    await placeCaret(page, { selector: "#p1", offset: 0 });
+    await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+    expect(await page.evaluate(() => [window.__lahe.handle.loading.stage(), window.__lahe.isEditing()])).toEqual(["page", true]);
+  });
+
+  test("a first pass that fails still gives the keys for editing, and the load goes on", async ({ page, browser }) => {
+    const errors = errorsOn(page);
+    const doc = await prepare(page, browser, () => {
+      window.__breakPass = () => {
+        const { counters } = window.LAHE.replay;
+        const passes = counters.passes;
+        Object.defineProperty(counters, "passes", {
+          configurable: true,
+          get: () => passes,
+          set: () => {
+            Object.defineProperty(counters, "passes", { configurable: true, writable: true, enumerable: true, value: passes });
+            throw new Error("the pass broke");
+          }
+        });
+      };
+    });
+    await openAt(page, doc, 0);
+    await page.evaluate(() => {
+      window.__breakPass();
+      window.__firstPass();
+    });
+    await placeCaret(page, { selector: "#b55", offset: 0 });
+    await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+    expect(await page.evaluate(() => window.__lahe.isEditing())).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await atTheEnd(page)).toMatchObject({ settled: true, stage: "in", oneCardEach: true });
+    expect(await text(page, "#b" + COMMENTS)).toContain("Edited 0. ");
+    expect(errors).toEqual(["the pass broke"]);
+  });
+
+  test("a tab that is hidden and never paints gets its edits, its keys and every card", async ({ page, browser }) => {
+    const doc = await prepare(page, browser, () => {
+      Object.defineProperty(document, "visibilityState", { get: () => "hidden" });
+      Object.defineProperty(document, "hidden", { get: () => true });
+      window.requestAnimationFrame = () => 0;
+    });
+    await openAt(page, doc, 1000);
+    expect(await text(page, "#b" + COMMENTS)).toContain("Edited 0. ");
+    expect(await page.evaluate(() => [window.__lahe.handle.loading.stage(), window.__lahe.cardIds().length])).toEqual(["in", COMMENTS + EDITS + DONE]);
+    await placeCaret(page, { selector: "#b55", offset: 0 });
+    await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+    expect(await page.evaluate(() => window.__lahe.isEditing())).toBe(true);
+  });
+
+  test("the review was never this window's: comment and edit keys stay unbound to the end", async ({ page, browser }) => {
+    const { doc, storage } = await seed(browser);
+    await answerInPage(page, { refuse: true });
+    await page.addInitScript(holdThePieces);
+    await page.addInitScript((entries) => {
+      for (const [key, value] of entries) localStorage.setItem(key, value);
+    }, storage);
+    await openAt(page, doc, 0);
+    await pollPage(page, () => window.__lahe.handle.sync.isReadOnly(), undefined, { message: "the refusal", timeoutMs: 20000 });
+    await page.evaluate(() => window.__toEnd());
+    for (const key of ["KeyE", "KeyC"]) {
+      await placeCaret(page, { selector: "#b55", offset: 0 });
+      await page.keyboard.press("ControlOrMeta+Shift+" + key);
+    }
+    expect(await page.evaluate(() => [window.__lahe.isEditing(), window.__lahe.focusedBoxQuote()])).toEqual([false, null]);
+    expect(await page.evaluate(() => window.__lahe.handle.loading.stage())).toBe("in");
+  });
+
+  test.describe("a piece that fails", () => {
+    test("a record that cannot be drawn is said once, and every other card comes", async ({ page, browser }) => {
+      const errors = errorsOn(page);
+      const doc = await prepare(page, browser);
+      await page.addInitScript(() => {
+        // One open comment and one done, both in the middle of their tabs, with a state no card knows.
+        const items = Object.keys(localStorage).filter((key) => key.startsWith("lahe.item.v2:")).map((key) => [key, JSON.parse(localStorage.getItem(key))]).filter(([, item]) => item.page_path !== "/next-page.html");
+        const broken = [items.find(([, item]) => String(item.note).includes("number 20") && item.state === "ready"), items.find(([, item]) => item.id.endsWith("000009"))];
+        for (const [key, item] of broken) localStorage.setItem(key, JSON.stringify(Object.assign(item, { page_seq: "none", rev: "none" })));
+      });
+      await openAt(page, doc, 1000);
+      const end = await atTheEnd(page);
+      expect(end).toMatchObject({ settled: true, stage: "in" });
+      expect(end.active.length + end.done.length).toBe(COMMENTS + EDITS + DONE - 2);
+      expect(new Set(errors).size, errors.join("\n")).toBe(errors.length);
+      expect(errors.length).toBeGreaterThan(0);
+    });
+
+    test("a mark that cannot be painted, and a drawing that throws once, leave nothing out", async ({ page, browser }) => {
+      const errors = errorsOn(page);
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 0);
+      await page.evaluate(() => {
+        const { comments } = window.__lahe.handle;
+        const repaint = comments.repaint;
+        const first = window.__lahe.items().find((item) => item.kind === "comment").id;
+        comments.repaint = function (id) {
+          if (id === first && !window.__mended) throw new Error("this mark broke");
+          return repaint.apply(this, arguments);
+        };
+        // The first cards of a piece, drawn by the tab that comes first: nothing of that piece is drawn.
+        const tab = window.__lahe.handle.tab();
+        const drawNew = tab.drawNew;
+        tab.drawNew = () => {
+          tab.drawNew = drawNew;
+          throw new Error("this drawing broke");
+        };
+      });
+      await page.evaluate(() => {
+        window.__toEnd();
+        window.__mended = true;
+      });
+      const end = await atTheEnd(page);
+      expect(end).toMatchObject({ settled: true, stage: "in", oneCardEach: true, wrong: [] });
+      expect(end.painted).toHaveLength(COMMENTS);
+      expect([...new Set(errors)].sort()).toEqual(["this drawing broke", "this mark broke"]);
+      expect(errors).toHaveLength(2);
+    });
+
+    test("the pass over every record, the reading of the blocks and the last refresh each fail once: nothing is left out", async ({ page, browser }) => {
+      const errors = errorsOn(page);
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 1000);
+      const want = await atTheEnd(page);
+      for (const stage of ["places", "blocks", "refresh"]) {
+        await openAt(page, doc, 0);
+        await page.evaluate((which) => {
+          const { handle } = window.__lahe;
+          const [on, name] = { blocks: [window.LAHE.sync, "noteStableBlocks"], refresh: [handle.tab(), "refresh"] }[which] || [];
+          if (which === "places") {
+            while (handle.loading.stage() !== "places") window.__piece();
+            const { counters } = window.LAHE.replay;
+            const { passes } = counters;
+            Object.defineProperty(counters, "passes", {
+              configurable: true,
+              get: () => passes,
+              set: () => {
+                Object.defineProperty(counters, "passes", { configurable: true, writable: true, enumerable: true, value: passes });
+                throw new Error("places broke");
+              }
+            });
+            return;
+          }
+          const real = on[name];
+          on[name] = () => {
+            on[name] = real;
+            throw new Error(which + " broke");
+          };
+        }, stage);
+        expect(await atTheEnd(page), stage).toEqual(want);
+      }
+      expect(errors).toEqual(["places broke", "blocks broke", "refresh broke"]);
+    });
+
+    test("a page without a body at any one piece gets all of it once the body is back", async ({ page, browser }) => {
+      test.setTimeout(180000);
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 1000);
+      const want = await atTheEnd(page);
+      let pieces = 0;
+      for (; await openAt(page, doc, pieces); pieces += 1) {
+        await page.evaluate(async () => {
+          const { body } = document;
+          body.remove();
+          await Promise.resolve();
+          window.__piece();
+          document.documentElement.append(body);
+        });
+        const end = await atTheEnd(page);
+        expect(end, "after piece " + pieces).toEqual(want);
+      }
+      expect(pieces).toBeGreaterThan(8);
+    });
+  });
+
+  test.describe("the reader of the rail while cards come in", () => {
+    const keepRail = (page, doc, state) =>
+      page.addInitScript(
+        ({ url, review, kept }) => {
+          sessionStorage.setItem("lahe.rail.v1", JSON.stringify(Object.assign({ version: 1, exactHref: url, review }, kept)));
+        },
+        { url: doc.url, review: doc.config.review, kept: state }
+      );
+    const railNow = (page) => page.evaluate(() => window.__lahe.rail.railState());
+    /** Runs the pieces one by one, with a frame after each, and keeps what `look` says. */
+    const watch = async (page, look) => {
+      const seen = [await page.evaluate(look)];
+      while (
+        await page.evaluate(async () => {
+          const ran = window.__piece();
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return ran;
+        })
+      )
+        seen.push(await page.evaluate(look));
+      return seen;
+    };
+
+    test("the note box is not shown at the top of a pane whose cards are still to come, unless the reader is in it", async ({ page, browser }) => {
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 0);
+      await page.evaluate(() => window.__lahe.rail.collapse(false));
+      const look = () => {
+        const foot = window.__lahe.rail.tabBody("active").querySelector(".lahe-rail-foot");
+        const { loading } = window.__lahe.handle;
+        const isComing = loading.coming().some((item) => item.state !== "handled");
+        return { isComing, isShown: getComputedStyle(foot).opacity === "1" };
+      };
+      const seen = await watch(page, look);
+      expect(seen.some(({ isComing }) => isComing)).toBe(true);
+      for (const { isComing, isShown } of seen) expect(isShown).toBe(!isComing);
+      await openAt(page, doc, 0);
+      await page.evaluate(() => {
+        window.__lahe.rail.collapse(false);
+        window.__lahe.handle.tab().focusNote();
+      });
+      await page.keyboard.type("Early");
+      expect(await page.evaluate(look)).toEqual({ isComing: true, isShown: true });
+    });
+
+    for (const tab of ["active", "done"]) {
+      test("a reload gives back the tab at once, and the scroll and the focus in " + tab + " with its cards", async ({ page, browser }) => {
+        const doc = await prepare(page, browser);
+        const { storage } = await seed(browser);
+        const deep = storage
+          .filter(([key]) => key.startsWith("lahe.item.v2:"))
+          .map(([, value]) => JSON.parse(value))
+          .find((item) => item.page_path !== "/next-page.html" && item.kind === "comment" && (tab === "done" ? item.id.endsWith("000003") : item.state === "ready" && item.note.includes("number 9."))).id;
+        await keepRail(page, doc, { collapsed: false, tab, scroll: 700, focused: deep });
+        await openAt(page, doc, 0);
+        const kept = { collapsed: false, tab, focused: deep };
+        const all = await watch(page, () => ({
+          tab: window.__lahe.rail.currentTab(),
+          open: !window.__lahe.rail.isCollapsed(),
+          says: window.__lahe.handle.railState()
+        }));
+        for (const seen of all) expect(seen).toMatchObject({ tab, open: true, says: kept });
+        const end = await railNow(page);
+        expect(end).toMatchObject(kept);
+        const inSight = await page.evaluate((id) => {
+          const card = window.__lahe.rail.cardNode(id).getBoundingClientRect();
+          const pane = window.__lahe.rail.tabBody(window.__lahe.rail.currentTab()).getBoundingClientRect();
+          return card.bottom > pane.top && card.top < pane.bottom;
+        }, deep);
+        expect(inSight, "the card that had the focus is in sight").toBe(true);
+      });
+    }
+
+    test("a reader who has pressed a key since is not moved by what a reload kept", async ({ page, browser }) => {
+      const doc = await prepare(page, browser);
+      await keepRail(page, doc, { collapsed: false, tab: "active", scroll: 700, focused: null });
+      await openAt(page, doc, 3);
+      await page.keyboard.press("Shift");
+      await page.evaluate(() => window.__toEnd());
+      expect((await railNow(page)).scroll).toBe(0);
+    });
+
+    test("a reader who scrolls the pane keeps the card they look at, whatever comes in above it", async ({ page, browser }) => {
+      test.setTimeout(180000);
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 1000);
+      let looked = 0;
+      for (let pieces = 0; await openAt(page, doc, pieces); pieces += 1) {
+        const began = await page.evaluate(() => {
+          const { rail, handle } = window.__lahe;
+          rail.collapse(false);
+          // The five oldest are named first, so all the others come in above them.
+          const open = window.__lahe.items().filter((item) => item.kind === "comment" && item.state === "ready");
+          const oldest = open.sort((a, b) => (a.updated_at < b.updated_at ? -1 : 1)).slice(0, 8);
+          handle.loading.letIn(oldest.map((item) => item.id));
+          const pane = rail.tabBody("active");
+          const card = rail.cardNode(oldest[2].id);
+          pane.scrollTop = Math.max(0, card.offsetTop - pane.offsetTop - 20);
+          window.__looked = () => Math.round(card.getBoundingClientRect().top - pane.getBoundingClientRect().top);
+          return pane.scrollTop > 0;
+        });
+        if (!began) continue;
+        looked += 1;
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const tops = await watch(page, () => window.__looked());
+        for (const top of tops) expect(Math.abs(top - tops[0]), "piece " + pieces + ": " + tops).toBeLessThanOrEqual(1);
+      }
+      expect(looked).toBeGreaterThan(5);
+    });
+
+    test("a reader who types in the search keeps the field, the words and the caret, and finds every card", async ({ page, browser }) => {
+      test.setTimeout(180000);
+      const doc = await prepare(page, browser);
+      let pieces = 0;
+      for (; await openAt(page, doc, pieces); pieces += 1) {
+        await page.evaluate(() => {
+          const { rail } = window.__lahe;
+          rail.collapse(false);
+          const field = rail.tabBody("active").getRootNode().querySelector('[data-lahe-search="active"]');
+          window.__field = field;
+        });
+        const found = await page.evaluate(() => !!window.__field);
+        expect(found, "the search field").toBe(true);
+        await page.evaluate(() => window.__field.focus());
+        await page.keyboard.type("number 1");
+        await page.evaluate(() => window.__piece());
+        await page.keyboard.type("7");
+        await page.evaluate(() => window.__toEnd());
+        const seen = await page.evaluate(() => {
+          const { rail } = window.__lahe;
+          const shown = [...rail.tabBody("active").querySelectorAll("[data-card-id]")].filter((card) => card.getClientRects().length > 0);
+          return { focus: rail.activeElementInfo(), shown: shown.map((card) => window.__lahe.itemById(card.getAttribute("data-card-id")).note) };
+        });
+        expect(seen, "after piece " + pieces).toMatchObject({ focus: { tag: "INPUT", value: "number 17", selectionStart: 9 }, shown: ["Comment number 17."] });
+      }
+      expect(pieces).toBeGreaterThan(8);
+    });
+  });
+
+  test("with Hold on, a comment made while cards come in is held, and counted once", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const end = await atEveryPiece(page, browser, async () => {
+      await page.evaluate(() => window.__lahe.rail.setHeld(true));
+      await comment(page, "#b50", "Held while it loads.");
+    });
+    expect(end.held).toBe(1);
+  });
+
+  test("an answer that a full storage refuses is on its card, and lands when there is room", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const end = await atEveryPiece(
+      page,
+      browser,
+      async () => {
+        const id = await lastOpen(page);
+        await page.evaluate(async (event) => {
+          window.__full = event.item;
+          window.__server.events.push(event);
+          await window.__lahe.handle.sync.poll();
+          window.__piece();
+          window.__full = null;
+          window.__lahe.remount("there is room again");
+        }, answered(id, { ts: "2026-03-01T00:00:00.000Z" }));
+      },
+      {
+        // The number of a tab is the card's own once it is in, and the card has the answer before the storage has.
+        init: () => {
+          const write = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (key, value) {
+            if (window.__full && String(key).endsWith(window.__full)) throw new DOMException("full", "QuotaExceededError");
+            return write.call(this, key, value);
+          };
+        },
+        lags: true
+      }
+    );
+    expect(end.done).toHaveLength(DONE + 1);
+  });
+
+  test("a comment that no storage took while cards are to come has its card at the end of the load", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const doc = await prepare(page, browser, () => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (window.__full && String(key).startsWith("lahe.item")) throw new DOMException("full", "QuotaExceededError");
+        return write.call(this, key, value);
+      };
+    });
+    const words = "Only on this card.";
+    let pieces = 0;
+    for (; await openAt(page, doc, pieces); pieces += 1) {
+      // With no card to come it is a comment made after the load: the next refresh draws it.
+      if (await page.evaluate(() => window.__lahe.handle.loading.coming().length === 0)) break;
+      const shown = await page.evaluate((said) => {
+        const { comments, tab } = window.__lahe.handle;
+        window.__full = true;
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById("b50"));
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        const box = comments.commentOnSelection();
+        box.type(said);
+        box.markReady();
+        box.close();
+        window.__toEnd();
+        window.__full = false;
+        const notes = [...window.__lahe.rail.tabBody("active").querySelectorAll("[data-card-id]")].map((card) => card.textContent);
+        return { cards: notes.filter((text) => text.includes(said)).length, rows: tab().rowCount() };
+      }, words);
+      expect(shown, "after piece " + pieces).toEqual({ cards: 1, rows: COMMENTS + 1 });
+    }
+    expect(pieces).toBeGreaterThan(8);
+  });
+
+  test("a comment typed with a piece between every two keys is one record, with every word", async ({ page, browser }) => {
+    const doc = await prepare(page, browser);
+    await openAt(page, doc, 0);
+    await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("b50"));
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    });
+    await page.keyboard.press("ControlOrMeta+Shift+KeyC");
+    const words = "Every word of this one is kept.";
+    for (const key of words) {
+      await page.keyboard.type(key);
+      await page.evaluate(() => window.__piece());
+    }
+    expect(await page.evaluate(() => [window.__lahe.handle.loading.stage(), window.__lahe.focusedBoxText()])).toEqual(["in", words]);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const notes = await page.evaluate(() => window.__lahe.items().filter((item) => item.created_at > "2026-06").map((item) => item.note));
+    expect(notes.filter(Boolean)).toEqual([words]);
+    expect((await atTheEnd(page)).oneCardEach).toBe(true);
+  });
+
+  test.describe("naming a record whose card is not in yet", () => {
+    test("a clash draws its card, with both versions below the edit, as a load that is over does", async ({ page, browser }) => {
+      const doc = await prepare(page, browser);
+      // An edit made on words that the page no longer has, where the page has other words than the edit too.
+      await page.addInitScript(() => {
+        for (const key of Object.keys(localStorage).filter((one) => one.startsWith("lahe.item.v2:"))) {
+          const item = JSON.parse(localStorage.getItem(key));
+          if (item.kind === "edit" && item.state === "ready" && item.after.includes("Edited 1. "))
+            localStorage.setItem(key, JSON.stringify(Object.assign(item, { before: "An older wording.", before_html: "An older wording." })));
+        }
+      });
+      await openAt(page, doc, 0);
+      expect(await cards(page)).toEqual([]);
+      const [id, words] = await page.evaluate(() => {
+        window.__firstPass();
+        const [one] = window.LAHE.replay.conflictIds();
+        return [one, window.__lahe.rail.cardNode(one).textContent];
+      });
+      expect(words).toContain("Which version stands?");
+      expect(words.indexOf("Which version stands?")).toBeGreaterThan(words.indexOf("Edited 1. "));
+      const badges = (one) => page.evaluate((asked) => window.__lahe.rail.cardBadges(asked).length, one);
+      expect(await badges(id)).toBe(1);
+      expect(await atTheEnd(page)).toMatchObject({ oneCardEach: true, wrong: [] });
+      expect(await badges(id)).toBe(1);
+    });
+
+    test("a notice for a done card is on it at once, and is still there at the end", async ({ page, browser }) => {
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 0);
+      const said = "Your version is back in front of the agent.";
+      const notice = (id) => page.evaluate((one) => (window.__lahe.rail.getCard(one) || {}).notice, id);
+      const id = await page.evaluate((words) => {
+        const { id } = window.__lahe.items().find((item) => item.state === "handled" && item.kind === "comment");
+        window.__lahe.handle.doneTab().reopen(id, { notice: words });
+        return id;
+      }, said);
+      expect(await notice(id)).toBe(said);
+      expect(await atTheEnd(page)).toMatchObject({ oneCardEach: true, wrong: [] });
+      expect(await notice(id)).toBe(said);
+    });
+
+    test("answers the page already holds bring no card in; the one that is new brings its own", async ({ page, browser }) => {
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 0);
+      const last = await lastOpen(page);
+      const drawn = await page.evaluate(
+        async (event) => {
+          const known = window.__lahe.items().filter((item) => item.state === "handled");
+          const again = known.map((item) => ({
+            event: "reply.folded", item: item.id, rev: item.rev, accepted: true, state: "handled", ts: item.reply.at,
+            reply: { status: "handled", agent: "claude", text: item.reply.text, files: [] }
+          }));
+          window.__server.events.push(...again);
+          await window.__lahe.handle.sync.poll();
+          const before = window.__lahe.cardIds();
+          window.__server.events.push(...again, event);
+          await window.__lahe.handle.sync.poll();
+          return { known: known.length, before, after: window.__lahe.cardIds() };
+        },
+        answered(last)
+      );
+      expect(drawn).toEqual({ known: DONE, before: [], after: [last] });
+    });
+
+    test("a load leaves the read marks of cards that are not in alone", async ({ page, browser }) => {
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 1000);
+      await page.evaluate(() => {
+        window.__lahe.rail.collapse(false);
+        window.__lahe.rail.selectTab("done");
+      });
+      const readMarks = () => page.evaluate(() => window.__lahe.handle.allStore.readSeenReplies(window.__lahe.review));
+      const marks = await readMarks();
+      expect(Object.keys(marks).length).toBeGreaterThanOrEqual(DONE);
+      await page.addInitScript(({ key, kept }) => localStorage.setItem(key, JSON.stringify(kept)), {
+        key: "lahe.seenreplies.v1:" + doc.config.review,
+        kept: marks
+      });
+      await openAt(page, doc, 0);
+      await page.evaluate(() => window.__lahe.handle.doneTab().readOpenTab());
+      expect(await readMarks()).toEqual(marks);
+      await page.evaluate(() => window.__toEnd());
+      expect(await readMarks()).toEqual(marks);
+      expect(await page.evaluate(() => window.__lahe.rail.tabNewCount("done"))).toBe(0);
+    });
   });
 });

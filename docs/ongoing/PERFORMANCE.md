@@ -256,7 +256,18 @@ Chromium on Ken's Mac, `test/browser/large_review.spec.js`.
 | Typing 10 characters in an edit | 20 long tasks of 0.6 to 2.2 s | none while typing; one quiet pass of about 60 ms after |
 | Typing 10 characters in a comment box | 430 card repaints | 20 card repaints, no long task |
 | Committing one edit | 2.1 s | about 0.2 s |
-| Loading the review | four tasks of 1.4 to 2.5 s | one of about 0.7 s |
+| Loading the review | four tasks of 1.4 to 2.5 s | one of about 0.7 s; in pieces since, see below |
+
+Loading 400 records (200 open, 200 done) on the same page, headless Chromium on
+a 4-core Linux machine, before the load ran in pieces and after. Five loads
+each, in ms from the start of the page.
+
+| A load | Before | After | Before, slowed 6x | After, slowed 6x |
+| --- | --- | --- | --- | --- |
+| The longest task | 381 to 426 | 88 to 134 | 2,321 to 5,276 | 624 to 1,278 |
+| The rail, with its numbers | 580 to 694 | 213 to 281 | 3,528 to 6,793 | 1,502 to 2,510 |
+| The first cards | 675 to 796 | 364 to 556 | 4,109 to 7,486 | 2,694 to 3,917 |
+| Every card and mark | 675 to 796 | 530 to 729 | 4,109 to 7,488 | 5,390 to 8,543 |
 
 A replay pass on the same page with 300 open records, headless Chromium on a
 4-core Linux machine, old and new in turns. Medians of 21, in ms; the tables are
@@ -417,11 +428,14 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   The rail's share is small now: a card
   whose record did not change is compared and not written.
 - **A follow-up** is over 50 ms: mostly finding the passage again.
-- **The load** (about 0.7 s): the boot draws every card and finds every open
-  record once. The answers that come after it no longer cost a task of their own.
-  The first drawing of the Done tab is about 220 ms of it at 400 done records
-  (16,000 nodes), for a pane that is mostly hidden then.
+- **The load** runs in pieces (`boot/loading.ts`; "Loading in pieces" in
+  [browser-review-layer.md](code/browser-review-layer.md)). What is left over
+  50 ms is its first task, with the page's own first layout, and on a slow
+  machine the first pass and the one refresh of all tabs that ends the load. On
+  a slow machine the last Done card also comes later than it did in one task,
+  because the browser paints between the pieces.
 - **The first pass after a load or a replaced page** reads the whole page once.
+  In a load that reading is a piece of its own.
 - **A page that changes thousands of places in one task** pays about 2 µs a
   change to keep the reading right, whether or not a pass follows.
 

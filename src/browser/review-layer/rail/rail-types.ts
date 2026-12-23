@@ -101,6 +101,7 @@ export interface FailureList {
 }
 
 export interface RailCards {
+  expectCards(items: readonly Item[]): void;
   upsertCard(item: Item): CardHandle;
   removeCard(id: string): boolean;
   releaseCard(id: string, tab: TabName): boolean;

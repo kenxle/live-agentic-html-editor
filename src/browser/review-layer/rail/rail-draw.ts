@@ -5,6 +5,7 @@
 import type { Highlights } from "../protection/highlight.ts";
 import type { ActiveFilter } from "../storage/preferences.ts";
 import type { CardTally } from "./card-facts.ts";
+import { CARDS_COMING_ATTR } from "./coming-order.ts";
 import { setAttribute } from "./elements.ts";
 import { PILL_TITLE } from "./head-words.ts";
 import type { HeldNow } from "./held-queue.ts";
@@ -21,6 +22,7 @@ export interface DrawnFacts {
   tab(): TabName;
   filter(): ActiveFilter;
   tally(): CardTally;
+  coming(): CardTally;
   held(): HeldNow;
   pillWait(): PillWait;
   surface(): ReturnType<Highlights["surface"]>;
@@ -75,12 +77,13 @@ export function createRailDraw(facts: DrawnFacts): RailDraw {
     tally: () => {
       const parts = facts.parts();
       if (!parts) return;
-      const [tab, filter, tally] = [facts.tab(), facts.filter(), facts.tally()];
+      const [tab, filter, tally, coming] = [facts.tab(), facts.filter(), facts.tally(), facts.coming()];
       parts.tabs.draw(tab, tally, facts.fresh);
       parts.empty.draw(tally.active > 0);
       for (const name of TABS) {
         setAttribute(parts.panes[name], "data-current", String(name === tab));
         setAttribute(parts.panes[name], "data-lahe-filter", filter);
+        setAttribute(parts.panes[name], CARDS_COMING_ATTR, coming[name] > 0 ? "true" : null);
         parts.heads[name].drawFilter(filter);
       }
       drawPill(parts);

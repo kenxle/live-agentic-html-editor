@@ -31,6 +31,10 @@ export interface DoneComments {
   readonly repaint?: (id: string) => unknown;
   readonly unpaint?: (id: string) => unknown;
 }
+export interface CardsComing {
+  readonly isIn: (id: string) => boolean;
+  readonly letIn: (ids: readonly string[]) => void;
+}
 export interface DoneTabOptions {
   readonly document?: Document | null;
   readonly store: DoneStore;
@@ -42,6 +46,7 @@ export interface DoneTabOptions {
   readonly onContinued?: (next: Item) => void;
   readonly isReadOnly?: () => boolean;
   readonly isHidden?: () => boolean;
+  readonly coming?: CardsComing;
 }
 export interface Applied {
   readonly kind: "folded" | "refused" | "rejected" | "seen";
@@ -54,6 +59,7 @@ export interface DoneTab {
   readOpenTab: () => void;
   unmount: () => void;
   refresh: () => void;
+  drawNew: (items: readonly Item[]) => void;
   applyReplies: (events: unknown) => readonly Applied[];
   reopen: (id: string, options?: ReopenOptions) => Item | null;
   followUp: (id: string, words: string) => Item | null;
