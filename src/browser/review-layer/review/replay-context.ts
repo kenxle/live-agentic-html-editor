@@ -15,6 +15,7 @@ import type { LeafIndex } from "./leaf-index.ts";
 import type { PageChanges } from "./page-changes.ts";
 import { BRANCH } from "./record-compare.ts";
 import type { Branch } from "./record-compare.ts";
+import { sameRecordsToken } from "./record-memory.ts";
 import { laterRunsAmong, leafWords } from "./run-view.ts";
 import type { LaterRun } from "./run-view.ts";
 import type { Settling } from "./settling.ts";
@@ -62,6 +63,8 @@ export interface PassFacts {
   itemWithId(id: string): Item | null;
   isTakenBack(id: string): boolean;
   laterRun(item: Item): LaterRun;
+  wordingOf(item: Item): string;
+  recordsToken(): object;
 }
 export type Replaying = Readonly<Omit<ReplayContext, "items" | "protect">> & PassFacts;
 export interface PageWatch {
@@ -181,6 +184,14 @@ export function replaying(overrides: ReplayOverrides = {}): Replaying {
   const items = (typeof given === "function" ? given() : given) ?? [];
   const document = rest.document ?? ("document" in globalThis ? globalThis.document : null);
   const byId = onceAsked(() => new Map(items.map((item) => [item.id, item])));
+  const wordings = new Map<Item, string>();
+  const wordingOf = (item: Item): string => {
+    const known = wordings.get(item);
+    if (known !== undefined) return known;
+    const wording = JSON.stringify(item);
+    wordings.set(item, wording);
+    return wording;
+  };
   const takenBack = onceAsked(() => takenBackIds(items));
   return {
     ...rest,
@@ -193,7 +204,9 @@ export function replaying(overrides: ReplayOverrides = {}): Replaying {
     leaves: createLeafIndex<Element>(() => leafWalk<Node, Element>(document?.body ?? null), leafWords),
     itemWithId: (id) => byId().get(id) ?? null,
     isTakenBack: (id) => takenBack().has(id),
-    laterRun: laterRunsAmong(items)
+    laterRun: laterRunsAmong(items),
+    wordingOf,
+    recordsToken: onceAsked(() => sameRecordsToken(items.map(wordingOf)))
   };
 }
 

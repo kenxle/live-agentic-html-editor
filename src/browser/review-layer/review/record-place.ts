@@ -14,9 +14,11 @@ import { STAMP_REASON, resolve } from "../anchoring/anchor.ts";
 import type { Resolution, ResolveOptions } from "../anchoring/anchor.ts";
 import { findByStamp } from "../anchoring/element-readers.ts";
 import { scopeOf } from "../anchoring/page-tree.ts";
+import { pageStampOf } from "../anchoring/kept-reading.ts";
 import { refusesWholeElement } from "../protection/whole-paint.ts";
 import { createBindings } from "./bindings.ts";
 import type { Bindings } from "./bindings.ts";
+import { createRecordMemory } from "./record-memory.ts";
 import type { Replaying } from "./replay-context.ts";
 
 export type Refusal = Extract<Resolution<Element>, { readonly bound: false }>;
@@ -47,7 +49,23 @@ function textsOf(item: Item, ref: RegionRef): readonly string[] {
   return [...new Set(texts)];
 }
 
+const places = createRecordMemory<Place>();
+
+function remembered(item: Item, on: Replaying, options: ResolveOptions | undefined, find: () => Place): Place {
+  const stamp = pageStampOf(on.root);
+  const basis = stamp && [on.wordingOf(item), on.root, stamp.places, options?.placement ?? null, options?.tagAfter ?? null];
+  return places.recall(item.id, basis, find);
+}
+
+export function endPlacesPass(): void {
+  places.endPass();
+}
+
 export function placeOf(item: Item, on: Replaying, options?: ResolveOptions): Place {
+  return remembered(item, on, options, () => findPlace(item, on, options));
+}
+
+function findPlace(item: Item, on: Replaying, options: ResolveOptions | undefined): Place {
   const { ref } = item.region;
   if (!ref) return { kind: "no reference" };
   let refusal: Refusal | null = null;
@@ -62,6 +80,10 @@ export function placeOf(item: Item, on: Replaying, options?: ResolveOptions): Pl
 }
 
 export function groupOf(item: Item, on: Replaying): Place {
+  return remembered(item, on, undefined, () => findGroup(item, on));
+}
+
+function findGroup(item: Item, on: Replaying): Place {
   const { ref } = item.region;
   if (!ref) return { kind: "no reference" };
   const found = resolve<Element>(ref, on.root);
