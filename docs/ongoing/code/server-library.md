@@ -17,11 +17,15 @@ The list, the sweep and the menu bar's summary read many small files. A Mac give
 
 The page asks every 15 seconds. Looking at every file of every review cost six to eight calls a review, 42,000 at 7,300. While the server runs it is the only one that writes a review's files, and it tells the reader when it does (`touched`). A `meta.json` a command wrote is found by `review-files.ts`. What tells nobody is the document itself. So the rows a person sees first are looked at each time, and the others in turn.
 
-**A click looks at the disk.** A row can be old by minutes; an action never is: `describeReview` places its own review and the others of its session again.
+**A click looks at the disk.** A row can be old by minutes; an action never is, and its `meta.json` is looked at too, whoever wrote it: `describeReview` places its own review and the others of its session again.
 
 **What a look cannot settle is placed again each time it is looked at:** a folder review, and a document that is gone or cannot be served. What would change the answer is somewhere else. What was read of an unchanged file is kept (`review-facts.ts`), so placing again reads nothing.
 
 **A new site is compared field by field** (`site-changes.ts`). One used to build every row again, because the index of sites is a new object after each. An entry is changed in place, so the fields that decide a plan are compared, as text.
+
+**A log that cannot be read costs only what the log says.** The counts and the time of the last work stay as they were. The session, the retired mark and which file it is come from `meta.json` and are always the newest. Keeping the whole earlier row handed a moved review to the agent it had left, and opened a document that was gone. A log that is read and that no fold can take is damage and not a failed read, or its row would stand still for good.
+
+**One review that cannot be placed is one bad row.** A path that no address can spell once threw out of the list, and the Library was empty until somebody found the file by hand.
 
 **A review has two ways to be uncertain.** One of its own files could not be read, or only something else it is placed by, such as an old page server's record. The menu bar leaves out the first and tries again. The second it still counts, since a record that can never be read would hide its session's reviews for good.
 

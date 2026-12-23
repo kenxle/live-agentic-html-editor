@@ -147,22 +147,31 @@ function foldable(facts: ReviewFacts): boolean {
   return stat === null || stat.isFile();
 }
 
-export function placeReview(facts: ReviewFacts, on: PlacedWith, sites: LibrarySites): PlacedReview {
+function placed(facts: ReviewFacts, on: PlacedWith, sites: LibrarySites): PlacedReview {
   const { records } = on.servers;
   const legacy = facts.sessionId === LEGACY;
   const record = !legacy && facts.servedPath !== null ? covering(records, facts.servedPath) : null;
   const origin = legacy || record !== null ? null : devServerOrigin(facts, records);
   const kind: ReviewKind = legacy ? "legacy" : origin !== null ? "dev-server" : "static";
-  const placed = placement(facts, kind, record, records, sites);
+  const where = placement(facts, kind, record, records, sites);
   return {
     info: facts,
-    kind: placed.kind,
-    openable: placed.openable,
-    origin: placed.kind === "dev-server" ? origin : null,
-    candidate: placed.candidate,
-    site: placed.site,
+    kind: where.kind,
+    openable: where.openable,
+    origin: where.kind === "dev-server" ? origin : null,
+    candidate: where.candidate,
+    site: where.site,
     record,
     unreadable: facts.unreadable || on.session === "bad",
     foldable: foldable(facts)
   };
+}
+
+export function placeReview(facts: ReviewFacts, on: PlacedWith, sites: LibrarySites): PlacedReview {
+  try {
+    return placed(facts, on, sites);
+  } catch {
+    const kind = facts.sessionId === LEGACY ? "legacy" : "static";
+    return { info: facts, kind, openable: "missing", origin: null, candidate: null, site: null, record: null, unreadable: true, foldable: false };
+  }
 }

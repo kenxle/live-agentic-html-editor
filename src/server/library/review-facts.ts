@@ -28,6 +28,7 @@ export const LOG_PIECE_BYTES: number = 256 * 1024;
 export interface ReadReview {
   readonly facts: ReviewFacts;
   readonly certain: boolean;
+  readonly metaRead: boolean;
 }
 
 export interface ReviewReader {
@@ -97,11 +98,15 @@ function keyPart(file: string): string {
   return looked.state === "there" ? keyFrom(looked.stat) : looked.state;
 }
 
+function isFromTheDisk(error: unknown): boolean {
+  return error instanceof Error && "code" in error;
+}
+
 function folderOf(dir: string, id: string): { readonly folder: string } | "damaged" | "unreadable" {
   try {
     return { folder: reviewDir(dir, id) };
   } catch (error) {
-    return error instanceof Error && "code" in error ? "unreadable" : "damaged";
+    return isFromTheDisk(error) ? "unreadable" : "damaged";
   }
 }
 
@@ -286,15 +291,19 @@ export function createReviewReader(options: ReviewReaderOptions): ReviewReader {
     if (log !== null && logIsNewer && log.stat.size <= CATALOG.REPROJECT_MAX_BYTES) {
       const key = keyFrom(log.stat);
       const known = folds.get(log.file);
-      if (known?.key === key) projected = known.value;
-      else {
+      if (known?.key === key) {
+        projected = known.value;
+        if (projected === null) damaged = true;
+      } else {
         try {
           const fold = yield* foldedInPieces(log.file, log.stat.size);
           projected = projectedOf(projectFold(id, fold));
           folds.set(log.file, { key, value: projected });
-        } catch {
-          certain = false;
+        } catch (error) {
+          if (isFromTheDisk(error)) certain = false;
+          else folds.set(log.file, { key, value: null });
         }
+        if (certain && projected === null) damaged = true;
       }
     }
 
@@ -316,6 +325,7 @@ export function createReviewReader(options: ReviewReaderOptions): ReviewReader {
     const sourcePath = sourceOf(meta);
     return {
       certain,
+      metaRead: meta !== null,
       facts: {
         id,
         unreadable: damaged,

@@ -10,7 +10,7 @@ import { isMissing } from "../store/found-file.ts";
 import { isHeld, metaOnDisk, worldOf } from "../store/review-files.ts";
 import type { ReviewMeta } from "../store/review-files.ts";
 import { FILES, reviewsRoot } from "../store/state-dir.ts";
-import type { PlacedReview } from "./listed-parts.ts";
+import type { PlacedReview, ReviewFacts } from "./listed-parts.ts";
 import type { OldServers, OldServersSeen } from "./old-servers.ts";
 import { placeReview } from "./placing.ts";
 import type { ReviewReader } from "./review-facts.ts";
@@ -90,6 +90,10 @@ function documentNow(placed: PlacedReview, meta: ReviewMeta | null): DocumentNow
   return { key, paths: [...new Set(paths.map((file) => path.resolve(file)))] };
 }
 
+function withWorkOf(before: ReviewFacts, now: ReviewFacts): ReviewFacts {
+  return { ...now, summary: before.summary, lastMs: before.lastMs, countsAsOfMs: before.countsAsOfMs };
+}
+
 function saysEverything(entry: Entry): boolean {
   return entry.document.key !== null && (entry.placed.openable === "yes" || entry.placed.kind !== "static");
 }
@@ -147,18 +151,19 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
     const keys = reader.keyOf(id);
     const metaKey = metaKeyOf(id);
     const read = yield* reader.reading(id, meta);
-    const sessionId = read.facts.sessionId;
+    const before = entries.get(id);
+    if (!read.certain && !read.metaRead && before !== undefined) {
+      before.certain = false;
+      before.filesRead = false;
+      return before.placed;
+    }
+    const facts = read.certain || before === undefined ? read.facts : withWorkOf(before.placed.info, read.facts);
+    const { sessionId } = facts;
     if (fresh) sessions.again(sessionId);
     const session = sessions.factsOf(sessionId).state;
     const found = servers.of(sessionId);
-    const placed = placeReview(read.facts, { session, servers: found }, sites);
+    const placed = placeReview(facts, { session, servers: found }, sites);
     const certain = read.certain && servers.certain(sessionId);
-    const before = entries.get(id);
-    if (!certain && before !== undefined) {
-      before.certain = false;
-      before.filesRead = read.certain;
-      return before.placed;
-    }
     const kept = before !== undefined && isDeepStrictEqual(before.placed, placed) ? before.placed : placed;
     entries.set(id, {
       placed: kept,
@@ -175,6 +180,7 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
   }
 
   function now(id: string): PlacedReview {
+    if (isHeld(dir)) worldOf(dir).mark(id);
     const meta = isHeld(dir) ? worldOf(dir).of(id) : null;
     const steps = place(id, meta, true);
     let step = steps.next();

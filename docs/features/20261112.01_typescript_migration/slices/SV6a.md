@@ -13,6 +13,13 @@ read-when: Reviewing or merging slice SV6a (the Library's reader) of the TypeScr
 - **No `dist/` change.** `npm run check:layer` passes on the committed bundles.
 - **Run `npm run gate`,** and on the Mac: Firefox, WebKit and `check:menubar`.
 
+## Changed by the orchestrator
+
+- **Step 6 is done.** `old-summary-reads.ts` is empty and waits for cleanup. `reviewIds()` and `sessionIds()` answer `null` for a listing that failed. `reviewPart` keeps `notRead` and `partial`, because SV6c reads both, and they differ again: departure 7 had made them one.
+- **Departure 7 is taken back.** The security review showed that a log which cannot be read made a click act on where the review used to be. Only the counts and the last work are kept now, as K7 says.
+- **A click looks at its own `meta.json`** even when no Lahe process wrote it.
+- **A review that cannot be placed is one bad row.** This fault was in the old reader too: a target path with half a surrogate pair, or a session folder that is a link, emptied the whole list.
+
 ## Outcome
 
 Steps 1 to 5 of the spec's section 11 are done. `catalog_reader.js` forwards to `server/library/reader.ts`. D7 and D8 are in. The server hands the reader its queue and calls `touched`. `requestFor` is gone. No new sentence: this part has none.

@@ -43,6 +43,30 @@ function world(t: TestContext): World {
   };
 }
 
+/** Reading this file fails as it does when a process has no file handles left. */
+function refusing(t: TestContext): (file: string) => void {
+  let refused = "";
+  const { readdirSync, openSync, readFileSync } = fs;
+  const refuse = (file: unknown): void => {
+    if (refused !== "" && String(file) === refused) throw Object.assign(new Error("EMFILE"), { code: "EMFILE" });
+  };
+  t.mock.method(fs, "readdirSync", (...args: Parameters<typeof readdirSync>) => {
+    refuse(args[0]);
+    return readdirSync(...args);
+  });
+  t.mock.method(fs, "openSync", (...args: Parameters<typeof openSync>) => {
+    refuse(args[0]);
+    return openSync(...args);
+  });
+  t.mock.method(fs, "readFileSync", (...args: Parameters<typeof readFileSync>) => {
+    refuse(args[0]);
+    return readFileSync(...args);
+  });
+  return (file) => {
+    refused = file;
+  };
+}
+
 function queueSaying(session: string): LibraryReaderOptions["queue"] {
   return {
     requestsAt: () => () => null,
@@ -123,25 +147,9 @@ test("a part says whether one of its review's own files could not be read, or on
   const servers = path.join(w.dir, "agent-sessions", "s1", "static-servers");
   const log = path.join(w.dir, "reviews", "r1", "review.json");
   fs.mkdirSync(servers);
-  let refused = "";
-  const { readdirSync, openSync, readFileSync } = fs;
-  const refuse = (file: unknown): void => {
-    if (refused !== "" && String(file) === refused) throw Object.assign(new Error("EMFILE"), { code: "EMFILE" });
-  };
-  t.mock.method(fs, "readdirSync", (...args: Parameters<typeof readdirSync>) => {
-    refuse(args[0]);
-    return readdirSync(...args);
-  });
-  t.mock.method(fs, "openSync", (...args: Parameters<typeof openSync>) => {
-    refuse(args[0]);
-    return openSync(...args);
-  });
-  t.mock.method(fs, "readFileSync", (...args: Parameters<typeof readFileSync>) => {
-    refuse(args[0]);
-    return readFileSync(...args);
-  });
+  const refuse = refusing(t);
   const said = (blocked: string): object => {
-    refused = blocked;
+    refuse(blocked);
     const { notRead, partial, info } = createReader({ dir: w.dir }).reviewPart("r1");
     return { notRead, partial, total: info.summary.total };
   };
@@ -149,13 +157,73 @@ test("a part says whether one of its review's own files could not be read, or on
   assert.deepEqual(said(servers), { notRead: false, partial: true, total: 2 });
   assert.deepEqual(said(log), { notRead: true, partial: true, total: 0 });
   const reader = createReader({ dir: w.dir });
-  refused = "";
+  refuse("");
   reader.reviewPart("r1");
   w.review("r1", { agent_session_id: "s1" }, 13);
-  refused = log;
+  refuse(log);
   const missed = reader.reviewPart("r1");
   assert.deepEqual([missed.notRead, missed.partial, missed.info.summary.total], [true, true, 2]);
-  refused = "";
+  refuse("");
   const read = reader.reviewPart("r1");
   assert.deepEqual([read.notRead, read.partial, read.info.summary.total], [false, false, 13]);
+});
+
+for (const [name, thread] of [
+  ["that cannot be read just now", null],
+  ["that no fold can take", [null]]
+] as const) {
+  test("a click on a moved and retired review with a log " + name + " acts on where it is now", async (t) => {
+    const w = world(t);
+    w.session("s1");
+    w.session("s2");
+    const page = path.join(w.dir, "a.html");
+    fs.writeFileSync(page, "<title>A</title>");
+    w.review("r1", { agent_session_id: "s1", target_path: page }, 2);
+    const log = path.join(w.dir, "reviews", "r1", "events.jsonl");
+    const refuse = refusing(t);
+    const reader = createReader({ dir: w.dir });
+    await reader.list(NOW);
+    assert.equal(reader.describeReview("r1", NOW)?.session, "s1");
+    const record = { id: "i1", rev: 1, state: "ready", page_path: "/a.html", note: "x", thread };
+    fs.writeFileSync(log, JSON.stringify({ event: "item.created", seq: 1, ts: "2026-11-01T00:00:00.000Z", item: "i1", rev: 1, record }) + "\n");
+    const later = new Date(Date.now() + 60000);
+    fs.utimesSync(log, later, later);
+    if (thread === null) refuse(log);
+    fs.unlinkSync(page);
+    const file = path.join(w.dir, "reviews", "r1", "meta.json");
+    const meta = { id: "r1", token: "t", created_at: "2026-10-01T00:00:00.000Z", agent_session_id: "s2", target_path: page };
+    fs.writeFileSync(file, JSON.stringify({ ...meta, retired_at: "2026-11-01T00:00:00.000Z" }));
+    const now = reader.describeReview("r1", NOW);
+    assert.deepEqual([now?.session, now?.retired, now?.openable], ["s2", true, "missing"]);
+  });
+}
+
+test("a click looks at its own review's meta.json, however many reviews there are", (t) => {
+  const w = world(t);
+  w.session("s1");
+  w.session("s2");
+  for (let i = 0; i < 80; i += 1) w.review("r" + String(i), { agent_session_id: "s1" });
+  hold(w.dir);
+  const reader = createReader({ dir: w.dir });
+  assert.equal(reader.describeReview("r70", NOW)?.session, "s1");
+  w.review("r70", { agent_session_id: "s2", note: "by another program, with no word in the list of writes" });
+  assert.equal(reader.describeReview("r70", NOW)?.session, "s2");
+});
+
+test("a review that cannot be placed is one bad row, and the others are listed", async (t) => {
+  const w = world(t);
+  w.session("s1");
+  const root = path.join(w.dir, "docs");
+  fs.mkdirSync(path.join(w.dir, "agent-sessions", "s1", "static-servers"));
+  fs.writeFileSync(
+    path.join(w.dir, "agent-sessions", "s1", "static-servers", "ss_1.json"),
+    JSON.stringify({ schema: 1, id: "ss_1", session_id: "s1", root, port: 9 })
+  );
+  w.review("r_bad", { agent_session_id: "s1", target_path: root + "/\ud800.html" });
+  w.review("r_good", { agent_session_id: "s1" });
+  const reader = createReader({ dir: w.dir });
+  const rows = (await reader.list(NOW)).sessions.flatMap((session) => session.reviews);
+  assert.deepEqual(rows.map((row) => [row.id, row.unreadable]).sort(), [["r_bad", true], ["r_good", false]]);
+  assert.equal(reader.describeReview("r_good", NOW)?.review, "r_good");
+  assert.equal(reader.describeReview("r_bad", NOW)?.openable, "missing");
 });
