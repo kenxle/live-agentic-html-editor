@@ -1391,3 +1391,41 @@ One Linux machine, 4 cores, Node 24.24.0, headless Chromium. Scripts are outside
 | The size of the page's file without registrations | an estimate, section 4 |
 
 **Only read, not run:** the page cache; D9's fix; D12's answer from a real server; D16 with a slow style; the takeover paths; the page check when the review comes back (D14); Firefox and WebKit; anything on a Mac. **Not built:** any module of section 1. `loading` was tried as a patch without `letIn`, the doubling step, L8, L12, `expectCards` or the restored rail.
+
+## Hand-back
+
+**Size.** 74 statements, 24 modules, 19 deliberate differences. 42 old unit cases: 17 move, 12 stay, 2 change what they check, 11 are dropped. One new browser spec, 17 cases.
+
+**What someone would notice.**
+
+- The rail no longer vanishes when a page redraws its body, and keeps its scroll and focus.
+- Cards and marks of a page that was left go. Saved edits come back on a swapped body.
+- A page that keeps removing Lahe no longer freezes.
+- A large review answers at once; cards arrive within a second.
+- A comment that a full storage kept from the queue is sent later.
+- A lost comment says so after a reload.
+- An old browser gets Lahe without marks. One new sentence, in section 11.
+
+**Security, for the owner.** The token leaves `__lahe.handle.config`; nobody reads it there, and the script tag still shows it. No check gets weaker.
+
+**Work that grew too fast.** Each pass reads storage three times for each open record. A remount names every card. The first task reads every block to ask whether the page is empty (50 ms).
+
+**Limits changed.** The 1.5 s wait for a style goes. New: pieces of 12 ms, 30 records at once, and waits of 250 ms to 15 s against a page that throws Lahe out.
+
+**Open questions,** with what I recommend:
+
+1. No editing before saved edits are back: yes.
+2. Work without the Highlight API: yes, without marks.
+3. Cut one long pass into pieces: a board row.
+4. Stay away up to 15 s from a page that removes Lahe: yes.
+5. Send again at the next load what the queue refused: yes, once a real server has shown that no agent is woken twice.
+6. Token off the handle: yes.
+7. Inner names off `window.LAHE`; tests get their own file: yes.
+8. Draw Done cards only when shown: no.
+9. Hand replay the document: yes.
+
+**Cut it in three.** a, the rules (Opus). b, the load in pieces (Opus). c, the entry, the build and the tests' way in (Sonnet). In that order; c also waits for B11d, which must give `editing.waiting()`. Lahe starts after each.
+
+**Proved by running,** in Chromium: every fault above, the overwritten edit, the start that throws, listeners left by a teardown, Ready while held for replay's changes, the swapped body's fix, and all counts. The load in pieces was tried on a scratch copy: longest task 58 to 61 ms, from 179 to 292; no typed word was lost in five slowed loads. All signatures compile against the real modules. The stale Hold count no longer happens.
+
+**Only read:** the page cache, the takeover paths, the page check when a review comes back, a slow style, the server's answer to a repeat, Firefox, WebKit, a Mac. The smaller file (about 14 percent) is an estimate. `expectCards`, the doubling step and every module of section 1 are not built.
