@@ -101,3 +101,20 @@ test("a state folder is required", (t) => {
   const r = rig(t);
   assert.throws(() => createReviews({ dir: "", log: createEventLog({ dir: r.dir }) }), /dir is required/);
 });
+
+test("a review the server makes, and its origins, are in service.json at once; a command's registry writes none", async (t) => {
+  const r = rig(t);
+  const server = r.start();
+  server.writeReadyFile({ port: 7817 });
+  const held = (): string => fs.readFileSync(path.join(r.dir, "service.json"), "utf8");
+  const made = server.create({ id: "r1", origins: [ORIGIN] });
+  assert.ok(held().includes(made.token) && held().includes(ORIGIN), "written before create returns");
+  r.start().create({ id: "r2" });
+  assert.equal(held().includes('"r2"'), false);
+  server.ensureKnown("r2");
+  assert.ok(held().includes('"r2"'));
+  server.registerOrigin("r1", "http://127.0.0.1:3001");
+  await Promise.resolve();
+  assert.ok(held().includes("http://127.0.0.1:3001"));
+  server.stop();
+});
