@@ -324,25 +324,15 @@
   var COLLAPSED_LINE_MAX = parts.COLLAPSED_LINE_MAX;
   var CSS = parts.RAIL_CSS;
 
-  // How long a toast that is not a question stays on screen. ONE number, named
-  // once: everything that auto-dismisses reads it, and a test shortens it
-  // through the rail's toastDuration rather than by waiting ten seconds.
-  var TOAST_MS = 10000;
+  var TOAST_MS = parts.TOAST_MS;
   // How many stand at once before the rest collapse into a count. Four toasts
   // stacked up the side of a page is a second rail, which is the thing the
   // reviewer already closed.
   var TOAST_MAX = parts.TOAST_MAX;
-  // The gap the toast column keeps from the open rail's left edge, and the
-  // narrowest the column may be squeezed to on the way to making that gap.
-  var TOAST_RAIL_GAP = 8;
-  var TOAST_MIN_WIDTH = 220;
   // Two presses of the grip closer together than this are one double press,
   // which puts the rail back to its default width.
   var GRIP_DOUBLE_MS = 400;
-  // How long the going-away fade runs. The CSS owns the animation; JS knows this
-  // number for one reason only, which is when to take the node out of the DOM.
-  // It matches the transition in the .toast[data-lahe-leaving] rule above.
-  var TOAST_OUT_MS = 120;
+  var TOAST_OUT_MS = parts.TOAST_OUT_MS;
   // Why a toast left, told to whoever put it up. The reviewer pressing the X is
   // a decision about that message; the clock running out is not.
   var TOAST_GONE = parts.TOAST_GONE;
@@ -357,10 +347,6 @@
   // dealt with the message and the tool thinks they have not.
 
   var TOAST_SWIPE_SLOP = parts.TOAST_SWIPE_SLOP;
-
-  // The slide off the edge, matched to TOAST_OUT_MS so the node is taken out of
-  // the DOM exactly as it finishes leaving.
-  var TOAST_SPRING_MS = 160;
 
   var sampleSwipeVelocity = parts.sampleSwipeVelocity;
   var toastSwipeThreshold = parts.toastSwipeThreshold;
@@ -500,6 +486,7 @@
     // outlive a remount, so an opened Details stays open.
     var failures = parts.createFailureList(chipStorage(), { chips: renderChips, standing: renderStatus });
     var chipRows = null;
+    var toasts = parts.createToastStack(toastClock());
     var status = null;
     var activeTab = TAB.ACTIVE;
     // tab -> how many things in it the reviewer has not looked at yet. Held as
@@ -1403,22 +1390,11 @@
         pillDrag = null;
       });
 
-      // The toast stack. Bottom-left, so it is never under the rail and never
-      // under the collapsed pill, which is the one control a reviewer working
-      // with the rail closed has to be able to reach.
-      var toastHost = el("div", "toasts");
-      markers.markChrome(toastHost);
-      toastHost.hidden = true;
-      // Created once and kept last in the stack, so a toast arriving never has
-      // to move it and moving a node never restarts somebody's animation.
-      var toastMore = el("div", "toast__more", "");
-      markers.markChrome(toastMore);
-      toastMore.hidden = true;
-      toastHost.appendChild(toastMore);
+      var toastColumn = parts.createToastColumn(doc, toasts);
 
       shadow.appendChild(rail);
       shadow.appendChild(pill);
-      shadow.appendChild(toastHost);
+      shadow.appendChild(toastColumn.node);
       surfaceRoot.appendChild(host);
 
       // A remembered offset outlives the viewport that produced it. Rotating a
@@ -1528,8 +1504,7 @@
         pillCount: pillCount,
         pillWait: pillWaitNode,
         pillJewel: pillJewel,
-        toastHost: toastHost,
-        toastMore: toastMore
+        toasts: toastColumn
       };
 
       // Everything already in state is painted once, here. This is the only
@@ -1554,10 +1529,9 @@
       // a frame. Remounts reach this too, which is the case that matters: a
       // deck that re-renders mid-talk must not put the rail back on screen.
       renderPresent();
-      // A toast is state, not a paint: the nodes went with the old root on a
-      // remount and the thing they were telling the reviewer about is still
-      // true, so they are drawn again and their clocks start over.
-      remountToasts();
+      // A toast is state: the ones still standing are drawn again, and their
+      // clocks start over.
+      toasts.mount(toastColumn);
       // A search typed before a remount still narrows the rebuilt panes.
       syncSearchObserver();
       applySearchAll();
@@ -1936,15 +1910,7 @@
         endRun = null;
         settleEndPrompt({ confirmed: false, result: null });
       }
-      // The toast nodes go with the root. The toasts themselves are state, so
-      // mount draws them again; what must not survive is their clocks, which
-      // would otherwise dismiss a toast that no longer has a node.
-      toasts.forEach(function (toast) {
-        clearToastTimer(toast);
-        toast.node = null;
-      });
-      // A node mid-fade belongs to a root that is going away with it.
-      toastLeaving = [];
+      toasts.unmount();
       // The viewport clamp is about a pill that is about to stop existing, and
       // mount binds it again for the pill that replaces it.
       releaseViewportClamp();
@@ -5698,31 +5664,9 @@
       return allowance;
     }
 
-    /**
-     * The toast column, clear of the rail it used to sit on top of.
-     *
-     * It was top-right and overlapped the open rail deliberately: a toast is on
-     * screen for seconds and the rail was a known width. A rail the reviewer
-     * can drag to most of the window makes that a toast landing on the card it
-     * is telling them about, so with the rail OPEN the column now stands beside
-     * it. With the rail collapsed nothing is in the way and the column goes
-     * back to the corner, which is the case the toast exists for.
-     */
+    // Beside an open rail, so a toast does not land on the card it is about.
     function placeToasts(allowance) {
-      if (!dom || !dom.toastHost) return;
-      if (collapsed) {
-        dom.toastHost.style.right = "";
-        dom.toastHost.style.maxWidth = "";
-        return;
-      }
-      var view = railViewWidth();
-      var right = allowance + TOAST_RAIL_GAP;
-      dom.toastHost.style.right = right + "px";
-      // The stylesheet's own min(480px, 100vw - 32px) does not know about the
-      // offset, so a wide rail would push the column off the left edge.
-      if (view !== null) {
-        dom.toastHost.style.maxWidth = Math.max(TOAST_MIN_WIDTH, view - right - RAIL_EDGE_GAP) + "px";
-      }
+      if (dom) dom.toasts.place(collapsed ? null : allowance);
     }
 
     /** What the grip says about itself, once the width is known. */
@@ -5942,550 +5886,49 @@
     // Toasts
     // -------------------------------------------------------------------------
     //
-    // WHY THERE IS A TOAST AT ALL. Ken works with the rail collapsed, because
-    // the rail is in the way of the page he is reviewing. That is the tool
-    // working as designed, and it has one cost: an answer arriving on a card
-    // behind a closed rail is an answer nobody reads. He told us what that cost
-    // is in practice: "I forget to go look for answers and end up asking the
-    // same questions again."
-    //
-    // So this file draws a small thing on the page when something arrives that
-    // is worth stopping for. It knows nothing about replies: WHAT is worth
-    // stopping for is decided in tab_done.js, by the same rule the tab badge
-    // already uses, so there is one notion of important and not two.
-    //
-    // Three rules it will not bend:
-    //
-    //   ONE PER KEY     a toast is shown once. The caller passes the key (an
-    //                   item plus which reply it is), so a reload replaying the
-    //                   same folded reply cannot toast it a second time.
-    //   THREE AT MOST   the rest collapse into "+N more". A column of toasts is
-    //                   a second rail, which is the thing the reviewer closed.
-    //   A QUESTION WAITS  sticky toasts have no timer at all. Everything else
-    //                   leaves on its own after toastMs.
-    //
-    // -------------------------------------------------------------------------
-    // WHAT THIS PROMISES THE PAGE UNDERNEATH
-    // -------------------------------------------------------------------------
-    //
-    // Ken: "we need to be careful of it interacting with and preventing other
-    // JavaScript on the page in a website." The tool is a guest, and a guest
-    // that eats clicks or steals focus on somebody's real application is worse
-    // than no notification at all. Six promises, each with the thing that keeps
-    // it true, because a promise with no mechanism is a comment:
-    //
-    //  1. THE PAGE STAYS CLICKABLE. `.toasts` is pointer-events:none and only
-    //     `.toast` turns it back on, so every pixel of the container that is not
-    //     a toast box passes clicks straight through. `.toast__more` is a count
-    //     with nothing to press, so it stays none too, and a toast mid-fade is
-    //     set pointer-events:none the moment it starts leaving.
-    //  2. FOCUS IS NEVER TAKEN. Nothing here calls focus(). A toast appearing
-    //     leaves document.activeElement exactly where it was, so a half-typed
-    //     form field on the page keeps the caret. Focus reaches a toast only if
-    //     the reviewer tabs or clicks into one.
-    //  3. NO DOCUMENT OR WINDOW LISTENERS. Every handler (click, keydown,
-    //     mouseenter, mouseleave) is bound on the toast node itself. Escape is
-    //     the one worth naming: the handler is on the toast, so it can only run
-    //     with focus inside a toast, and the page's own Escape and an open
-    //     comment box's Escape never reach it. preventDefault and
-    //     stopPropagation are called only on events that started inside a toast.
-    //  4. NO LAYOUT, NO SCROLL, NO OBSERVER. The container is position:fixed
-    //     inside the closed shadow root, and the animation moves opacity and
-    //     transform only. Nothing here scrolls anything, resizes anything, or
-    //     touches the page host's size or attributes, so the page's own resize
-    //     handlers and MutationObservers never see a toast arrive.
-    //  5. NOTHING IS TOUCHED OUTSIDE THE SHADOW ROOT. Every node created and
-    //     removed here is a child of dom.toastHost, which is inside the rail's
-    //     own closed root.
-    //  6. A DISMISSED TOAST IS GONE. It is removed from the DOM at the end of
-    //     its fade (TOAST_OUT_MS), never left sitting at opacity 0 over page
-    //     content.
-    //  7. A SWIPE NEVER REACHES THE PAGE. All four pointer handlers are on the
-    //     toast node, and the gesture is held with setPointerCapture on that
-    //     same node, so a drag that outruns the toast still belongs to the
-    //     toast and never becomes a drag, a selection, or a click on whatever
-    //     is underneath. Nothing is bound to the document for it. The "+N more"
-    //     line has no handlers at all and is pointer-events:none, so a swipe
-    //     across it does nothing to anything.
+    // What is worth a toast is decided in tab_done.js. Which ones stand and for
+    // how long is rail/toast-stack.ts, and drawing them is rail/toast-screen.ts.
 
-    var toasts = [];
-    var toastSeq = 0;
-    var toastKeys = Object.create(null);
-    // Nodes part way through their going-away fade. They are out of `toasts`
-    // already, so they count for nothing; they are held only so the render pass
-    // leaves them where they are instead of yanking them out mid-fade.
-    var toastLeaving = [];
-    // The live duration, so a test can shorten it. TOAST_MS is the only place
-    // the real number is written.
-    var toastMs = TOAST_MS;
+    function toastClock() {
+      var view = doc && doc.defaultView;
+      if (!view || typeof view.setTimeout !== "function") return null;
+      return {
+        setTimeout: function (run, ms) { return view.setTimeout(run, ms); },
+        clearTimeout: function (timer) { view.clearTimeout(timer); }
+      };
+    }
 
-    /**
-     * Put a toast on the page.
-     *
-     * @param {object} spec
-     * @param {string} spec.key     shown once per key, for the life of the rail
-     * @param {string} spec.label   the short status word ("Question")
-     * @param {string} spec.text    what the agent said, already bounded
-     * @param {string} [spec.about] the words the item is about, one line
-     * @param {boolean} [spec.sticky] true stays until clicked or dismissed
-     * @param {function} [spec.onOpen] run when the reviewer clicks the toast
-     * @returns {string|null} the toast id, or null when the key was already used
-     */
     function showToast(spec) {
       var s = spec || {};
-      toastSeq += 1;
-      var key = s.key ? String(s.key) : "toast-" + String(toastSeq);
-      if (toastKeys[key]) return null;
-      toastKeys[key] = true;
-      var toast = {
-        id: "toast-" + String(toastSeq),
-        key: key,
+      return toasts.show({
+        key: s.key ? String(s.key) : "",
         label: String(s.label || ""),
         text: String(s.text || ""),
         about: String(s.about || ""),
         sticky: s.sticky === true,
-        onOpen: typeof s.onOpen === "function" ? s.onOpen : null,
-        // Told WHY it left, because the caller cares about the difference: a
-        // reviewer who presses the X has dealt with it, and a toast that ran
-        // out of time has not been dealt with by anyone.
-        onGone: typeof s.onGone === "function" ? s.onGone : null,
-        node: null,
-        timer: null,
-        paused: false,
-        // The swipe: the gesture in progress, and whether the last press turned
-        // into one (which is how the click handler knows not to open the card).
-        drag: null,
-        dragged: false
-      };
-      // Newest first, which is newest on top.
-      toasts.unshift(toast);
-      // The clock starts when it is VISIBLE, not when it is created (see
-      // renderToasts), so a toast waiting its turn behind three others cannot
-      // expire before anyone has laid eyes on it.
-      renderToasts();
-      return toast.id;
-    }
-
-    function toastById(id) {
-      for (var i = 0; i < toasts.length; i += 1) {
-        if (toasts[i].id === id) return toasts[i];
-      }
-      return null;
-    }
-
-    function clearToastTimer(toast) {
-      var view = doc && doc.defaultView;
-      if (toast.timer && view && typeof view.clearTimeout === "function") view.clearTimeout(toast.timer);
-      toast.timer = null;
-    }
-
-    function armToast(toast) {
-      clearToastTimer(toast);
-      if (toast.sticky || toast.paused) return null;
-      var view = doc && doc.defaultView;
-      if (!view || typeof view.setTimeout !== "function") return null;
-      // harness-allow-timer: a toast's own life, pinned at TOAST_MS. It is the
-      // duration itself rather than a wait for something to happen, so there is
-      // no condition to poll instead.
-      toast.timer = view.setTimeout(function () {
-        toast.timer = null;
-        dismissToast(toast.id, TOAST_GONE.TIMEOUT);
-      }, toastMs);
-      return toast.timer;
-    }
-
-    /** The toast follows the pointer, and fades as it goes. */
-    function paintToastDrag(node, dx) {
-      node.style.transform = "translateX(" + Math.round(dx) + "px)";
-      // Gone by about the point it would be released as a dismissal, so the
-      // gesture tells the reviewer what it is going to do before they let go.
-      var span = Math.max(1, toastSwipeThreshold(node.offsetWidth || 0));
-      var fade = dx > 0 ? Math.min(0.75, dx / (span * 1.4)) : 0;
-      node.style.opacity = String(1 - fade);
-    }
-
-    function releaseToastPointer(node, pointerId) {
-      if (typeof node.releasePointerCapture !== "function") return false;
-      try {
-        node.releasePointerCapture(pointerId);
-        return true;
-      } catch (err) {
-        return false;
-      }
-    }
-
-    /** Not far enough, and not fast enough: it goes back where it was. */
-    function springToastBack(node) {
-      node.style.transition = reducedMotion()
-        ? "none"
-        : "transform " + String(TOAST_SPRING_MS) + "ms cubic-bezier(.2,.7,.3,1), opacity " +
-          String(TOAST_SPRING_MS) + "ms ease-out";
-      node.style.transform = "";
-      node.style.opacity = "";
-      return true;
-    }
-
-    /**
-     * Thrown away: off the right edge it came in from, and gone.
-     *
-     * The SAME meaning as the X, deliberately. A reviewer who pushes a message
-     * off the screen has dealt with it; if the tool treated that as "ignored"
-     * the reply would come back later as neglect, which is the tool arguing
-     * with a decision it just watched them make.
-     */
-    function flingToast(toast) {
-      var node = toast.node;
-      if (node && !reducedMotion()) {
-        node.style.transition =
-          "transform " + String(TOAST_OUT_MS) + "ms ease-out, opacity " + String(TOAST_OUT_MS) + "ms ease-out";
-        node.style.transform = "translateX(" + String(Math.round((node.offsetWidth || 0) + 48)) + "px)";
-        node.style.opacity = "0";
-      }
-      return dismissToast(toast.id, TOAST_GONE.USER);
-    }
-
-    /** Has this machine asked for less movement? */
-    function reducedMotion() {
-      var view = doc && doc.defaultView;
-      if (!view || typeof view.matchMedia !== "function") return false;
-      try {
-        return view.matchMedia("(prefers-reduced-motion: reduce)").matches === true;
-      } catch (err) {
-        return false;
-      }
-    }
-
-    /** Hovering holds it. The reviewer reading it is not the reviewer ignoring it. */
-    function pauseToast(toast) {
-      toast.paused = true;
-      clearToastTimer(toast);
-    }
-
-    function resumeToast(toast) {
-      if (!toast.paused) return;
-      toast.paused = false;
-      armToast(toast);
+        onOpen: typeof s.onOpen === "function" ? s.onOpen : undefined,
+        onGone: typeof s.onGone === "function" ? s.onGone : undefined
+      });
     }
 
     function dismissToast(id, reason) {
-      var toast = toastById(id);
-      if (!toast) return false;
-      var why = reason || TOAST_GONE.USER;
-      clearToastTimer(toast);
-      var at = toasts.indexOf(toast);
-      if (at !== -1) toasts.splice(at, 1);
-      var node = toast.node;
-      toast.node = null;
-      if (toast.onGone) {
-        try {
-          toast.onGone(why);
-        } catch (err) {
-          // A bad listener must never leave a toast stuck on the page.
-        }
-      }
-      // Out of the count at once, off the screen a fade later. The node stops
-      // taking clicks the instant it starts leaving (the CSS sets
-      // pointer-events:none), so the page under it is clickable through the
-      // whole fade, and it is REMOVED at the end rather than left transparent.
-      fadeOutNode(node);
-      renderToasts();
-      return true;
+      return toasts.dismiss(id, reason || TOAST_GONE.USER);
     }
 
-    function fadeOutNode(node) {
-      if (!node) return false;
-      if (!node.parentNode) return false;
-      var view = doc && doc.defaultView;
-      if (!view || typeof view.setTimeout !== "function") {
-        node.parentNode.removeChild(node);
-        return true;
-      }
-      node.setAttribute("data-lahe-leaving", "true");
-      toastLeaving.push(node);
-      // harness-allow-timer: the going-away fade, pinned at TOAST_OUT_MS to
-      // match the CSS transition. It is when to take the node out of the DOM,
-      // not a wait for anything to happen.
-      view.setTimeout(function () {
-        dropLeavingNode(node);
-      }, TOAST_OUT_MS);
-      return true;
-    }
-
-    function dropLeavingNode(node) {
-      var at = toastLeaving.indexOf(node);
-      if (at !== -1) toastLeaving.splice(at, 1);
-      if (node.parentNode) node.parentNode.removeChild(node);
-      // The container hides itself again once the last node has actually gone,
-      // so an emptied stack leaves nothing at all over the page.
-      renderToasts();
-      return true;
-    }
-
-    /** The reviewer pressed it: run what it was for, then take it away. */
     function openToast(id) {
-      var toast = toastById(id);
-      if (!toast) return false;
-      var run = toast.onOpen;
-      dismissToast(id);
-      if (run) {
-        try {
-          run();
-        } catch (err) {
-          // A toast that cannot navigate must still go away when pressed.
-        }
-      }
-      return true;
+      return toasts.open(id);
     }
 
-    function clearToasts() {
-      toasts.slice().forEach(function (toast) {
-        clearToastTimer(toast);
-        if (toast.node && toast.node.parentNode) toast.node.parentNode.removeChild(toast.node);
-        toast.node = null;
-      });
-      toasts = [];
-      toastLeaving.slice().forEach(dropLeavingNode);
-      renderToasts();
-      return true;
-    }
-
-    /** The dom went with the old root; the toasts did not. Draw them again. */
-    function remountToasts() {
-      toastLeaving = [];
-      toasts.forEach(function (toast) {
-        toast.node = null;
-        toast.paused = false;
-      });
-      // renderToasts arms what is visible and leaves the queue cold, so there
-      // is nothing to arm by hand here.
-      renderToasts();
-      return toasts.length;
-    }
-
-    function toastNodeFor(toast) {
-      if (toast.node) return toast.node;
-      var node = el("div", "toast");
-      markers.markChrome(node);
-      node.setAttribute("role", "status");
-      node.setAttribute("data-lahe-toast", toast.id);
-      node.setAttribute("data-lahe-sticky", toast.sticky ? "true" : "false");
-      node.tabIndex = 0;
-
-      var body = el("span", "toast__body");
-      body.appendChild(el("span", "toast__label", toast.label));
-      body.appendChild(el("span", "toast__text", toast.text));
-      body.appendChild(el("span", "toast__about", toast.about));
-      node.appendChild(body);
-
-      var close = el("button", "toast__x", "×");
-      close.setAttribute("type", "button");
-      close.setAttribute("aria-label", "Dismiss");
-      close.addEventListener("click", function (event) {
-        event.stopPropagation();
-        dismissToast(toast.id);
-      });
-      node.appendChild(close);
-
-      node.addEventListener("click", function () {
-        // A swipe ends in a click, because the pointer went down and up on the
-        // same element. Without this the reviewer pushes the toast away and the
-        // rail opens on the card for their trouble. The flag is cleared on the
-        // NEXT pointerdown rather than here, so nothing else can clear it early.
-        if (toast.dragged) return;
-        openToast(toast.id);
-      });
-
-      // --- the swipe ----------------------------------------------------------
-      //
-      // Pointer events, so the mouse and the finger are one set of handlers,
-      // and all four of them are on THIS node. Capture keeps the gesture alive
-      // when the pointer outruns the toast; nothing is ever bound to the
-      // document, so a swipe cannot reach the page underneath.
-      node.addEventListener("pointerdown", function (event) {
-        if (event.button !== undefined && event.button !== 0) return;
-        // The X is a button and stays one. A press on it is not a gesture.
-        if (event.target && typeof event.target.closest === "function" && event.target.closest(".toast__x")) return;
-        toast.dragged = false;
-        toast.drag = {
-          id: event.pointerId,
-          startX: event.clientX,
-          startY: event.clientY,
-          dx: 0,
-          lastX: event.clientX,
-          lastAt: now(),
-          velocity: 0,
-          moved: false
-        };
-        if (typeof node.setPointerCapture === "function") {
-          try {
-            node.setPointerCapture(event.pointerId);
-          } catch (err) {
-            // Not fatal: without capture a fast drag off the node simply ends.
-          }
-        }
-      });
-
-      node.addEventListener("pointermove", function (event) {
-        var drag = toast.drag;
-        if (!drag || event.pointerId !== drag.id) return;
-        var dx = event.clientX - drag.startX;
-        var dy = event.clientY - drag.startY;
-        if (!drag.moved) {
-          if (Math.abs(dx) <= TOAST_SWIPE_SLOP) return;
-          // A mostly vertical drag is the reviewer scrolling the page with the
-          // pointer over a toast. The page keeps it.
-          if (Math.abs(dy) > Math.abs(dx)) {
-            toast.drag = null;
-            return;
-          }
-          drag.moved = true;
-          toast.dragged = true;
-          // The arrival animation fills forwards, and a filled animation beats
-          // an inline transform, so it has to be out of the way before the
-          // toast can follow the pointer at all.
-          node.style.animation = "none";
-          node.style.transition = "none";
-          node.setAttribute("data-lahe-dragging", "true");
-          // A toast being handled is not a toast being ignored.
-          pauseToast(toast);
-        }
-        sampleSwipeVelocity(drag, event.clientX, now());
-        // Rightward is the gesture. Leftward gives a little and no more, so the
-        // toast feels attached to the pointer rather than nailed down, without
-        // ever suggesting there is something to find over there.
-        drag.dx = dx > 0 ? dx : Math.max(-14, dx * 0.2);
-        paintToastDrag(node, drag.dx);
-        if (typeof event.preventDefault === "function") event.preventDefault();
-      });
-
-      node.addEventListener("pointerup", function (event) {
-        var drag = toast.drag;
-        if (!drag || event.pointerId !== drag.id) return;
-        toast.drag = null;
-        releaseToastPointer(node, event.pointerId);
-        node.removeAttribute("data-lahe-dragging");
-        // Never past the dead zone: that was a click, and the click handler is
-        // about to run and open the card, which is what it has always done.
-        if (!drag.moved) return;
-        if (shouldDismissSwipe({ dx: drag.dx, velocity: drag.velocity, width: node.offsetWidth || 0 })) {
-          flingToast(toast);
-          return;
-        }
-        springToastBack(node);
-        resumeToast(toast);
-      });
-
-      node.addEventListener("pointercancel", function (event) {
-        var drag = toast.drag;
-        if (!drag || event.pointerId !== drag.id) return;
-        toast.drag = null;
-        releaseToastPointer(node, event.pointerId);
-        node.removeAttribute("data-lahe-dragging");
-        springToastBack(node);
-        resumeToast(toast);
-      });
-
-      node.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          openToast(toast.id);
-          return;
-        }
-        // ESCAPE IS THE PAGE'S FIRST. This handler is on the toast, so it only
-        // ever runs with focus inside one: a comment box's Escape and the
-        // page's own Escape never reach here.
-        if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          dismissToast(toasts.length ? toasts[0].id : toast.id);
-        }
-      });
-      node.addEventListener("mouseenter", function () {
-        pauseToast(toast);
-      });
-      node.addEventListener("mouseleave", function () {
-        resumeToast(toast);
-      });
-
-      toast.node = node;
-      return node;
-    }
-
-    /**
-     * Put the stack in order, moving as little as possible.
-     *
-     * A NODE ALREADY IN PLACE IS NEVER MOVED. Re-parenting an element restarts
-     * its CSS animation, so a rebuild-everything render made every standing
-     * toast slide in again each time a new one arrived, and it would rip a
-     * toast out from under its own fade. Newest first, inserted ahead of the
-     * one it is newer than; everything else stays put.
-     *
-     * Everything this touches is a child of dom.toastHost, inside the closed
-     * root. Nothing outside the shadow root is read or written.
-     */
-    function renderToasts() {
-      if (!dom || !dom.toastHost) return false;
-      var host = dom.toastHost;
-      var shown = toasts.slice(0, TOAST_MAX);
-      // THE STACK CYCLES. A toast queued behind the cap has no clock, and gets
-      // one the moment it comes into view, so every message is eventually seen
-      // rather than three being shown and the rest quietly expiring off screen.
-      toasts.forEach(function (toast, index) {
-        if (index < TOAST_MAX) {
-          if (!toast.timer && !toast.sticky && !toast.paused) armToast(toast);
-        } else {
-          clearToastTimer(toast);
-        }
-      });
-      var live = [];
-      // The count line is created once and lives at the end, so it is the thing
-      // the oldest visible toast is inserted before.
-      var anchor = dom.toastMore;
-      for (var i = shown.length - 1; i >= 0; i -= 1) {
-        var node = toastNodeFor(shown[i]);
-        if (node.parentNode !== host) host.insertBefore(node, anchor);
-        anchor = node;
-        live.push(node);
-      }
-      // Anything left that is neither live, nor fading, nor the count line is a
-      // toast that has been pushed past the cap.
-      Array.prototype.slice.call(host.childNodes).forEach(function (child) {
-        if (child === dom.toastMore) return;
-        if (live.indexOf(child) !== -1) return;
-        if (toastLeaving.indexOf(child) !== -1) return;
-        host.removeChild(child);
-      });
-      var hidden = toasts.length - shown.length;
-      dom.toastMore.textContent = hidden > 0 ? "+" + String(hidden) + " more" : "";
-      dom.toastMore.hidden = hidden < 1;
-      host.hidden = toasts.length === 0 && toastLeaving.length === 0;
-      return true;
-    }
-
-    /**
-     * What is on screen, for a spec that cannot reach into a closed root.
-     *
-     * Geometry as well as text, so a test clicks the real thing at real
-     * coordinates rather than calling openToast and proving nothing about
-     * whether the toast was clickable.
-     */
+    /** What is on screen, for a spec that cannot reach into a closed root. */
     function toastInfo() {
+      var report = toasts.report();
       return {
-        count: toasts.length,
-        more: Math.max(0, toasts.length - TOAST_MAX),
-        toasts: toasts.map(function (toast, index) {
-          var rect = toast.node && typeof toast.node.getBoundingClientRect === "function"
-            ? toast.node.getBoundingClientRect()
-            : null;
-          // The close control's own geometry. A spec presses the X the way a
-          // reviewer does, at real coordinates, rather than calling the
-          // dismissal and proving nothing about whether the button was there.
-          var closeNode = toast.node ? toast.node.querySelector(".toast__x") : null;
-          var closeRect = closeNode ? closeNode.getBoundingClientRect() : null;
+        count: report.count,
+        more: report.more,
+        toasts: toasts.list().map(function (toast, index) {
+          var boxes = dom ? dom.toasts.boxes(toast.id) : null;
           return {
-            closeRect: closeRect
-              ? { x: closeRect.x, y: closeRect.y, width: closeRect.width, height: closeRect.height }
-              : null,
+            closeRect: boxes ? boxes.closeRect : null,
             id: toast.id,
             key: toast.key,
             label: toast.label,
@@ -6493,18 +5936,16 @@
             about: toast.about,
             sticky: toast.sticky,
             paused: toast.paused,
-            armed: !!toast.timer,
+            armed: toast.armed,
             visible: index < TOAST_MAX,
-            rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
+            rect: boxes ? boxes.rect : null
           };
         })
       };
     }
 
-    /** Read the auto-dismiss duration, or set it. A test shortens it; nothing else does. */
     function toastDuration(ms) {
-      if (typeof ms === "number" && ms > 0) toastMs = ms;
-      return toastMs;
+      return toasts.duration(typeof ms === "number" ? ms : undefined);
     }
 
     // -------------------------------------------------------------------------
@@ -6778,7 +6219,6 @@
       showToast: showToast,
       dismissToast: dismissToast,
       openToast: openToast,
-      clearToasts: clearToasts,
       toastInfo: toastInfo,
       toastDuration: toastDuration,
       TOAST_MS: TOAST_MS,
