@@ -465,3 +465,19 @@ test("a server that was replaced and a lock that is held say the new reason", as
   assert.equal(r.told.at(-1), "refused lock");
   assert.equal(r.hold.isReadOnly(), true);
 });
+
+test("a beat still out when Review here is granted does not end the beats", async (t) => {
+  const r = rig(t);
+  await r.begin();
+  r.world.say = null;
+  void r.hold.beat();
+  const pressed = r.hold.takeover();
+  r.claim(2).say("grant");
+  await pressed;
+  await r.tick(12000);
+  assert.equal(r.claims.length, 3, "one beat at a time");
+  r.claim(1).say("silence");
+  await r.settle();
+  await r.tick(10000);
+  assert.equal(r.claims.length, 4, "and the next one goes in its turn");
+});

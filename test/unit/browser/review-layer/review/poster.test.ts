@@ -446,3 +446,35 @@ test("work is untaken from when it was due, not from when a slow server let it o
   await r.settle();
   assert.equal(r.poster.dueSince(), null);
 });
+
+test("ending a review twice at once waits for the words both times", async (t) => {
+  const r = rig(t);
+  r.queue(comment("out"));
+  void r.poster.flush();
+  r.queue(comment("behind it"));
+  const both = Promise.all([r.poster.drain(), r.poster.drain()]);
+  await r.advance(300, () => {
+    r.posts.at(-1)?.accept();
+  });
+  assert.deepEqual((await both).map((drained) => drained.remaining), [0, 0]);
+});
+
+test("draining goes on for what is typed while it waits, and does not spin on a full storage", async (t) => {
+  const r = rig(t);
+  r.queue(comment("one"));
+  const drained = r.poster.drain();
+  await r.settle();
+  for (let i = 0; i < 3; i += 1) r.queue(comment("typed meanwhile"));
+  await r.advance(200, () => {
+    r.posts.at(-1)?.accept();
+  });
+  assert.equal((await drained).remaining, 0);
+  const before = r.posts.length;
+  r.queue(comment("kept"));
+  r.storage.full = true;
+  const stuck = r.poster.drain();
+  await r.settle();
+  r.post(-1).accept();
+  assert.equal((await stuck).remaining, 1);
+  assert.equal(r.posts.length, before + 1);
+});

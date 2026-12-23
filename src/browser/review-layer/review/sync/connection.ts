@@ -40,7 +40,6 @@ type Silence = Extract<Answer, { readonly kind: "failed" | "timed_out" }>;
 interface OpenGap {
   gap: Gap;
   said: Silence;
-  silent: boolean;
 }
 
 type PostTrouble =
@@ -125,6 +124,7 @@ export function createConnection(options: {
   let blocked = false;
   let retired = false;
   let heard = false;
+  let away = false;
   let lastAcceptedAt = 0;
   let shownAt = 0;
   const notedOnTime = new Map<AskedBy, number>();
@@ -168,7 +168,7 @@ export function createConnection(options: {
   function openGap(sentAt: number, said: Silence): OpenGap {
     if (open !== null) return open;
     const since = Math.max(sentAt, lastAcceptedAt);
-    open = { gap: { since, last: "unanswered", healthWasUp: false, unknownSince: null }, said, silent: false };
+    open = { gap: { since, last: "unanswered", healthWasUp: false, unknownSince: null }, said };
     gapAlarm.set(since + OUTAGE_GRACE_MS);
     return open;
   }
@@ -190,7 +190,7 @@ export function createConnection(options: {
     const { gap, raise: code } = judge({ ...facts, gap: current.gap });
     if (gap.since !== current.gap.since) gapAlarm.set(gap.since + OUTAGE_GRACE_MS);
     current.gap = gap;
-    current.silent ||= !health.answered;
+    away ||= !health.answered;
     if (code !== null && !gapPatience.asleep()) raise(code, saidBy(current.said));
   }
 
@@ -239,6 +239,7 @@ export function createConnection(options: {
   }
 
   function notePostSilence(sentAt: number): void {
+    away = true;
     trouble = { kind: "silent", since: trouble?.kind === "silent" ? trouble.since : sentAt };
   }
 
@@ -252,6 +253,7 @@ export function createConnection(options: {
       raise(code, null);
       return;
     }
+    away = false;
     endGap();
     if (standing === "HELPER_UNREACHABLE") {
       clear();
@@ -265,7 +267,10 @@ export function createConnection(options: {
   }
 
   async function readSilence(answer: Silence, sentAt: number, from: AskedBy): Promise<void> {
-    if (!judging()) return;
+    if (!judging()) {
+      away = true;
+      return;
+    }
     const slept = Date.now() - sentAt >= OUTAGE_GRACE_MS + LATE_TIMER_MS && notedOnTime.get(from) !== sentAt;
     const current = openGap(sentAt, answer);
     current.said = answer;
@@ -284,12 +289,13 @@ export function createConnection(options: {
   }
 
   function accepted(): void {
-    const wasSilent = open?.silent ?? false;
+    const wasAway = away;
+    away = false;
     endGap();
     lastAcceptedAt = Date.now();
     heard = true;
     if (!blocked && !retired && !stuck()) clear();
-    if (wasSilent) options.onBack();
+    if (wasAway) options.onBack();
     options.onChange();
   }
 

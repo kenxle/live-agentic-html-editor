@@ -258,6 +258,7 @@ export function createWindowHold(options: {
     beating = claim({ secret }).then((said) => {
       beating = null;
       if (mine === life) heardBeat(said);
+      else if (!gone && timer === null) scheduleBeat();
       if (said.kind !== "no_answer") options.onHeard();
       return said;
     });

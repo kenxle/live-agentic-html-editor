@@ -218,6 +218,7 @@ test("a post left hanging while polls are answered is said after ten seconds, an
   assert.deepEqual(r.told, ["+" + DOWN]);
   r.connection.accepted();
   assert.equal(r.connection.standing(), DOWN);
+  assert.equal(r.counts.back, 1, "the next try of that post does not wait out an old backoff");
 });
 
 test("only the server's own word retires a review: its code on a post, or its health", async (t) => {
@@ -299,4 +300,19 @@ test("the page has heard Lahe once a request was accepted, not before", async (t
   assert.equal(r.connection.heard(), false);
   r.connection.accepted();
   assert.equal(r.connection.heard(), true);
+});
+
+test("work that failed while the page was hidden is sent as soon as the page is shown and hears Lahe", async (t) => {
+  const r = rig(t);
+  r.page.watched = false;
+  r.connection.hidden();
+  await r.connection.answered(CUT, T, "post");
+  r.page.watched = true;
+  r.connection.shownAgain();
+  r.connection.accepted();
+  assert.equal(r.counts.back, 1);
+  await r.connection.answered(CUT, Date.now(), "poll");
+  await r.connection.answered(refused(500), Date.now(), "poll");
+  r.connection.accepted();
+  assert.equal(r.counts.back, 1, "a server that answered with an error was not away");
 });

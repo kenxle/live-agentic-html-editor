@@ -172,13 +172,15 @@ export function createReplyPoll(options: {
     const path = options.pagePath();
     const query = { review: options.review, since: cursor, ...(path === null || path === "" ? {} : { page_path: path }) };
     const asked = options.requests.send("replies.poll", { query, onStillWaiting: options.onStillWaiting }).then(async (answer) => {
+      if (!stopped) {
+        const told = options.onAnswer(answer, at);
+        if (answer.kind === "ok") read(parsePollBody(answer.body));
+        await told;
+      }
       out = null;
       if (stopped) return;
-      const told = options.onAnswer(answer, at);
-      if (answer.kind === "ok") read(parsePollBody(answer.body));
       options.after();
       pace();
-      await told;
     });
     out = asked;
     return asked;

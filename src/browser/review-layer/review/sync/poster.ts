@@ -275,15 +275,21 @@ export function createPoster(options: {
     return answer.kind === "timed_out" ? { ...result("timed_out"), waitedMs: answer.waitedMs } : result("failed");
   }
 
+  function queuedIds(): Set<string> {
+    return new Set(store.pendingEvents(review).map((event) => event.event_id));
+  }
+
   async function drain(): Promise<FlushResult> {
-    disarm();
-    const [last] = await Promise.all(out);
-    if (last?.outcome === "timed_out") return last;
     for (;;) {
       disarm();
-      const before = store.pendingCount(review);
+      const [last] = await Promise.all(out);
+      if (last?.outcome === "timed_out") return last;
+      disarm();
+      const before = queuedIds();
       const flushed = await flush("everything");
-      if (flushed.remaining === 0 || flushed.outcome !== "posted" || flushed.remaining >= before) return flushed;
+      if (flushed.outcome === "busy") continue;
+      const left = queuedIds();
+      if (left.size === 0 || flushed.outcome !== "posted" || [...before].every((id) => left.has(id))) return flushed;
     }
   }
 
