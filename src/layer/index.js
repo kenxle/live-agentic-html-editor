@@ -97,7 +97,8 @@
           require("../browser/review-layer/review/reload/changed-marks.ts"),
           require("../browser/review-layer/review/check-once.ts"),
           require("../browser/review-layer/boot/old-address.ts"),
-          require("../browser/review-layer/boot/reader-place.ts")
+          require("../browser/review-layer/boot/reader-place.ts"),
+          require("../browser/review-layer/boot/surface-keeper.ts")
         )
       }),
       null
@@ -245,35 +246,9 @@
     // Called on every remount (inject.js's rebind), which is the moment the
     // document may have become a different page.
     function refreshPage() {
-      if (!thisPage.moved()) return false;
+      if (!thisPage.moved()) return;
       page = thisPage.now();
       if (handle) handle.page = page;
-      return true;
-    }
-
-    /**
-     * Drop what the page we just left had on screen.
-     *
-     * A FULL LOAD NEVER NEEDED THIS, which is why it was missing. A new document
-     * boots with an empty rail and fills it from the scoped store, so page A's
-     * cards are gone because nothing ever drew them. A client-side navigation
-     * (Turbo, and every Rails app does this) keeps the document: the URL changes,
-     * the body is swapped, and the rail is still holding every card it drew for
-     * the page that is no longer here.
-     *
-     * The scoped store was right the whole time and so were the records: they
-     * carry the path they were made on, and the next read filters correctly. It
-     * was only the rail that kept showing them, which is the half a reviewer
-     * actually looks at (Ken, live, 2026-08-25, walking a Rails app).
-     *
-     * Each tab drops its own rows for items it can no longer see, and dropping a
-     * row releases the card, so this is the tabs' own refresh and no new rule
-     * about what belongs on screen.
-     */
-    function forgetThePageWeLeft() {
-      if (tab && typeof tab.refresh === "function") tab.refresh();
-      if (done && typeof done.refresh === "function") done.refresh();
-      if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
     }
 
     // This page's records only. The rail, sync, Copy and Export get the whole
@@ -433,7 +408,7 @@
     // revertChecks counts the check having RUN on this load, which is what a
     // test waits on: "the check ran and reopened nothing" is a real result and
     // an arbitrary sleep is the only other way to observe it.
-    var counters = { merges: 0, cardsDrawn: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
+    var counters = { merges: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
 
     // The choice groups on this page (choice buttons). Made after the rail,
     // sync and replay are wired; the hooks below read it when they fire.
@@ -635,7 +610,10 @@
       listeners: ns.listeners.shared,
       rail: rail,
       isReadOnly: access.isReadOnly,
-      isLahes: markers.isInsideOverlay
+      isLahes: markers.isInsideOverlay,
+      bringBack: function () {
+        keeper.bringBack();
+      }
     });
     access.placed();
 
@@ -772,19 +750,18 @@
       return made;
     }
 
-    // The load-merge. Everything browser storage holds for this review comes
-    // back as a card, drafts included. It runs on boot AND after every remount:
-    // a page restored from the back/forward cache never re-ran boot, and its
-    // rail would otherwise show whatever it showed before the reviewer left.
+    // The load-merge: what browser storage holds for this page is what the rail
+    // and the page show. It runs at a start and after every remount. Each tab
+    // draws what changed and lets go of what is not here, so a remount on the same
+    // page names no card, and a move leaves none of the page that was left.
     function merge() {
-      var merged = book.reread();
-      merged.forEach(function (item) {
-        rail.upsertCard(item);
-        counters.cardsDrawn += 1;
-      });
+      book.reread();
+      done.refresh();
+      tab.refresh();
+      editsTab.refresh();
+      rules.clearOthers(book.all(), comments);
       repaintMarks();
       counters.merges += 1;
-      return merged;
     }
 
     // The marks of open comments, found again on the page as it is now.
@@ -931,7 +908,8 @@
     });
 
     ns.replay.configure({
-      root: doc.body || doc,
+      // The document, not the body of this moment: a page can swap its body.
+      root: doc,
       items: book.all,
       cards: replayCards,
       protect: protect,
@@ -1042,81 +1020,62 @@
     // frame. Any other batch reaches schedule exactly as before. See
     // replay.noteMutations.
     var pageObserver = null;
-    if (typeof win.MutationObserver === "function" && doc.body) {
+    if (typeof win.MutationObserver === "function") {
       pageObserver = new win.MutationObserver(function (records) {
         ns.replay.noteMutations(records);
       });
-      pageObserver.observe(doc.body, { childList: true, characterData: true, subtree: true });
+      pageObserver.observe(doc, { childList: true, characterData: true, subtree: true });
     }
 
     // -------------------------------------------------------------------------
     // The remount contract
     // -------------------------------------------------------------------------
 
-    // The host element the whole library draws into. Held by reference, and
-    // that reference is the difference between a cheap remount and a lossy one.
-    var hostNode = doc.getElementById(markers.OVERLAY_ROOT_ID);
-
-    /**
-     * Put the overlay root back when a morph took it.
-     *
-     * RE-ATTACH THE SAME NODE rather than building a new one. The node holds a
-     * closed shadow root, and every piece of the library caches something
-     * inside it: the rail's DOM, the comment surface's root, the Active tab's
-     * pane, the box stylesheets. Removing an element from the document does not
-     * destroy it, so appending the same node back leaves every one of those
-     * references valid, keeps the reviewer's open box open, and costs one DOM
-     * insertion. Building a fresh host instead leaves those caches pointing
-     * into a detached root, which looks like the library working (records are
-     * still written) while nothing the reviewer types is on screen.
-     *
-     * The rebuild path stays for the case where there is no node to re-attach.
-     *
-     * @returns {boolean} true when this call put a root back
-     */
-    function ensureRoot() {
-      if (doc.getElementById(markers.OVERLAY_ROOT_ID)) return false;
-
-      if (hostNode && !hostNode.isConnected) {
-        (doc.body || doc.documentElement).appendChild(hostNode);
-        return true;
+    // The host, kept on the page: always the same node, with the pane's scroll
+    // and the focus it had (boot/surface-keeper.ts).
+    var keeper = rules.createSurfaceKeeper({
+      document: doc,
+      surface: comments.highlights.surface,
+      rail: {
+        // The rail draws in a closed root of its own inside the host.
+        root: rail.tabBody(ns.overlay.TAB.ACTIVE).getRootNode(),
+        read: rail.railState,
+        restore: function (state) {
+          rail.applyRailState({ scroll: state.scroll });
+        }
+      },
+      clock: {
+        now: function () {
+          return Date.now();
+        },
+        setTimeout: function (run, ms) {
+          return win.setTimeout(run, ms);
+        },
+        clearTimeout: function (timer) {
+          win.clearTimeout(timer);
+        }
+      },
+      again: function () {
+        injector.remount("mutation");
       }
-
-      // Nothing to re-attach: build the surface again from the rail down. Every
-      // box the reviewer had open died with the old root, so they are closed
-      // first; their text is already durable, because a draft is written on the
-      // keystroke and not on the close.
-      comments.closeAll();
-      tab.unmount();
-      editsTab.unmount();
-      done.unmount();
-      rail.unmount();
-      rail.mount();
-      // The tab holds the pane node it was given, and that node went with the
-      // old root, so the tab is built again against the new one.
-      tab = createTab();
-      editsTab = makeEditsTab();
-      done = createDoneTab();
-      hostNode = doc.getElementById(markers.OVERLAY_ROOT_ID);
-      merge();
-      return !!hostNode;
-    }
+    });
 
     var injector = ns.inject.install({
       document: doc,
       window: win,
-      ensureRoot: ensureRoot,
+      isHostOnPage: keeper.isOnPage,
+      isHostWaiting: keeper.isWaiting,
+      ensureRoot: function () {
+        return keeper.putBack() === "put back";
+      },
       rebind: function () {
         // The document may be a different page now (an SPA navigation is what
         // brought us here), so the page identity is re-read BEFORE anything is
         // bound to it: a record made after this stamps the page it was made on.
-        var movedPages = refreshPage();
+        refreshPage();
         // Never in a refused window or while presenting: a read-only tab once got
         // its keys back at its first Turbo visit and opened boxes that did nothing.
         access.arm();
-        // The rail is the one surface that survives a client-side navigation
-        // with its contents intact, so it is the one that has to be told.
-        if (movedPages) forgetThePageWeLeft();
         // The page that comes back from a navigation or a morph is not required
         // to have the background the page that left had, and the library wears
         // the PAGE's scheme rather than the OS's.
@@ -1340,6 +1299,7 @@
         sync.stop();
         if (choices) choices.unbind();
         injector.teardown();
+        keeper.stop();
         if (pageObserver) pageObserver.disconnect();
         pageObserver = null;
         // And the quiet pass it may have left held (replay.noteMutations).

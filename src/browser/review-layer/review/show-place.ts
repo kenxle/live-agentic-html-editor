@@ -45,6 +45,13 @@ function isMarked(item: Item): boolean {
   return (item.kind === KIND.COMMENT || item.kind === KIND.NOTE) && item.state !== STATE.HANDLED;
 }
 
+export function clearOthers(items: readonly Item[], comments: Pick<Comments, "highlights" | "boxFor" | "unpaint">): void {
+  const here = new Set(items.map((item) => item.id));
+  for (const id of comments.highlights?.paintedIds() ?? []) {
+    if (!here.has(id) && !comments.boxFor(id)) comments.unpaint(id);
+  }
+}
+
 function sayError(error: unknown): void {
   queueMicrotask(() => {
     throw error;
@@ -59,10 +66,10 @@ export function repaintOpen(items: readonly Item[], on: {
   let hasFailed = false;
   comments.highlights?.ensureStylesheet();
   withPageReading(doc, () => {
-    for (const { id } of items.filter(isMarked)) {
-      if (comments.boxFor(id)) continue;
+    for (const item of items.filter(isMarked)) {
+      if (comments.boxFor(item.id)) continue;
       try {
-        comments.repaint(id);
+        comments.repaint(item.id, item);
       } catch (error) {
         if (!hasFailed) sayError(error);
         hasFailed = true;

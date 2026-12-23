@@ -132,7 +132,10 @@ test("a record that is gone loses its row, and unmount takes every row out", () 
   w.tab.refresh();
   assert.equal(w.tab.rowCount(), 1);
   assert.equal(w.rail.card("it_b")?.querySelector(".lahe-edits"), null);
+  const released = (): readonly string[] => w.rail.calls.filter((call) => call.startsWith("release"));
+  assert.deepEqual(released(), ["release it_b active"]);
   w.tab.unmount();
+  assert.deepEqual(released(), ["release it_b active"], "the cards of an unmounted tab are the rail's to take down");
   assert.equal(w.tab.rowCount(), 0);
   assert.equal(w.rail.card("it_a")?.querySelector(".lahe-edits"), null);
   w.tab.mount();

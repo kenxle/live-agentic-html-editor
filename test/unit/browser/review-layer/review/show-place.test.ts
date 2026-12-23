@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
 import { createHighlights } from "../../../../../src/browser/review-layer/protection/highlight.ts";
-import { repaintOpen } from "../../../../../src/browser/review-layer/review/show-place.ts";
+import { clearOthers, repaintOpen } from "../../../../../src/browser/review-layer/review/show-place.ts";
 import { STATE } from "../../../../../src/contract/record.ts";
 import type { Item } from "../../../../../src/contract/record.ts";
 import { createFixtures } from "../../../../support/data/record-fixtures.ts";
@@ -53,3 +53,29 @@ test("one mark that cannot be painted does not stop the others, and is said once
   assert.equal(said.mock.callCount(), 1);
   said.mock.restore();
 });
+
+test("the marks of records that are not here go, but not the one whose box is open", () => {
+  const [here, left, writing] = [fixtures.comment({}), fixtures.comment({}), fixtures.comment({})];
+  const cleared: string[] = [];
+  clearOthers([here], {
+    highlights: { ...createHighlights({ document: null }), paintedIds: () => [here.id, left.id, writing.id] },
+    boxFor: (id) => (id === writing.id ? openBox(id) : null),
+    unpaint: (id) => {
+      cleared.push(id);
+      return true;
+    }
+  });
+  assert.deepEqual(cleared, [left.id]);
+});
+
+type Box = NonNullable<ReturnType<Parameters<typeof clearOthers>[1]["boxFor"]>>;
+
+function openBox(id: string): Box {
+  const box: object = { id };
+  if (!isBox(box)) throw new Error("not a box");
+  return box;
+}
+
+function isBox(value: object): value is Box {
+  return "id" in value;
+}

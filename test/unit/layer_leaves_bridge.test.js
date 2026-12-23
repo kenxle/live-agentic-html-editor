@@ -84,9 +84,9 @@ const EXPORTS = {
   ],
   tabDone: ["createDoneTab"],
   bootRules: [
-    "FRAMED_REASON", "INTERACTION_BUSY_MS", "SKIPPED_FRAMED", "asksForOldRecords", "bindRailChords", "bringOldRecords", "chordAct",
+    "FRAMED_REASON", "INTERACTION_BUSY_MS", "PUT_BACK_AT_ONCE", "PUT_BACK_WAIT_MS", "SKIPPED_FRAMED", "asksForOldRecords", "bindRailChords", "bringOldRecords", "chordAct", "clearOthers",
     "createAccess", "createAfterSave", "createCheckOnce", "createPageStore", "createReaderActivity", "createRecordBook",
-    "createStyleDesk", "createThisPage", "drawQueued", "endReview", "frameDecision", "isFramed", "markWhatChanged", "mayWrite",
+    "createStyleDesk", "createSurfaceKeeper", "createThisPage", "drawQueued", "endReview", "frameDecision", "isFramed", "markWhatChanged", "mayWrite",
     "postOptions", "putReaderBack", "queue", "readScriptConfig", "repaintOpen", "resolveConfig", "showOnPage", "takeReviewHere"
   ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],

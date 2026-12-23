@@ -9,6 +9,11 @@ import type { ListenerRegistry } from "../listeners.ts";
 import type { Rail } from "./rail-types.ts";
 
 export type ChordAct = "present" | "nudge" | "toggle rail" | "the page's";
+export interface ChordDecision {
+  readonly act: ChordAct;
+  readonly preventDefault: boolean;
+  readonly needsRail: boolean;
+}
 
 const REVIEW_CHORDS: ReadonlySet<Gesture> = new Set<Gesture>([
   GESTURE.COMMENT_ON_SELECTION,
@@ -20,15 +25,14 @@ const REVIEW_CHORDS: ReadonlySet<Gesture> = new Set<Gesture>([
 export function chordAct(
   event: Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "shiftKey">,
   facts: { readonly isReadOnly: boolean; readonly isPresenting: boolean }
-): { readonly act: ChordAct; readonly preventDefault: boolean } {
+): ChordDecision {
   const { key, code, metaKey, ctrlKey, shiftKey } = event;
   const { gesture, preventDefault } = gestureFor({ type: "keydown", key, code, metaKey, ctrlKey, shiftKey });
-  if (gesture === GESTURE.TOGGLE_PRESENT) return { act: "present", preventDefault };
-  if (!facts.isPresenting) {
-    if (facts.isReadOnly && REVIEW_CHORDS.has(gesture)) return { act: "nudge", preventDefault };
-    if (gesture === GESTURE.TOGGLE_RAIL) return { act: "toggle rail", preventDefault };
-  }
-  return { act: "the page's", preventDefault: false };
+  if (gesture === GESTURE.TOGGLE_PRESENT) return { act: "present", preventDefault, needsRail: true };
+  const opensBox = REVIEW_CHORDS.has(gesture) && !facts.isPresenting;
+  if (opensBox && facts.isReadOnly) return { act: "nudge", preventDefault, needsRail: true };
+  if (gesture === GESTURE.TOGGLE_RAIL && !facts.isPresenting) return { act: "toggle rail", preventDefault, needsRail: true };
+  return { act: "the page's", preventDefault: false, needsRail: opensBox };
 }
 
 function takesFocus(node: Element): node is Element & HTMLOrSVGElement {
@@ -41,8 +45,9 @@ export function bindRailChords(options: {
   readonly rail: Rail;
   readonly isReadOnly: () => boolean;
   readonly isLahes: (node: Element) => boolean;
+  readonly bringBack: () => void;
 }): void {
-  const { document: doc, listeners, rail, isReadOnly, isLahes } = options;
+  const { document: doc, listeners, rail, isReadOnly, isLahes, bringBack } = options;
   let hadFocus: Element | null = null;
 
   function pageFocus(): Element | null {
@@ -80,7 +85,9 @@ export function bindRailChords(options: {
     doc,
     "keydown",
     (event) => {
-      const { act, preventDefault } = chordAct(event, { isReadOnly: isReadOnly(), isPresenting: rail.isPresenting() });
+      const facts = { isReadOnly: isReadOnly(), isPresenting: rail.isPresenting() };
+      const { act, preventDefault, needsRail } = chordAct(event, facts);
+      if (needsRail) bringBack();
       if (preventDefault) event.preventDefault();
       switch (act) {
         case "present":

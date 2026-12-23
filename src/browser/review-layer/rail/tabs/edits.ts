@@ -7,6 +7,7 @@ import { isHandEdit } from "../../../../contract/record.ts";
 import type { Item } from "../../../../contract/record.ts";
 import { exportRecords, SCOPE } from "../../review/export.ts";
 import { maker } from "../elements.ts";
+import { TAB } from "../rail-names.ts";
 import type { Rail } from "../rail-types.ts";
 import { runSummary } from "../run-summary.ts";
 import type { RunSummary } from "../run-summary.ts";
@@ -50,7 +51,7 @@ export interface EditsTabOptions {
   readonly reviewId: string;
   readonly overlay: Pick<
     Rail,
-    "batchCards" | "upsertCard" | "attachCardNode" | "detachCardNode" | "cardNode" | "isHeld" | "ensureStyleSheet"
+    "batchCards" | "upsertCard" | "attachCardNode" | "detachCardNode" | "releaseCard" | "cardNode" | "isHeld" | "ensureStyleSheet"
   >;
   readonly host: HTMLElement | null;
   readonly editing: EditingSurface;
@@ -116,11 +117,16 @@ export function createEditsTab(options: EditsTabOptions): EditsTab {
     memory.drew(item, overlay.cardNode(item.id), today());
   }
 
-  function drop(id: string): void {
+  function takeOut(id: string): void {
     const row = rows.get(id);
     rows.delete(id);
     memory.forget(id);
     if (row && !overlay.detachCardNode(id, row.node)) row.node.remove();
+  }
+
+  function drop(id: string): void {
+    takeOut(id);
+    overlay.releaseCard(id, TAB.ACTIVE);
   }
 
   function refreshNow(): void {
@@ -185,7 +191,7 @@ export function createEditsTab(options: EditsTabOptions): EditsTab {
     unmount: () => {
       unsubscribe?.();
       unsubscribe = null;
-      for (const id of [...rows.keys()]) drop(id);
+      for (const id of [...rows.keys()]) takeOut(id);
       memory.clear();
       mounted = false;
     },

@@ -26,7 +26,7 @@ function acts(facts: typeof WRITING): readonly ChordAct[] {
 
 test("the chord that hides and shows the review works in every state", () => {
   for (const facts of [WRITING, REFUSED, PRESENTING, BOTH]) {
-    assert.deepEqual(chordAct(PRESENT, facts), { act: "present", preventDefault: true }, JSON.stringify(facts));
+    assert.deepEqual(chordAct(PRESENT, facts), { act: "present", preventDefault: true, needsRail: true }, JSON.stringify(facts));
   }
 });
 
@@ -44,4 +44,12 @@ test("a read-only window answers a comment or edit chord, and still opens and cl
 test("in a window that may write, comment and edit chords are left to their own handlers", () => {
   assert.deepEqual(acts(WRITING), ["present", "toggle rail", "the page's", "the page's", "the page's"]);
   assert.equal(chordAct(COMMENT, WRITING).preventDefault, false);
+});
+
+test("every chord that shows something of Lahe's needs the rail on the page, and no other key does", () => {
+  const needs = (facts: typeof WRITING): readonly boolean[] =>
+    [PRESENT, RAIL, COMMENT, EDIT, PLAIN].map((event) => chordAct(event, facts).needsRail);
+  assert.deepEqual(needs(WRITING), [true, true, true, true, false]);
+  assert.deepEqual(needs(REFUSED), [true, true, true, true, false]);
+  assert.deepEqual(needs(PRESENTING), [true, false, false, false, false]);
 });

@@ -37,6 +37,7 @@ function fakeTarget(): {
 function page(options: { readonly hasHost?: boolean } = {}) {
   let hasHost = options.hasHost ?? true;
   const calls: string[] = [];
+  let isWaiting = false;
   let changed: (() => void) | null = null;
   let observing = false;
   let address = { origin: "http://app.test", pathname: "/first", href: "http://app.test/first" };
@@ -58,8 +59,7 @@ function page(options: { readonly hasHost?: boolean } = {}) {
   const history = { ...browserHistory };
   const document: InjectDocument = {
     ...docTarget,
-    documentElement: {},
-    getElementById: () => (hasHost ? {} : null)
+    documentElement: {}
   };
   const window: InjectWindow = {
     ...winTarget,
@@ -92,6 +92,9 @@ function page(options: { readonly hasHost?: boolean } = {}) {
     removeHost: () => {
       hasHost = false;
     },
+    wait: () => {
+      isWaiting = true;
+    },
     mutate: () => {
       if (observing) changed?.();
     },
@@ -101,6 +104,8 @@ function page(options: { readonly hasHost?: boolean } = {}) {
         document,
         window,
         registry,
+        isHostOnPage: () => hasHost,
+        isHostWaiting: () => isWaiting,
         ensureRoot: () => {
           calls.push("ensureRoot");
           hasHost = true;
@@ -238,6 +243,20 @@ test("a page change remounts only when it took the host", () => {
   fake.mutate();
   assert.equal(injector.counters.remounts, 1);
   assert.equal(injector.counters.mutationFallbacks, 1);
+});
+
+test("while the host waits to go back, a page change or a history call starts nothing, and a morph still remounts", () => {
+  const fake = page();
+  const injector = fake.start();
+  fake.removeHost();
+  fake.wait();
+  for (let i = 0; i < 20; i += 1) {
+    fake.mutate();
+    fake.history.replaceState({}, "", "/first");
+  }
+  assert.equal(injector.counters.remounts, 0);
+  fake.docTarget.fire("turbo:morph");
+  assert.equal(injector.counters.remounts, 1);
 });
 
 test("starting twice hooks and binds once", () => {
