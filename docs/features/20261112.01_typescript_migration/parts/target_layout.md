@@ -83,7 +83,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `catalog_store.js` | `server/library/store.ts` | SV5 |
 | `catalog_sites.js` | `server/library/sites.ts`, `site-plan.ts` | SV5b1 |
 | `routes.js` | `server/http/routes.ts` | SV5 |
-| `reviews.js` | `server/store/window-table.ts`, `window-holders.ts`, `ready-file.ts`, `server/system/stall-clock.ts` (SV5b1), `server/store/reviews.ts` and the rest (SV5b2) | SV5 |
+| `reviews.js` | `server/store/window-table.ts`, `window-holders.ts`, `ready-file.ts`, `server/system/stall-clock.ts` (SV5b1), `server/store/review-record.ts`, `review-reading.ts`, `review-shelf.ts`, `review-changes.ts`, `reviews.ts`, `server/sites/page-times.ts` (SV5b2) | SV5 |
 | `catalog_actions.js` | `server/library/actions.ts` | SV6 |
 | `catalog_reader.js` | `server/library/catalog.ts` | SV6 |
 | `summary.js` | `server/menu-bar/summary.ts` | SV6 |
