@@ -12,7 +12,7 @@ import { LEGACY_OWNER, reviewOf } from "./review-record.ts";
 import type { Review } from "./review-record.ts";
 import { eventsPath, FILES, metaPath, writeAtomic } from "./state-dir.ts";
 
-export const MAKING_MS: number = 60 * 1000;
+const MAKING_MS = 60 * 1000;
 
 export type FoundReview =
   | { readonly state: "read"; readonly review: Review }
