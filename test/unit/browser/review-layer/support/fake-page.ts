@@ -79,6 +79,16 @@ export class FakeNode {
     return this.nodeType === ELEMENT ? null : this.data;
   }
 
+  get isConnected(): boolean {
+    const top = this.parentNode;
+    return top !== null && (top.tagName === "BODY" || top.isConnected);
+  }
+
+  contains(node: FakeNode | null): boolean {
+    for (let at = node; at; at = at.parentNode) if (at === this) return true;
+    return false;
+  }
+
   get nextSibling(): FakeNode | null {
     const siblings = this.parentNode?.childNodes ?? [];
     const at = siblings.indexOf(this);

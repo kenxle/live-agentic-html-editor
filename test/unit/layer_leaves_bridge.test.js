@@ -54,7 +54,7 @@ const EXPORTS = {
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
   comments: [
     "POPOVER_DELAY_MS", "POPOVER_KEYS", "createComments", "createPillOffer", "createSelectionPill", "elementForPick",
-    "headingTextFor", "offeredSelection", "spotFor", "targetOfElement", "targetOfSelection"
+    "headingTextFor", "offeredSelection", "placeOfElement", "spotFor", "targetOfElement", "targetOfSelection"
   ],
   railParts: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
