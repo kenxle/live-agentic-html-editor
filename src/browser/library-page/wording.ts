@@ -97,6 +97,7 @@ export const TEXT = {
   OPENED: '"{name}" is open in a new tab.',
   OPENED_QUEUE_FULL: "Opened. No agent was asked: too many hand-overs are waiting.",
   OPENED_NO_AGENT: "Opened. No agent is attached to watch it.",
+  OPENED_NOT_WRITTEN: "Opened. No agent was asked: Lahe could not write the request down.",
   QUEUE_FULL: "No agent was asked: too many hand-overs are waiting.",
   URL_REFUSED: "Lahe answered with an address that is not on this computer, so the Library did not open it.",
   UNKNOWN_ERROR: "Something went wrong.",

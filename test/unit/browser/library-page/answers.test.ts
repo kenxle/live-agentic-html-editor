@@ -92,6 +92,12 @@ test("Open with the queue full says no agent was asked", () => {
   assert.equal(noteText(state, "r_mounted"), "Opened. No agent was asked: too many hand-overs are waiting.");
 });
 
+test("Open whose request could not be written says it opened and why nobody was asked", () => {
+  const state = answered("r_mounted", ok({ url: URL, request_id: null, not_asked: "not_written" }));
+  assert.equal(banner(state), null);
+  assert.equal(noteText(state, "r_mounted"), "Opened. No agent was asked: Lahe could not write the request down.");
+});
+
 test("Open with no agent says nobody is watching it", () => {
   const state = answered("r_mounted", ok({ url: URL, request_id: null, not_asked: "no_agent" }));
   assert.equal(noteText(state, "r_mounted"), "Opened. No agent is attached to watch it.");
