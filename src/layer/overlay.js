@@ -3982,23 +3982,9 @@
       dom.lateMessage.setAttribute("data-shown", handoffFailed ? "true" : "");
     }
 
-    /** Put text on the clipboard; the same no-false-success rule as copyHandoff. */
+    /** Put text on the clipboard. No false success. */
     function copyText(text) {
-      var target = clipboardTarget();
-      var write =
-        target && typeof target.writeText === "function"
-          ? Promise.resolve().then(function () {
-              return target.writeText(text);
-            })
-          : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
-      return write.then(
-        function () {
-          return { ok: true, text: text };
-        },
-        function (error) {
-          return { ok: false, text: text, error: String((error && error.message) || error) };
-        }
-      );
+      return parts.copyText(clipboardTarget(), text);
     }
 
     function clipboardTarget() {
@@ -4015,28 +4001,12 @@
      * @returns {Promise<{ok: boolean, text: string, error?: string}>}
      */
     function copyHandoff() {
-      var text = waitBanner().message;
-      var target = clipboardTarget();
-      var write =
-        target && typeof target.writeText === "function"
-          ? Promise.resolve().then(function () {
-              return target.writeText(text);
-            })
-          : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
-      return write.then(
-        function () {
-          handoffNote = AGENT_PROMINENT.COPIED;
-          handoffFailed = false;
-          renderStatus();
-          return { ok: true, text: text };
-        },
-        function (error) {
-          handoffNote = AGENT_PROMINENT.COPY_FAILED;
-          handoffFailed = true;
-          renderStatus();
-          return { ok: false, text: text, error: String((error && error.message) || error) };
-        }
-      );
+      return copyText(waitBanner().message).then(function (result) {
+        handoffNote = result.ok ? AGENT_PROMINENT.COPIED : AGENT_PROMINENT.COPY_FAILED;
+        handoffFailed = !result.ok;
+        renderStatus();
+        return result;
+      });
     }
 
     /** Self-report for the closed root: what the banner renders, and where. */

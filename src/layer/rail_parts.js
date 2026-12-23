@@ -21,5 +21,8 @@ module.exports = Object.assign(
   require("../browser/review-layer/rail/card-place.ts"),
   require("../browser/review-layer/rail/turn.ts"),
   require("../browser/review-layer/rail/rail-width.ts"),
-  require("../browser/review-layer/rail/toast-swipe.ts")
+  require("../browser/review-layer/rail/toast-swipe.ts"),
+  require("../browser/review-layer/rail/elements.ts"),
+  require("../browser/review-layer/rail/popover.ts"),
+  require("../browser/review-layer/rail/clipboard.ts")
 );
