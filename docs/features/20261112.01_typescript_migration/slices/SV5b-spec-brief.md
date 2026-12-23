@@ -13,7 +13,7 @@ NEVER DELETE FILES FROM THE SHELL. No `rm`, `rmdir`, `unlink`, `git rm`, `git cl
 1. `git fetch origin && git checkout -b claude/sv5b-spec origin/ts/sv5b-routes-reviews`. It holds everything merged so far, slices SV3, SV4a and SV5a among it. All paths below are in it.
 2. Put `/opt/node24/bin` first on PATH in every command. `node --version` must be 24.12 or newer. `npm ci`. If `package-lock.json` changed: `git checkout -- package-lock.json`. You need no browser.
 
-**Two slices are being built under yours and are not in your branch:** SV4b (drawing and serving a page) and, after it, SV4c (the review file, the check of a handled answer, reading replies). `SV4-spec.md`, sections 7, 10, 11 and 14, says exactly what they will export. Write your callers and imports against those names, and mark each one, so that the builder checks them when both are merged.
+**Two slices are being built under yours and are not in your branch:** SV4b (drawing and serving a page) and, after it, SV4c (the review file, the check of a handled answer, reading replies). `SV4-spec.md`, sections 4, 7, 12 and 14, says exactly what they will export. Write your callers and imports against those names, and mark each one, so that the builder checks them when both are merged.
 
 ## What you produce
 
