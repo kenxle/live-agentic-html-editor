@@ -102,7 +102,7 @@ test("waiting passages are measured in one frame, every one read before any is w
   watch.changed(quote(80, 36, log, "a"));
   watch.changed(quote(80, 36, log, "b"));
   assert.equal(frames.length, 1);
-  assert.deepEqual(log, []);
+  assert.equal(log.length, 0);
   frame();
   assert.equal(log.join(" ").replaceAll(/ ?write [ab]/g, ""), "read a read b");
   assert.equal(log.indexOf("write a"), 2, "no write before the last read");

@@ -31,6 +31,7 @@ export interface CardNode {
   readonly continuation: HTMLElement;
   draw(view: CardView, today: string): boolean;
   drawWait(wait: CardWait): boolean;
+  isCloseable(): boolean;
   closeMenu(): void;
 }
 
@@ -297,6 +298,7 @@ export function createCardNode(
       setAttribute(wait, "title", sentAt || null);
       return true;
     },
+    isCloseable: () => drawn?.chip.closeable === true,
     closeMenu: () => {
       popover.close("other");
     }

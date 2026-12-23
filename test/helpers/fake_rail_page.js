@@ -10,7 +10,7 @@
 
 function fakePage() {
   const counts = { writes: 0, searches: 0, reads: 0 };
-  const page = { counts, active: null, frames: [], listeners: 0 };
+  const page = { counts, active: null, frames: [], timers: [], listeners: 0 };
 
   function matches(node, selector) {
     return selector.split(",").some((one) => {
@@ -212,11 +212,15 @@ function fakePage() {
     addEventListener: FakeNode.prototype.addEventListener,
     removeEventListener: FakeNode.prototype.removeEventListener,
     getElementsByClassName: () => [],
-    defaultView: null
+    defaultView: {
+      requestAnimationFrame: (run) => page.frames.push(run),
+      setTimeout: (run) => page.timers.push(run)
+    }
   };
   const root = new FakeNode("root");
   root.nodeType = 11;
   root.host = {};
+
   Object.defineProperty(root, "activeElement", { get: () => page.active });
 
   /** Send an event up the tree, the way a click bubbles. Answers the event. */
@@ -242,6 +246,7 @@ function fakePage() {
       ...extra
     };
     for (let at = node; at && !event.stopped; at = at.parentNode) (at.handlers[type] || []).slice().forEach((run) => run(event));
+    if (!event.stopped) (document.handlers[type] || []).slice().forEach((run) => run(event));
     return event;
   };
   page.press = (node, extra) => {
@@ -252,7 +257,10 @@ function fakePage() {
   page.frame = () => {
     page.frames.splice(0).forEach((run) => run());
   };
-  page.requestFrame = (run) => page.frames.push(run);
+  /** Run the timers that were set, whatever their length. */
+  page.tick = () => {
+    page.timers.splice(0).forEach((run) => run());
+  };
   /** The counts since the last call. */
   page.since = () => {
     const now = { ...counts };
