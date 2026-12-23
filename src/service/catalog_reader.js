@@ -421,7 +421,7 @@ function createReader(options) {
    * its `presence` answer (phase 8): `listening` for a heartbeat on this
    * handoff rev, however old, written since the computer started by a process
    * still alive; `working` for a lahe command inside
-   * CATALOG.WORKING_MS, else `away`. `lastActive` is the later of the
+   * AGENT_LIVENESS.RECENT_COMMAND_MS, else `away`. `lastActive` is the later of the
    * heartbeat and the command; `known` is false when neither was ever written.
    * `beat` is the heartbeat record, stale or not, for its `primary`.
    */

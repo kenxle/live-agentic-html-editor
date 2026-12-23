@@ -606,11 +606,11 @@ test("a slow agent whose monitor is still running is listening, and a hand-over 
   assert.equal(listed.json.sessions.find((s) => s.id === "s_doc").watching.state, "listening");
 });
 
-test("phase 8: an agent that ran a lahe command more than WORKING_MS ago, with no live monitor, does not block Open or Pick this up", async (t) => {
+test("phase 8: an agent that ran a lahe command more than RECENT_COMMAND_MS ago, with no live monitor, does not block Open or Pick this up", async (t) => {
   const w = await world(t);
   // Ken's report: the card said "watched by" an agent that had no monitor and
-  // had last run a lahe command about ten minutes earlier.
-  const commandAt = T0 - 10 * MINUTE;
+  // had last run a lahe command more than ten minutes earlier.
+  const commandAt = T0 - 11 * MINUTE;
   endedBeat(w.store, "s_doc", commandAt, "s_doc");
   stateDir.writeAtomic(stateDir.activityPath(w.dir, "s_doc"), JSON.stringify({ [protocol.MONITOR.ACTIVITY_FIELD.AT]: new Date(commandAt).toISOString() }) + "\n");
   const listed = await api(w, "catalog.list");
@@ -624,7 +624,7 @@ test("phase 8: an agent that ran a lahe command more than WORKING_MS ago, with n
 
 test("phase 8: Open on a session whose agent is away hands over without a confirm step", async (t) => {
   const w = await world(t);
-  const commandAt = T0 - protocol.CATALOG.WORKING_MS - 1;
+  const commandAt = T0 - protocol.AGENT_LIVENESS.RECENT_COMMAND_MS - 1;
   endedBeat(w.store, "s_doc", commandAt, "s_doc");
   stateDir.writeAtomic(stateDir.activityPath(w.dir, "s_doc"), JSON.stringify({ [protocol.MONITOR.ACTIVITY_FIELD.AT]: new Date(commandAt).toISOString() }) + "\n");
   const res = await api(w, "catalog.open", { review: "r_page", handoff: true });

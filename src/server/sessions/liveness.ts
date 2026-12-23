@@ -5,7 +5,6 @@
 import os from "node:os";
 import { AGENT_LIVENESS, MONITOR } from "../../contract/agent-liveness.ts";
 import type { LivenessState, Presence } from "../../contract/agent-liveness.ts";
-import { CATALOG } from "../../contract/library.ts";
 import { processAlive } from "../system/process-alive.ts";
 import type { SessionRead } from "./agent-sessions.ts";
 import type { Activity, Heartbeat } from "./monitor-files.ts";
@@ -89,7 +88,7 @@ function stateOf(unanswered: number, active: boolean, listening: WatchAnswer): L
 
 function presenceOf(holds: boolean, commandAt: string | null, nowMs: number): Presence {
   if (holds) return AGENT_LIVENESS.PRESENCE.LISTENING;
-  if (withinMs(commandAt, nowMs, CATALOG.WORKING_MS)) return AGENT_LIVENESS.PRESENCE.WORKING;
+  if (withinMs(commandAt, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS)) return AGENT_LIVENESS.PRESENCE.WORKING;
   return AGENT_LIVENESS.PRESENCE.AWAY;
 }
 
