@@ -75,7 +75,7 @@ After a stall the requests of callers who gave up stand in front of the live one
 
 ## `bodies.ts`
 
-A body is one of three answers, read, too large or broken, and never a thrown error with a flag on it. A request is read once, however often it is asked for. The menu bar's routes have a limit of 4 KiB and answer their own 413, so no caller can make the server hold more. Past the limit the rest is thrown away unread, and a caller still sending 8 MiB beyond it is cut off.
+A body is one of three answers, read, too large or broken, and never a thrown error with a flag on it. A caller that sent too much used to see its connection cut, which looks like a server that died. It is told (`PROTO_TOO_LARGE`), and the rest is thrown away unread for a while: a connection closed while the other side still sends loses the answer. A request is read once, however often it is asked for. The menu bar's routes have a limit of 4 KiB and answer their own 413, so no caller can make the server hold more. Past the limit the rest is thrown away unread, and a caller still sending 8 MiB beyond it is cut off.
 
 ## `dispatch.ts`: the Host first
 

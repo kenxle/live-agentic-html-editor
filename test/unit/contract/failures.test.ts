@@ -82,6 +82,7 @@ const ORDER: readonly string[] = [
   "PROTO_NO_LAUNCH",
   "PROTO_CATALOG_UNREADABLE",
   "PROTO_SERVER_ERROR",
+  "PROTO_TOO_LARGE",
   "CLI_PATH_REFUSED",
   "COPY_FAILED",
   "EXPORT_FAILED"
@@ -424,6 +425,13 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     message: "The request was malformed.",
     remedy: null
   },
+  PROTO_TOO_LARGE: {
+    severity: "blocking",
+    persistent: false,
+    surface: "cli",
+    message: "This is too large for Lahe to take.",
+    remedy: "Send it in smaller pieces."
+  },
   CLI_PATH_REFUSED: {
     severity: "blocking",
     persistent: false,
@@ -515,8 +523,8 @@ function quotaError(): Error & { readonly failure: Failure } {
   return Object.assign(new Error("browser storage is full"), { failure: failure("STORAGE_QUOTA", "writeChips") });
 }
 
-test("the code list is exactly these 51 codes, in this order", () => {
-  assert.equal(ORDER.length, 51);
+test("the code list is exactly these 52 codes, in this order", () => {
+  assert.equal(ORDER.length, 52);
   assert.deepEqual([...CODE_NAMES], ORDER);
 });
 

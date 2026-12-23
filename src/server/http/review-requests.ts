@@ -2,7 +2,7 @@
  * read-when: Changing the order in which a review route's request is read, checked and answered.
  */
 
-import { errorBody } from "../../contract/error-body.ts";
+import { errorBody, statusFor } from "../../contract/error-body.ts";
 import { HEADER } from "../../contract/headers.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { HEALTH_FIELD } from "../../contract/routes.ts";
@@ -11,7 +11,7 @@ import { sendJson, sendScript } from "./answers.ts";
 import { BODY_MAX_BYTES } from "./bodies.ts";
 import { handlerFor } from "./routes.ts";
 import type { Outcome } from "./route-types.ts";
-import { refusalBody, logFault, parsedBody, queryOf } from "./server-request.ts";
+import { refusalBody, logFault, parsedBody, queryOf, tooLargeBody } from "./server-request.ts";
 import type { RequestParts, ServerRequest } from "./server-request.ts";
 
 function withPageExtras(
@@ -36,10 +36,15 @@ export async function answerReviewRoute(parts: RequestParts, request: ServerRequ
   const { req, res, url, requestId } = request;
   let bytes: Buffer = Buffer.alloc(0);
   if (req.method === "POST") {
-    let read = await parts.bodies.of(req, BODY_MAX_BYTES);
+    const read = await parts.bodies.of(req, BODY_MAX_BYTES);
     if (read.state === "too-large") {
-      req.destroy();
-      read = { state: "broken", why: "body too large" };
+      sendJson(res, {
+        status: statusFor("PROTO_TOO_LARGE"),
+        body: tooLargeBody(parts, routeName, requestId),
+        origin: parts.addresses.readableBy(request.rawPath, request.origin),
+        requestId
+      });
+      return;
     }
     if (read.state === "broken") {
       parts.auth.refuse({ routeName, requestId }, "PROTO_BAD_REQUEST", read.why);

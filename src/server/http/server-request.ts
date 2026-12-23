@@ -11,6 +11,7 @@ import { DEFAULT_HOST } from "../../contract/helper-address.ts";
 import type { CheckName } from "../../contract/request-checks.ts";
 import type { HelperLog } from "../store/helper-log.ts";
 import type { Auth } from "./auth.ts";
+import { BODY_MAX_BYTES } from "./bodies.ts";
 import type { Bodies } from "./bodies.ts";
 import type { PageAddresses } from "./page-addresses.ts";
 import type { RouteDeps } from "./route-types.ts";
@@ -80,4 +81,9 @@ export function refusalBody(
   const detail = options.detail ?? null;
   if (!isFailureName(code)) return { error: { code, detail } };
   return errorBody(canonical(code), detail, requestId, options.check ?? null);
+}
+
+export function tooLargeBody(parts: RequestParts, routeName: string, requestId: string): unknown {
+  parts.auth.refuse({ routeName, requestId }, "PROTO_TOO_LARGE", "over " + String(BODY_MAX_BYTES) + " bytes");
+  return errorBody("PROTO_TOO_LARGE", null, requestId, null);
 }
