@@ -24,7 +24,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { test, expect, pollPage, startStaticServer, startService } = require("../helpers");
+const { test, expect, pollPage, startStaticServer, startService, claimDecided } = require("../helpers");
 const protocol = require("../../src/shared/protocol.js");
 
 const REVIEW = "duplicate-tab";
@@ -151,9 +151,7 @@ test.describe("a duplicated tab does not inherit the review", () => {
   test("the copy is refused and goes read-only, and the original keeps the review", async ({ page }) => {
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
-    await pollPage(page, () => window.__lahe.handle.sync.lockState().checked === true, undefined, {
-      message: "the first tab's claim to be decided"
-    });
+    await claimDecided(page);
     expect((await claimState(page)).acquired, "the first tab holds the review").toBe(true);
 
     // What Duplicate does: the same storage bucket AND a copy of ALL of
@@ -182,9 +180,7 @@ test.describe("a duplicated tab does not inherit the review", () => {
       }, session);
       await copy.goto(pages.origin + "/" + PAGE_FILE);
       await booted(copy);
-      await pollPage(copy, () => window.__lahe.handle.sync.lockState().checked === true, undefined, {
-        message: "the duplicated tab's claim to be decided"
-      });
+      await claimDecided(copy);
 
       const state = await claimState(copy);
       expect(state.acquired, "the id matched, but a live window holds the lock").toBe(false);

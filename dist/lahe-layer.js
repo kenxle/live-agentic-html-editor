@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+db2d5f5e8400
+ * version 0.4.0+b900ed627fdb
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+db2d5f5e8400";
+  g.LAHE.version = "0.4.0+b900ed627fdb";
 })();
 (() => {
   var __create = Object.create;
@@ -6188,10 +6188,13 @@
               );
             }
             refresh();
-            if (!isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
+            if (typeof sync !== "function" || sync()) readOpenTab();
             toasts.waiting();
             toasts.start();
             return api;
+          }
+          function readOpenTab() {
+            if (mounted && !isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
           }
           function refreshAfterThisTask() {
             Promise.resolve().then(function() {
@@ -6775,6 +6778,7 @@
           }
           var api = {
             mount,
+            readOpenTab,
             unmount,
             refresh,
             applyReplies,
@@ -13477,7 +13481,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+db2d5f5e8400";
+        var VERSION = "0.4.0+b900ed627fdb";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -14547,6 +14551,9 @@
           injector.watchForCspRefusal({ helperOrigin: config.helper });
           if (opts.startSync !== false) {
             var started = sync.start();
+            started.then(function() {
+              done.readOpenTab();
+            });
             if (started && typeof started.then === "function" && typeof editing.recoverWithdrawn === "function") {
               started.then(function(lock) {
                 if (!lock || !lock.acquired || readOnlyActive) return;
@@ -14554,6 +14561,8 @@
                 if (recovered.length) ns.replay.schedule(ns.replay.REASON.BOOT);
               });
             }
+          } else {
+            done.readOpenTab();
           }
           ns.replay.schedule(ns.replay.REASON.BOOT);
           var adopting = null;
