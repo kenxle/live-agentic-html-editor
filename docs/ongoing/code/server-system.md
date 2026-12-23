@@ -90,3 +90,9 @@ A new server removes an ask it finds, so a hand-started `lahe serve` is never st
 ## `state-id.ts`: which state folder this is
 
 A random token, not the folder's inode: Linux readily gives a new folder the old one's number. `/health` reports it, so a command pointed at another folder can say so in place of failing on the port. A server too old to report one is not judged, and neither is a folder whose own token cannot be read.
+
+## `stall-clock.ts`: noticing that the server itself stood still
+
+A 5 second timer that fires 2 seconds or more late means the process could not run: a loaded machine, a stop signal, or a computer that slept. It tells the holders how late it was. A jump of the clock forward looks the same and is treated the same.
+
+Each request looks at the clock too. After a computer sleeps the timer can come up to 5 seconds after it wakes, and a second window that asked in between was given the review of a page that never left.

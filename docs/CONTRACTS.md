@@ -1080,14 +1080,23 @@ Focus is re-checked on a key, click or pointer move while the page lacks focus, 
 no focus event on the top page (clicking straight into a frame). None of this runs per keystroke while
 focused.
 
-The session table is written to `windows.json` in the state directory (owner-only, atomic) on every
-grant, heartbeat, release and takeover, and read back at startup. The helper is replaced whenever the
+The session table is written to `windows.json` in the state directory (owner-only, atomic): at once when
+a holder comes, goes, is proven, changes `quiet` or comes back from being gone; a plain heartbeat within 5
+seconds, all heartbeats of those 5 seconds in one write; and when the server stops. It is read back at
+startup, just before requests are let in. A holder silent for a day leaves it. The helper is replaced whenever the
 code on disk is newer than the running process, which on a working day is several times an hour, and a
 memory-only table handed each new helper an empty holder slot: the open page's heartbeat carried a
 secret nobody held, so it was refused as a second window, dropped to read-only under the reviewer's open
-comment boxes, and thirty seconds later took the review over from itself. A holder whose `last_seen` is
-older than its staleness window (`STALE_AFTER_MS`, or `QUIET_STALE_AFTER_MS` for a quiet holder) at load time is dropped rather than restored, which is the same answer the
-ordinary rule would have given. A refusal also carries `deposed: true` when the refused window is the
+comment boxes, and thirty seconds later took the review over from itself. A holder that was not gone when the table was last written
+is kept with its secret, and has 30 seconds from the start; with more than 390 seconds between that write and
+the start, nobody is kept.
+
+**The server's own time does not count as silence.** When the server stood still (a timer more than 2 seconds
+late), or restarted, that time is taken off every holder's silence, and no holder is taken for gone for as long
+again as the standstill lasted, at most 30 seconds (30 seconds after a start). A holder silent for more than
+390 seconds of working time is gone whatever happened. A secret given back by a goodbye is known for 60
+seconds: a claim that carries it while nobody holds the review is seated with that same secret. A table entry
+may carry `stalled_ms`, the time already forgiven that holder. A refusal also carries `deposed: true` when the refused window is the
 one an explicit "Review here instead" threw out; the page acts on that one immediately and waits every
 other refusal out, because a helper being replaced looks the same from the page.
 
@@ -1400,7 +1409,7 @@ root or a URL, and fields a route does not list are never read.
 | `catalog.request` | `{review, action, confirmed}`, `action` `pickup` or `launch` | `{request_id}` |
 
 - **Open binds a site and answers with its stable address.** It restarts nothing and reopens no session.
-  It names the document's site in the registry if it has none (`catalog_sites.bindPlan`), stamps the
+  It names the document's site in the registry if it has none (`server/library/sites.ts`, `bindPlan`), stamps the
   review as re-served so it is the one that answers on its page, drops the review's old
   `127.0.0.1:<port>` origins, and answers with the address, `url`, at the port addresses print with
   (80 once the forward is proved). An existing site keeps its entry page. A review in a closed session
