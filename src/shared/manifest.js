@@ -427,7 +427,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
-  { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
 
   // --- the Library (docs/features/20260922.02_lahe_library).
   {
@@ -831,6 +830,11 @@ var FORWARDERS = [
     path: "src/service/catalog_sites.js",
     owner: "TypeScript SV5b",
     why: "forwards to the site-plan and sites modules of src/server/library/"
+  },
+  {
+    path: "src/service/reviews.js",
+    owner: "TypeScript SV5b",
+    why: "forwards to the reviews and window-table modules of src/server/store/"
   }
 ];
 
