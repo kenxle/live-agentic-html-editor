@@ -184,7 +184,7 @@
     // that folded while the reviewer was looking at another tab is the only
     // sign they get that an answer arrived, so the card carries one: its own
     // border, on all four sides, turns the accent color. Not a stripe down the
-    // left edge: Ken (2026-10-14) called that one-sided colored edge, curving
+    // left edge: the owner called that one-sided colored edge, curving
     // round the card's corner, slop. It costs no layout, and a card that is
     // also a question already wears the same accent border.
     //
