@@ -51,8 +51,8 @@ async function assertEnded(out, reason) {
 describe("lahe serve that cannot start exits 1 and leaves nothing", { concurrency: true }, () => {
   test("with the layer's built file missing", async () => {
     const dir = path.join(tempRoot("lahe-failed-start-"), "state");
-    const out = await serve(dir, [], { NODE_OPTIONS: "--require " + PRELOAD, LAHE_TEST_LAYER_FILE: "dist/not-built.js" });
-    await assertEnded(out, /the built library is missing \(.*not-built\.js\).*npm run build:layer/);
+    const out = await serve(dir, [], { NODE_OPTIONS: "--require " + PRELOAD, LAHE_TEST_NO_LAYER: "1" });
+    await assertEnded(out, /the built library is missing \(.*lahe-layer\.js\).*npm run build:layer/);
     assert.equal(fs.existsSync(path.join(dir, "service.json")), false);
   });
 
@@ -60,7 +60,7 @@ describe("lahe serve that cannot start exits 1 and leaves nothing", { concurrenc
     const holder = net.createServer((socket) => socket.destroy());
     t.after(() => new Promise((resolve) => holder.close(resolve)));
     await new Promise((resolve) => holder.listen(0, "127.0.0.1", resolve));
-    const env = { NODE_OPTIONS: "--require " + PRELOAD, LAHE_TEST_LAYER_FILE: "dist/not-built.js" };
+    const env = { NODE_OPTIONS: "--require " + PRELOAD, LAHE_TEST_NO_LAYER: "1" };
     // The last --port wins.
     const out = await serve(path.join(tempRoot("lahe-failed-start-"), "state"), ["--port", String(holder.address().port)], env);
     await assertEnded(out, /the built library is missing/);

@@ -43,6 +43,7 @@ export interface Reviews extends Omit<ReviewChanges, "end"> {
   pageIsBehind(id: string, pagePath: string | null, pageOrigin: string | null): boolean;
   lastHealAt(id: string): string | null;
   writeReadyFile(details: ReadyDetails): void;
+  mendReadyFile(stateId: string | null): void;
   loadSessions(): void;
   claimWindow(id: string, request: ClaimRequest): ClaimAnswer;
   releaseWindow(id: string, request: { readonly session_secret?: string | undefined }): { readonly released: boolean };
@@ -120,6 +121,9 @@ export function createReviews(options: {
     lastHealAt: (id) => pages.lastHealAt(id),
     writeReadyFile: (details) => {
       ready.write(details);
+    },
+    mendReadyFile: (stateId) => {
+      ready.mend(stateId);
     },
     loadSessions: () => {
       holders.restore();
