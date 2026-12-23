@@ -17,11 +17,14 @@ import { createContinuing } from "./continuing.ts";
 import type { Continued } from "./continuing.ts";
 import { createDoneCards } from "./done-cards.ts";
 import { DONE_CSS } from "./done-css.ts";
-import type { Applied, DoneTab, DoneTabOptions, TabSync } from "./done-types.ts";
+import type { Applied, CardsComing, DoneTab, DoneTabOptions, TabSync } from "./done-types.ts";
+import { createDrawEach } from "./draw-each.ts";
 import type { BoxPort } from "./message-box.ts";
 import { createReadMarks } from "./read-marks.ts";
 import { createReplyToasts, lifeOf } from "./reply-toasts.ts";
 import { createVisits } from "./visits.ts";
+
+const ALL_IN: CardsComing = { isIn: () => true, letIn: () => undefined };
 
 const isPresent = <T>(value: T | null): value is T => value !== null;
 
@@ -38,6 +41,8 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
   const isReadOnly = options.isReadOnly ?? ((): boolean => false);
   const isHidden = options.isHidden ?? ((): boolean => false);
   const isQuiet = (): boolean => isReadOnly() || isHidden();
+  const { coming = ALL_IN } = options;
+  const drawEach = createDrawEach();
 
   const kept = pageFor(store, reviewId);
   kept.report = (refusal) => {
@@ -182,7 +187,9 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
     rail.ensureStyleSheet("tab_done", DONE_CSS);
     const items = records.items();
     const day = new Date().toDateString();
-    for (const item of items) cards.draw(item, day);
+    drawEach(items.filter(({ id }) => coming.isIn(id)), (item) => {
+      cards.draw(item, day);
+    });
     cards.drop(new Set(items.map((item) => item.id)));
     paintUnseen(items);
   }
@@ -190,6 +197,7 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
   function showContinued(sent: Continued, stays: boolean): void {
     if (sent.kind === "refused") return;
     const { next, quiet, notice } = sent;
+    coming.letIn([next.id]);
     refresh();
     if (!quiet) cards.say(next.id, notice);
     options.onContinued?.(next);
@@ -221,6 +229,7 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
 
   function applyReplies(events: unknown): readonly Applied[] {
     const outcomes = marks.batch(() => {
+      coming.letIn(arrivals.news(events, (id) => !coming.isIn(id)));
       const applied = arrivals.apply(events);
       refresh();
       return applied;
@@ -244,6 +253,7 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
   function jumpToCard(id: string): void {
     const item = records.item(id);
     if (!item) return;
+    coming.letIn([id]);
     rail.collapse(false);
     rail.selectTab(paneForItem(item));
     rail.revealCard(id);

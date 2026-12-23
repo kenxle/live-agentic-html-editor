@@ -16,6 +16,7 @@ import type { RecordKeeper } from "./record-keeper.ts";
 import { readPolledEvent } from "./reply-events.ts";
 import type { FoldedEvent, PolledEvent } from "./reply-events.ts";
 import { foldReply } from "./reply-fold.ts";
+import type { Fold } from "./reply-fold.ts";
 import { agentName, noticeOf, staleNotice } from "./reply-words.ts";
 
 export interface PageKept {
@@ -37,10 +38,13 @@ interface Told extends Applied {
 export type Outcome = Folded | Told;
 
 export interface Arrivals {
+  news: (events: unknown, isAsked: (id: string) => boolean) => readonly string[];
   apply: (events: unknown) => readonly Outcome[];
   applyWaiting: () => readonly Outcome[];
   isWaiting: (id: string) => boolean;
 }
+
+const isNews = ({ kind }: Fold): boolean => kind === "folded" || kind === "stale";
 
 const pages = new WeakMap<DoneStore, Map<string, PageKept>>();
 
@@ -70,6 +74,11 @@ export function pageFor(store: DoneStore, reviewId: string): PageKept {
   reviews.set(reviewId, page);
   return page;
 }
+
+const read = (events: unknown): readonly PolledEvent[] => {
+  const list: readonly unknown[] = Array.isArray(events) ? events : [];
+  return list.map(readPolledEvent).filter(isPresent);
+};
 
 const isPresent = <T>(value: T | null): value is T => value !== null;
 
@@ -166,10 +175,13 @@ export function createArrivals(port: {
   }
 
   return {
-    apply: (events) => {
-      const list: readonly unknown[] = Array.isArray(events) ? events : [];
-      return applyAll(list.map(readPolledEvent).filter(isPresent));
-    },
+    news: (events, isAsked) =>
+      read(events).flatMap((event) => {
+        if (event.kind !== "folded" || !isAsked(event.item)) return [];
+        const item = records.item(event.item);
+        return item && isNews(foldReply(item, event)) ? [item.id] : [];
+      }),
+    apply: (events) => applyAll(read(events)),
     applyWaiting: () => (page.waiting.length === 0 ? [] : applyAll(takeDue())),
     isWaiting: (id) => page.waiting.some((held) => held.item === id)
   };
