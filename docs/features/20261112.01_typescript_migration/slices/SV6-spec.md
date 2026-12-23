@@ -102,10 +102,10 @@ list-answers                 -> contract (types)
 
 | File | Edit | Part |
 | --- | --- | --- |
-| `src/server/store/review-files.ts:120, 134` | A listing that failed changes nothing and is tried again. A `meta.json` that cannot be read just now keeps what was held (D2) | 0 |
-| `src/service/catalog_reader.js:211, 393, 1077, 1557` | What could not be read is not kept, and a failed listing is an error (D1); the presence takes the computer's start (D5) | 0 |
-| `src/service/summary.js:150, 635, 660` | D1, D3 | 0 |
-| `src/service/catalog_actions.js:637` | D4 | 0 |
+| `src/server/store/review-files.ts:135, 145` | A listing that failed changes nothing and is tried again. A `meta.json` that cannot be read just now keeps what was held (D2) | 0 |
+| `src/service/catalog_reader.js:195, 344, 400, 1083, 1556` | What could not be read is not kept, and a failed listing is an error (D1); the presence takes the computer's start (D5) | 0 |
+| `src/service/summary.js:150, 439, 631, 655` | D1, D3 | 0 |
+| `src/service/catalog_actions.js:628` | D4 | 0 |
 | `src/server/sessions/liveness.ts:126` | `presence` asks `monitorAlive` (D5) | 0 |
 | `src/server/store/review-files.ts` | `reviewIds()`: every review folder's id, a damaged one too, from what is held. `cannotTell()`: is there a review whose `meta.json` could never be read | a |
 | `src/service/index.js:270, 630-634` | `onAppend` also calls `catalogReaderInstance.touched(reviewId)`. `queue: catalogQueue` in place of `queueInputs(…)` | a |
@@ -1973,7 +1973,7 @@ Only these. Another pinned test that fails is a bug in the slice.
 | `catalog_reader` 475, 484, 782, 791, 802, 811; `catalog_routes` 575, 588, 604, 698; `menubar_summary` 926; `sessions/liveness.test.ts` 152, 158 | *Ran:* these fail with D5. Where the case means "this agent is gone", its process is made dead (`pidAlive` answers false for its number) and not its heartbeat old. 484, "stale exactly at 45 seconds", turns round: an old heartbeat with a live process listens, with a dead one it does not | 0 |
 | `catalog_reader` 707, and `test/fixtures/catalog_list.json` | One session's agent was away by its heartbeat's age. Give it a dead process, so that the file's bytes stay | 0 |
 | `sessions/liveness.test.ts` 152, 162; `catalog_reader` 782, 791; `catalog_routes` 588, 604; `contract/library.test.ts` 15 | D6: `WORKING_MS` is gone, `RECENT_COMMAND_MS` in its place. 162 turns round: the card and the queue agree | 0, the commit of D6 |
-| `catalog_reader` 104, 505, 552, 575, 614, 634, 762; `catalog_launch` 59, 165; `launch_by_kind` 106; `status_catalog` 385 | `queue: queue` for `queueInputs(queue)`. A case with a made-up request or attach hands in a small queue | a |
+| `catalog_reader` 104, 505, 575, 614, 634, 762; `catalog_launch` 59, 165; `launch_by_kind` 106; `status_catalog` 385 | `queue: queue` for `queueInputs(queue)`. A case with a made-up request or attach hands in a small queue | a |
 | `catalog_launch` 102, 177; `library_command` 231, 250, 295; `library/requests.test.ts`, 22 lines | `requestsAt(at)(id)` for `requestFor(id, at)` | a |
 | `menubar_summary` 253 to 286, 612, 616 | The count of one review comes from `createUnreadReplies`, through a small helper in the test | c |
 | `menubar_summary` 731, 739 | `sessionIds().map(sessionAt)` for `sessionsAt` | a |
@@ -2042,7 +2042,7 @@ A script outside the repo, for each part. It loads the old side from a copy of t
 | b | The sweep | 1,000 random runs of 20 ticks over 12 sessions with commands, heartbeats, takeovers, reviews and closings in between | Which are closed, and when; `session.json`; the log. Expected: D16's file |
 | c | The summary | The folders with 40 changes, polled every 5 s, with window holders that come and go. Replies of each kind before and after the cutoff | The answer but for `generated_at` and `still_reading`, once `still_reading` is false. While it is true, no count is above the final one |
 | c | Its files | the same | `summary.json`, and the folder's bytes |
-| d | Changes against the whole | 300 runs of 30 steps with three pages that each miss some answers | What the page holds equals the whole list. *Ran by the writer:* 9,000 steps each with five seeds, no difference; 5.9 million characters sent for 27.9 |
+| d | Changes against the whole | 300 runs of 30 steps with three pages that each miss some answers | What the page holds equals the whole list. *Ran by the writer:* 9,000 steps each with six seeds, no difference; 5.9 million characters sent for 27.9 |
 
 **Show that it can fail.** a: fold by the lead's folder and not the document's; `<=` for `<` at `FOLD_CUTOFF`. b: stamp before the confirm; leave one of a fold out of a star. The sweep: `<` for `<=` at 30 minutes. c: count at the cutoff's own millisecond as before it; leave a session out when it changed. d: take `gone` after `sessions`: *ran, stopped in the first run.* Hand back the counts and the stops.
 
@@ -2084,7 +2084,7 @@ D18 is not used.
 
 | Where | Today | New |
 | --- | --- | --- |
-| The Library, a row, D12 | "The Library couldn't load…" does not fit; it says: "Lahe could not do this just now." **[SV5b3]** | Opened. No agent was asked: Lahe could not write the request down. |
+| The Library, a row, D12 | the sentence of a fault inside the server, as if nothing had opened | Opened. No agent was asked: Lahe could not write the request down. |
 | The menu bar, the first header while `still_reading`, D20, in the app | Waiting on you: 2 | Waiting on you: 2 so far |
 | The menu bar's icon while `still_reading` and the count is 0 | the filled mark, "nothing waiting" | the question mark, "can't tell" |
 | `helper.log`, D1 | summary: left out review `<id>`, which could not be read: `<why>` | the same; and: Library: review `<id>` could not be read just now (`<why>`). It is read again at the next look |
@@ -2175,8 +2175,8 @@ Each step is test first, and committed when its own tests pass.
 **SV6-0**
 
 1. `found-file.ts`; `library_one_failed_read.test.js`, seen to fail
-2. The change below, which was tried: the cases of that file pass with it, and so do 617 of 618 cases of the 10 old unit files and `server/store` that were run. The one that failed, `summary_routes` 339, passes since `EISDIR` counts as damaged
-3. D5, a commit of its own: in `liveness.ts` `monitorAlive(input.monitor, rev, alive, input.bootedAtMs)` for `monitorFresh` on the line of `presence`; in `catalog_reader.js` 393 `bootedAtMs: nowMs - os.uptime() * 1000`. With its tests' edits
+2. The change below, which was tried: the stagings of section 14 answer right with it, and all 618 cases of 10 old unit files and `server/store` pass. A folder in the file's place (`EISDIR`) counts as damaged, because `summary_routes` 339 rests on it
+3. D5, a commit of its own: in `liveness.ts` `monitorAlive(input.monitor, rev, alive, input.bootedAtMs)` for `monitorFresh` on the line of `presence`; in `catalog_reader.js`, `presenceOf`, `bootedAtMs: nowMs - os.uptime() * 1000`. With its tests' edits
 4. D6, a commit of its own
 
 ```diff
@@ -2526,16 +2526,16 @@ One Linux machine, 4 cores, Node 24.24, tests as root. The scripts are outside t
 
 | Run | Result |
 | --- | --- |
-| 16 stagings of one failed read or write, on today's code | the "shown" and "ran" marks above |
+| About 20 stagings of one failed read or write, on today's code | the "shown" and "ran" marks above |
 | The same stagings of a failed read, on a copy with SV6-0's change | the count, the reviews and the sessions stay; a row is right at the next list |
-| 618 unit cases on that copy | 617 passed. The other one passed after `EISDIR` was counted as damaged; `menubar_summary` and `summary_routes`, 55 cases, on the final change |
+| 618 unit cases on that copy, with the final change | 618 passed, 0 failed |
 | D5, and D5 with D6, on a copy: 239 cases of 10 files | 14 and 15 fail: the edits of section 7 |
 | 17 unit files, unchanged | 293 passed, 0 failed |
 | Counts of file calls at 100, 1,000 and 7,300 reviews | section 6 |
 | A real server at 7,300 reviews, over HTTP, and a profile of six Opens | the list, Open and star in section 6 |
 | 60 changes to the checks, against 16 unit files | 30 caught, 30 not |
 | `idle-sessions.ts`, written whole, in place of the old sweep | 13 of 14 old cases pass; the other is an edit of section 7. 640 looks a tick became 1 |
-| `list-answers.ts`, `library-changes.ts`, `held-list.ts`, written whole | 9,000 random steps with each of five seeds, equal; one fault found and mended (L7), one planted and caught |
+| `list-answers.ts`, `library-changes.ts`, `held-list.ts`, written whole | 9,000 random steps with each of six seeds, equal; one fault found and mended (L7), one planted and caught |
 | All signatures of section 4, with the calls of section 3 | compile under the strict settings, and pass ESLint |
 
 No body was written for the other modules. The new numbers for the list (4,000 looks) are worked out from the limits, not counted. No browser spec, no full suite, nothing in Firefox, in WebKit or on a Mac was run.
