@@ -61,6 +61,7 @@ Words used here: **the host** is the one element that holds everything Lahe draw
 | `rail/tabs/done.ts`, `done-cards.ts`, `rail/tabs/edits.ts` | a dropped row releases its card (P4) | a |
 | `review/reload/block-scan.ts` | `createPathReader` is the only path reader left; `blockPath` goes | a |
 | `review/sync/sync.ts` | queues what was never queued, at the start and when an answer comes (R6) | a |
+| `rail/rail-types.ts`, `rail.ts`, `rail-draw.ts` | one new member, `expectCards(counts: Readonly<Record<TabName, number>> or null)`: while it is set, the tabs and the pill draw these numbers in place of the cards' own tally. `boot.ts` sets it from the book at the start and after each saved change, and clears it when the load is in (L7). Not tried | b |
 | `rail/empty-pane.ts` 24 | stops at the first block with content (L8) | b |
 | `contract/flush.ts` | `fitsKeepalive` goes; the number stays, the server's comment and a spec read it | c |
 | `scripts/build-layer.js` | one entry, `main.ts`, no registrations, no guard text | c |
@@ -103,15 +104,16 @@ Each statement gets at least one test. "**New**" marks a difference, with its nu
 
 - **L1. The first task** reads the tag, puts a kept style on, builds the rail's frame, the note box and the queue's status, binds comment gestures, and starts the sync client. Cards are not drawn in it. The tab numbers and the pill show the whole count at once (L7).
 - **L2. The first pass** runs at the next frame, or after 50 ms in a page that is not painted. It puts back saved edits, deletions, blocks and decisions only, so that they are on screen first.
-- **L3. New (D2).** Edit gestures are bound in the task that ends the first pass, not before. Until then an edit chord does what it does on a page without Lahe. *Why:* a block opened before its saved edit was put back is read as the page has it, and the next key saves that over the reviewer's words. Shown: a record "... FIRST" became "... SECOND", at revision 2, with FIRST in no record.
+- **L3. New (D2).** Edit gestures are bound in the task that ends the first pass, not before. Until then an edit chord does what it does on a page without Lahe. With no saved record that writes to the page there is nothing to overwrite, and they are bound in the first task. *Why:* a block opened before its saved edit was put back is read as the page has it, and the next key saves that over the reviewer's words. Shown: a record "... FIRST" became "... SECOND", at revision 2, with FIRST in no record.
 - **L4.** Comment gestures work from the first task. A comment made while cards are still coming is saved, queued and drawn at once, like any other.
 - **L5. New (D3).** The rest comes in pieces, each its own task: a pass over all records; the first reading of the page's blocks; the marks of open comments; the cards, Active first, newest first, then Done.
 - **L6.** Naming a record brings it in. A reply, a badge or a notice from replay, a conflict, a click on a toast, "Your version is back", a rail put back with a card in focus: each draws that record's card before it does anything else, whatever piece the load has reached.
-- **L7.** While cards come, a tab's number and the pill count records, not drawn cards. The end of a review, Copy and Export read the whole store at any time, so they never see half a load.
+- **L7.** While cards come, a tab's number and the pill count records, not drawn cards. The rail counts its cards, so it is told the numbers until the load is in (`expectCards`, section 1). The end of a review, Copy and Export read the whole store at any time, so they never see half a load.
 - **L8.** The rail asks whether the page is empty only until it finds one block with content. Today that reads every block, 50 to 64 ms of the first task.
 - **L9.** The rail as it was before Lahe's own reload: open or closed, and its tab, in the first task; scroll and focus once that tab's cards are in, unless the reviewer has scrolled or typed since.
 - **L10.** Fixed until everything is in: `settled()` is false. It is true when the settling window has ended **and** the load is in.
 - **L11.** A hidden page loads too. The pieces do not use timers, which a hidden page gets once a second.
+- **L12.** A page with at most 30 records draws its cards in the first task, as today, so a small review never fills in front of the reader. The rest of the order is the same.
 
 ### When a part cannot start
 
@@ -342,7 +344,8 @@ The same 400 cards, 200 and 200, and 200 marks came out. What is left over 50 ms
 | 6. `open cards`, `done cards` | records let in, tabs refreshed | after each step; the step doubles after a piece under 6 ms and halves after one over 12 |
 | 7. `in` | all let in; scroll and focus of a restored rail; `whenIn` | |
 
-- **The tabs do not change.** They get a store and a comments object whose lists leave out what is not in yet (`loading.admitted`). They draw only what changed, so each refresh draws the new ones. **Only the two list readers are narrowed.** `readItem` answers for every record, and `editing` and `comments` get the full store: an editing surface that cannot see a record would make a second one for the same block.
+- **The tabs do not change,** and the rail by one member (section 1). They get a store and a comments object whose lists leave out what is not in yet (`loading.admitted`). They draw only what changed, so each refresh draws the new ones. **Only the two list readers are narrowed.** `readItem` answers for every record, and `editing` and `comments` get the full store: an editing surface that cannot see a record would make a second one for the same block.
+- **Specs that read cards right after `booted`** go on working, because their pages are under L12's 30 records. `large_review` and `start_and_stop` wait for `settled()`. A spec that presses the edit chord right after a reload with a saved edit has to wait for the first pass: look for these with the lists of section 9 before anything else in part b.
 - **A fixed step of ten is too slow.** With the processor slowed six times, 400 cards took more than two and a half seconds, because every refresh compares all cards already in. Hence the doubling.
 - **`nextTask`** is a `MessageChannel`. A timer runs once a second in a hidden tab. Input still comes between two messages.
 - **What a person sees.** The page at once. Their edits at the next frame. The rail's frame with the right numbers, the note box, and Active cards from the top, newest first; on this machine all within half a second. Then marks. Done fills behind its tab. If they open Done early, it fills in front of them.
@@ -366,6 +369,7 @@ Keep all 37. Change: "loading a large review has no task near the old freeze" fr
 | 0 ms before a page check asked for by `onStampCarriable` | order only | gone: `check-once` is called when both facts are known |
 | `STATUS_KEPT` 200 | a list for specs | keep |
 | the owed scan, 250 ms | later, and taken before a reload | keep |
+| 30 records drawn at once (L12) | a few more milliseconds in the first task | new |
 | `SLICE_MS` 12, step 5 to 80 | a piece that took longer makes the next smaller. Nothing is thrown away or started over | new |
 | host fights: 5 at once, then 250 ms, 1, 4, 15 s | a slow page that rebuilds itself five times in 15 s waits a quarter second for its rail | new |
 | never-queued records | asked at each answer from the server, only while one is known; and once at a load | new, no timer |
@@ -1333,7 +1337,7 @@ Too much for one builder in one pull request. Three parts, one after the other. 
 
 **B12c, the entry. Sonnet, or Opus if one is free.** `one-copy`, `public-handle`, `boot`, `main`; the build; the manifest; `layer-tools`; the specs' way to the script; D1, D18, D19; the forwarder. Most of it is mechanical, and the walk of section 10 judges it. *After it:* `index.js`, `editing.js`, `rail_parts.js`, `reload_parts.js` and `sync_parts.js` are forwarders or stubs, listed "To delete at cleanup". `overlay.js` and the rest go in F1, when no unit test asks for them.
 
-**Order.** B12a can start before B11d merges, if it leaves `index.js` 946 to 975 alone. B12b needs nothing from a but `record-book`. B12c needs B11d, a and b.
+**Order.** B12a can start before B11d merges, if it leaves `index.js` 946 to 975 alone. B12b needs `record-book`, `access` (D2) and `show-place` from a. B12c needs B11d, a and b.
 
 **Between b and c** a day of use by the owner is worth more than another suite: b changes what a load looks like.
 
@@ -1386,4 +1390,4 @@ One Linux machine, 4 cores, Node 24.24.0, headless Chromium. Scripts are outside
 | The signatures, with a file that joins all parts | `tsc -b` and ESLint clean; three wrong uses refused |
 | The size of the page's file without registrations | an estimate, section 4 |
 
-**Only read, not run:** the page cache; D9's fix; D12's answer from a real server; D16 with a slow style; the takeover paths; the page check when the review comes back (D14); Firefox and WebKit; anything on a Mac. **Not built:** any module of section 1. `loading` was tried as a patch without `letIn`, the doubling step, L8 or the restored rail.
+**Only read, not run:** the page cache; D9's fix; D12's answer from a real server; D16 with a slow style; the takeover paths; the page check when the review comes back (D14); Firefox and WebKit; anything on a Mac. **Not built:** any module of section 1. `loading` was tried as a patch without `letIn`, the doubling step, L8, L12, `expectCards` or the restored rail.
