@@ -7,6 +7,7 @@ import { test } from "node:test";
 import {
   aboutLine,
   agentName,
+  agentText,
   agentTurn,
   clip,
   followUpNotice,
@@ -51,6 +52,12 @@ test("the current answer is the agent's words, the reason standing in for them",
   assert.equal(agentTurn(answered(comment(), refusal()))?.text, "no such file");
   assert.equal(agentTurn(answered(comment(), refusal()))?.reason, "no such file");
   assert.match(agentTurn(answered(comment(), answer({ text: LONG })))?.text ?? "", /5000 more characters/);
+});
+
+test("agent text is cut with its mark in sight, and no text is empty", () => {
+  assert.equal(agentText("<b>which</b> heading?"), "<b>which</b> heading?");
+  assert.match(agentText(LONG), /5000 more characters/);
+  assert.equal(agentText(null), "");
 });
 
 test("an answer with no words says what was done, by kind, and nothing when the page did not show it", () => {

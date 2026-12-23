@@ -21,7 +21,7 @@ const ID_REFUSED = "The agent could not carry the id into the source";
 const TOAST_TEXT_MAX = 1200;
 const TOAST_ABOUT_MAX = 120;
 
-function bounded(text: string): string {
+export function agentText(text: string | null): string {
   return boundData(text, REPLY_TEXT_MAX) ?? "";
 }
 
@@ -40,7 +40,7 @@ export function agentTurn(item: Item): StoredReply | null {
     status: reply.status,
     agent,
     reason: boundData(reply.reason, REPLY_TEXT_MAX),
-    text: said ? bounded(said) : agent + did,
+    text: said ? agentText(said) : agent + did,
     files: reply.files,
     at: reply.at
   };
@@ -60,7 +60,7 @@ export function reviewerWords(item: Item, page: ChoicePage | null): string {
 function toolRoundNotice(reply: FoldedReply | null): string | null {
   if (reply?.status !== REPLY_STATUS.NOT_HANDLED) return null;
   const why = [reply.reason, reply.text].find(hasWords);
-  return why === undefined ? ID_REFUSED + "." : ID_REFUSED + ": " + bounded(why);
+  return why === undefined ? ID_REFUSED + "." : ID_REFUSED + ": " + agentText(why);
 }
 
 export function noticeOf(item: Item): string | null | undefined {
@@ -86,7 +86,7 @@ export function toastLabel(reply: FoldedReply): string {
 
 export function toastText(reply: FoldedReply): string {
   const said = reply.text || reply.reason;
-  if (hasWords(said)) return clip(bounded(said), TOAST_TEXT_MAX);
+  if (hasWords(said)) return clip(agentText(said), TOAST_TEXT_MAX);
   if (reply.status === REPLY_STATUS.QUESTION) return agentName(reply) + " has a question about this.";
   if (reply.status === REPLY_STATUS.NOT_HANDLED) return agentName(reply) + " did not do this one.";
   return agentName(reply) + " answered this.";
