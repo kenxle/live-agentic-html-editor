@@ -444,11 +444,6 @@ var NON_BUNDLE_FILES = [
     owner: "Library 1.1",
     why: "builds catalog.list from the state dir, and describeReview, which the drain calls too"
   },
-  {
-    path: "src/service/catalog_actions.js",
-    owner: "Library 2.1",
-    why: "what list, open, star and request do after the checks, and the sweep of the Library's own idle sessions: joins the reader, store, queue and site tools"
-  },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
   { path: "src/cli/ask_helper.js", owner: "20261222.01 false alarms", why: "how a command asks the running helper: retries, and the reason a try failed in the helper log" },
@@ -865,6 +860,11 @@ var FORWARDERS = [
     path: "src/service/catalog_store.js",
     owner: "TypeScript SV5a",
     why: "forwards to src/server/library/store.ts"
+  },
+  {
+    path: "src/service/catalog_actions.js",
+    owner: "TypeScript SV6",
+    why: "forwards to src/server/library/actions.ts"
   },
   {
     path: "src/service/catalog_launch.js",

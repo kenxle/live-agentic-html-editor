@@ -13,7 +13,9 @@ import type { SiteIndex } from "../sites/site-index.ts";
 import { entryOver } from "../sites/site-registry.ts";
 import { createSites } from "../sites/sites.ts";
 import type { Sites } from "../sites/sites.ts";
+import { whyOf } from "../store/found-file.ts";
 import type { RecordedPath } from "../store/review-changes.ts";
+import { worldOf } from "../store/review-files.ts";
 import { isPageFile, movedPlanAt, planOf, urlPathUnder, within } from "./site-plan.ts";
 import type { Document, MovedPlan, SitePlan } from "./site-plan.ts";
 
@@ -29,6 +31,10 @@ export interface PlanBound extends NamedSite {
   readonly urlPath: string;
 }
 
+export type FoundHolder =
+  | { readonly known: true; readonly review: string | null }
+  | { readonly known: false; readonly why: string };
+
 export interface LibrarySites {
   answersFrom(): { readonly sites: SiteIndex; readonly port: number | null };
   planOf(document: Document): SitePlan | null;
@@ -38,7 +44,7 @@ export interface LibrarySites {
   urlPathOf(plan: SitePlan, found: NamedSite | null): string;
   addressOf(name: string, urlPath: string): string | null;
   pathUnder(bound: NamedSite, file: string): string | null;
-  holderOf(file: string): string | null;
+  holderOf(file: string): FoundHolder;
   bindPlan(plan: SitePlan): PlanBound;
   stamp(reviewId: string, nowMs: number): void;
   recordMoved(reviewId: string, plan: (SitePlan & { readonly moved?: boolean }) | null): void;
@@ -106,9 +112,14 @@ export function createCatalogSites(options: LibrarySitesOptions): LibrarySites {
     },
     holderOf(file) {
       try {
-        return holderOfFile(dir, file)?.review ?? null;
-      } catch {
-        return null;
+        const review = holderOfFile(dir, file)?.review ?? null;
+        if (review !== null) return { known: true, review };
+        const world = worldOf(dir);
+        world.read();
+        if (world.cannotTell()) return { known: false, why: "not every review's meta.json could be read" };
+        return { known: true, review: null };
+      } catch (error) {
+        return { known: false, why: whyOf(error) };
       }
     },
     bindPlan(plan) {
