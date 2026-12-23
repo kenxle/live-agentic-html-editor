@@ -142,7 +142,7 @@ export const TABLE: readonly HintRow[] = [
     when: "the cursor is in no block",
     hint: "Click + Write here to add text. Esc to finish.",
     panelKeys: "Cmd-Shift-E (no selection)",
-    panelHint: "Click a block to edit it, or + Write here to add text. Esc to finish."
+    panelHint: "As you hover, editable areas will be outlined. Click an area to hand edit it. Esc to finish."
   },
   {
     gesture: GESTURE.MARK_READY,
