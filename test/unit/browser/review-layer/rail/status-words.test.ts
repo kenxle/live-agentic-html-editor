@@ -161,23 +161,21 @@ test("the dot's tip leads with today's words for each state, over the hover line
   assert.equal(tip({ state: "none", listening: null }), "Stored");
 });
 
-test("while nothing answers the dot says the program is down, over the hover line", () => {
+test("while nothing answers the dot says that, and not that a program is down", () => {
   for (const standing of [null, { code: "HELPER_UNREACHABLE", message: "Lahe isn't answering.", copy: null }]) {
     const down = view(null, STATUS.KEPT_LOCALLY, standing);
     assert.equal(down.title, "The helper is not answering right now, so your work is being kept in this browser until it is.");
-    assert.equal(
-      down.tip,
-      "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + HINT + "\n\n" + down.title
-    );
+    assert.equal(down.tip, "Lahe isn't answering. Your work is kept in this browser and will send when it's back. " + HINT);
     assert.equal(down.copies, "standing");
   }
 });
 
-test("the dot copies the standing failure's own detail, or a request to restart", () => {
-  const restart =
-    "The Lahe helper on my computer is down, so my review page cannot save my comments. Please restart it by running: lahe serve";
-  assert.equal(standingMessage(null), restart);
-  assert.equal(standingMessage({ code: "HELPER_UNREACHABLE", message: "x", copy: "HTTP 0" }), restart);
+test("the dot copies the standing failure's own detail, or a request to check first", () => {
+  const check =
+    "Lahe isn't answering my review page, so it cannot save my comments. " +
+    "Please check it with: lahe status. If it is not running, start it with: lahe serve";
+  assert.equal(standingMessage(null), check);
+  assert.equal(standingMessage({ code: "HELPER_UNREACHABLE", message: "x", copy: "HTTP 0" }), check);
   assert.equal(standingMessage({ code: "CSP_REFUSED", message: "x", copy: "connect-src" }), "connect-src");
 });
 
@@ -314,7 +312,7 @@ test("the line needs the clock while something waits or was heard from lately, a
   assert.equal(agesByItself(null, NOW), false);
 });
 
-test("nothing says that Lahe is down or not answering unless it is not answering", () => {
+test("nothing says that Lahe is down, or not answering unless it is not answering", () => {
   const states = [null, "none", "working", "waiting", "no_agent"];
   const failures: readonly (Standing | null)[] = [
     null,
@@ -332,7 +330,8 @@ test("nothing says that Lahe is down or not answering unless it is not answering
           const silent = status === STATUS.KEPT_LOCALLY && (standing === null || standing.code === "HELPER_UNREACHABLE");
           const banner = bannerView(line, answer(fields));
           const said = [line.text, line.title, line.tip, banner.text, banner.check].join(" ");
-          assert.equal(/\bdown\b|not answering|isn't answering/.test(said), silent, JSON.stringify([status, state, standing?.code, heard]));
+          assert.doesNotMatch(said, /\bdown\b/);
+          assert.equal(/not answering|isn't answering/.test(said), silent, JSON.stringify([status, state, standing?.code, heard]));
           looked += 1;
         }
       }
