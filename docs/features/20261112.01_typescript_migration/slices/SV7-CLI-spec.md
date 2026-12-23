@@ -3505,7 +3505,7 @@ Also there: from `add.js` 13 to 71, why the line has two halves; from `status.js
 | `LAHE-static-site-folder-port-race` | leave it: a test's port. The command says at once that the port is taken (D22) |
 | `LAHE-menubar-connection-reuse`, `LAHE-idle-battery-cost`, `LAHE-bg-reap-setting`, `LAHE-npm-package`, `LAHE-read-agent-session-file`, `LAHE-verification-map-coverage`, `LAHE-agents-treat-status-as-the-answers` | leave them |
 | `LAHE-library-quiet-close-no-self-stop`, `LAHE-library-sweep-cost` | SV6b |
-| `LAHE-wake-line-lost-on-full-disk` | SV4 |
+| `LAHE-wake-line-lost-on-full-disk` | SV5b3 settled it |
 | `LAHE-monitor-quiet-spell`, `LAHE-stop-hook-reads-searched-transcripts`, `LAHE-stop-hook-foreign-session`, `LAHE-hook-known-limits` | out, by the brief. The third limit of the last one, a reused pid, is gone for the commands and stays for the hook |
 
 **Rows to add,** by the orchestrator:
