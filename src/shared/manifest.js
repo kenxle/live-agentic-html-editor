@@ -435,7 +435,6 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
-  { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
 
   // --- the Library (docs/features/20260922.02_lahe_library).
@@ -800,6 +799,11 @@ var FORWARDERS = [
     path: "src/service/markdown.js",
     owner: "TypeScript SV3",
     why: "forwards to the Markdown page modules of src/server/rendering/, for the service, the CLI, scripts and tests"
+  },
+  {
+    path: "src/service/summary.js",
+    owner: "TypeScript SV6",
+    why: "forwards to src/server/menu-bar/summary.ts, with SUMMARY_FILE and LIST_MAX, for the service and tests"
   },
   {
     path: "src/service/menubar.js",

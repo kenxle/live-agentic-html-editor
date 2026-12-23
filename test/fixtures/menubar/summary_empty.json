@@ -1,6 +1,7 @@
 {
   "summary_version": 1,
   "generated_at": "2026-10-20T15:41:00.000Z",
+  "still_reading": false,
   "helper": {
     "version": "0.4.0",
     "started_at": "2026-10-20T08:00:00.000Z",
