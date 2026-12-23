@@ -169,7 +169,9 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   reads no element, searches no text and writes nothing on the rail. One changed
   paragraph with no record: at most eight elements and no search of the page. A
   record's own paragraph written anew, or a new comment: one text searched, at
-  most sixteen elements. A new hot path gets a case here.
+  most sixteen elements. Twenty `replaceState` calls by the page make no remount
+  and no pass, and a commit's own task reads no leaf text. A new hot path gets a
+  case here.
 - **`kept-reading.test.ts`** counts the same at two sizes, 20 and 200 sections,
   and `page-renewal.test.ts` changes the page in the one way that ends each kept
   fact.
@@ -177,7 +179,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   block tags from the last to the first, so a container is known before its
   words are read. On the large page a reload reads 2,800 texts and 16,240
   attributes; it read 6,720 and 97,440. One scan per commit is the part that
-  still grows with the page.
+  still grows with the page; it is owed and runs in its own task, 250 ms later
+  (`review/reload/owed-scan.ts`).
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,

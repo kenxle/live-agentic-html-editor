@@ -29,6 +29,8 @@ Typing reads one block. It used to read all of them, four times a key. The brows
 
 Taking the list at a key means the observer is not called for it afterwards. So the guard takes it only when the key was in the open edit, and if a block is off the page at that moment it runs the repair itself, one microtask later.
 
+The caret is also read on `pointerup`. `selectionchange` arrives as a task, so a redraw right after a click once sent the caret back to where it was before the click.
+
 If the edit is off the page and cannot be found, its copy is kept and each page change tries again. A key typed beside it does not read the lost blocks, so what the page did to them never replaces the reviewer's words. The changes that came while it was lost are used up, and nothing inside a detached block is observed at all, so an edit whose last check did not end well (`isUnsure`) is read whole at the next one.
 
 ### `region-key.ts`, `caret-offset.ts`
@@ -41,7 +43,7 @@ A caret may sit in an element and not in its text, beside a `br` or a bold word.
 
 A single block is still edited alone in old records, list items, table cells, terms and captions. Its copy is put back as it was. A run is rebuilt after its anchor. The page's server has never heard of the new blocks, so a redraw drops all of them.
 
-A run block counts as damaged when its markup changed, not only its words: a redraw that kept the words and dropped the bold was once taken as the truth by the next copy. The new blocks are made before anything is removed, so a block that cannot be made leaves the page as it was. A block the page's own rules refuse keeps its tag and its cleaned markup. The anchor is the page's own and may hold a link, so it is cleaned, not rebuilt, and its spaces stay: folded, a space typed just before the redraw was gone, and the next word ran into the last.
+A run block counts as damaged when its markup changed, not only its words: a redraw that kept the words and dropped the bold was once taken as the truth by the next copy. The new blocks are made before anything is removed, so a block that cannot be made leaves the page as it was. A block the page's own rules refuse keeps its tag and its cleaned markup. A rebuilt block goes through the run allowlist, which trims it, so the spaces at its two ends are added again as text nodes: without them a space typed just before a redraw was lost. The anchor is the page's own and may hold a link, so it is cleaned, not rebuilt, and its spaces stay: folded, a space typed just before the redraw was gone, and the next word ran into the last.
 
 ## What Lahe may do to the reviewer's page
 
