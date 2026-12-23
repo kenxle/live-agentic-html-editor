@@ -56,9 +56,8 @@ export function ownedByUser(parts: ActionParts, described: DescribedReview): boo
   const site = described.site;
   if (site === null) return false;
   const named = site.moved === true ? [site.root, site.file] : [described.path, described.served_path, site.root, site.file];
-  const files = new Set(named.filter((file) => file !== null && file !== ""));
+  const files = new Set(named.filter((file): file is string => typeof file === "string" && file !== ""));
   return [...files].every((file) => {
-    if (file === null) return false;
     try {
       const { uid } = parts.statFile(file);
       return parts.uid === null || uid === parts.uid;
