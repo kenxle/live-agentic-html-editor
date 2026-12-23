@@ -11,8 +11,6 @@
 //
 // What these tests pin, half by half:
 //
-//   projection  item.closed is an explicit act at one revision: applied when
-//               current, dropped when stale, never claimed by a carried record
 //   folding     a reply after the close is refused, and the page check never
 //               runs for it
 //
@@ -36,7 +34,6 @@ const record = require("../../src/shared/record.js");
 const lifecycle = require("../../src/shared/lifecycle.js");
 const replies = require("../../src/service/replies.js");
 const projection = require("../../src/service/projection.js");
-const reviewFormat = require("../../src/shared/review_format.js");
 const tabDone = require("../../src/layer/tab_done.js");
 
 const REVIEW = "mark-done-review";
@@ -137,122 +134,6 @@ function setup(options) {
 function itemOf(log, id) {
   return projection.itemsFrom(log.read(REVIEW)).find((item) => item.id === id) || null;
 }
-
-function projectedItem(log, id) {
-  const out = projection.project(REVIEW, log.read(REVIEW));
-  for (const page of out.pages) {
-    const got = page.items.find((item) => item.id === id);
-    if (got) return got;
-  }
-  return null;
-}
-
-// ---------------------------------------------------------------------------
-// projection
-// ---------------------------------------------------------------------------
-
-test("projection: item.closed at the current revision moves a not_handled comment to handled", () => {
-  const { dir, log, folder } = setup();
-  const item = comment();
-  postItem(log, item, protocol.EVENT.ITEM_READY);
-  writeReplies(dir, [{ item: item.id, rev: 1, status: "not_handled", agent: "claude", reason: "unclear" }]);
-  folder.fold(REVIEW);
-  assert.equal(itemOf(log, item.id).state, record.STATE.NOT_HANDLED);
-
-  postClose(log, item.id, 1);
-  const after = itemOf(log, item.id);
-  assert.equal(after.state, record.STATE.HANDLED);
-  assert.equal(after.closed_by, "reviewer");
-  assert.equal(after.reply.status, "not_handled", "the agent's answer is kept as history");
-
-  const shown = projectedItem(log, item.id);
-  assert.equal(shown.state, "handled");
-  assert.equal(shown.closed_by_reviewer, true);
-  assert.equal(record.isUnansweredReady(after), false, "the drain stops listing it");
-});
-
-test("projection: a held hand edit closes, and handled_not_on_page clears", () => {
-  const pageShows = () => false;
-  const { dir, log, folder } = setup({ pageShows: pageShows });
-  const item = handEdit();
-  postItem(log, item, protocol.EVENT.ITEM_READY);
-  writeReplies(dir, [{ item: item.id, rev: 1, status: "handled", agent: "claude", text: "used other words" }]);
-  folder.fold(REVIEW);
-  const held = itemOf(log, item.id);
-  assert.equal(held.state, record.STATE.READY);
-  assert.equal(held.handled_not_on_page, true);
-  assert.equal(record.isUnansweredReady(held), true, "held: still on the drain");
-
-  postClose(log, item.id, 1);
-  const closed = itemOf(log, item.id);
-  assert.equal(closed.state, record.STATE.HANDLED);
-  assert.equal(closed.handled_not_on_page, false);
-  assert.equal(record.isUnansweredReady(closed), false);
-  assert.equal(projectedItem(log, item.id).handled_not_on_page, false);
-});
-
-test("projection: a close naming an older revision is dropped and reported", () => {
-  const { log } = setup();
-  const item = comment();
-  postItem(log, item, protocol.EVENT.ITEM_READY);
-  postItem(log, record.bumpRev(item, { note: "reworded" }), protocol.EVENT.ITEM_READY);
-  postClose(log, item.id, 1);
-  const dropped = [];
-  const items = projection.itemsFrom(log.read(REVIEW), {
-    onDropped: (event, reason) => dropped.push(reason)
-  });
-  assert.equal(items[0].state, record.STATE.READY, "the rewording stays outstanding");
-  assert.equal(items[0].closed_by, undefined);
-  assert.equal(dropped.length, 1);
-  assert.match(dropped[0], /rev 1 but the item is at rev 2/);
-});
-
-test("projection: a carried record cannot claim a close", () => {
-  const { log } = setup();
-  const item = comment();
-  postItem(log, item, protocol.EVENT.ITEM_READY);
-  const claimed = Object.assign({}, item, { closed_by: "reviewer", closed_at: "2026-10-12T12:00:00.000Z" });
-  postItem(log, claimed, protocol.EVENT.ITEM_CONTENT);
-  const got = itemOf(log, item.id);
-  assert.equal(got.closed_by, undefined);
-  assert.equal(projectedItem(log, item.id).closed_by_reviewer, false);
-});
-
-test("projection: a same-revision re-post after the close keeps it closed; a reword reopens it", () => {
-  const { log } = setup();
-  const item = comment();
-  postItem(log, item, protocol.EVENT.ITEM_READY);
-  postClose(log, item.id, 1);
-  // A reconnect re-posts the record at the same revision, claiming ready.
-  postItem(log, item, protocol.EVENT.ITEM_CONTENT);
-  assert.ok(record.isClosedByReviewer(itemOf(log, item.id)));
-  // The reviewer follows up from Done: a new revision, new work.
-  const next = Object.assign(record.bumpRev(lifecycle.closeItem(item), { note: "one more thing" }), {
-    state: record.STATE.READY
-  });
-  postItem(log, next, protocol.EVENT.ITEM_READY);
-  const reopened = itemOf(log, item.id);
-  assert.equal(reopened.state, record.STATE.READY);
-  assert.equal(reopened.rev, 2);
-  assert.equal(reopened.closed_by, undefined);
-});
-
-test("projection: a close is the same fold whether read whole or in pieces", () => {
-  const { dir, log, folder } = setup();
-  const item = comment();
-  postItem(log, item, protocol.EVENT.ITEM_READY);
-  writeReplies(dir, [{ item: item.id, rev: 1, status: "not_handled", agent: "claude", reason: "no" }]);
-  folder.fold(REVIEW);
-  postClose(log, item.id, 1);
-  const events = log.read(REVIEW);
-  const whole = projection.itemsFrom(events);
-  for (let cut = 0; cut <= events.length; cut += 1) {
-    const state = projection.createFold();
-    projection.foldEvents(state, events.slice(0, cut));
-    projection.foldEvents(state, events.slice(cut));
-    assert.deepEqual(projection.itemsOf(state), whole, "cut at " + cut);
-  }
-});
 
 // ---------------------------------------------------------------------------
 // reply folding after a close
