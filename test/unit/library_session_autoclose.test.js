@@ -65,6 +65,21 @@ test("the helper's timer runs this sweep too", async (t) => {
   assert.ok(fs.existsSync(stateDir.readyPath(dir)), "the helper itself stays up");
 });
 
+test("an always-on helper is not asked to stop when the sweep closes the last session", async (t) => {
+  const service = require("../../src/service/index.js");
+  const ran = [];
+  for (const alwaysOn of [false, true]) {
+    const dir = tempDir();
+    const store = agentSessions.createStore({ dir, now: () => new Date(T0).toISOString() });
+    store.create({ id: "s_lib", created_by: C.CREATED_BY_LIBRARY });
+    const helper = await service.serve({ port: 0, pagesPort: 0, stateDir: dir, quiet: true, alwaysOn, now: () => T0, schedule: () => ({ unref() {} }) });
+    t.after(() => helper.close());
+    await helper.sweepLibrarySessions(T0 + C.LIBRARY_SESSION_IDLE_MS);
+    ran.push(fs.existsSync(stateDir.stopWhenQuietPath(dir)));
+  }
+  assert.deepEqual(ran, [true, false]);
+});
+
 // The sweep's rules are pinned in test/unit/server/library/idle-sessions.test.ts.
 // What is left here needs a command or a real helper.
 

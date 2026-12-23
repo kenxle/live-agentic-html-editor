@@ -146,6 +146,13 @@ test("a moved document another review holds, or nobody can tell about, is not st
   assert.equal(w.lines[0], "Library Open of review r_two: could not tell which review holds its file (no file handles). Nothing was stamped");
 });
 
+test("a retired review's moved document gets its address and is not stamped", async (t) => {
+  const w = world(t);
+  w.described({ site: movedSite(w), retired: true });
+  answered(await send(w, "pickup"));
+  assert.deepEqual(w.writes(), ["bind " + w.root, "queue pickup for s_attached"]);
+});
+
 test("a moved document whose main copy is not this user's is refused, and nothing is named or queued", async (t) => {
   const w = world(t);
   w.described({ site: movedSite(w) });

@@ -305,3 +305,14 @@ test("the server gets a turn between describing, asking who holds the file, and 
     "bind " + w.root
   ]);
 });
+
+test("a read-only worktree copy asks before a hand-over too", async (t) => {
+  const w = world(t);
+  w.described({
+    kind: "worktree",
+    watching: watching("s_other"),
+    site: { mode: null, root: null, file: null, url_path: "/p", name: "n", address: "http://n.lahe.localhost:1/p", worktree: true }
+  });
+  assert.equal(codeOf(await open(w, HANDOFF)), "PROTO_CONFIRM_NEEDED");
+  assert.deepEqual(w.writes(), []);
+});
