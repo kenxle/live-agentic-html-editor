@@ -30,6 +30,7 @@ var protocol = require("../../shared/protocol.js");
 var agentSessions = require("../../service/agent_sessions.js");
 var stateDir = require("../../service/state_dir.js");
 var reviewOwners = require("../../service/review_owners.js");
+var askHelper = require("../ask_helper.js");
 var status = require("./status.js");
 
 var DEFAULT_INTERVAL_SECONDS = protocol.MONITOR.INTERVAL_SECONDS;
@@ -489,6 +490,16 @@ async function run(argv, options) {
   // review on the machine.
   var owners = reviewOwners.createReviewOwners();
 
+  // A HELPER THAT DOES NOT ANSWER ENDS NO MONITOR. The look reads the disk, this
+  // is said once, and the next look asks again, however long that goes on.
+  var saidSilent = false;
+  var saidWhileSilent = Object.create(null);
+  function onSilent(line) {
+    if (saidSilent) return;
+    saidSilent = true;
+    err("lahe monitor: " + line + " Still watching; this is said once.\n");
+  }
+
   while (true) {
     if (typeof opts.additionalSessions === "function") {
       opts.additionalSessions().forEach(function (entry) {
@@ -520,6 +531,9 @@ async function run(argv, options) {
     // agent's word for it.
     beatAll();
 
+    // One allowance for the whole look, so several sessions do not each wait out
+    // a silent helper while the heartbeat goes stale.
+    var patience = askHelper.createPatience();
     var results = [];
     for (var w = 0; w < watched.length; w += 1) {
       var stdout = [];
@@ -536,6 +550,8 @@ async function run(argv, options) {
         // heartbeat above is the honest signal for "a monitor is up".
         suppressActivityTouch: true,
         reviewOwners: owners,
+        patience: patience,
+        onSilent: onSilent,
         // ONCE, NOT ON EVERY RELAUNCH. An ended review is permanent state, so
         // without this the monitor would surface it, exit, be relaunched, surface
         // it again, and spend a model turn every time round. Only the monitor
@@ -615,8 +631,9 @@ async function run(argv, options) {
     }
     var failed = null;
     results.forEach(function (result) {
-      if (result.errors) err(result.errors);
-      if (failed === null && result.code !== protocol.CLI_EXIT.OK) failed = result.code;
+      if (result.errors && !(patience.silent && saidWhileSilent[result.errors])) err(result.errors);
+      if (patience.silent) saidWhileSilent[result.errors] = true;
+      else if (failed === null && result.code !== protocol.CLI_EXIT.OK) failed = result.code;
     });
     // Both of these are the end of this monitor. The heartbeats come down with
     // it so the relaunch the agent is being told to run is not refused by the

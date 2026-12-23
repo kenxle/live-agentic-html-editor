@@ -44,6 +44,7 @@ const stateDir = require("../../src/service/state_dir.js");
 const projection = require("../../src/service/projection.js");
 const summaryModule = require("../../src/service/summary.js");
 const catalogReader = require("../../src/service/catalog_reader.js");
+const { createUnreadReplies } = require("../../src/server/menu-bar/unread.ts");
 const sitesModule = require("../../src/service/sites.js");
 const fixture = require("../fixtures/menubar/state.js");
 
@@ -104,6 +105,14 @@ function setup(options) {
 }
 
 const iso = (ms) => new Date(ms).toISOString();
+
+/** One review's unread replies, counted by `counter`, a new one unless given. */
+function unreadOf(state, review, since, counter) {
+  const steps = (counter || createUnreadReplies({ dir: state.dir, now: () => Date.now() })).counting(review, since);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
 
 function waitingIds(answer) {
   return answer.waiting_on_you.documents.map((d) => d.review);
@@ -250,17 +259,17 @@ test("V2: a question stops counting when opened, answered, replied to again, mar
   const deleted = ask(5);
   const routine = state.item("r_a", { page_title: "Doc A", id: "itm_6" });
   state.reply("r_a", routine, { status: "handled", text: null, ts: iso(T - 20 * SECOND) });
-  assert.deepEqual(reader.reviewPart("r_a", { since }).unread.count, 5, "five questions, and the routine reply is not one");
-  assert.equal(reader.reviewPart("r_a", { since }).unread.questions, 5);
+  assert.deepEqual(unreadOf(state, "r_a", since).count, 5, "five questions, and the routine reply is not one");
+  assert.equal(unreadOf(state, "r_a", since).questions, 5);
 
   state.seen("r_a", opened.id);
   state.item("r_a", { id: answered.id, page_title: "Doc A", rev: answered.rev + 1, note: "the April one" });
   state.reply("r_a", repliedAgain, { status: "handled", text: null, ts: iso(T - 10 * SECOND) });
   state.append("r_a", protocol.EVENT.ITEM_CLOSED, { item: closed.id, rev: closed.rev });
   state.append("r_a", protocol.EVENT.ITEM_DELETED, { item: deleted.id, rev: deleted.rev });
-  const part = reader.reviewPart("r_a", { since });
-  assert.equal(part.unread.count, 0, "every way a question is settled settles it");
-  assert.equal(part.unread.questions, 0);
+  const after = unreadOf(state, "r_a", since);
+  assert.equal(after.count, 0, "every way a question is settled settles it");
+  assert.equal(after.questions, 0);
 });
 
 test("V2: the summary's count for a review equals the rail's badge total for the same records", () => {
@@ -282,8 +291,8 @@ test("V2: the summary's count for a review equals the rail's badge total for the
   const records = projection.itemsFrom(state.log.read("r_a"));
   const railCount = record.unseenReplyIds(records, {}).length;
   assert.equal(railCount, 2, "the question and the flagged answer with words");
-  assert.equal(reader.reviewPart("r_a", { since: T - MINUTE }).unread.count, railCount);
-  assert.equal(reader.reviewPart("r_a", { since: T - MINUTE }).unread.newest_at, iso(T - 30 * SECOND + 2));
+  assert.equal(unreadOf(state, "r_a", T - MINUTE).count, railCount);
+  assert.equal(unreadOf(state, "r_a", T - MINUTE).newest_at, iso(T - 30 * SECOND + 2));
 });
 
 test("V8: retired, ended and missing-file reviews never wait on you", () => {
@@ -604,17 +613,18 @@ test("V17: a Library rename shows on the next summary, with nothing rebuilt", ()
   assert.deepEqual(summary.lastRebuilt(), [], "catalog.json is read once per request, not per review");
 });
 
-test("the reader's unread fold reads only a log's new lines once it has folded it", () => {
-  const { state, reader, T } = setup();
+test("the unread fold reads only a log's new lines once it has folded it", () => {
+  const { state, T } = setup();
+  const counter = createUnreadReplies({ dir: state.dir, now: () => Date.now() });
   state.review("r_a", { session: "s_one", title: "A" });
   const first = state.item("r_a", { page_title: "A" });
   state.reply("r_a", first, { status: "question", ts: iso(T - 30 * SECOND) });
-  assert.equal(reader.reviewPart("r_a", { since: T - MINUTE }).unread.count, 1);
+  assert.equal(unreadOf(state, "r_a", T - MINUTE, counter).count, 1);
   const second = state.item("r_a", { page_title: "A" });
   state.reply("r_a", second, { status: "not_handled", ts: iso(T - 20 * SECOND) });
   state.seen("r_a", first.id);
-  const part = reader.reviewPart("r_a", { since: T - MINUTE });
-  assert.deepEqual([part.unread.count, part.unread.questions], [1, 0], "the continued fold matches a fresh one");
+  const part = unreadOf(state, "r_a", T - MINUTE, counter);
+  assert.deepEqual([part.count, part.questions], [1, 0], "the continued fold matches a fresh one");
   const fresh = record.unseenReplyIds(projection.itemsFrom(state.log.read("r_a")));
   assert.deepEqual(fresh, [second.id]);
 });
@@ -644,13 +654,6 @@ test("V17: a rewrite the review folder's own times do not show still rebuilds: t
   const { answer, rebuilt } = afterEveryReview(summary, clock);
   assert.deepEqual(rebuilt, ["r_a"]);
   assert.equal(answer.recent.items[0].title, "Same size B");
-});
-
-test("menuText removes lone surrogates, C1 controls and line and paragraph separators", () => {
-  assert.equal(catalogReader.menuText("a\uD800b", 120), "ab");
-  assert.equal(catalogReader.menuText("a\uDC00b", 120), "ab");
-  assert.equal(catalogReader.menuText("a\u0085b\u2028c\u2029d", 120), "abcd");
-  assert.equal(catalogReader.menuText("\u{1F600}x", 120), "\u{1F600}x", "a real pair is kept");
 });
 
 test("V13: a page title holding a lone surrogate, a C1 control or a line separator reaches the summary clean", () => {
@@ -1063,4 +1066,17 @@ test("reply folds keep to the read's budget, one always allowed; the rest fold o
   }
   assert.deepEqual(perPoll, [1, 1, 1], "one fold a poll when each costs more than the budget");
   assert.deepEqual(folds.slice().sort(), ["r_a", "r_b", "r_c"]);
+});
+
+test("a review folder that is a link is not listed, so nothing in it is counted", () => {
+  const { state, summary, T } = setup();
+  state.review("r_real", { session: "s_one", title: "Real" });
+  const it = state.item("r_real", { page_title: "Real" });
+  state.reply("r_real", it, { status: "question", ts: iso(T - 5 * SECOND) });
+  const outside = path.join(state.root, "moved-out");
+  fs.renameSync(stateDir.reviewDir(state.dir, "r_real"), outside);
+  fs.symlinkSync(outside, path.join(stateDir.reviewsRoot(state.dir), "r_link"));
+  const answer = summary.read();
+  assert.equal(answer.waiting_on_you.count, 0);
+  assert.deepEqual(answer.recent.items, []);
 });

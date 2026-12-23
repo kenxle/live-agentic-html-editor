@@ -936,6 +936,12 @@ test.describe("a rebuilt deck paints the agent's paragraph and nothing the deck 
     fs.utimesSync(filePath, later, later);
   }
 
+  /** The page is about to be opened: a file dated ahead of that reloads it once. */
+  function builtBeforeOpening(filePath) {
+    const built = new Date(Date.now() - 1000);
+    fs.utimesSync(filePath, built, built);
+  }
+
   test.beforeAll(async () => {
     staged = await stageDeckTree("rebuild");
     pages = await startStaticServer({ root: staged.dir, label: "reveal-rebuild" });
@@ -968,6 +974,7 @@ test.describe("a rebuilt deck paints the agent's paragraph and nothing the deck 
     const tagged = deckWithScriptTag(FIXTURE_HTML, service.url, token);
     write(staged.pagePath, edition(tagged, "First edition", null));
 
+    builtBeforeOpening(staged.pagePath);
     await page.goto(pages.origin + staged.pageUrlPath);
     await deckReady(page);
     await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {
@@ -1023,6 +1030,7 @@ test.describe("a rebuilt deck paints the agent's paragraph and nothing the deck 
     const tagged = deckWithScriptTag(FIXTURE_HTML, service.url, token);
     write(staged.pagePath, editionOnThisSlide(tagged, "Subtitle first edition", SUBTITLE_BEFORE));
 
+    builtBeforeOpening(staged.pagePath);
     await page.goto(pages.origin + staged.pageUrlPath);
     await deckReady(page);
     await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {

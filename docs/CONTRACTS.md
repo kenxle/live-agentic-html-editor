@@ -962,7 +962,10 @@ never the Library token.
 other request waits and is answered in full once the helper is ready. So "unknown review" and "not
 registered" are never said by a helper that has not looked yet. While it says `starting`, `service.json`
 still names the last helper: a caller that reads `service.json` next asks `health` again until the
-field is gone (`probeHealth` and `findHelper` do). A ready helper leaves the field out.
+field is gone (`findHelper` does, for 12 seconds, and `findAnswering` for up to two minutes). A ready helper leaves the field out.
+
+A start that fails ends: `lahe serve` closes the ports it took, prints the reason and exits `1`, so
+`starting` always comes to an end. The layer's built file is read before any port is bound.
 
 A GET or HEAD whose caller has closed the connection before its turn is not carried out. Every other
 request is, in its turn, if it had arrived whole: a page posts the reviewer's last words as its tab
@@ -1277,6 +1280,7 @@ compares nested key paths and value types with the fixture in both directions.
 | --- | --- | --- |
 | `summary_version` | integer | `1` |
 | `generated_at` | ISO time | when this answer was built |
+| `still_reading` | boolean | the server has not looked at everything yet: a review has not had its first look since the start, one known to have changed is not read yet, or a listing could not be read. The counts are then too low, or old. Added without a new `summary_version`: an app that does not know the field passes over it |
 | `helper` | `{version, started_at, always_on}` | the helper's version string, its start time, and whether it runs from a login item |
 | `waiting_on_you` | `{count, documents}` | `count` is `documents.length`, never capped. Each document: `review`, `title`, `path_hint`, `open` (a window holder is current), `questions` (unread replies whose status is `question`), `unread` (every unread reply, questions included), `newest_at` (the newest unread reply's time). Open documents first, then newest first |
 | `waiting_on_agents` | `{count, more, documents}` | `count` is the sum of `waiting` over every document not retired, the Library's own total less retired reviews (a retired review is in no section); `documents` is at most 8, newest first, with `more` the rest. Each: `review`, `title`, `path_hint`, `waiting` |
@@ -1450,7 +1454,7 @@ with no file bytes. An allowlisted file not on disk yet is a 404 too.
 | `PROTO_CATALOG_UNREADABLE` | 500 | `catalog.json` is corrupt: a Star or a rename |
 | `PROTO_SERVER_ERROR` | 500 | Something failed inside the server. The reason is in `helper.log` |
 
-**What the API routes answer** (`src/service/catalog_actions.js`). Nothing in a body names a file, a
+**What the API routes answer** (`src/server/library/actions.ts`). A whole body is read before the review is looked up, so a body that is wrong is `PROTO_BAD_REQUEST` even for an unknown review. Nothing in a body names a file, a
 root or a URL, and fields a route does not list are never read.
 
 | Route | Body | Answer |
@@ -1479,7 +1483,12 @@ root or a URL, and fields a route does not list are never read.
   review answers without stamping, and answers `held_by: {review, name}`; the row says so. Open never
   makes a review or a second address for a file that has one. A retired row's review is never
   stamped: the answer carries `retired: true` and the row shows a "review retired" badge. `held_by` is
-  null when no other review holds the file.
+  null when no other review holds the file. When it cannot be told which review holds it, nothing is
+  stamped, `held_by` is null, and `helper.log` says so.
+- **Open checks in this order,** and names, stamps and queues nothing before the last: the body; a known
+  review; not `missing`; for a `via-agent` row a hand-over asked for and a listening agent; the files
+  and the site's root this user's (not for a read-only worktree copy); and, with a hand-over, the
+  confirm question. The hand-over itself comes last.
 - **`PROTO_NOT_OPENABLE` carries its reason in `error.detail`:** `missing`, `via-agent` (nothing the
   helper served vouches for the document, and no hand-over was asked), `unknown review`,
   `not owned by the current user, or not on disk`, or `the document could not be given an address`.
@@ -1502,8 +1511,8 @@ root or a URL, and fields a route does not list are never read.
   `{request_id: null}` with nothing queued.
 - **A `via-agent` row's Open is its pick-up.** With `handoff` and a live attached agent it queues one and
   answers `url: null`; with no live agent it is `PROTO_NO_AGENT`.
-- **`not_asked`** says why an Open that opened asked no agent: `no_agent`, `queue_full`, or
-  `request_pending`. It is null when a request was queued, when none was asked for, and when the
+- **`not_asked`** says why an Open that opened asked no agent: `no_agent`, `queue_full`,
+  `request_pending`, or `not_written` (the request could not be written down). It is null when a request was queued, when none was asked for, and when the
   attached agent is already the one watching.
 - **The confirm step comes first.** A hand-over (Open with `handoff`, or a request) on a session another
   agent is watching, without `confirmed`, is `PROTO_CONFIRM_NEEDED`, and nothing is named, stamped or queued.

@@ -650,7 +650,7 @@ async function confirmOurHelper(host, port, dir, what) {
       return ready.started_at === live.started_at ? live : null;
     },
     10000,
-    what
+    what + ". It may only be slow, so run the same command again"
   );
 }
 
