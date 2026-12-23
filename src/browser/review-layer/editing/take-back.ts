@@ -18,6 +18,7 @@ import type { UndoneEdits } from "../storage/undone-edits.ts";
 import { deletedBlock, wasCommitted } from "./edit-record.ts";
 import type { EditOrigin } from "./edit-record.ts";
 import type { EditRecords } from "./edit-records.ts";
+import { UNDO_ALREADY_TAKEN_BACK } from "./edit-words.ts";
 import type { RecordFinder } from "./record-finder.ts";
 import { compareVersions, versionOfMarkup } from "./run-fields.ts";
 import type { BlockVersion } from "./run-fields.ts";
@@ -47,7 +48,6 @@ type Spot =
   | { readonly kind: "missing"; readonly reason: string };
 type FoundSpot = Exclude<Spot, { readonly kind: "missing" }>;
 
-export const UNDO_ALREADY_TAKEN_BACK = "You already took this change back. The agent has been asked to remove it from the source.";
 const STORAGE_FULL = failure("STORAGE_QUOTA").message;
 
 function beforeOf(item: Item): BlockVersion {

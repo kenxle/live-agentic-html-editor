@@ -393,6 +393,25 @@ var LAYER_FILES = [
     why: "the words and the records of an edit, for editing.js: what is stored, when, where a record is, and taking one back; and writing on the page: what each key means, the edit's own undo, its blocks and caret, and every write to them"
   },
   {
+    path: "src/browser/review-layer/editing/edit-bar.ts",
+    owner: "TypeScript B11c",
+    registers: ["editView"],
+    modules: [
+      "src/browser/review-layer/editing/edit-bar.ts",
+      "src/browser/review-layer/editing/edit-words.ts",
+      "src/browser/review-layer/editing/edit-styles.ts",
+      "src/browser/review-layer/editing/bar-place.ts",
+      "src/browser/review-layer/editing/nearby-text.ts",
+      "src/browser/review-layer/editing/page-room.ts",
+      "src/browser/review-layer/editing/type-menu.ts",
+      "src/browser/review-layer/editing/edit-frame.ts",
+      "src/browser/review-layer/editing/gap-finder.ts",
+      "src/browser/review-layer/editing/write-here-line.ts",
+      "src/browser/review-layer/editing/writing-aids.ts"
+    ],
+    why: "what an open edit draws, for editing.js: its words and styles, the bar and its menu, the frame, \"+ Write here\", the placeholder, the screen reader line and the room below the page"
+  },
+  {
     path: "src/layer/editing.js",
     owner: "2A",
     why: "per-block edit state into records. Needs selection, anchor, store, overlay"
