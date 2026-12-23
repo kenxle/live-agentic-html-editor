@@ -83,6 +83,7 @@ const ASKERS = {
     return list.sessions.map((s) => ({
       id: s.id,
       name: s.name,
+      watching: s.watching ? s.watching.state : null,
       rows: s.reviews.map((r) => ({
         id: r.id,
         title: r.display_name,
@@ -102,7 +103,8 @@ const ASKERS = {
     return {
       waiting: answer.waiting_on_you.documents.map((d) => d.review),
       recent: answer.recent.items.map((r) => r.title),
-      open: answer.sessions.open
+      open: answer.sessions.open,
+      connected: answer.sessions.connected.items.map((s) => s.session).sort()
     };
   },
   sweep: async (w) => (await w.actions.sweepLibrarySessions(w.clock.ms)).closed,
@@ -167,9 +169,10 @@ const EXPECTED = {
   list: [{
     id: "s_own",
     name: "name of s_own",
+    watching: null,
     rows: [{ id: "r_a", title: "Doc A", openable: "via-agent", kind: "static", waiting: 0, total: 1, last: -10000, unreadable: false }]
   }],
-  count: { waiting: ["r_a"], recent: ["Doc A"], open: 3 },
+  count: { waiting: ["r_a"], recent: ["Doc A"], open: 3, connected: ["s_cmd", "s_mon"] },
   sweep: [],
   held: ["r_a"]
 };
