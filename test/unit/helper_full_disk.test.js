@@ -210,4 +210,14 @@ test("a fault outside a handler can be read by the page that asked, and by no ot
   const body = await answer.text();
   assert.equal(JSON.parse(body).error.code, "PROTO_SERVER_ERROR");
   assert.equal(body.includes("secret"), false);
+
+  // The same fault before any check has passed, asked by a site nobody registered.
+  t.mock.method(helper.reviews, "ensureKnown", () => { throw new Error("no such thing"); });
+  const stranger = await fetch(helper.url + protocol.route("events.append").path + "?review=" + REVIEW, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://evil.example.com", [protocol.HEADER.CLIENT]: "layer" },
+    body: "{}"
+  });
+  assert.equal(stranger.status, 500);
+  assert.equal(stranger.headers.get("access-control-allow-origin"), null);
 });
