@@ -962,6 +962,9 @@ registered" are never said by a helper that has not looked yet. While it says `s
 still names the last helper: a caller that reads `service.json` next asks `health` again until the
 field is gone (`probeHealth` and `findHelper` do). A ready helper leaves the field out.
 
+A start that fails ends: `lahe serve` closes the ports it took, prints the reason and exits `1`, so
+`starting` always comes to an end. The layer's built file is read before any port is bound.
+
 A GET or HEAD whose caller has closed the connection before its turn is not carried out. Every other
 request is, in its turn, if it had arrived whole: a page posts the reviewer's last words as its tab
 closes.

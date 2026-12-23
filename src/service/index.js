@@ -229,7 +229,21 @@ function reviewsHeld(ids) {
  *   tests and `add` reach for: log, reviews, dir.
  */
 async function serve(options) {
-  var opts = options || {};
+  // A START THAT FAILS GIVES BACK WHAT IT TOOK. One that kept its ports stayed
+  // alive answering `starting`, and every command that asked waited with it.
+  var taken = [];
+  try {
+    return await start(options || {}, function (giveBack) { taken.push(giveBack); });
+  } catch (err) {
+    while (taken.length) {
+      try { await taken.pop()(); } catch (failed) { /* the start's own error is the one to report */ }
+    }
+    throw err;
+  }
+}
+
+/** @param {function(function(): *)} took is told how to give back each thing the start takes */
+async function start(opts, took) {
   var host = opts.host || protocol.DEFAULT_HOST;
   var port = typeof opts.port === "number" ? opts.port : protocol.DEFAULT_PORT;
   // An explicit stateDir runs through the same in-checkout refusal as the
@@ -257,6 +271,8 @@ async function serve(options) {
   // start ends the hold. `opts.launch` is the tests' stand-in for launchd.
   var atLogin = alwaysOn && loginItemModule.startedByLoginItem(installed, opts.launch);
   if (!atLogin) loginItemModule.refuseWhileStopped(dir);
+  // Read before a port is bound: a helper with no layer to serve never starts.
+  var library = loadLibrary();
   // The two address options install may have set up (port-free, .lahe),
   // each used only once proved (addresses.js). Made once the pages listener
   // is bound; null until then and with no pages listener.
@@ -486,13 +502,13 @@ async function serve(options) {
   // default host, on ::1 at the same port: a browser tries ::1 first for a
   // .localhost name. No IPv6 loopback is a log line; a ::1 that another
   // program holds stops the start (listenOn).
+  took(closeListeners);
   var server = await listenOn("api", port, host, true);
   var boundPort = server.address().port;
   if (host === protocol.DEFAULT_HOST) {
     try {
       await listenOn("api", boundPort, ipv6Loopback, false);
     } catch (err) {
-      await closeListeners();
       log.helperLog(err.message);
       throw err;
     }
@@ -501,7 +517,6 @@ async function serve(options) {
   try {
     pagesServer = await listenOn("pages", pagesPortWanted, protocol.DEFAULT_HOST, true);
   } catch (err) {
-    await closeListeners();
     var why = err && err.code === "EADDRINUSE"
       ? "the pages port " + pagesPortWanted + " is taken by another program, so the helper did not start"
       : "could not listen for pages on port " + pagesPortWanted + ": " + (err && err.message);
@@ -512,7 +527,6 @@ async function serve(options) {
   try {
     await listenOn("pages", boundPagesPort, ipv6Loopback, false);
   } catch (err) {
-    await closeListeners();
     log.helperLog(err.message);
     throw err;
   }
@@ -520,22 +534,17 @@ async function serve(options) {
   // Everything an answer can depend on, a slice at a time so `health` is
   // answered in between: the reviews, the old page servers' records, the
   // sites, and the window each page holds.
-  try {
-    reviewFiles.hold(dir);
-    var loading = reviews.loading(LOAD_SLICE);
-    while (!loading.next().done) await nextTurn();
-    var oldServers = [];
-    var oldServersHeld = new Map();
-    var recording = staticServers.recordsInto(oldServers, dir, LOAD_SLICE, oldServersHeld);
-    while (!recording.next().done) await nextTurn();
-    sites.load();
-    await nextTurn();
-    sitesModule.ensureCliSecret(dir);
-  } catch (err) {
-    reviewFiles.release(dir);
-    await closeListeners();
-    throw err;
-  }
+  reviewFiles.hold(dir);
+  took(function () { reviewFiles.release(dir); });
+  var loading = reviews.loading(LOAD_SLICE);
+  while (!loading.next().done) await nextTurn();
+  var oldServers = [];
+  var oldServersHeld = new Map();
+  var recording = staticServers.recordsInto(oldServers, dir, LOAD_SLICE, oldServersHeld);
+  while (!recording.next().done) await nextTurn();
+  sites.load();
+  await nextTurn();
+  sitesModule.ensureCliSecret(dir);
   var pageRoutes = pageRoutesModule.createPageRoutes({
     dir: dir,
     sites: sites,
@@ -711,7 +720,7 @@ async function serve(options) {
     // agent session owns this review, and is that session's monitor alive. Both
     // used to be things the reviewer could only get by asking the agent.
     agentSessions: agentSessions,
-    library: loadLibrary(),
+    library: library,
     catalog: catalog,
     catalogActions: catalogActionsInstance,
     catalogQueue: catalogQueue,
@@ -1258,6 +1267,7 @@ async function serve(options) {
     log: function (line) { log.helperLog(line); },
     onChange: function () { reviews.writeReadyFile(readyDetails()); }
   }, opts.addresses || {}));
+  took(function () { return addresses.close(); });
   // The name server binds now; the checks run on their own. A check can take
   // seconds (a lookup that times out), and the helper must not answer /health
   // for that long with no service.json: a CLI that sees /health and then reads
@@ -1279,6 +1289,7 @@ async function serve(options) {
     // this record made on" (page_routes.fileOfItem) without reading the log.
     items: function (reviewId) { return projection.currentItems(deps, reviewId); }
   });
+  took(function () { pageRoutesModule.deactivate(dir); });
 
   // Page-server processes from before stable addresses are stopped on every
   // start, each only after its own health probe proves it is the recorded
@@ -1293,6 +1304,7 @@ async function serve(options) {
   // The menu bar's summary looks at every review once, a slice at a time
   // between other work (summary.js, budgetMs), so the app's first poll after
   // a restart does not hold the helper for every review in one go.
+  took(function () { summary.stop(); });
   summary.warm().catch(function (err) { log.helperLog("summary: could not look at the reviews ahead of the menu bar: " + err.message); });
 
   // The sweep of the Library's own idle sessions (architecture, Helper
@@ -1307,6 +1319,7 @@ async function serve(options) {
   // 15-second timer; any other work on that beat joins the callback below,
   // after the sweep.
   var schedule = typeof opts.schedule === "function" ? opts.schedule : setInterval;
+  took(function () { if (!opts.schedule) clearInterval(sweepTimer); });
   var sweepTimer = schedule(function () {
     if (sweeping) return Promise.resolve();
     sweeping = true;
@@ -1355,6 +1368,7 @@ async function serve(options) {
   // start when requests do (window-holders.ts).
   reviews.loadSessions();
   door.open();
+  took(function () { stallClock.stop(); });
   stallClock.start();
   log.helperLog(
     "serving on http://" + host + ":" + boundPort + ", state directory " + dir + ", reviews " + reviewsHeld(reviews.list())
