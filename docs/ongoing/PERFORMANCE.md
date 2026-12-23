@@ -72,9 +72,16 @@ How the helper keeps to it:
   (`src/service/catalog_reader.js`). A review's placed row is kept until
   something it was made from changes. Several asks during one build share the
   next one.
+- **A page is read into words once for all the answers on it**
+  (`src/server/store/handled-check.ts`), and an answer already in the log is not
+  judged again after a restart. On 10,000 paragraphs and 300 records, 40
+  `handled` answers at once went from 40 readings and 2.3 s of CPU to no new
+  reading and 0.16 s, and the first look after a restart with 120 old answers
+  from 6 s to 20 ms (one Linux machine, December 2026).
+  `test/unit/server/store/handled-check.test.ts` counts the readings.
 - **A review leaves the reply timer** an hour after the last ask about it, with
   its kept fold, unless its page has spoken within the hour or an agent listens
-  to its session (`src/service/projection.js`). A command that reads every
+  to its session (`src/server/store/projection.ts`). A command that reads every
   review asks with `once=1` and does not put them on the timer.
 
 Tests hold these with counts at two sizes: `site_index`, `review_files`,
@@ -235,7 +242,7 @@ list each ran as one task before.
 
 Each agent leaves one `lahe monitor` running, so its quiet poll costs work for
 its own session's reviews. It remembers each review's owner between polls
-(`src/service/review_owners.js`) and never works out a page address, which reads
+(`src/server/store/review-owners.ts`) and never works out a page address, which reads
 the whole sites registry. `test/unit/monitor_cost.test.js` counts the files.
 
 One quiet poll of a session with 2 reviews, on a state folder of about 7,200:

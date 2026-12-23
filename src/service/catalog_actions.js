@@ -590,7 +590,9 @@ function createCatalogActions(options) {
     } catch (err) {
       return Object.create(null);
     }
-    return reviewOwners.owners(dir, names.filter(protocol.isSafeId));
+    var owned = Object.create(null);
+    reviewOwners.owners(dir, names.filter(protocol.isSafeId)).forEach(function (id) { owned[id] = true; });
+    return owned;
   }
 
   function monitorLive(sessionId, session, nowMs) {

@@ -4,14 +4,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { isJsonObject } from "../../contract/json-object.ts";
 import { writeArtifact } from "../rendering/artifact.ts";
 import type { WrittenArtifact } from "../rendering/artifact.ts";
 import { artifactPath, isMarkdown } from "../rendering/markdown-source.ts";
 import { PandocPendingError } from "../rendering/pandoc-process.ts";
 import type { HelperLog } from "../store/helper-log.ts";
 import { realOrNull } from "../store/real-paths.ts";
-import { metaPath } from "../store/state-dir.ts";
 import { isWithin } from "./home-boundary.ts";
 import type { RecordedPaths } from "./recorded-files.ts";
 import { recordLinkedFor, warmSitePage } from "./site-render.ts";
@@ -63,15 +61,6 @@ const RETRY_FAILED_MS = 60_000;
 const WRITE_CODES: readonly string[] = ["ENOSPC", "EDQUOT", "EROFS", "EFBIG"];
 const drawnHere = new Map<string, Version>();
 const failedHere = new Map<string, Failure>();
-
-export function readMeta(dir: string, reviewId: string): RebuiltReview | null {
-  try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(metaPath(dir, reviewId), "utf8"));
-    return isJsonObject(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
 
 function textsIn(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((one): one is string => typeof one === "string" && one !== "") : [];

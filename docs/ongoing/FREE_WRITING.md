@@ -69,7 +69,7 @@ The path is `applyRun` in `apply-run.ts` and `placeRun` in `place-run.ts`, both 
 There are two checks, and they do different jobs.
 
 - **The page check** runs in the browser once per load on a handled item (`page-check.ts`). It no longer reopens a run over its blocks: after the agent answers, the page is the file, so a missing block, a wrong tag or lost bold or italic is left as the page shows it, and the reviewer edits again if they want it back. The one thing it still asks for is a `data-lahe-id` the agent did not carry into an HTML source, once all the run's words are on the page. See [the spec](../features/20261011.01_stuck_replayed_blocks/01_spec_flag_dont_hold.md).
-- **The helper's check** runs when the agent replies handled (`src/service/handled_check.js`). It matches by words, because the helper cannot find a region in a built page. For a run it finds the first block's leaf page-wide and matches the rest in order. It does not test tags, and nothing else does once the agent has answered.
+- **The helper's check** runs when the agent replies handled (`src/server/store/handled-check.ts`). It matches by words, because the helper cannot find a region in a built page. For a run it finds the first block's leaf page-wide and matches the rest in order. It does not test tags, and nothing else does once the agent has answered.
 - Because an unchanged anchor makes the whole sitting look like "only added words", the helper judges a run only when nothing in the review was written. An agent that places one run and says handled on two is not caught by the helper. The reviewer sees the skipped one missing from the page and writes it again.
 - Format-only edits (bold or italic added to existing words) are checked the same way: each span whose formatting changed must sit inside a `strong`/`b` or `em`/`i` in the built page.
 
@@ -122,7 +122,7 @@ There are two checks, and they do different jobs.
 | run matcher, string block reader | `src/domain/run-match.ts` |
 | Run fields, validation, ceilings, take-back | `src/shared/record.js` |
 | Contract lines, projection, `PROOFREAD_MIN_WORDS` | `src/shared/review_format.js` |
-| Helper checks and the size ceiling | `src/server/store/event-log.ts`, `src/service/handled_check.js` |
+| Helper checks and the size ceiling | `src/server/store/event-log.ts`, `src/server/store/handled-check.ts`, `page-verdict.ts`, `run-verdict.ts` |
 | `lahe write` and its notes address | `src/cli/commands/write.js`, `src/server/sites/sites.ts`, `src/server/sites/page-routes.ts` |
 
 The contract lines an agent reads (place blocks in order, escape them as literal text, `from_anchor`, `anchor_tag_after`, `placement`, proofreading) are in `skills/lahe/SKILL.md` and `docs/CONTRACTS.md`, and travel with the contract in `review_format.js`.

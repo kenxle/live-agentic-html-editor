@@ -69,13 +69,14 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `markdown.js` | `server/rendering/markdown.ts`, `markdown-source.ts`, `frontmatter.ts`, `marked-body.ts`, `pandoc-body.ts`, `link-html.ts`, `heading-ids.ts`, `entities.ts`, `doc-style.ts`, `artifact.ts`, `place-beside.ts` | SV3 |
 | `sites.js` | `server/sites/sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts` | SV3 |
 | `site_index.js` | `server/sites/site-index.ts` | SV3 |
-| `replies.js` | `server/store/replies.ts` | SV4 (import cycle, converted together) |
+| `replies.js` | `server/store/replies.ts`, `reply-files.ts` | SV4c (import cycle, converted together) |
 | `projection.js` | `server/store/review-fold.ts` (SV4a), `projection.ts`, `projector.ts`, `review-projection.ts` | SV4 |
 | `page_routes.js` | `server/sites/site-registry.ts`, `page-paths.ts`, `recorded-files.ts`, `gone-worktree.ts`, `moved-page.ts`, `old-origins.ts`, `page-files.ts`, `file-review.ts`, `page-records.ts`, `named-files.ts` (SV4a), `page-routes.ts`, `own-address.ts`, `page-render.ts`, `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` (SV4b) | SV4 |
 | `real_paths.js` | `server/store/real-paths.ts` | SV4a |
 | `review_files.js` | `server/store/review-files.ts` | SV4a |
 | `rebuild.js` | `server/sites/rebuild.ts` | SV4 |
-| `handled_check.js` | `server/store/handled-check.ts` | SV4 |
+| `handled_check.js` | `server/store/handled-check.ts`, `page-reading.ts`, `page-verdict.ts`, `run-verdict.ts` | SV4c |
+| `review_owners.js` | `server/store/review-owners.ts` | SV4c |
 | `catalog_launch.js` | `server/library/launch.ts`, `launch-handoff.ts` | SV5 |
 | `catalog_page.js` | `server/library/page.ts`, `page-style.ts` | SV5 |
 | `catalog_requests.js` | `server/library/requests.ts`, `request-file.ts`, `attach.ts` | SV5 |
