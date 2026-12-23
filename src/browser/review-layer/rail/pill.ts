@@ -5,6 +5,7 @@
 import type { PillSpot } from "../storage/preferences.ts";
 import { maker, setAttribute, setHidden, setText } from "./elements.ts";
 import { PILL_TITLE } from "./head-words.ts";
+import { drawMark } from "./status-dot.ts";
 import type { StatusView } from "./status-words.ts";
 
 export interface PillView {
@@ -182,9 +183,7 @@ export function createPill(doc: Document, on: { open(): void; moved(spot: PillSp
       setHidden(jewel, view.fresh === 0);
     },
     drawDot: (view) => {
-      setAttribute(dot, "data-status", view.status ?? "");
-      setAttribute(dot, "data-agent", view.agentState ?? "");
-      setAttribute(dot, "data-loud", view.loud ? "true" : "");
+      drawMark(dot, view);
     },
     place,
     release: () => {

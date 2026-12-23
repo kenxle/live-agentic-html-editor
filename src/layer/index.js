@@ -905,7 +905,9 @@
             (claimed && claimed.acquired === false && claimed.reason) ||
             "The review is still open in another window.";
           if (readOnlyActive) rail.showRefusal({ reason: reason, tried: true });
-          else rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
+          // No answer says nothing about who holds the review, and this window
+          // still does. A chip here once said that another window had it.
+          else if (!result || result.why !== "no_answer") rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
           return result;
         });
       });
@@ -950,7 +952,7 @@
     // The reading of the page's blocks that a commit, an undo or a deletion owes
     // (the handler below). It reads every block on the page, so it runs in its
     // own task, a moment after the last of them.
-    var owedScan = ns.reloadParts.createOwedScan({
+    var owedScan = ns.sync.createOwedScan({
       clock: win,
       scan: function () {
         ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
@@ -1422,7 +1424,7 @@
       if (event !== "typed") owedScan.owe();
       // No sync call here: editing posts through the sync it was handed, on the
       // same act that wrote the record, and posts the delete on the act that
-      // removes one (its unpersist, reached from undo and retire). And NO replay pass here either. The pass
+      // removes one (edit-records.ts, reached from undo and retire). And NO replay pass here either. The pass
       // that follows a commit comes out of protect.release(), once, through the
       // ordinary scheduler; a second one scheduled from this callback would run
       // against the same page for no reason and would hide a regression in the
@@ -1759,7 +1761,16 @@
       // made "Keep mine" a one-shot: the accepted page state it recorded was
       // gone before the pass that needed it (2026-08-14).
       persist: function (item) {
-        store.write(reviewId, item);
+        // Storage is full: the card still says what replay found, the chip says
+        // why it will not last, and nothing goes out that this browser does not
+        // hold. The next pass tries again.
+        var refused = ns.failures.tolerateStorageQuota(function () {
+          store.write(reviewId, item);
+        }, rail.failures.add);
+        if (refused) {
+          rail.upsertCard(item);
+          return;
+        }
         refreshItems();
         rail.upsertCard(item);
         // AND THE HELPER HEARS IT TOO. The lost stamp is the reviewer's answer

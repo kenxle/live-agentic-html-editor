@@ -77,6 +77,10 @@ The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`
 
 **A refused record is not replayed.** The page then shows the file. Lines the agent had good reason to refuse once stayed on the page for days.
 
+**Markup from a record is cleaned before it is written,** as at capture. For a record this tool made nothing changes. One that came from the helper or another address could carry a handler, and it ran at the next load.
+
+**What a deletion takes off the page is kept** in `taken-blocks.ts`: the block, its parent and what stood after it. Undo needs the place, and after a reload it was replay that took the block out.
+
 ### Finding a record
 
 A record is looked for by every text it is known by, newest first, because the words its reference was made from are gone as soon as its own edit lands.

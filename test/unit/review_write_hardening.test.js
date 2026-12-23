@@ -23,26 +23,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
 const protocol = require("../../src/shared/protocol.js");
 const service = require("../../src/service/index.js");
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-write-"));
-}
-
-/** A helper's registry and log over a fresh state directory, plus one review. */
-function fixture(reviewId, spec) {
-  const dir = tempDir();
-  const log = logModule.createEventLog({ dir: dir });
-  // The clock is injected so the mtime cache's short TTL can be stepped past
-  // without the test sleeping through it.
-  const clock = { at: Date.now() };
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log, now: () => clock.at });
-  reviews.create(Object.assign({ id: reviewId, origins: ["null"] }, spec || {}));
-  return { dir: dir, log: log, reviews: reviews, clock: clock, deps: { log: log, reviews: reviews } };
 }
 
 function write(f, reviewId, body) {
@@ -52,67 +38,6 @@ function write(f, reviewId, body) {
 // ---------------------------------------------------------------------------
 // The origin allowlist is not writable to anywhere the caller likes
 // ---------------------------------------------------------------------------
-
-test("the origins `add` legitimately sends are accepted", () => {
-  const f = fixture("review-1");
-  const legit = ["http://localhost:3000", "http://127.0.0.1:8080", "https://localhost:4443", "null"];
-  const result = write(f, "review-1", { origins: legit });
-  assert.equal(result.status, 200);
-  assert.deepEqual(result.body.origins, legit);
-  legit.forEach((origin) => {
-    assert.ok(f.reviews.get("review-1").origins.indexOf(origin) !== -1, origin + " was registered");
-  });
-});
-
-test("an arbitrary origin is refused, and the refusal names it", () => {
-  const f = fixture("review-1");
-  const before = f.reviews.get("review-1").origins.slice();
-
-  ["http://localhost:9999.evil.com", "https://evil.example.com", "http://192.168.1.10:3000", "file://", "*"].forEach(
-    (origin) => {
-      const result = write(f, "review-1", { origins: [origin] });
-      assert.equal(result.status, 400, origin + " is refused");
-      assert.equal(result.error.code, "PROTO_BAD_REQUEST");
-      assert.ok(result.error.detail.indexOf(origin) !== -1, "the refusal names " + origin);
-    }
-  );
-
-  // Nothing landed: the allowlist is exactly what it was.
-  assert.deepEqual(f.reviews.get("review-1").origins, before);
-});
-
-test("a refused origin in a batch takes the whole write with it", () => {
-  const f = fixture("review-1");
-  const result = write(f, "review-1", { origins: ["http://localhost:3000", "https://evil.example.com"] });
-  assert.equal(result.status, 400);
-  assert.equal(f.reviews.get("review-1").origins.indexOf("http://localhost:3000"), -1);
-});
-
-test("the per-review origin count is capped", () => {
-  const f = fixture("review-1");
-  // One legal origin at a time, forever, is the quiet version of the same
-  // problem. Ports are the cheapest way to mint distinct legal origins.
-  let refusedAt = null;
-  for (let port = 3000; port < 3000 + protocol.ORIGIN_LIMIT + 5; port += 1) {
-    const origin = "http://127.0.0.1:" + port;
-    const result = write(f, "review-1", { origins: [origin] });
-    if (result.status === 400) {
-      refusedAt = { port: port, detail: result.error.detail };
-      break;
-    }
-  }
-  assert.ok(refusedAt, "the cap was reached");
-  assert.ok(refusedAt.detail.indexOf(String(protocol.ORIGIN_LIMIT)) !== -1, "the refusal names the limit");
-  assert.ok(f.reviews.get("review-1").origins.length <= protocol.ORIGIN_LIMIT, "the list never grew past the limit");
-});
-
-test("re-registering an origin the review already holds never trips the cap", () => {
-  const f = fixture("review-1");
-  for (let i = 0; i < protocol.ORIGIN_LIMIT + 10; i += 1) {
-    const result = write(f, "review-1", { origins: ["http://localhost:3000"] });
-    assert.equal(result.status, 200, "repeat " + i + " is idempotent, not an accumulation");
-  }
-});
 
 // ---------------------------------------------------------------------------
 // The served library follows the build

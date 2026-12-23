@@ -3,11 +3,11 @@
  */
 
 export const TOAST_SWIPE_SLOP = 6;
-export const TOAST_SWIPE_FRACTION = 0.4;
+const TOAST_SWIPE_FRACTION = 0.4;
 export const TOAST_SWIPE_MAX_PX = 120;
 export const TOAST_FLING_MIN_PX = 24;
 export const TOAST_FLING_SPEED = 0.5;
-export const SWIPE_VELOCITY_WINDOW_MS = 12;
+const SWIPE_VELOCITY_WINDOW_MS = 12;
 
 export interface SwipeSampler {
   lastX: number;

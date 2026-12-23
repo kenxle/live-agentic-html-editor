@@ -149,4 +149,8 @@ export function route<N extends RouteName>(name: N): Extract<AnyRoute, { readonl
 
 export const CATALOG_TOKEN_META = "lahe-catalog-token";
 
-export const HEALTH_FIELD = { CATALOG_SEEN_AT: "catalog_seen_at", ADDRESS_KNOWN: "address_known" } as const;
+export const HEALTH_FIELD = {
+  CATALOG_SEEN_AT: "catalog_seen_at",
+  ADDRESS_KNOWN: "address_known",
+  REVIEW_RETIRED: "review_retired"
+} as const;

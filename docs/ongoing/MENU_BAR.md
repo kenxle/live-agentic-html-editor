@@ -24,7 +24,7 @@ Retired reviews, ended reviews and documents whose file is gone never count. A f
 
 ## How the read mark travels
 
-The rail already decided when a reply is read: the card is opened and the "1 new" tag drops. At that moment the Done tab writes its local mark (`src/browser/review-layer/rail/tabs/read-marks.ts`) and `src/layer/sync.js` posts one `reply.seen` event, `{item, stamp}`, through the outbox, the same path Mark as done uses for `item.closed`. It carries no `rev` on purpose: an accepted event with a revision marks the item acknowledged, which could drop a follow-up the reviewer is typing at that revision.
+The rail already decided when a reply is read: the card is opened and the "1 new" tag drops. At that moment the Done tab writes its local mark (`src/browser/review-layer/rail/tabs/read-marks.ts`) and the sync client (`src/browser/review-layer/review/sync/item-events.ts`) posts one `reply.seen` event, `{item, stamp}`, through the outbox, the same path Mark as done uses for `item.closed`. It carries no `rev` on purpose: an accepted event with a revision marks the item acknowledged, which could drop a follow-up the reviewer is typing at that revision.
 
 A mark and its post go together, or neither happens. A read-only window cannot post, so it marks nothing read: the reply keeps its "1 new" there and goes on counting. A page that loads with its rail open reads that tab once its claim is answered, not before: until then it cannot post, and may be refused. Before this, both cases left a mark in the browser that the helper never heard of, and the menu bar counted a read reply for good.
 

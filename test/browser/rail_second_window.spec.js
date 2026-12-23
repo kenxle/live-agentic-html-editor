@@ -112,6 +112,32 @@ test.describe("a second window is refused with a reason", () => {
     }
   });
 
+  test("the dot of the window that lost the review names the refusal, never a program that is down", async ({ page }) => {
+    // Losing the review makes the status "kept locally" until the next answered
+    // poll, 22 seconds in a window nobody looks at. All that time the dot said
+    // that Lahe was down, while Lahe was answering.
+    await page.goto(pages.urlFor("test/fixtures/edits-tab-doc.html") + "?review=lost-dot");
+    await pollPage(page, () => !!window.__laheEdits && !!window.__laheEdits.rail, undefined, { message: "the real boot" });
+    const read = await page.evaluate(() => {
+      const rail = window.__laheEdits.rail;
+      const dot = () => {
+        const { dotTip, dotCopies } = rail.statusLineInfo();
+        return { dotTip, dotCopies };
+      };
+      rail.setStatusLine("kept_locally");
+      rail.showRefusal({ reason: "held by window w_1", refusedBy: "holder" });
+      const lost = dot();
+      rail.dismissRefusal();
+      const dismissed = dot();
+      rail.showRefusal({ reason: "the helper reports service contract 1; this page needs 2", refusedBy: "contract" });
+      return { lost, dismissed, older: dot() };
+    });
+    const lost = { dotTip: "This review is open in another window, so this one is read-only.", dotCopies: false };
+    expect(read.lost, "and nothing is copied, since no agent can help").toEqual(lost);
+    expect(read.dismissed, "closing the panel does not make the window less refused").toEqual(lost);
+    expect(read.older.dotTip).toMatch(/^The local helper is an older version than this page/);
+  });
+
   test("separate storage with the helper running: the helper refuses, naming the first", async ({ browser }) => {
     const helper = await startService({
       entry: SERVICE_ENTRY,

@@ -58,19 +58,19 @@ Both files register as `LAHE.highlight` with the modules in `protection/`, the n
 
 ## The rail's words and rules
 
-The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../../features/20261112.01_typescript_migration/slices/B6-spec.md)). The first moved what it says, what it decides and how it looks into modules with no page behind them. `overlay.js` reads them as one object, `LAHE.railParts`, or `src/layer/rail_parts.js` in Node, until the third part. The zoom viewer imports `rail-theme.ts` itself.
+What the rail says, what it decides and how it looks, in modules with no page behind them.
 
-**`rail-types.ts`.** The tabs, replay and the entry file are written against this interface. Everything a caller may do is here; what only specs ask of the rail stays out of it, because the rail's root is closed and nothing outside can look in.
+**`rail-types.ts`.** The tabs, replay and the entry file are written against this interface. Everything a caller may do is here; what only specs ask of the rail is in `rail-report.ts`, because the rail's root is closed and nothing outside can look in.
 
 **`rail-names.ts`** holds what other files compare with. The card marks are there because the stylesheet and the cards must spell them alike.
 
 **`rail-theme.ts` and the `*-css.ts` files.** `:host { all: initial }` keeps the page's fonts and colors out: a closed root stops selectors, not inheritance. The page picks light or dark, not the system. Dark keeps the relationships and not the numbers: the card and the rail are the lit surface and the pane behind them is the ground, and the washes are the dark paper with the hue mixed in. The five rule files are joined in the order the rules cascade, so a file holds one stretch of the sheet and not one region. A fly-out is placed as fixed, because the rail clips. A chip needs `min-width: 0`, or one long path pushes it wider than the rail. The late card and the held card carry their meaning on the whole border, never a stripe on one side. There is no transition on the rail's width: a rail that eases toward the pointer feels broken while it is dragged.
 
-**`status-words.ts`.** One line says whether the work is stored and whether the agent is on it. There were two once, and they contradicted each other in front of the reviewer. The agent half rides only on "Stored", the one state in which an agent could have had the work. An age is worked out from a time on every reading, never taken from the answer, because the helper repeats an unchanged answer for as long as nothing changes. A session's name is filled in literally, and a name read off a page's title is never put in the hand-off message: that text is a new agent's first prompt.
+**`status-words.ts`.** One line says whether the work is stored and whether the agent is on it. There were two once, and they contradicted each other in front of the reviewer. The rail should say only what it knows. A machine at a load of 90 answers late, and telling its owner to restart Lahe, or to hand the work to a second agent, costs more than the wait. A window that lost the review, or one with an older helper, names that instead. The monitor's heartbeat is every 15 seconds, so three quiet minutes are twelve missed beats: before that the line says when the agent was last heard from. The agent half rides only on "Stored", the one state in which an agent could have had the work. An age is worked out from a time on every reading, never taken from the answer, because the helper repeats an unchanged answer for as long as nothing changes. A session's name is filled in literally, and a name read off a page's title is never put in the hand-off message: that text is a new agent's first prompt.
 
 **`agent-answer.ts`** reads the server's answer once, from `unknown`. A state it does not know says nothing: a rail that invents a sentence for an unfamiliar string is worse than a quiet one.
 
-**`card-wait.ts`.** An answer that the page did not bear out is still an answer, so its card is never late. A held or refused item never reached the agent, so nobody is slow. `overlay.js` asks `waitsOnAgent` before it asks whether an item is held, because that question reads the whole outbox.
+**`card-wait.ts`.** An answer that the page did not bear out is still an answer, so its card is never late. A held or refused item never reached the agent, so nobody is slow. `waitsOnAgent` is asked first, because most cards are done and need no other question.
 
 **`card-words.ts`, `run-summary.ts`.** A folded line has one source per kind, and falls through to the others: a blank line is a card the reviewer cannot tell from the one above. A draft that changes nothing is not drawn, because its card showed the whole block struck through, which reads as a deletion.
 
@@ -82,7 +82,7 @@ The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../..
 
 ## The pieces that stand alone
 
-The second part moved everything on the rail that is not a card into modules that each draw one thing: the head's five controls, the search and filter, the problem chips, the two questions in the footer, the toasts, the grip, the pill and the move between it and the rail. `overlay.js` makes each one when it mounts, hands it what to draw, and keeps the facts that outlive a remount. The third part moves the cards and the frame.
+Each draws one thing that is not a card: the head's five controls, the search and filter, the problem chips, the two questions in the footer, the toasts, the grip, the pill and the move between it and the rail. `rail-pieces.ts` makes them again at each mount. The facts that outlive a remount are kept by the rail.
 
 **`elements.ts`.** A write that changes nothing is not made. Losing the focus happens between a press and its release; writing the same words into a button at that moment swaps its text node, and WebKit then drops the click.
 
@@ -106,6 +106,42 @@ The second part moved everything on the rail that is not a card into modules tha
 
 **`rail-morph.ts`.** The state changes at once and a copy moves. The copy holds the frame and the cards a pane can show, from its top: a copy of every card was about 15,000 nodes on a large review, twice per toggle.
 
+## The cards
+
+**What the rail promises.** It updates in place. The tool before Lahe rebuilt every card on every repaint, and a half-reworded comment went with it, because a node that is removed never says it lost the focus. So there is no "draw the list". A card with the focus is not removed and not moved, since moving a focused element takes the focus off it in every browser.
+
+**`card-list.ts`, `card-facts.ts`, `card-view.ts`, `card-node.ts`.** What is known about a card is kept apart from its node, so a remount draws again and forgets nothing. A card is drawn from a `CardView`, a flat list of plain values: the new one is compared with the one on screen, and what differs is written. Both tabs name every card again on each refresh, and a card that did not change costs that comparison and nothing else. The store hands out copies, so two equal records are never the same object. The caption's date depends on the day, which is why the day is part of the comparison. **Trap:** a value a card shows but the view does not hold is never drawn again.
+
+**`pane-order.ts`.** The order is a sorted list, because looking for a card's place from the top read 130,000 attributes to refresh 400 cards. Equal times keep the order the cards came in. A card that waits for the reviewer's focus or press keeps its old entry until it is placed: the list says where the nodes stand, not where they should, and the cards placed meanwhile are compared with that.
+
+**Cards that follow the agent.** An answer about the agent, a status and the passing of time change only cards that are waiting, so only those are looked at (`followsTheAgent`). A new thing that such an answer can change on a card must be named there, or the card shows it only at its next own change. A new failure or a refusal changes the dot and no card.
+
+**`press-watch.ts`.** A click goes to a card only if the press and the release hit the same standing node. WebKit moved the node under the press and the click was lost. So no card moves from the press until just after the release. The watch covers cards only: a press on a button in the footer holds nothing back.
+
+**`card-attach.ts`, `card-click.ts`.** The tabs put their own nodes in a card, and the rail keeps them in order. A node is moved only when it stands wrong, because moving it takes the focus and the words selected in it.
+
+**`quote-more.ts`.** Whether a passage needs "show all" can only be measured on screen. All the passages that changed are measured in one frame, reads before writes. They are measured again when the rail's width, the open tab, the filter or the search changes, since a passage nobody can see has no height.
+
+**`held-queue.ts`.** Hold keeps events back; it does not change the record. So "held" is a drawing: a ready item with an event still queued. The queue is read once per refresh. `setCardState("ready")` must not undo the drawing, since the Active tab calls it right after each card. A card that goes takes its place in the count with it.
+
+## The frame and what ties it together
+
+**`rail.ts`** builds the rail, mounts it, and hands every call to the file that answers it. What each file decides is in its header. `rail-messages.ts` holds what happens when sync says something, `rail-view.ts` what happens when the reviewer opens, folds or switches, `rail-draw.ts` what is drawn after either. `src/layer/overlay.js` only forwards here, for the callers that are still JavaScript.
+
+**`rail-refresh.ts`.** The counts, the pill, Hold and the Send buttons are drawn once at the end of a batch, however many cards were in it. Batches nest. A batch that throws still draws, or the counts would stay old until the next one.
+
+**`rail-memory.ts`.** One bucket, written whole, so every field goes in each time. Leaving one out was how folding the rail lost the pill's place. Folding a whole tab writes it once.
+
+**`listener-list.ts`.** One listener that throws does not stop the others. Folding a tab tells its listeners once per card and says when more are coming (`more`), so a listener that saves or draws does it at the last one.
+
+**`rail-size.ts`** publishes the room the rail takes, so a page can keep clear of it. It stays published while the rail is collapsed.
+
+**`overdue-notice.ts`** remembers which waits were told in session storage, so a reload does not tell them again and a new wait does.
+
+**`render-note.ts`.** The helper marks a page it drew without pandoc and says why. Only a missing pandoc is something the reviewer's agent can fix, so only that one asks for an install, and so does a reason this rail does not know.
+
+**`rail-report.ts`, `style-report.ts`.** What only browser specs ask. They read the nodes, so a report cannot agree with a fact that was never drawn.
+
 ## `tabs/`: the Active tab and the edit rows
 
 A card remembers the record it shows (`record-memory.ts`, told below with the Done tab).
@@ -124,9 +160,9 @@ A card remembers the record it shows (`record-memory.ts`, told below with the Do
 
 ## `tabs/`: the Done tab's rules
 
-What an agent's answer does, says and marks, with no page behind it ([B7 and B8 spec](../../features/20261112.01_typescript_migration/slices/B7-B8-spec.md), part B8a). `src/layer/tab_done.js` calls these modules as `LAHE.doneWords`, or by path in Node, and still makes and writes every node. Part B8b moves the cards here.
+What an agent's answer does, says and marks, with no page behind it ([B7 and B8 spec](../../features/20261112.01_typescript_migration/slices/B7-B8-spec.md), part B8a). `done.ts` and `arrivals.ts` act on what these modules decide; the next section has them and the cards.
 
-**The tabs draw what changed (`record-memory.ts`).** Every event of a review ends in a refresh of a tab, and every load delivers every answer again. Drawing all cards each time cost 0.4 s for the Done tab with 400 handled records, and 2 s for a load's answers. So a card remembers the record it shows. The store hands out one-level copies, so comparing the top-level fields is enough: a record nobody wrote keeps its nested objects. Whoever changes a nested object in place breaks this. What a card shows that is not on its record (the day, a choice button's words, the lock of a proofreading question) is compared beside it. Two kinds of card are drawn again when the rail shows another state than the record's: a tool round, and a record storage refused. Another tab names their state from storage alone.
+**The tabs draw what changed (`record-memory.ts`).** Every event of a review ends in a refresh of a tab, and every load delivers every answer again. Drawing all cards each time cost 0.4 s for the Done tab with 400 handled records, and 2 s for a load's answers. So a card remembers the record it shows. The store hands out one-level copies, so comparing the top-level fields is enough: a record nobody wrote keeps its nested objects. Whoever changes a nested object in place breaks this. What a card shows that is not on its record (the day, a choice button's words) is compared beside it. Two kinds of card are drawn again when the rail shows another state than the record's: a tool round, and a record storage refused. Another tab names their state from storage alone.
 
 **`reply-events.ts`** reads one event of the poll from `unknown`, once. An event it cannot read is dropped and cannot stop the ones after it.
 
@@ -134,7 +170,7 @@ What an agent's answer does, says and marks, with no page behind it ([B7 and B8 
 
 **`record-keeper.ts`.** The poll has moved on by the time an answer is applied, so an answer that cannot be stored must be kept, or it is gone until a reload. A kept answer never covers what was written since. If the reviewer started rewording, the stored words are shown and the answer waits; at a newer revision it is dropped, and the next load delivers it again. While storage stays full a refresh tries one record and moves it to the back, so many kept records do not make a refresh slow.
 
-**What outlives a remount.** The poll delivers an answer to a page once. So the answers that wait and the records that are kept are held by the store object in `tab_done.js` (`pageFor`), not by the tab. A client-side move or a taken root builds a new tab and must not lose them. An answer that waits for a record of another page of the review is kept until that page is back.
+**What outlives a remount.** The poll delivers an answer to a page once. So the answers that wait and the records that are kept are held by the store object (`pageFor` in `arrivals.ts`), not by the tab. A client-side move or a taken root builds a new tab and must not lose them. An answer that waits for a record of another page of the review is kept until that page is back.
 
 **When a waiting answer is applied.** The comments tell this tab that a rewording ended before `index.js` has posted the record and drawn its card. An answer applied inside that telling would be drawn over by the older record. So the tab refreshes in the microtask after it.
 
@@ -151,6 +187,24 @@ What an agent's answer does, says and marks, with no page behind it ([B7 and B8 
 **`proofread.ts`.** The proofreading question has exactly two answers, so it gets two buttons. The fixes shown are the ones the button applies.
 
 **`continuing.ts`.** The event is queued before the record is written, because the event holds the whole record: whatever fails after it, the agent gets the words. There is no Reopen button. Sending words is what reopens an item, and now always says why.
+
+## `tabs/`: the Done tab and its cards
+
+**`done.ts`** puts the pieces together: what a visit marks, what a refresh draws, what happens after a follow-up is sent. A batch goes events, marks, one refresh, toasts. After a follow-up the tab refreshes a second time, because `onContinued` lets the Active tab name states from storage alone. `readOpenTab` waits for the claim: a mark written before the page could post was never told to the helper.
+
+**`arrivals.ts`** applies what the poll delivers, and holds what must outlive the tab (`pageFor`, above).
+
+**When the answer lands under the reviewer's hands.** The words and the caret go to the follow-up box in the same task (`handOver` in `done-cards.ts`). A box that disappears sends the next keys to the page, and the page may have shortcuts. It happens before the rail is told of the answer. A browser takes the focus off one field before it gives it to the next, and in between nothing in the card holds it. The rail moves a card to its new pane at that moment, so a handled card told first would go to Done, out of sight, with the caret. The same when the caret stands in the note and nothing was reworded. Words that were typed in "Add another message" and left there go along too, without the caret: with a full storage no draft holds them.
+
+**`done-cards.ts`.** One place for each fact: the agent's words are the rail's, the change is the edit row's, the reviewer's words are this row's. The page check's round is between two tools and is drawn nowhere. The order of the calls for one card is fixed, because the drawn tree depends on it. Whatever is taken off goes through `detachCardNode`: a node only removed from the page comes back at the rail's next mount. A card the rail made again gets its nodes back, the same ones, so words that no draft holds are still in the box. A record of a page that was left keeps its thread and box, because its card stays too.
+
+**`thread-node.ts`.** The rounds that say the same keep their nodes, and so does the earlier line, so the focus and a selection inside a thread survive a refresh. The day counts, because the times are written by it. The thread folds again when it gets longer.
+
+**`question-node.ts`.** A question is an agent standing still, so it is the loudest thing on a card: place, a border all the way round, the largest words. It has no button of its own, because the box is right below it. The proofreading question has exactly two answers, so it gets two. Their lock follows the window at once (`lock`); it used to wait for a refresh.
+
+**`done-types.ts`** holds what the tab needs of the store, the rail and the comments. `onChange` alone is required of the comments, because a rail with no page behind it has nothing to paint.
+
+**`turn-time.ts`** writes a time only when it differs. `setTurnTime` in `turn.ts` writes always.
 
 ## `zoom.ts` and its parts
 

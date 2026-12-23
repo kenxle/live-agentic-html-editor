@@ -109,6 +109,8 @@ function rig(t, options) {
     if (kind === "/health") {
       const body = { ok: true };
       if (helper.known !== undefined) body.address_known = helper.known;
+      if (helper.retired) body.review_retired = true;
+      if (helper.contract) body.service_contract = helper.contract;
       return answer(200, body);
     }
     if (kind === "/events") {
@@ -232,6 +234,11 @@ function rig(t, options) {
         work();
         await drain();
       }
+    },
+    /** The computer sleeps: the clock jumps, and every timer due meanwhile fires late, at once. */
+    async clockJumps(ms) {
+      t.mock.timers.tick(ms);
+      await drain();
     },
     leave() {
       win.fire("beforeunload");
@@ -948,4 +955,189 @@ test("a beat still answers in the shape its callers read", async (t) => {
   });
   await r.advance(200);
   assert.deepEqual([missed.granted, missed.refused], [false, false]);
+});
+
+// ---------------------------------------------------------------------------
+// The whole client: leaving, coming back, sleeping, being replaced
+// ---------------------------------------------------------------------------
+
+test("a page back from the browser's cache claims the review again, polls at once and goes on", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(5000);
+  r.leave();
+  await r.advance(100);
+  const claims = r.helper.asked["/window"];
+  const polls = r.helper.asked["/replies"];
+  await r.advance(60000);
+  assert.equal(r.helper.asked["/window"], claims, "a page that has gone says nothing more");
+  assert.equal(r.helper.asked["/replies"], polls);
+  r.win.fire("pageshow", { persisted: true });
+  await r.advance(100);
+  assert.equal(r.helper.asked["/replies"], polls + 1);
+  assert.equal(r.helper.asked["/window"], claims + 1);
+  r.write("typed after coming back");
+  await r.advance(12000);
+  assert.deepEqual(r.helper.stored, ["typed after coming back"]);
+  assert.ok(r.helper.asked["/window"] > claims + 1, "and its beat goes on");
+});
+
+test("a computer that slept says nothing when Lahe is there, with a request open or without one", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  await r.clockJumps(3600000);
+  await r.advance(20000);
+  r.helper.delayMs = 3000;
+  await r.advance(1500);
+  await r.clockJumps(3600000);
+  await r.advance(40000);
+  assert.deepEqual(r.seen, []);
+  assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+});
+
+test("words a slow helper has had for ten seconds are no longer called stored, and are again when it has them", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.delayMs = 12000;
+  r.write("on its way");
+  await r.advance(9900);
+  assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+  await r.advance(200);
+  assert.notEqual(r.sync.status().status, overlay.STATUS.STORED);
+  await r.advance(4000);
+  assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+});
+
+test("losing the review to another window says nothing about storage", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.secret = "another window's";
+  await r.advance(20000);
+  assert.equal(r.sync.isReadOnly(), true);
+  assert.deepEqual(r.seen, ["SECOND_WINDOW_REFUSED"]);
+  const queued = r.sync.status().queued;
+  const mine = record.newItem({ kind: record.KIND.COMMENT, state: record.STATE.READY, note: "x", page_origin: PAGE, page_path: "/plan" });
+  r.store.markAcknowledged(REVIEW, [mine]);
+  r.write("typed in a window that may not write");
+  for (const change of [r.sync.deleteItem, r.sync.closeItem, r.sync.markReplySeen]) {
+    assert.equal(change(Object.assign({}, r.store.read(REVIEW)[0], { reply: { status: "handled", at: "2026-01-01T00:00:00.000Z" } })), null);
+  }
+  assert.equal(r.sync.status().queued, queued);
+  assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+});
+
+test("a minute with Lahe away costs a claim every ten seconds, not one every second", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.mode = "down";
+  const claims = r.helper.asked["/window"];
+  await r.advance(60000);
+  assert.ok(r.helper.asked["/window"] - claims <= 7, String(r.helper.asked["/window"] - claims));
+});
+
+for (const [when, retireAt] of [["when it opens", 0], ["while it is open", 5000]]) {
+  test("health says the review is retired " + when + ": the page says so, keeps the words, and posts no more", async (t) => {
+    const r = rig(t);
+    const retire = () => {
+      r.helper.retired = true;
+      // The origin check refuses such a page before its request is read.
+      r.helper.mode = "refusing";
+    };
+    if (!retireAt) retire();
+    await r.start();
+    if (retireAt) {
+      await r.advance(retireAt);
+      retire();
+    }
+    await r.advance(2000);
+    assert.deepEqual(r.seen, [RETIRED]);
+    const posts = r.helper.asked["/events"];
+    r.write("too late");
+    await r.advance(60000);
+    assert.equal(r.helper.asked["/events"], posts);
+    assert.deepEqual(r.chips(), [RETIRED]);
+    assert.equal(r.sync.status().queued, 1);
+  });
+}
+
+test("an older helper gets none of what an earlier load left queued, and all of it once it is replaced", async (t) => {
+  const backing = memoryStorage();
+  const earlier = storeModule.createStore({ locks: null, backing });
+  earlier.queueEvent(REVIEW, { event_id: "ev_left", item: "it_left", event: "item.ready", draft: false, record: { note: "left" } });
+  const r = rig(t, { backing });
+  r.helper.contract = protocol.SERVICE_CONTRACT - 1;
+  await r.start();
+  await r.advance(30000);
+  assert.equal(r.helper.asked["/events"], undefined);
+  assert.equal(r.sync.isReadOnly(), true);
+  r.helper.contract = protocol.SERVICE_CONTRACT;
+  await r.advance(12000);
+  assert.deepEqual(r.helper.stored, ["left"]);
+  assert.equal(r.sync.isReadOnly(), false);
+  assert.deepEqual(r.chips(), []);
+});
+
+test("work held by the reviewer is not called stuck, and a press on Hold twice loses nothing", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.store.setHeld(REVIEW, true);
+  r.write("held");
+  await r.advance(60000);
+  assert.deepEqual(r.seen, []);
+  assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+  r.store.setHeld(REVIEW, false);
+  r.sync.flush({ force: true });
+  await r.advance(200);
+  assert.deepEqual(r.helper.stored, ["held"]);
+});
+
+test("a page's own listeners that throw break no post, no poll and no beat", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000000 });
+  const store = storeModule.createStore({ locks: null, backing: memoryStorage() });
+  const asked = [];
+  const fail = () => {
+    throw new Error("listener");
+  };
+  const sync = syncModule.createSync({
+    review: REVIEW,
+    token: "t",
+    helperOrigin: HELPER,
+    store,
+    document: null,
+    window: null,
+    fetch: async (url, init) => {
+      asked.push(String(url));
+      const sent = init.body ? JSON.parse(init.body) : {};
+      const body = {
+        accepted: (sent.events || []).map((e) => e.event_id),
+        granted: true,
+        session_secret: "s",
+        seq: 1,
+        events: [{ event_id: "r1" }],
+        agent_liveness: { state: "none" },
+        stamp_carriable: true
+      };
+      return { ok: true, status: 200, json: async () => body };
+    },
+    onStatus: fail, onAgentLiveness: fail, onStampCarriable: fail, onFailure: fail, onRecovered: fail, onReplies: fail,
+    onAcknowledged: fail, onItemRefused: fail, onLimit: fail, onRefused: fail, onHeld: fail, isBusy: fail, onPageChanged: fail
+  });
+  t.after(() => sync.stop());
+  sync.start();
+  const item = record.newItem({ kind: record.KIND.COMMENT, state: record.STATE.READY, note: "n", page_origin: PAGE, page_path: "/plan" });
+  store.write(REVIEW, item);
+  sync.recordItem(item, { immediate: "ready" });
+  for (let i = 0; i < 250; i += 1) {
+    t.mock.timers.tick(100);
+    for (let j = 0; j < 30; j += 1) await Promise.resolve();
+  }
+  assert.equal(store.pendingCount(REVIEW), 0);
+  assert.ok(asked.filter((url) => url.includes("/replies")).length >= 20);
+  assert.ok(asked.filter((url) => url.includes("/window")).length >= 3);
+  assert.equal(sync.status().cursor, 1, "an answer that always throws is let go after three tries");
 });

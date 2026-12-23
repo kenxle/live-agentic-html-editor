@@ -76,3 +76,10 @@ test("never late: not stored, a draft, held, refused, answered, or one the page 
 test("a time that is not a date never makes a card late", () => {
   assert.deepEqual(cardWait({ ...readyItem(0), updated_at: "", created_at: "soon" }, facts("waiting")), CALM);
 });
+
+test("a sign under three minutes old counts as someone listening: ten minutes, not two", () => {
+  const heard = (ms: number): Partial<WaitFacts> => ({ answer: readAgentAnswer({ state: "no_agent", listening: false, monitor_at: ago(ms) }) });
+  assert.equal(cardWait(readyItem(300000), facts("no_agent", heard(50000))).overdue, false);
+  assert.equal(cardWait(readyItem(300000), facts("no_agent", heard(180000))).overdue, true);
+  assert.equal(cardWait(readyItem(660000), facts("no_agent", heard(50000))).text, "waiting 11m");
+});

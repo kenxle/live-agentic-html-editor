@@ -3,8 +3,8 @@
  */
 
 export const RAIL_MIN_WIDTH = 280;
-export const RAIL_MAX_FRACTION = 0.7;
-export const RAIL_MAX_MARGIN = 48;
+const RAIL_MAX_FRACTION = 0.7;
+const RAIL_MAX_MARGIN = 48;
 export const RAIL_EDGE_GAP = 16;
 
 const DEFAULT_MIN = 320;

@@ -198,12 +198,13 @@ async function startCounting(page) {
       counts.doneRefresh += 1;
       return refresh.apply(this, arguments);
     };
-    const highlight = window.LAHE.highlight;
-    const paint = highlight.paintSendButtons;
-    highlight.paintSendButtons = function () {
-      counts.sendPaints += 1;
-      return paint.apply(this, arguments);
-    };
+    for (const root of [Document.prototype, DocumentFragment.prototype, Element.prototype]) {
+      const search = root.querySelectorAll;
+      root.querySelectorAll = function (selector) {
+        if (String(selector).indexOf("[data-lahe-send]") !== -1) counts.sendPaints += 1;
+        return search.call(this, selector);
+      };
+    }
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) counts.longTasks.push(Math.round(entry.duration));
     }).observe({ type: "longtask" });
@@ -452,6 +453,46 @@ test.describe("a large review stays responsive", () => {
     expect(Math.max(0, ...counts.longTasks), "the longest task while typing, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
   });
 
+  test("with Hold on and forty comments queued, ten polls copy no event of the queue", async ({ page }) => {
+    await seedLargeReview(page, "large-hold", pages);
+    const counts = await page.evaluate(async (open) => {
+      const store = window.LAHE.store.createStore({ locks: null });
+      const review = "large-hold-queue";
+      const answer = { accepted: [], events: [], seq: 1, granted: true };
+      const copies = { count: 0 };
+      const sync = window.LAHE.sync.createSync({
+        review,
+        token: "t",
+        helperOrigin: "http://127.0.0.1:9",
+        store: Object.assign({}, store, {
+          pendingEvents: (id) => {
+            copies.count += 1;
+            return store.pendingEvents(id);
+          }
+        }),
+        document: null,
+        window: null,
+        fetch: async () => ({ ok: true, status: 200, json: async () => answer })
+      });
+      store.setHeld(review, true);
+      const items = window.__laheEdits.items().filter((item) => item.state === "ready").slice(0, open);
+      items.forEach((item) => sync.recordItem(item, { immediate: "ready" }));
+      await sync.flush();
+      const before = copies.count;
+      for (let i = 0; i < 10; i += 1) await sync.poll();
+      const after = copies.count;
+      const { queued, counters } = sync.status();
+      sync.stop();
+      return { items: items.length, looked: before, copied: after - before, queued, polls: counters.polls, posts: counters.posts };
+    }, OPEN_COMMENTS);
+    expect(counts.items).toBe(OPEN_COMMENTS);
+    expect(counts.queued).toBe(OPEN_COMMENTS);
+    expect(counts.polls).toBe(10);
+    expect(counts.posts, "held work is not posted").toBe(0);
+    expect(counts.looked, "the queue was read once to find that it is held").toBeGreaterThan(0);
+    expect(counts.copied, "and by no poll after that").toBe(0);
+  });
+
   test("opening, sending and closing a comment upserts one card each", async ({ page }) => {
     await seedLargeReview(page, "large-one-card", pages);
     await page.evaluate(() => {
@@ -505,6 +546,96 @@ test.describe("a large review stays responsive", () => {
     expect(counted.open, "open comment rows").toBeGreaterThanOrEqual(OPEN_COMMENTS);
     expect(counted.edits, "edit rows").toBeGreaterThan(DONE_EDITS);
     expect(counted.upserts, "cards drawn by a refresh with nothing changed").toBe(0);
+  });
+
+  /** Count every node write, storage write and card drawn while `body` runs in the page, in one task. */
+  function workOf(page, body) {
+    return page.evaluate((run) => {
+      const rail = window.__laheEdits.rail;
+      const work = { cards: [], done: [], nodes: 0, stored: 0 };
+      const undo = [];
+      const count = (owner, name, tell) => {
+        const real = owner[name];
+        owner[name] = function () {
+          tell(arguments[0]);
+          return real.apply(this, arguments);
+        };
+        undo.push(() => {
+          owner[name] = real;
+        });
+      };
+      count(rail, "upsertCard", (item) => {
+        work.cards.push(item.id);
+        if (item.state === "handled") work.done.push(item.id);
+      });
+      count(Storage.prototype, "setItem", () => (work.stored += 1));
+      const node = () => (work.nodes += 1);
+      for (const name of ["setAttribute", "removeAttribute"]) count(Element.prototype, name, node);
+      for (const name of ["appendChild", "insertBefore", "removeChild"]) count(Node.prototype, name, node);
+      const text = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      Object.defineProperty(Node.prototype, "textContent", {
+        ...text,
+        set(words) {
+          node();
+          text.set.call(this, words);
+        }
+      });
+      try {
+        new Function("done", "items", run)(window.__laheEdits.doneTab(), window.__laheEdits.items());
+      } finally {
+        Object.defineProperty(Node.prototype, "textContent", text);
+        for (const back of undo) back();
+      }
+      return { ...work, cards: Array.from(new Set(work.cards)), done: Array.from(new Set(work.done)) };
+    }, body);
+  }
+
+  /** The poll's own shape of an answer, for a script run in the page. */
+  const AS_EVENT =
+    "const asEvent = (item, reply) => ({ event: 'reply.folded', item: item.id, rev: item.rev, ts: reply.at, accepted: true," +
+    " state: 'handled', handled_not_on_page: false, reply });";
+
+  test("a refresh of the Done tab with nothing changed writes nothing", async ({ page }) => {
+    await seedLargeReview(page, "large-done-still", pages);
+    const work = await workOf(page, "done.refresh();");
+    expect(work).toEqual({ cards: [], done: [], nodes: 0, stored: 0 });
+  });
+
+  test("one answer upserts one card", async ({ page }) => {
+    await seedLargeReview(page, "large-one-answer", pages);
+    const open = await page.evaluate(() => window.__laheEdits.items().find((item) => item.state === "ready" && item.kind === "comment").id);
+    const work = await workOf(
+      page,
+      AS_EVENT +
+        "const item = items.find((one) => one.state === 'ready' && one.kind === 'comment');" +
+        "done.applyReplies([asEvent(item, { status: 'handled', agent: 'claude', text: 'Done.', at: new Date().toISOString() })]);"
+    );
+    expect(work.cards).toEqual([open]);
+  });
+
+  test("320 known answers write nothing to storage", async ({ page }) => {
+    await seedLargeReview(page, "large-known", pages);
+    const answered = "items.filter((one) => one.reply)";
+    expect(await page.evaluate(() => window.__laheEdits.items().filter((one) => one.reply).length)).toBe(DONE_COMMENTS + DONE_EDITS);
+    const work = await workOf(page, AS_EVENT + "done.applyReplies(" + answered + ".map((one) => asEvent(one, one.reply)));");
+    expect(work).toEqual({ cards: [], done: [], nodes: 0, stored: 0 });
+  });
+
+  test("a commit upserts no Done card", async ({ page }) => {
+    await seedLargeReview(page, "large-commit-done", pages);
+    await openEdit(page, "s11p3");
+    await page.keyboard.type(" Committed words.", { delay: 5 });
+    await page.evaluate(() => {
+      window.__doneDrawn = [];
+      const rail = window.__laheEdits.rail;
+      const upsert = rail.upsertCard;
+      rail.upsertCard = function (item) {
+        if (item.state === "handled") window.__doneDrawn.push(item.id);
+        return upsert.apply(this, arguments);
+      };
+    });
+    await commitEdit(page);
+    expect(await page.evaluate(() => window.__doneDrawn)).toEqual([]);
   });
 
   test("typing in a comment box repaints one card, never the Done tab, with no long task", async ({ page }) => {
@@ -1010,15 +1141,124 @@ test.describe("a large review stays responsive", () => {
     await commitEdit(page);
     const counts = await readCounts(page);
 
-    // Each refresh repaints every card it holds, which is expected. The
-    // rail-wide repaints (every Send button, the tab counts) happen once per
-    // refresh, not once per card: three tabs, two roots each.
+    // Each refresh names every card it holds, which is expected. The Send
+    // buttons say the same as before, so nothing looks for them.
     expect(counts.upsert, "a commit does refresh the cards").toBeGreaterThan(0);
-    expect(counts.sendPaints, "rail-wide Send button repaints for one commit").toBeLessThanOrEqual(12);
+    expect(counts.sendPaints, "searches for every Send button in one commit").toBe(0);
     // Over the 50 ms budget still: the Done tab repaints all 320 of its cards
     // on a commit. It took 2.1 s before; about 0.2 s now. A backstop, and an
     // open item in docs/ongoing/PERFORMANCE.md.
     expect(Math.max(0, ...counts.longTasks), "the longest task in the commit, ms").toBeLessThan(COMMIT_LIMIT_MS);
+  });
+
+  // Everything the rail's root and storage are asked while `run` works in the
+  // page. A call that writes what already stands counts as a write.
+  async function railWork(page, run) {
+    return page.evaluate((source) => {
+      const rail = window.__lahe.rail;
+      const store = window.__lahe.handle.allStore;
+      const root = rail.tabBody("active").getRootNode();
+      const work = { searches: 0, stored: [], held: 0, lists: 0 };
+      const undo = [];
+      const wrap = (on, name, before) => {
+        const real = on[name];
+        on[name] = function () {
+          before.apply(this, arguments);
+          return real.apply(this, arguments);
+        };
+        undo.push(() => {
+          on[name] = real;
+        });
+      };
+      for (const on of [Document.prototype, DocumentFragment.prototype, Element.prototype]) {
+        for (const name of ["querySelector", "querySelectorAll"]) wrap(on, name, () => (work.searches += 1));
+      }
+      wrap(Storage.prototype, "setItem", (key) => work.stored.push(key));
+      wrap(store, "pendingEvents", () => (work.held += 1));
+      const written = [];
+      const wrote = function () {
+        const node = this.nodeType === 1 ? this : this.parentElement;
+        if (node && node.getRootNode() === root) written.push(node);
+      };
+      for (const name of ["setAttribute", "removeAttribute", "append", "replaceChildren"]) wrap(Element.prototype, name, wrote);
+      for (const name of ["insertBefore", "appendChild", "removeChild"]) wrap(Node.prototype, name, wrote);
+      const text = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      Object.defineProperty(Node.prototype, "textContent", {
+        ...text,
+        set(value) {
+          wrote.call(this);
+          text.set.call(this, value);
+        }
+      });
+      const answer = new Function("rail", "store", "return (" + source + ")(rail, store)")(rail, store);
+      Object.defineProperty(Node.prototype, "textContent", text);
+      undo.forEach((put) => put());
+      const done = written.filter((node) => {
+        const card = node.closest("[data-card-id]");
+        return card && rail.getCard(card.getAttribute("data-card-id")).pane === "done";
+      });
+      return { ...work, writes: written.length, doneWrites: done.length, answer };
+    }, run.toString());
+  }
+
+  test("a refresh of every card with nothing changed writes nothing and searches nothing", async ({ page }) => {
+    await seedLargeReview(page, "large-unchanged", pages);
+    const work = await railWork(page, (rail) =>
+      rail.batchCards(() => {
+        const ids = rail.cardIds();
+        for (const id of ids) {
+          const { item, state } = rail.getCard(id);
+          rail.upsertCard({ ...item });
+          rail.setCardState(id, state);
+        }
+        return ids.length;
+      })
+    );
+    expect(work.answer, "cards refreshed").toBeGreaterThan(DONE_COMMENTS);
+    expect(work.writes, "writes to the rail").toBe(0);
+    expect(work.searches, "selectors run").toBe(0);
+    expect(work.stored, "storage written").toEqual([]);
+  });
+
+  test("a changed agent answer writes to the cards that wait and to no done card", async ({ page }) => {
+    await seedLargeReview(page, "large-answer", pages);
+    const work = await railWork(page, (rail) => {
+      rail.setStatusLine("stored");
+      const long = new Date(Date.now() + 3600000).toISOString();
+      const id = rail.cardIds().find((each) => rail.getCard(each).state === "ready");
+      const { item } = rail.getCard(id);
+      rail.upsertCard({ ...item, updated_at: new Date(Date.now() - 3600000).toISOString() });
+      rail.setAgentLiveness({ state: "waiting", listening: true, oldest_unanswered_at: item.updated_at, session_name: long });
+      return rail.cardNode(id).getAttribute("data-lahe-late");
+    });
+    expect(work.answer, "the old open card turned amber").toBe("true");
+    expect(work.writes).toBeGreaterThan(0);
+    expect(work.doneWrites, "writes to done cards").toBe(0);
+  });
+
+  test("while Hold is on, a refresh of every card asks for the queue once", async ({ page }) => {
+    await seedLargeReview(page, "large-hold", pages);
+    const work = await railWork(page, (rail, store) => {
+      store.setHeld("large-hold", true);
+      rail.batchCards(() => {
+        for (const id of rail.cardIds()) rail.upsertCard({ ...rail.getCard(id).item });
+      });
+      return rail.isHeld();
+    });
+    expect(work.answer).toBe(true);
+    // The last question is the spec's own isHeld().
+    expect(work.held, "looks at the queue").toBe(2);
+  });
+
+  test("folding a tab writes storage once, and opening it writes the settings and the read marks once each", async ({ page }) => {
+    await seedLargeReview(page, "large-fold", pages);
+    const folded = await railWork(page, (rail) => rail.setCardsCollapsed("done", true).length);
+    expect(folded.answer, "cards folded").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    expect(folded.stored).toEqual(["lahe.ui.v1:large-fold"]);
+    const opened = await railWork(page, (rail) => rail.setCardsCollapsed("done", false).length);
+    expect(opened.answer).toBe(folded.answer);
+    expect(opened.stored.filter((key) => key.indexOf("lahe.ui.v1:") === 0)).toHaveLength(1);
+    expect(opened.stored.filter((key) => key.indexOf("lahe.seenreplies.v1:") === 0).length).toBeLessThanOrEqual(1);
   });
 
   test("collapsing and opening the rail copies only the cards that fit", async ({ page }) => {

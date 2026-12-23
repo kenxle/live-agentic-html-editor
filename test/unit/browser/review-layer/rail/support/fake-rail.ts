@@ -21,6 +21,7 @@ export interface FakeRail {
   readonly pane: FakeNode;
   held: boolean;
   card(id: string): FakeNode | null;
+  remove(id: string): void;
 }
 
 export function fakeRail(page: FakePage): FakeRail {
@@ -48,6 +49,10 @@ export function fakeRail(page: FakePage): FakeRail {
     pane,
     held: false,
     card: (id) => cards.get(id) ?? null,
+    remove: (id) => {
+      cards.get(id)?.remove();
+      cards.delete(id);
+    },
     rail: {
       ensureStyleSheet: () => {
         sheet ??= page.createElement("style");

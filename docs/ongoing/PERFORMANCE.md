@@ -97,17 +97,22 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 2. **Know which paths are hot.** These run constantly:
    - every keystroke in an edit or a comment box (`editing` and `comments`
      emit `typed`; `index.js`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
-     and `tab_done.js` listen);
+     and `rail/tabs/done.ts` listen);
    - every page change the observer sees (`replay.noteMutations`);
-   - every poll tick (`sync.js`);
+   - every poll tick (`review/sync/`);
    - mouse movement and hover.
 3. **A loop over cards does not call something that loops over cards.** That is
-   work in the square of the review's size. The rail draws its tab counts and
-   its Hold chrome (every Send button) once per refresh, through
-   `rail.batchCards`; a refresh that touches every card runs inside it.
+   work in the square of the review's size. Put any loop over cards inside
+   `rail.batchCards`: the tab counts, the pill, Hold and the Send buttons are
+   then drawn once, at its end (`rail-refresh.ts`). The rail keeps its cards in
+   a sorted list and its counts as running totals (`card-list.ts`,
+   `pane-order.ts`), so neither is worked out by looking at every card.
 4. **Do not write the DOM when nothing changed.** A write the browser has to
-   restyle costs the same whether or not the value moved. Compare first
-   (`setTextIfChanged`, `paintSendButton`). A tab that refreshes draws only the
+   restyle costs the same whether or not the value moved. On the rail, write
+   through `rail/elements.ts` (`setText`, `setAttribute`), which compares first.
+   To show something new on a card, add it to `CardView` (`card-view.ts`): a
+   card whose view is the same is not touched, and one that is not in the view
+   is never drawn again. A tab that refreshes draws only the
    cards whose record changed: the Done tab remembers the record each card shows
    (`rail/tabs/record-memory.ts`). That memory compares top-level fields, so
    never change a nested object of a record in place.
@@ -139,7 +144,16 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 11. **Replay rests after a page-change pass,** four times the pass's length and at
     most two seconds, so a page that never stops changing leaves the reviewer at
     least four fifths of the time.
-12. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
+12. **An answer about the agent looks only at cards that wait on one.** It comes
+    with the poll, for as long as the review is open. `followsTheAgent` in
+    `card-facts.ts` says which cards those are.
+13. **Ask storage once, not once a card.** While Hold is on, a refresh reads the
+    queue once for all its cards (`held-queue.ts`). Folding a whole tab writes
+    the rail's settings once, and reads the records once.
+14. **Measure nodes together.** Reading a size after a write makes the browser
+    lay the rail out again. Passages are measured in one frame, all reads before
+    any write (`quote-more.ts`).
+15. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
     regular expression, a parsed record: make it once and reuse it, not per
     card.
 
@@ -162,9 +176,11 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   the markup of one. A commit reads each leaf block's words once and no
   container's. Opening, sending and closing a comment draws that one card, and
   a refresh of the Active tab and the edit rows with nothing changed calls the
-  rail for no card. Fifty edits put back onto a rebuilt page read each text at
-  once, and its own few again, twenty runs in place read at most ten blocks each, and twenty lost
-  comments on an unchanged page ask for no guess and repaint no card. With 300
+  rail for no card. For the Done tab: a refresh with nothing changed and 320
+  answers the page already holds write nothing at all, one answer draws one
+  card, and a commit draws no Done card. Fifty edits put back onto a rebuilt page read each text at
+  most once, and its own few again, twenty runs in place read at most ten blocks
+  each, and twenty lost comments on an unchanged page ask for no guess and repaint no card. With 300
   open records, a pass where nothing changed, or only classes and styles did,
   reads no element, searches no text and writes nothing on the rail. One changed
   paragraph with no record: at most eight elements and no search of the page. A
@@ -172,6 +188,17 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   most sixteen elements. Twenty `replaceState` calls by the page make no remount
   and no pass, and a commit's own task reads no leaf text. A new hot path gets a
   case here.
+- **The rail's own cases in the same file** count every write to the rail and
+  every search in it. Naming all 362 cards again with nothing changed writes
+  nothing and searches nothing. A changed answer about the agent writes to no
+  done card. With Hold on, a refresh of every card reads the queue once. Folding
+  the Done tab writes storage once. A key searches for the Send buttons not
+  once. If one of these fails after your change, look for a loop over the cards
+  outside `batchCards`, or a write that does not go through `elements.ts`.
+- **A poll tick with nothing new reads two things.** The count of the queue and
+  whether Hold is on. It copies the queue only when something was written since
+  it last looked, or a wait is over; with Hold on it once copied the whole queue
+  every second. `large_review.spec.js` counts it.
 - **`kept-reading.test.ts`** counts the same at two sizes, 20 and 200 sections,
   and `page-renewal.test.ts` changes the page in the one way that ends each kept
   fact.
@@ -189,7 +216,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.
-- **`test/unit/done_tab_rules.test.js`** counts the Done tab's work at two sizes:
+- **`test/unit/done_tab_rules.test.js`**, and `done.test.ts` beside the other tab
+  suites with every node write counted, count the Done tab's work at two sizes:
   a refresh with nothing changed calls the rail for no card and writes nothing,
   one answer draws one card, a batch reads and writes the read marks once, and
   answers the page already holds write nothing.
@@ -226,16 +254,28 @@ in [B5c.md](../features/20261112.01_typescript_migration/slices/B5c.md).
 
 The Done tab, on 560 records (160 open, 400 done, a third of those with a
 thread) of the large-review page. One Linux machine, Chromium, single runs, so
-the milliseconds only show the size. The numbers take in what the old Active tab
-still draws after an answer or a commit.
+the milliseconds only show the size. The "After" of the last three rows is with
+the new Active tab too.
 
 | Path | Before | After |
 | --- | --- | --- |
 | A refresh with nothing changed | 2,404 rail calls, 46,026 page writes, 377 ms | no call for a card, no write, 4 ms |
 | A load's 400 known answers | 1,200 storage writes, 5.7 million characters, one task of 2.2 s | no storage write, 43 ms |
-| One answer arrives | 53,680 page writes, 431 ms | 7,517 page writes, 49 ms |
-| A follow-up sent | 55,856 page writes, 489 ms | 9,735 page writes, 178 ms |
-| Committing an edit | 50,644 page writes, 587 ms | 4,575 page writes, 312 ms |
+| One answer arrives | 53,680 page writes, 431 ms | 123 page writes, 9 ms |
+| A follow-up sent | 55,856 page writes, 489 ms | 1,973 page writes, 122 ms |
+| Committing an edit | 50,644 page writes, 587 ms | 422 page writes, 222 ms |
+
+The rail, on the 362 records of the large-review page. Work counted in one
+Chromium run on a Linux machine, December 2026; "reads" are attributes read.
+
+| Path | Before | After |
+| --- | --- | --- |
+| Every card named again, nothing changed | 56,294 reads, 11,388 page writes, 66 ms | 24 reads, no write, 4 ms |
+| The answer about the agent changes | 735 page writes | 6 |
+| Every card named again with Hold on, 41 queued | the queue read 85 times, 46 ms | read once, 11 ms |
+| Folding the whole Done tab | 320 storage writes, 85 ms | 1, 14 ms |
+| Ten keys in a comment box | 37,360 reads, 1,020 page writes | 930 reads, 61 page writes |
+| A comment made and sent | 31,531 reads, 6,092 page writes, 142 ms | 11,029 reads, 787 page writes, 109 ms |
 
 In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 
@@ -319,17 +359,17 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   noticed; until then its page may load without its review.
 
 - **A commit** is still over 50 ms, though it no longer draws a Done card. What
-  is left is replay, the reading of the page's blocks in `index.js`, and the
-  Active tab.
-- **A follow-up** is over 50 ms: finding the passage again, and the Active tab.
+  is left is replay and the reading of the page's blocks in `index.js`.
+  The rail's share is small now: a card
+  whose record did not change is compared and not written.
+- **A follow-up** is over 50 ms: mostly finding the passage again.
 - **The load** (about 0.7 s): the boot draws every card and finds every open
   record once. The answers that come after it no longer cost a task of their own.
+  The first drawing of the Done tab is about 220 ms of it at 400 done records
+  (16,000 nodes), for a pane that is mostly hidden then.
 - **The first pass after a load or a replaced page** reads the whole page once.
 - **A page that changes thousands of places in one task** pays about 2 µs a
   change to keep the reading right, whether or not a pass follows.
-- **The rail on a comment event.** Every event but `typed` repaints every card
-  of the Active tab, twice for a Send. Opening a box and Send were about 270
-  and 230 ms with 301 open comments, about half of it the rail.
 
 ## History
 

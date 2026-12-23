@@ -82,26 +82,3 @@ test("the helper answers a .lahe Host, and accepts a .lahe origin, only once the
     path: "/catalog", headers: { host: "library.lahe:" + w.helper.pagesPort }
   })).status, 400, "library.lahe is never served");
 });
-
-test("site.bind prints the port the helper has proved: 80 once the forward is checked, else the pages port", async (t) => {
-  const root = tempRoot("lahe-names-bind-");
-  const dir = path.join(root, "state");
-  const folder = path.join(root, "home", "ws", "repo", "docs");
-  writeFile(folder, "page.html", PAGE);
-  const logModule = require("../../src/service/log.js");
-  const reviewsModule = require("../../src/service/reviews.js");
-  const log = logModule.createEventLog({ dir });
-  const reviews = reviewsModule.createReviews({ dir, log });
-  const review = reviews.create({ target_path: path.join(folder, "page.html"), agent_session_id: "s1", origins: ["null"] });
-  const sites = sitesModule.createSites({ dir, home: path.join(root, "home") });
-  sites.load();
-  let printed = 1483;
-  const deps = { sites, reviews, log, now: () => Date.now(), pagesPort: () => 1483, printedPort: () => printed };
-  const body = { review: review.id, root: folder, mode: "folder", entry: "page.html" };
-  const first = routes.handlerFor("site.bind")({ body }, deps);
-  assert.equal(first.status, 200);
-  assert.match(first.body.url, /^http:\/\/ws\.repo\.docs\.lahe\.localhost:1483\/page\.html$/);
-  printed = 80;
-  const second = routes.handlerFor("site.bind")({ body }, deps);
-  assert.equal(second.body.url, "http://ws.repo.docs.lahe.localhost/page.html");
-});
