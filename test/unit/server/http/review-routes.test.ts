@@ -8,7 +8,10 @@ import { test } from "node:test";
 import { WAKE } from "../../../../src/contract/agent-commands.ts";
 import { EVENT } from "../../../../src/contract/events.ts";
 import { STATE } from "../../../../src/contract/record.ts";
+import { NEW_BLOCKS_MAX } from "../../../../src/contract/run-limits.ts";
+import { buildRunAfter } from "../../../../src/domain/run-record.ts";
 import { project } from "../../../../src/server/store/review-projection.ts";
+import { createFixtures } from "../../../support/data/record-fixtures.ts";
 import { itemOf, listOf, objectOf, rig } from "./support/rig.ts";
 import type { Rig } from "./support/rig.ts";
 
@@ -147,7 +150,7 @@ test("events that are no list are refused, and nothing is written", (t) => {
   assert.equal(made.deps.log.read(REVIEW).length, before);
 });
 
-test("every rejection has a code, and the refused run keeps its own", (t) => {
+test("every rejection has a code", (t) => {
   const made = rig(t);
   made.make(REVIEW);
   const event = made.ready(REVIEW, itemOf("x"));
@@ -254,4 +257,22 @@ test("an event the server wrote, posted back by a page, is answered as stored be
   const [created] = made.deps.log.read(REVIEW);
   assert.ok(created);
   assert.deepEqual(post(made, [created]).body["duplicates"], [created.event_id]);
+});
+
+test("the answer to a run over the ceiling carries the code and reason the page reads", (t) => {
+  const made = rig(t);
+  made.make(REVIEW);
+  const [first] = createFixtures({ seed: "refusal" }).runFixtures();
+  assert.ok(first);
+  const blocks = Array.from({ length: NEW_BLOCKS_MAX + 1 }, (...[, at]) => ({ tag: "p", html: "Block " + String(at) }));
+  const run = buildRunAfter(first.item.anchor_after_html, blocks);
+  const item = { ...first.item, state: STATE.READY, reply: null, new_blocks: blocks, ...run };
+  const answer = post(made, [made.ready(REVIEW, item, EVENT.ITEM_READY, "evt_refusal_shape")]);
+  assert.equal(answer.status, 200);
+  assert.deepEqual([answer.body["accepted"], answer.body["stored"], answer.body["duplicates"]], [[], [], []]);
+  const [refused, ...more] = listOf(answer.body["rejected"]).map((entry) => objectOf(entry));
+  assert.equal(more.length, 0);
+  assert.equal(refused?.["event_id"], "evt_refusal_shape");
+  assert.equal(refused["code"], "RUN_OVER_CEILING");
+  assert.match(String(refused["reason"]), /^RUN_OVER_CEILING: /);
 });
