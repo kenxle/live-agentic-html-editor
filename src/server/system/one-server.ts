@@ -15,7 +15,7 @@ export interface OtherServer {
   readonly pid: number;
 }
 
-function runsAsUs(pid: number): boolean {
+export function runsAsUs(pid: number): boolean {
   try {
     return process.kill(pid, 0);
   } catch {
