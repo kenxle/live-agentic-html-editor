@@ -304,24 +304,16 @@ var LAYER_FILES = [
     why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, overlay, sync"
   },
   {
-    path: "src/browser/review-layer/review/comment-records.ts",
-    owner: "TypeScript B10a",
-    registers: ["commentWords"],
+    path: "src/browser/review-layer/review/comments.ts",
+    owner: "TypeScript B10b",
+    registers: ["comments"],
     modules: [
-      "src/browser/review-layer/review/comment-records.ts",
-      "src/browser/review-layer/review/comment-session.ts",
+      "src/browser/review-layer/review/comments.ts",
       "src/browser/review-layer/review/comment-target.ts",
-      "src/browser/review-layer/review/selection-region.ts",
-      "src/browser/review-layer/review/slide-context.ts",
-      "src/browser/review-layer/review/quote-text.ts",
-      "src/browser/review-layer/review/repaint-range.ts"
+      "src/browser/review-layer/review/selection-pill.ts",
+      "src/browser/review-layer/review/pill-offer.ts"
     ],
-    why: "the comments' words and places: how one is saved and sent, what it is tied to and what a repaint may cover, in seven modules registered as one name. Needs record, anchor and store"
-  },
-  {
-    path: "src/layer/comments.js",
-    owner: "1D",
-    why: "comment boxes, element-pick mode, the untethered note. 0A-kernel seeds a minimal real box"
+    why: "comment boxes, the pill, element-pick mode, card notes and the untethered note. Needs record, anchor, store and highlight"
   },
   {
     path: "src/layer/editing.js",
@@ -462,6 +454,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/comments.js",
+    owner: "TypeScript B10b",
+    why: "forwards to the comment modules of src/browser/review-layer/review/ for editing.js in Node"
+  },
   {
     path: "src/service/addresses.js",
     owner: "TypeScript SV2",

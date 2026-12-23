@@ -371,6 +371,93 @@ test("typing is kept through each way it ends", async ({ page }) => {
   expect(await theItem(page)).toMatchObject({ state: "draft", note: "click and redraw" });
 });
 
+test("words typed in a card's note while its box is open are kept", async ({ page }) => {
+  await booted(page, "words-note-over-box");
+  await openBox(page, "#one");
+  await page.keyboard.type("in the box");
+  const made = await theItem(page);
+  await focusInRail(page, made.id, CARD_NOTE);
+  await page.keyboard.type(" and on the card");
+  expect(await theItem(page)).toMatchObject({ state: "draft", note: "in the box and on the card" });
+});
+
+test("a card note whose key was refused is closed once when its row goes", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(String(err)));
+  await booted(page, "words-full-row-dropped");
+  await sendComment(page, "#two", "say Monday");
+  const sent = await theItem(page);
+  await focusInRail(page, sent.id, CARD_NOTE);
+  await full(page, true);
+  await page.keyboard.type(" morning");
+  await full(page, false);
+  // A client-side move drops the row, and with it the session in its note.
+  const thrown = await page.evaluate(() => {
+    try {
+      window.history.pushState({}, "", "/somewhere-else");
+      return "";
+    } catch (err) {
+      return String(err);
+    }
+  });
+  await pollPage(page, () => window.__lahe.page().path === "/somewhere-else", undefined, { message: "the move" });
+  expect([thrown, ...errors].filter(Boolean)).toEqual([]);
+  expect(await theItem(page)).toMatchObject({ note: "say Monday morning" });
+});
+
+const pillShown = (page) => page.evaluate(() => window.__lahe.handle.comments.selectionPopover().visible);
+
+/** Press on the first paragraph's words and drag along them, without letting go. */
+async function dragAcross(page) {
+  const at = await page.locator("#one").boundingBox();
+  await page.mouse.move(at.x + 4, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 160, at.y + at.height / 2, { steps: 4 });
+}
+
+test("a redraw or a lost focus in the middle of a drag brings no pill before the release", async ({ page }) => {
+  await booted(page, "words-drag");
+  await dragAcross(page);
+  await page.evaluate(() => {
+    window.__lahe.remount("spec");
+    window.dispatchEvent(new Event("blur"));
+  });
+  // Longer than the pill's wait, so a pill that was due would be up.
+  await page.waitForTimeout(500);
+  expect(await pillShown(page), "no pill under the hand").toBe(false);
+  await page.mouse.up();
+  await pollPage(page, () => window.__lahe.handle.comments.selectionPopover().visible, undefined, {
+    message: "the pill after the release"
+  });
+});
+
+test("a picked element the page has replaced is not the one commented on", async ({ page }) => {
+  await booted(page, "words-pick-replaced");
+  await page.keyboard.press("ControlOrMeta+Shift+KeyC");
+  const at = await page.locator("#two").boundingBox();
+  await page.mouse.move(at.x + 10, at.y + at.height / 2);
+  await page.evaluate(() => {
+    const next = document.getElementById("two").cloneNode();
+    next.textContent = "Clients get the plan on Monday morning.";
+    document.getElementById("two").replaceWith(next);
+  });
+  await page.mouse.down();
+  await page.mouse.up();
+  expect((await theItem(page)).quote).toBe("Clients get the plan on Monday morning.");
+});
+
+test("the box's stylesheet is in Lahe's surface once", async ({ page }) => {
+  await booted(page, "words-one-style");
+  await openBox(page, "#one");
+  const sheets = await page.evaluate(
+    () =>
+      Array.from(window.__lahe.handle.comments.highlights.surface().root.querySelectorAll("style")).filter((style) =>
+        style.textContent.includes(".lahe-comment-box {")
+      ).length
+  );
+  expect(sheets).toBe(1);
+});
+
 // What a selection is about (selection-region.ts). The quote is the reviewer's
 // whole selection; the label says which element the comment is tied to.
 async function commentOnRange(page, from, fromOffset, to, toOffset) {
