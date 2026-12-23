@@ -79,7 +79,7 @@ The colors sit inside `@media not print`, not in a print rule that undoes them: 
 
 ## `surface.ts`
 
-One host for the rail, the boxes, the zoom view and the toasts, with a closed root. A second one throws, because that would mean two rails. When a page's rebuild removes it, `index.js` puts the same element back: a new one would leave the reviewer's open box in the old. Its style is inline, and print and Present mode hide it by one rule each against `:host`, inside the root, so the page gets no second stylesheet. A style kept for a root that is gone is made again.
+One host for the rail, the boxes, the zoom view and the toasts, with a closed root. Whoever asks gets the one there is, on the page or not. It once threw when the host was off the page, so a gesture in that moment died, and it looked for the host by id, so a page's own element with that id stopped Lahe. When a page's rebuild removes it, `boot/surface-keeper.ts` puts the same element back: a new one would leave the reviewer's open box in the old. Its style is inline, and print and Present mode hide it by one rule each against `:host`, inside the root, so the page gets no second stylesheet. A style kept for a root that is gone is made again.
 
 ## `page-scheme.ts`
 

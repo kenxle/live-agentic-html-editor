@@ -193,6 +193,16 @@ test("a record that left the page loses its row, and words typed in its box are 
   assert.equal(w.tab.rowCount(), 2);
 });
 
+test("a record that left the page gives its card back, and one that stays does not", () => {
+  const [stays, goes] = [done(), done()];
+  const w = world([stays, goes]);
+  w.tab.mount();
+  w.rail.calls.length = 0;
+  w.state.hidden = new Set([goes.id]);
+  w.tab.refresh();
+  assert.deepEqual(w.rail.calls.filter((call) => call.startsWith("release")), ["release " + goes.id + " done"]);
+});
+
 test("a record that is gone with its card is forgotten", () => {
   const item = done();
   const w = world([item]);

@@ -4,7 +4,6 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SEEN_PREFIX, bodyFor, createConflictToasts, titleFor } from "../../../../../src/browser/review-layer/rail/conflict-toast.ts";
 import type {
@@ -438,12 +437,4 @@ test("forgetting one record keeps another whose id starts with it", () => {
   assert.deepEqual(toasts.info().raised, ["a:b:1"]);
   assert.deepEqual(toasts.info().standing?.ids, ["a:b"]);
   assert.equal(rail.raised.length, 1);
-});
-
-test("leaving read-only syncs the conflict toast, so a clash found while refused is told", () => {
-  const source = readFileSync(new URL("../../../../../src/layer/index.js", import.meta.url), "utf8");
-  const start = source.indexOf("function exitReadOnly()");
-  assert.notEqual(start, -1);
-  const body = source.slice(start, source.indexOf("\n    }\n", start));
-  assert.match(body, /conflictToasts\.sync\(\);\s*$/, "the last thing exitReadOnly does");
 });

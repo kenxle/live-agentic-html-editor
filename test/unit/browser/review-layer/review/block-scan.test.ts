@@ -9,7 +9,6 @@ import {
   MAX_BLOCKS_SCANNED,
   MAX_TAGS_SCANNED,
   blockCandidates,
-  blockPath,
   blockTextsIn,
   createPathReader,
   isInsideMirror,
@@ -21,7 +20,7 @@ import { TreeDocument } from "./fake-tree.ts";
 import type { TreeElement } from "./fake-tree.ts";
 
 export function domTypesFit(doc: Document): PageBlock[] {
-  blockPath(doc.body);
+  createPathReader()(doc.body);
   isInsideMirror(doc.body);
   isVisuallyHidden(doc.body);
   return blockCandidates(doc);
@@ -175,8 +174,8 @@ test("a path is tags and places among like siblings, from below the body", () =>
   const second = doc.element("p", "b");
   const main = doc.element("main").add(doc.element("p", "a"), doc.element("div"), second);
   doc.body.add(doc.element("div"), main);
-  assert.equal(blockPath(second), "MAIN[0]/P[1]");
-  assert.equal(blockPath(null), "");
   const read = createPathReader();
-  for (const el of doc.body.under()) assert.equal(read(el), blockPath(el));
+  assert.equal(read(second), "MAIN[0]/P[1]");
+  assert.equal(read(null), "");
+  assert.deepEqual(doc.body.under().map(read), ["DIV[0]", "MAIN[0]", "MAIN[0]/P[0]", "MAIN[0]/DIV[0]", "MAIN[0]/P[1]"]);
 });

@@ -5,6 +5,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { AttachedAgent, LibraryList, ListedRequest, ListedReview, ListedSession } from "../../contract/library-list.ts";
 import { isSafeId } from "../../contract/safe-id.ts";
+import { reviewOrder, sessionOrder } from "../../domain/library-changes.ts";
 import type { FoldedRows, LibraryRow, PlacedReview, SessionRows } from "./listed-parts.ts";
 import { foldRows } from "./fold-rows.ts";
 import { NEAR_REVIEWS, TURN_MS } from "./placed-reviews.ts";
@@ -57,13 +58,6 @@ function sameRow(a: LibraryRow, b: LibraryRow): boolean {
   );
 }
 
-function newestFirst(a: ListedReview, b: ListedReview): number {
-  const x = a.last ?? "";
-  const y = b.last ?? "";
-  if (x !== y) return x < y ? 1 : -1;
-  return a.id < b.id ? 1 : -1;
-}
-
 export function createCatalog(options: CatalogOptions): Catalog {
   const { placed, sessions, projects, names, queue } = options;
   let answered = new Map<string, Answered>();
@@ -99,7 +93,7 @@ export function createCatalog(options: CatalogOptions): Catalog {
   }
 
   function sessionAnswer(session: SessionRows, reviews: ListedReview[], nowMs: number): ListedSession {
-    reviews.sort(newestFirst);
+    reviews.sort(reviewOrder);
     const facts = sessions.factsOf(session.id);
     const agent = sessions.agentOn(session.id, nowMs);
     const projectsSeen = new Set<string>();
@@ -152,12 +146,7 @@ export function createCatalog(options: CatalogOptions): Catalog {
     await nextTurn();
     const folded = foldRows(parts.values(), names(), projects, (id) => sessions.factsOf(id).state);
     const listed = await answers(folded, nowMs);
-    listed.sort((a, b) => {
-      const x = a.last ?? "";
-      const y = b.last ?? "";
-      if (x !== y) return x < y ? 1 : -1;
-      return a.id < b.id ? -1 : 1;
-    });
+    listed.sort(sessionOrder);
     return { attached: attachedAt(nowMs), notice: folded.notice, sessions: listed };
   }
 

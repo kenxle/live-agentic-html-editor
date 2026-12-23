@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+6b0500727326
+ * version 0.4.0+9142f79d3bf6
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+6b0500727326";
+  g.LAHE.version = "0.4.0+9142f79d3bf6";
 })();
 (() => {
   var __create = Object.create;
@@ -166,8 +166,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             store,
             reviewId,
             sync: sync && {
-              recordItem: function(item, postOptions) {
-                return typeof sync.recordItem === "function" ? sync.recordItem(item, postOptions) : null;
+              recordItem: function(item, postOptions2) {
+                return typeof sync.recordItem === "function" ? sync.recordItem(item, postOptions2) : null;
               },
               deleteItem: function(item) {
                 return typeof sync.deleteItem === "function" ? sync.deleteItem(item) : null;
@@ -1115,8 +1115,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             var added = addedElements();
             if (session.blocks.isContainer) return added;
             var range = liveRange2();
-            var isFramed = !added.length || !!range && session.blocks.blockAt(range.startContainer) === openBlock() || isAnchorChanged();
-            return isFramed ? [openBlock()].concat(added) : added;
+            var isFramed2 = !added.length || !!range && session.blocks.blockAt(range.startContainer) === openBlock() || isAnchorChanged();
+            return isFramed2 ? [openBlock()].concat(added) : added;
           }
           function isAnchorChanged() {
             var sitting = session.reader.read();
@@ -1615,125 +1615,40 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               editing: __require("./editing.js"),
               zoom: __require("./zoom.js"),
               protect: __require("./protect.js"),
-              exporter: __require("./export.js")
+              exporter: __require("./export.js"),
+              bootRules: Object.assign(
+                {},
+                __require("../browser/review-layer/boot/script-config.ts"),
+                __require("../browser/review-layer/boot/frame-rule.ts"),
+                __require("../browser/review-layer/boot/this-page.ts"),
+                __require("../browser/review-layer/storage/page-store.ts"),
+                __require("../browser/review-layer/review/record-book.ts"),
+                __require("../browser/review-layer/review/after-save.ts"),
+                __require("../browser/review-layer/boot/access.ts"),
+                __require("../browser/review-layer/boot/reader-activity.ts"),
+                __require("../browser/review-layer/rail/rail-chords.ts"),
+                __require("../browser/review-layer/rail/style-desk.ts"),
+                __require("../browser/review-layer/review/review-ends.ts"),
+                __require("../browser/review-layer/review/show-place.ts"),
+                __require("../browser/review-layer/review/reload/changed-marks.ts"),
+                __require("../browser/review-layer/review/check-once.ts"),
+                __require("../browser/review-layer/boot/old-address.ts"),
+                __require("../browser/review-layer/boot/reader-place.ts"),
+                __require("../browser/review-layer/boot/surface-keeper.ts")
+              )
             }),
             null
           );
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+6b0500727326";
+        var VERSION = "0.4.0+9142f79d3bf6";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
         var failures = ns.failures;
+        var rules = ns.bootRules;
         var GLOBAL = "__lahe";
-        var INTERACTION_BUSY_MS = 1e4;
-        var STYLE_RESTORE_WAIT_MS = 1500;
-        function readScriptConfig(doc, script) {
-          var attr = protocol.SCRIPT_ATTR;
-          var tag = script && script.getAttribute && script.getAttribute(attr.REVIEW) ? script : null;
-          var from = tag ? "currentScript" : null;
-          if (!tag && doc && typeof doc.querySelector === "function") {
-            tag = doc.querySelector(protocol.SCRIPT_SELECTOR);
-            from = tag ? "selector" : null;
-          }
-          if (!tag) return { review: null, token: null, helper: null, frames: null, start: null, notes: null, documentPage: null, from: null };
-          var config = {
-            review: tag.getAttribute(attr.REVIEW) || null,
-            token: tag.getAttribute(attr.TOKEN) || null,
-            helper: tag.getAttribute(attr.HELPER) || null,
-            // The two opt-ins (protocol.SCRIPT_ATTR): boot in a frame anyway, and
-            // start with nothing of the library's on screen.
-            frames: tag.getAttribute(attr.FRAMES) || null,
-            start: tag.getAttribute(attr.START) || null,
-            // A `lahe write` notes review: the one value protocol.NOTES_ON, or null.
-            notes: tag.getAttribute(attr.NOTES) || null,
-            // A page the helper serves itself (choice buttons): the one value
-            // protocol.DOCUMENT_ON, or null.
-            documentPage: tag.getAttribute(attr.DOCUMENT) || null,
-            from
-          };
-          if (tag.getAttribute(attr.ALIASES)) config.aliases = parseAliases(tag.getAttribute(attr.ALIASES));
-          if (tag.getAttribute(attr.PATH_ALIASES)) config.pathAliases = parsePathAliases(tag.getAttribute(attr.PATH_ALIASES));
-          if (tag.getAttribute(attr.SPELLINGS)) config.spellings = parseSpellings(tag.getAttribute(attr.SPELLINGS));
-          return config;
-        }
-        function parseAliases(value) {
-          if (!value) return [];
-          var list;
-          try {
-            list = JSON.parse(value);
-          } catch (err) {
-            return [];
-          }
-          if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-          return list.filter(function(alias) {
-            return typeof alias === "string" && /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(alias);
-          });
-        }
-        function parsePathAliases(value) {
-          if (!value) return [];
-          var list;
-          try {
-            list = JSON.parse(value);
-          } catch (err) {
-            return [];
-          }
-          if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-          return list.filter(protocol.isPathAlias);
-        }
-        function parseSpellings(value) {
-          if (!value) return [];
-          var list;
-          try {
-            list = JSON.parse(value);
-          } catch (err) {
-            return [];
-          }
-          if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-          return list.filter(protocol.isSpelling);
-        }
-        function resolveConfig(doc, options, script) {
-          var opts = options || {};
-          var fromTag = readScriptConfig(doc, script);
-          return {
-            review: opts.review || fromTag.review,
-            token: opts.token !== void 0 ? opts.token : fromTag.token,
-            helper: opts.helper || fromTag.helper || protocol.DEFAULT_HELPER_ORIGIN,
-            frames: opts.frames !== void 0 ? opts.frames : fromTag.frames,
-            start: opts.start !== void 0 ? opts.start : fromTag.start,
-            // True only on a notes review (design call 2). Editing reads it to open
-            // an empty page for typing; every other empty page stays in reading.
-            notes: opts.notes !== void 0 ? opts.notes === true : fromTag.notes === protocol.NOTES_ON,
-            // True only on a page the helper serves itself. choices.js arms choice
-            // groups only then; a dev server's page never carries the attribute.
-            documentPage: opts.documentPage !== void 0 ? opts.documentPage === true : fromTag.documentPage === protocol.DOCUMENT_ON,
-            aliases: Array.isArray(opts.aliases) ? opts.aliases : fromTag.aliases || [],
-            pathAliases: Array.isArray(opts.pathAliases) ? opts.pathAliases : fromTag.pathAliases || [],
-            spellings: Array.isArray(opts.spellings) ? opts.spellings : fromTag.spellings || [],
-            from: opts.review ? "options" : fromTag.from
-          };
-        }
-        var SKIPPED_FRAMED = "framed";
-        var FRAMED_REASON = "this document is inside a frame, so the library did not boot. The window that framed it owns the review. Add " + protocol.SCRIPT_ATTR.FRAMES + '="' + protocol.FRAMES_ALLOW + '" to the script tag to review a framed document anyway.';
-        function isFramed(win) {
-          if (!win) return false;
-          try {
-            if (!win.top) return false;
-            return win.top !== win;
-          } catch (error) {
-            return true;
-          }
-        }
-        function frameDecision(win, frames) {
-          var framed = isFramed(win);
-          if (!framed) return { framed: false, skip: false, reason: null };
-          if (String(frames || "").toLowerCase() === protocol.FRAMES_ALLOW) {
-            return { framed: true, skip: false, reason: null };
-          }
-          return { framed: true, skip: true, reason: SKIPPED_FRAMED };
-        }
         var current2 = null;
         var skipped2 = null;
         var api = null;
@@ -1744,12 +1659,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           if (!doc || !win) {
             return { booted: false, reason: "no document: the layer needs a page", version: VERSION };
           }
-          var config = resolveConfig(doc, opts, opts.script || ownScript);
-          var frames = frameDecision(win, config.frames);
+          var config = rules.resolveConfig(doc, opts, opts.script || ownScript);
+          var frames = rules.frameDecision(win, config.frames);
           if (frames.skip) {
             skipped2 = frames.reason;
             if (api) api.skipped = frames.reason;
-            return { booted: false, skipped: frames.reason, reason: FRAMED_REASON, version: VERSION };
+            return { booted: false, skipped: frames.reason, reason: rules.FRAMED_REASON, version: VERSION };
           }
           if (!config.review) {
             throw new Error(
@@ -1758,47 +1673,32 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           if (current2) return current2;
           var reviewId = config.review;
+          var thisPage = rules.createThisPage({
+            location: function() {
+              return win.location;
+            },
+            title: function() {
+              return doc.title;
+            },
+            addresses: config
+          });
+          var page = thisPage.now();
           var styleSwitch = opts.styleSwitch || ns.styleSwitch.createStyleSwitch({
             document: doc,
             window: win,
             reviewId,
-            // The page's identity as records spell it, read at call time. pageNow
-            // is a declaration further down and is hoisted.
+            // The page's identity as records spell it, read at call time.
             pagePath: function() {
-              return pageNow().path;
+              return thisPage.look().path;
             },
             blocks: function() {
               return ns.sync.blockCandidates(doc);
             },
             nameOf: function(id) {
-              return styleNameOf(id);
+              return styleDesk ? styleDesk.nameOf(id) : null;
             }
           });
-          var restoredStyle = styleSwitch.restore();
-          if (restoredStyle && restoredStyle.landed && typeof win.setTimeout === "function") {
-            var putBack2 = false;
-            var putReaderBack = function() {
-              if (putBack2) return;
-              putBack2 = true;
-              restoreReadingPosition();
-            };
-            restoredStyle.landed.then(putReaderBack, putReaderBack);
-            win.setTimeout(putReaderBack, STYLE_RESTORE_WAIT_MS);
-          } else {
-            restoreReadingPosition();
-          }
-          function restoreReadingPosition() {
-            if (ns.sync.restoreViewportAfterReload(win, reviewId)) {
-              var landing = ns.sync.lastReloadRestore();
-              if (landing && landing.byBlock) {
-                ns.sync.steadyAfterReload(win, {
-                  text: landing.text,
-                  offset: landing.offset,
-                  settleMs: ns.replay.SETTLE_MS
-                });
-              }
-            }
-          }
+          rules.putReaderBack(win, reviewId, styleSwitch);
           var store = opts.store || ns.store.createStore();
           var rail = opts.rail || ns.overlay.createRail({
             store,
@@ -1807,45 +1707,24 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             // is reviewed comes up with nothing of the library's on screen. The
             // reviewer's own stored choice does the same job on an ordinary page;
             // the rail reads that one itself.
-            present: String(config.start || "").toLowerCase() === protocol.START_HIDDEN
+            present: config.startsHidden
           });
           rail.mount();
-          function pageNow() {
-            return record.pageFrom(
-              { origin: win.location.origin, pathname: win.location.pathname, href: win.location.href, title: doc.title },
-              { seq: 1, aliases: config.aliases, path_aliases: config.pathAliases, spellings: config.spellings }
-            );
-          }
-          var page = pageNow();
           function refreshPage() {
-            var next = pageNow();
-            if (record.pageKeyFor(next) === record.pageKeyFor(page)) return false;
-            page = next;
+            if (!thisPage.moved()) return;
+            page = thisPage.now();
             if (handle) handle.page = page;
-            return true;
+            tab.refresh();
           }
-          function forgetThePageWeLeft() {
-            if (tab && typeof tab.refresh === "function") tab.refresh();
-            if (done && typeof done.refresh === "function") done.refresh();
-            if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
-          }
-          var scopedStore = pageScoped(store);
-          function pageScoped(inner) {
-            var wrapper = /* @__PURE__ */ Object.create(null);
-            Object.keys(inner).forEach(function(name) {
-              wrapper[name] = inner[name];
-            });
-            wrapper.read = function(id) {
-              return inner.read(id).filter(function(item) {
-                return record.samePage(item, page);
-              });
-            };
-            wrapper.readItem = function(id, itemId) {
-              var got = inner.readItem(id, itemId);
-              return got && record.samePage(got, page) ? got : null;
-            };
-            return wrapper;
-          }
+          var scopedStore = rules.createPageStore(store, thisPage.holds);
+          var book = rules.createRecordBook({ store: scopedStore, whole: store, reviewId });
+          var doneStore = Object.assign({}, scopedStore, {
+            write: function(review, item) {
+              var written = scopedStore.write(review, item);
+              book.took(item.id);
+              return written;
+            }
+          });
           var comments = opts.comments || ns.comments.createComments({
             store: scopedStore,
             reviewId,
@@ -1860,19 +1739,42 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               if (sync && typeof sync.flushNow === "function") sync.flushNow("blur");
             }
           });
-          comments.bind({ page });
-          var lastInteractionAt = 0;
-          var interactionBusyMs = INTERACTION_BUSY_MS;
-          function noteInteraction(event) {
-            if (event && event.isTrusted === false) return;
-            lastInteractionAt = Date.now();
-          }
-          function sinceInteraction() {
-            if (!lastInteractionAt) return Infinity;
-            return Date.now() - lastInteractionAt;
-          }
-          ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function(type) {
-            ns.listeners.shared.on(doc, type, noteInteraction, { capture: true, passive: true }, ns.listeners.GROUP.INTERACTION);
+          var activity = rules.createReaderActivity({
+            document: doc,
+            listeners: ns.listeners.shared,
+            now: function() {
+              return Date.now();
+            }
+          });
+          var access = rules.createAccess({
+            isPresenting: rail.isPresenting,
+            armGestures: function() {
+              comments.bind({ page });
+              editing.bind({ page });
+              tab.ensureNoteBox();
+            },
+            disarmGestures: function() {
+              comments.closeAll();
+              comments.unbind();
+              editing.teardown();
+            },
+            lockCards: function() {
+              rail.failures.clear("SECOND_WINDOW_REFUSED");
+              done.setReadOnly();
+              tab.setReadOnly();
+              rail.setPdfEnabled(!access.isReadOnly());
+            },
+            showRefusal: function(info) {
+              rail.showRefusal(info);
+            },
+            hideRefusal: function() {
+              rail.hideRefusal();
+            },
+            heldAgain: function() {
+              if (editing.recoverWithdrawn().length) ns.replay.schedule(ns.replay.REASON.BOOT);
+              if (settledOnce) checkPage();
+              conflictToasts.sync();
+            }
           });
           var tab = createTab();
           var done = createDoneTab2();
@@ -1885,16 +1787,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               host: rail.tabBody(ns.overlay.TAB.ACTIVE),
               // The same answer the Done tab gets: a refused window locks its
               // add-another-message boxes, and a click on one gets the way out.
-              isReadOnly: function() {
-                return readOnlyActive;
-              }
+              isReadOnly: access.isReadOnly
             });
             made.mount();
             return made;
           }
           function createDoneTab2() {
             var made = ns.tabDone.createDoneTab({
-              store: scopedStore,
+              store: doneStore,
               // The whole review, for the one question that is not about this page:
               // whether a record it already announced is still in the review at all.
               allStore: store,
@@ -1909,13 +1809,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 tab.refresh();
                 if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
                 if (next && ns.record.isReplayable(next)) {
-                  refreshItems();
                   ns.replay.schedule(ns.replay.REASON.REPLY, { immediate: true });
                 }
               },
-              isReadOnly: function() {
-                return readOnlyActive;
-              },
+              isReadOnly: access.isReadOnly,
               // Present mode. A reply that folds while the reviewer is presenting
               // must not toast over a slide, and must still be waiting for them when
               // they come back: see the onPresent handler below, which asks the Done
@@ -1929,42 +1826,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           var statusLog = [];
           var STATUS_KEPT = 200;
-          var counters3 = { merges: 0, cardsDrawn: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
-          var readOnlyActive = false;
+          var counters3 = { merges: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
           var choices = null;
-          function enterReadOnly(info) {
-            if (readOnlyActive) {
-              rail.showRefusal(info);
-              return;
-            }
-            readOnlyActive = true;
-            rail.failures.clear("SECOND_WINDOW_REFUSED");
-            comments.closeAll();
-            comments.unbind();
-            editing.teardown();
-            done.setReadOnly();
-            if (tab && typeof tab.setReadOnly === "function") tab.setReadOnly();
-            rail.setPdfEnabled(false);
-            rail.showRefusal(info);
-          }
-          function exitReadOnly() {
-            if (!readOnlyActive) return;
-            readOnlyActive = false;
-            if (!rail.isPresenting()) {
-              comments.bind({ page });
-              editing.bind({ page });
-              if (tab && typeof tab.ensureNoteBox === "function") tab.ensureNoteBox();
-            }
-            done.setReadOnly();
-            if (tab && typeof tab.setReadOnly === "function") tab.setReadOnly();
-            rail.setPdfEnabled(true);
-            rail.hideRefusal();
-            rail.failures.clear("SECOND_WINDOW_REFUSED");
-            if (typeof editing.recoverWithdrawn === "function" && editing.recoverWithdrawn().length) {
-              ns.replay.schedule(ns.replay.REASON.BOOT);
-            }
-            if (conflictToasts) conflictToasts.sync();
-          }
           var sync = opts.sync || ns.sync.createSync({
             review: reviewId,
             token: config.token,
@@ -1985,11 +1848,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             // stamp. The page check declines to run its stamp half until it has
             // this, so the first answer is the moment to run the check once.
             onStampCarriable: function() {
-              if (!settledOnce || typeof win.setTimeout !== "function") return;
-              win.setTimeout(function() {
-                if (!handle || current2 !== handle) return;
-                runRevertCheck();
-              }, 0);
+              if (settledOnce) queueMicrotask(checkPage);
             },
             onFailure: function(failure2) {
               rail.failures.add(failure2);
@@ -2005,10 +1864,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             // A choice group shows "kept" until the helper stores its press, and
             // "open" from then on.
             onAcknowledged: function() {
-              if (choices) {
-                refreshItems();
-                ns.replay.paintChoices();
-              }
+              if (choices) ns.replay.paintChoices();
             },
             // The helper refused a run event (record.validateRun), so the agent has
             // not seen it. The refusal lives in sync; the card asks for it through
@@ -2017,24 +1873,17 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             onItemRefused: function(itemId) {
               rail.refreshCard(itemId);
             },
-            onRefused: function(info) {
-              enterReadOnly(info);
-            },
-            onHeld: function() {
-              exitReadOnly();
-            },
+            onRefused: access.lost,
+            onHeld: access.held,
             onReplies: function(events) {
               events.forEach(function(event) {
                 if (event.event !== ns.protocol.EVENT.REPLY_FOLDED || event.accepted !== true) return;
                 editing.replyAfterUndo(event.item, event.rev, event.reply && event.reply.status);
               });
               done.applyReplies(events);
-              if (choices) {
-                refreshItems();
-                ns.replay.paintChoices();
-              }
+              if (choices) ns.replay.paintChoices();
               if (tab && typeof tab.refresh === "function") tab.refresh();
-              if (typeof refreshStylePanel === "function") refreshStylePanel();
+              styleDesk.refresh();
             },
             // R36's reload, the two halves boot owns. Mid-work means an open edit
             // session or a comment box on screen: the reload waits for both, because a
@@ -2042,8 +1891,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             isBusy: function() {
               if (editing && typeof editing.isEditing === "function" && editing.isEditing()) return true;
               if (comments && typeof comments.busyBoxes === "function" && comments.busyBoxes().length > 0) return true;
-              if (sinceInteraction() < interactionBusyMs) return true;
-              return false;
+              return activity.isRecent();
             },
             // What the rail is showing, read at the last moment before the document
             // goes away, so the page that replaces it can put it back.
@@ -2062,18 +1910,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             return sync && typeof sync.refusalFor === "function" ? sync.refusalFor(itemId) : null;
           });
           rail.onAction("takeover", function() {
-            rail.markRefusalPending();
-            var reclaimLock = store && typeof store.claimWindow === "function" ? store.claimWindow(reviewId).catch(function() {
-              return null;
-            }) : Promise.resolve(null);
-            return reclaimLock.then(function(claimed) {
-              return sync.takeover().then(function(result) {
-                if (result && result.ok) return result;
-                var reason = result && result.reason || claimed && claimed.acquired === false && claimed.reason || "The review is still open in another window.";
-                if (readOnlyActive) rail.showRefusal({ reason, tried: true });
-                else if (!result || result.why !== "no_answer") rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
-                return result;
-              });
+            return rules.takeReviewHere({
+              reviewId,
+              store,
+              sync,
+              rail,
+              isReadOnly: access.isReadOnly,
+              onFailure: rail.failures.add
             });
           });
           var exporter = opts.exporter || ns.exporter.createExport({
@@ -2089,7 +1932,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           ns.exporter.configure(exporter);
           rail.onAction("copy", exporter.copyReview);
           rail.onAction(ns.overlay.PDF.ACTION, function() {
-            if (readOnlyActive) return null;
+            if (access.isReadOnly()) return null;
             var asked = comments.mintReadyNote(ns.overlay.PDF.REQUEST, page);
             rail.selectTab(ns.overlay.TAB.ACTIVE);
             return asked;
@@ -2124,7 +1967,17 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               rail.failures.add(failure2);
             }
           });
-          editing.bind({ page });
+          rules.bindRailChords({
+            document: doc,
+            listeners: ns.listeners.shared,
+            rail,
+            isReadOnly: access.isReadOnly,
+            isLahes: markers.isInsideOverlay,
+            bringBack: function() {
+              keeper.bringBack();
+            }
+          });
+          access.placed();
           var zoom = opts.zoom || ns.zoom.createZoom({
             document: doc,
             window: win,
@@ -2145,146 +1998,35 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           done.refresh();
           var railBack = ns.sync.restoreRailAfterReload(win, reviewId);
           if (railBack) rail.applyRailState(railBack);
-          function applyPresent(presenting) {
-            if (presenting) {
-              zoom.close();
-              zoom.hideButton();
-              comments.closeAll();
-              comments.unbind();
-              editing.teardown();
-              return;
-            }
-            if (readOnlyActive) return;
-            comments.bind({ page });
-            editing.bind({ page });
-            if (tab && typeof tab.ensureNoteBox === "function") tab.ensureNoteBox();
-          }
           rail.onSendKey(function() {
             comments.refreshSendKeyLabels();
           });
           rail.onPresent(function(presenting) {
-            applyPresent(presenting);
+            if (presenting) {
+              zoom.close();
+              zoom.hideButton();
+            }
+            access.present(presenting);
             if (presenting) return;
-            repaintHighlights(refreshItems());
+            repaintMarks();
             if (!done) return;
             if (typeof done.toastWaiting === "function") done.toastWaiting();
             if (typeof done.sweepNeglected === "function") done.sweepNeglected();
             if (conflictToasts) conflictToasts.sync();
           });
-          var railFocusReturn = null;
-          function pageFocusHolder() {
-            var node = doc.activeElement;
-            if (!node || node === doc.body || node === doc.documentElement) return null;
-            if (markers.isInsideOverlay(node)) return null;
-            return node;
-          }
-          function returnFocusToPage() {
-            var back = railFocusReturn;
-            railFocusReturn = null;
-            rail.releaseFocus();
-            if (back && back.isConnected === true && typeof back.focus === "function") {
-              try {
-                back.focus();
-                return;
-              } catch (err) {
-              }
-            }
-            var held = doc.activeElement;
-            if (held && held !== doc.body && typeof held.blur === "function") held.blur();
-            if (doc.body && typeof doc.body.focus === "function") doc.body.focus();
-          }
-          function toggleRail() {
-            if (rail.isCollapsed()) {
-              railFocusReturn = pageFocusHolder();
-              rail.collapse(false);
-              rail.focusFirstControl();
-              return;
-            }
-            var hadFocus = !!rail.focusedControl();
-            rail.collapse(true);
-            if (hadFocus) returnFocusToPage();
-            else railFocusReturn = null;
-          }
-          function isReviewChord(gesture) {
-            var G = ns.gestures.GESTURE;
-            return gesture === G.COMMENT_ON_SELECTION || gesture === G.ENTER_ELEMENT_PICK || gesture === G.EDIT_BLOCK || gesture === G.ENTER_EDIT_STATE;
-          }
-          ns.listeners.shared.on(
-            doc,
-            "keydown",
-            function(event) {
-              var decided = ns.gestures.gestureFor({
-                type: "keydown",
-                key: event.key,
-                // The physical key, which is what makes the digit chord survive Shift
-                // and the keyboard layout.
-                code: event.code,
-                metaKey: event.metaKey === true,
-                ctrlKey: event.ctrlKey === true,
-                shiftKey: event.shiftKey === true
-              });
-              if (decided.gesture === ns.gestures.GESTURE.TOGGLE_PRESENT) {
-                if (decided.preventDefault) event.preventDefault();
-                rail.setPresenting(!rail.isPresenting());
-                return;
-              }
-              if (readOnlyActive && !rail.isPresenting() && isReviewChord(decided.gesture)) {
-                if (decided.preventDefault) event.preventDefault();
-                if (typeof rail.nudgeRefusal === "function") rail.nudgeRefusal();
-                return;
-              }
-              if (decided.gesture !== ns.gestures.GESTURE.TOGGLE_RAIL) return;
-              if (rail.isPresenting()) return;
-              if (decided.preventDefault) event.preventDefault();
-              toggleRail();
-            },
-            { capture: true },
-            ns.listeners.GROUP.PRESENT
-          );
-          if (rail.isPresenting()) applyPresent(true);
+          if (rail.isPresenting()) access.present(true);
           rail.onAction("end", function() {
-            var counts = ns.overlay.endReviewCounts(store.read(reviewId));
-            return rail.promptEndReview({
-              unanswered: counts.unanswered,
-              drafts: counts.drafts,
-              run: function() {
-                return sync.endReview().then(function(result) {
-                  var words2 = ns.overlay.END_REVIEW;
-                  if (!result.ok) {
-                    return { ok: false, message: words2.FAILED, detail: result.reason };
-                  }
-                  return surfaceHandEdits().then(function(surfaced) {
-                    var message = surfaced.count === 0 ? words2.ENDED_NO_EDITS : surfaced.saved ? words2.ENDED_WITH_LIST : words2.ENDED;
-                    if (result.unsent) message += " " + words2.UNSENT;
-                    return {
-                      ok: true,
-                      message,
-                      endedAt: result.endedAt,
-                      outstandingKept: result.outstandingKept,
-                      handEdits: surfaced.count,
-                      saved: surfaced.saved
-                    };
-                  });
-                });
+            return rules.endReview({
+              records: function() {
+                return store.read(reviewId);
+              },
+              sync,
+              rail,
+              edits: function() {
+                return editsTab;
               }
             });
           });
-          function surfaceHandEdits() {
-            var count3 = editsTab && typeof editsTab.rowCount === "function" ? editsTab.rowCount() : 0;
-            rail.selectTab(ns.overlay.TAB.ACTIVE);
-            if (count3 && typeof rail.setActiveFilter === "function") rail.setActiveFilter(ns.overlay.FILTER.EDITS);
-            if (!count3 || !editsTab || typeof editsTab.exportList !== "function") {
-              return Promise.resolve({ count: count3, saved: false });
-            }
-            return editsTab.exportList().then(
-              function(out) {
-                return { count: count3, saved: !!(out && out.ok) };
-              },
-              function() {
-                return { count: count3, saved: false };
-              }
-            );
-          }
           function makeEditsTab() {
             var made = ns.tabEdits.createEditsTab({
               store: scopedStore,
@@ -2299,164 +2041,66 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             made.mount();
             return made;
           }
-          var items = scopedStore.read(reviewId);
-          function refreshItems() {
-            items = scopedStore.read(reviewId);
-            return items;
-          }
           function merge() {
-            var merged = refreshItems();
-            merged.forEach(function(item) {
-              rail.upsertCard(item);
-              counters3.cardsDrawn += 1;
-            });
-            repaintHighlights(merged);
+            book.reread();
+            done.refresh();
+            tab.refresh();
+            editsTab.refresh();
+            rules.clearOthers(book.all(), comments);
+            repaintMarks();
             counters3.merges += 1;
-            return merged;
           }
-          var PAINTED_KINDS = [record.KIND.COMMENT, record.KIND.NOTE];
-          function repaintHighlights(merged) {
-            if (comments.highlights && comments.highlights.ensureStylesheet) comments.highlights.ensureStylesheet();
-            ns.anchor.withPageReading(doc, function() {
-              merged.forEach(function(item) {
-                if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
-                if (item[record.FIELD.STATE] === record.STATE.HANDLED) return;
-                var id = item[record.FIELD.ID];
-                if (comments.boxFor(id)) return;
-                comments.repaint(id);
-              });
-            });
+          function repaintMarks() {
+            rules.repaintOpen(book.all(), { document: doc, comments });
           }
           merge();
-          var TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
-          editing.onChange(function(item, event) {
-            if (event !== "typed") owedScan.owe();
-            refreshItems();
-            var id = item[record.FIELD.ID];
-            var still = scopedStore.readItem(reviewId, id);
-            if (still) rail.upsertCard(still);
-            else rail.removeCard(id);
-            if (record.isRevert(item)) {
-              rail.setCardNotice(item[record.FIELD.REVERTS], TOOK_BACK_NOTICE);
-            }
-            if (event !== "typed") done.refresh();
+          var after = rules.createAfterSave({
+            book,
+            rail,
+            sync,
+            write: function(item) {
+              var refused2 = failures.tolerateStorageQuota(function() {
+                store.write(reviewId, item);
+              }, rail.failures.add);
+              return refused2 ? "refused" : "saved";
+            },
+            bindElement: ns.replay.bindElement,
+            paintChoices: function() {
+              ns.replay.paintChoices();
+            },
+            refreshOpen: function() {
+              tab.refresh();
+              editsTab.refresh();
+            },
+            refreshDone: function() {
+              done.refresh();
+            },
+            oweScan: owedScan.owe
           });
+          editing.onChange(after.edit);
           rail.onCardClose(function(id, action) {
             if (action !== ns.overlay.MARK_DONE.ACTION) return;
-            if (readOnlyActive) return;
+            if (access.isReadOnly()) return;
             var item = scopedStore.readItem(reviewId, id);
             if (!item || !ns.lifecycle.canClose(item)) return;
-            var closed = ns.lifecycle.closeItem(item, (/* @__PURE__ */ new Date()).toISOString());
-            scopedStore.write(reviewId, closed);
-            sync.closeItem(closed);
-            refreshItems();
-            rail.upsertCard(closed);
-            rail.setCardState(id, record.STATE.HANDLED);
-            if (tab && typeof tab.refresh === "function") tab.refresh();
-            if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
-            done.refresh();
-            if (choices) ns.replay.paintChoices();
+            after.closed(ns.lifecycle.closeItem(item, (/* @__PURE__ */ new Date()).toISOString()));
           });
-          comments.onChange(function(item, event, createdOnElement, meta) {
-            if (event === "removed") {
-              rail.removeCard(item[record.FIELD.ID]);
-              sync.deleteItem(item);
-              if (record.isChoice(item)) {
-                refreshItems();
-                ns.replay.paintChoices();
-              }
-              return;
+          comments.onChange(after.comment);
+          var styleDesk = rules.createStyleDesk({
+            styles: styleSwitch,
+            rail,
+            records: book.all,
+            mintNote: function(words2) {
+              return comments.mintReadyNote(words2, page);
             }
-            if (event === "closed") return;
-            refreshItems();
-            if (createdOnElement) ns.replay.bindElement(item[ns.record.FIELD.ID], createdOnElement);
-            sync.recordItem(
-              item,
-              event === "ready" ? { immediate: "ready" } : meta && meta.withdrawnFromReady ? { withdrawnFromReady: true } : void 0
-            );
-            rail.upsertCard(item);
           });
-          var styleList = { loaded: false, styles: [] };
-          var knownStyleNames = /* @__PURE__ */ Object.create(null);
-          function styleNameOf(id) {
-            if (id === ns.styleSwitch.HOUSE_ID) return ns.styleSwitch.HOUSE_NAME;
-            var styles = styleList ? styleList.styles : [];
-            for (var i = 0; i < styles.length; i += 1) if (styles[i].id === id) return styles[i].name;
-            return knownStyleNames ? knownStyleNames[id] || null : null;
-          }
-          function refreshStylePanel() {
-            if (!rail) return null;
-            if (!styleSwitch.usesHouseStyle()) {
-              rail.setStyleAvailable(false);
-              return null;
-            }
-            var shown2 = styleSwitch.shown();
-            rail.setStyleAvailable(true);
-            return rail.setStyleView(
-              ns.styleSwitch.panelView({
-                shown: shown2,
-                documentId: styleSwitch.documentStyle(),
-                list: styleList.styles,
-                listLoaded: styleList.loaded,
-                // Only a preview can be waiting, and reading the records copies all of them.
-                waiting: styleSwitch.isPreviewing() && ns.styleSwitch.isWaiting(scopedStore.read(reviewId), shown2),
-                removed: styleSwitch.removed(),
-                knownNames: knownStyleNames
-              })
-            );
-          }
-          function loadStyleList() {
-            return styleSwitch.fetchList().then(function(got) {
-              if (got.answer === "unanswered") return got;
-              styleList = { loaded: true, styles: got.styles };
-              got.styles.forEach(function(entry) {
-                knownStyleNames[entry.id] = entry.name;
-              });
-              var shownId = styleSwitch.shown();
-              if (styleSwitch.isPreviewing() && shownId !== ns.styleSwitch.HOUSE_ID && !got.styles.some(function(entry) {
-                return entry.id === shownId;
-              })) {
-                styleSwitch.dropMissing(knownStyleNames[shownId] || null);
-              }
-              refreshStylePanel();
-              return got;
-            });
-          }
-          function askForStyle(id) {
-            if (id !== styleSwitch.shown()) return null;
-            if (ns.styleSwitch.isWaiting(scopedStore.read(reviewId), id)) return null;
-            var words2 = ns.styleSwitch.noteWords(id, styleNameOf(id) || id);
-            if (!words2) return null;
-            var asked = comments.mintReadyNote(words2, page);
-            refreshStylePanel();
-            return asked;
-          }
           styleSwitch.onSettled(function() {
-            if (comments && typeof comments.replaceOpenBoxes === "function") comments.replaceOpenBoxes();
-            if (rail) rail.refreshScheme();
+            comments.replaceOpenBoxes();
+            rail.refreshScheme();
           });
-          styleSwitch.onChange(refreshStylePanel);
           comments.onChange(function() {
-            if (styleSwitch.isPreviewing()) refreshStylePanel();
+            if (styleSwitch.isPreviewing()) styleDesk.refresh();
           });
-          rail.onStylePanel({
-            open: loadStyleList,
-            pick: function(id) {
-              return styleSwitch.preview(id, { name: styleNameOf(id) });
-            },
-            back: function() {
-              return styleSwitch.back();
-            },
-            dismiss: function() {
-              return styleSwitch.dismissRemoved();
-            },
-            ask: askForStyle
-          });
-          if (styleSwitch.isPreviewing() && styleSwitch.previewName()) {
-            knownStyleNames[styleSwitch.shown()] = styleSwitch.previewName();
-          }
-          refreshStylePanel();
-          if (styleSwitch.isPreviewing()) loadStyleList();
           var protect = ns.protect;
           protect.install({
             document: doc,
@@ -2481,15 +2125,22 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               return store.readItem(reviewId, id) || null;
             },
             isHidden: function() {
-              return rail.isPresenting() || readOnlyActive;
+              return rail.isPresenting() || access.isReadOnly();
+            }
+          });
+          var replayCards = Object.create(rail, {
+            cardBadges: {
+              value: function(id) {
+                var card = rail.getCard(id);
+                return card ? card.badges : [];
+              }
             }
           });
           ns.replay.configure({
-            root: doc.body || doc,
-            items: function() {
-              return items;
-            },
-            cards: rail,
+            // The document, not the body of this moment: a page can swap its body.
+            root: doc,
+            items: book.all,
+            cards: replayCards,
             protect,
             document: doc,
             // For one thing only: the conflict card's "take the page's" button, which
@@ -2525,31 +2176,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               conflictToasts.resolved(id);
             },
             // Is this record still in the review at all? Replay asks before it lets
-            // go of anything it holds per record, and the answer comes from the
-            // UNSCOPED store rather than from `items` above. `items` is a page-scoped
-            // cache that a change updates afterwards, so it answers "no" for a record
-            // made a moment ago and for every record made on another page of the same
-            // review, and neither of those is gone. See replay's releaseRetired.
-            hasItem: function(id) {
-              return !!store.readItem(reviewId, id);
-            },
-            // How a record replay changed gets written down. `items` above is a
-            // CACHE, and merge() replaces it from the store on every remount, so a
-            // change replay only made in memory dies at the next morph. That is what
-            // made "Keep mine" a one-shot: the accepted page state it recorded was
-            // gone before the pass that needed it (2026-08-14).
-            persist: function(item) {
-              var refused2 = ns.failures.tolerateStorageQuota(function() {
-                store.write(reviewId, item);
-              }, rail.failures.add);
-              if (refused2) {
-                rail.upsertCard(item);
-                return;
-              }
-              refreshItems();
-              rail.upsertCard(item);
-              if (sync && typeof sync.recordItem === "function") sync.recordItem(item, { existing: true });
-            }
+            // go of anything it holds per record, and the answer is for the whole
+            // review, not for this page's list: a record made on another page of the
+            // same review is not gone. See replay's releaseRetired.
+            hasItem: book.isInReview,
+            // How a record replay changed gets written down, queued and drawn.
+            persist: after.placed
           });
           choices = ns.choices.createChoices({
             document: doc,
@@ -2567,7 +2199,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 pickMode: comments.pickMode().active === true,
                 editing: editing.isEditing(),
                 editState: typeof editing.isInEditState === "function" && editing.isInEditState(),
-                mayWrite: !readOnlyActive && !(typeof sync.isReadOnly === "function" && sync.isReadOnly()),
+                mayWrite: !access.isReadOnly() && !(typeof sync.isReadOnly === "function" && sync.isReadOnly()),
                 presenting: rail.isPresenting()
               };
             },
@@ -2575,128 +2207,66 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               return ns.comments.headingTextFor(element, doc);
             },
             listeners: { registry: ns.listeners.shared, group: ns.listeners.GROUP.CHOICES },
-            onPress: function(item) {
-              refreshItems();
-              rail.upsertCard(item);
-              if (tab && typeof tab.refresh === "function") tab.refresh();
-              done.refresh();
-              ns.replay.paintChoices();
-            }
+            onPress: after.pressed
           });
           choices.arm();
           choices.bind();
-          function jumpToItem(id) {
-            var range = comments.highlights ? comments.highlights.rangeFor(id) : null;
-            if (range && rangeIsLive(range)) {
-              scrollToNode(nodeOf(range));
-              comments.highlights.emphasize(range);
-              return true;
-            }
-            var element = ns.replay.locate(id);
-            if (!element || !element.isConnected) return false;
-            scrollToNode(element);
-            if (comments.highlights && typeof doc.createRange === "function") {
-              var over = doc.createRange();
-              over.selectNodeContents(element);
-              comments.highlights.emphasize(over, quoteOfItem(id));
-            }
-            return true;
-          }
-          function quoteOfItem(id) {
-            return record.paintQuoteOf(scopedStore.readItem(reviewId, id));
-          }
-          function rangeIsLive(range) {
-            var node = range.startContainer;
-            return !!(node && node.isConnected !== false);
-          }
-          function nodeOf(range) {
-            var node = range.startContainer;
-            if (node && node.nodeType !== 1) node = node.parentElement;
-            return node;
-          }
-          function scrollToNode(node) {
-            if (!node || typeof node.scrollIntoView !== "function") return false;
-            node.scrollIntoView({ block: "center", behavior: "smooth" });
-            return true;
-          }
-          rail.onCardActivate(jumpToItem);
-          function blockIsBusy(el) {
-            try {
-              if (protect && typeof protect.isProtected === "function" && protect.isProtected(el)) return true;
-              var boxes = typeof comments.openBoxes === "function" ? comments.openBoxes() : [];
-              for (var i = 0; i < boxes.length; i += 1) {
-                var range = comments.highlights ? comments.highlights.rangeFor(boxes[i].id) : null;
-                var node = range ? range.commonAncestorContainer : null;
-                if (node && (el === node || typeof el.contains === "function" && el.contains(node))) return true;
+          rail.onCardActivate(function(id) {
+            rules.showOnPage(id, {
+              document: doc,
+              highlights: comments.highlights,
+              locate: ns.replay.locate,
+              item: function(itemId) {
+                return scopedStore.readItem(reviewId, itemId);
               }
-            } catch (error) {
-              return true;
-            }
-            return false;
-          }
-          function paintWhatChanged(before) {
-            if (!comments.highlights || typeof doc.createRange !== "function") return 0;
-            var entries = ns.sync.blockCandidates(doc);
-            if (entries.length > ns.sync.SNAPSHOT_MAX_BLOCKS) return 0;
-            var texts = entries.map(function(entry) {
-              return entry.text;
             });
-            var changed = ns.sync.diffBlockTexts(before, texts);
-            var marked = 0;
-            changed.forEach(function(index) {
-              var el = entries[index].el;
-              if (!el || !el.isConnected) return;
-              if (ns.sync.isExcludedBlock(before, entries[index].text, ns.sync.blockPath(el))) return;
-              if (ns.sync.isVisuallyHidden(el)) return;
-              if (blockIsBusy(el)) return;
-              var range = doc.createRange();
-              range.selectNodeContents(el);
-              if (comments.highlights.markChanged(index + ":" + entries[index].text, range)) marked += 1;
-            });
-            ns.sync.noteStableBlocks(texts);
-            counters3.changesPainted += marked;
-            return marked;
-          }
+          });
           var pageObserver = null;
-          if (typeof win.MutationObserver === "function" && doc.body) {
+          if (typeof win.MutationObserver === "function") {
             pageObserver = new win.MutationObserver(function(records) {
               ns.replay.noteMutations(records);
             });
-            pageObserver.observe(doc.body, { childList: true, characterData: true, subtree: true });
+            pageObserver.observe(doc, { childList: true, characterData: true, subtree: true });
           }
-          var hostNode = doc.getElementById(markers.OVERLAY_ROOT_ID);
-          function ensureRoot() {
-            if (doc.getElementById(markers.OVERLAY_ROOT_ID)) return false;
-            if (hostNode && !hostNode.isConnected) {
-              (doc.body || doc.documentElement).appendChild(hostNode);
-              return true;
+          var keeper = rules.createSurfaceKeeper({
+            document: doc,
+            surface: comments.highlights.surface,
+            rail: {
+              // The rail draws in a closed root of its own inside the host.
+              root: rail.tabBody(ns.overlay.TAB.ACTIVE).getRootNode(),
+              read: rail.railState,
+              restore: function(state) {
+                rail.applyRailState({ scroll: state.scroll });
+              }
+            },
+            clock: {
+              now: function() {
+                return Date.now();
+              },
+              setTimeout: function(run, ms) {
+                return win.setTimeout(run, ms);
+              },
+              clearTimeout: function(timer) {
+                win.clearTimeout(timer);
+              }
+            },
+            again: function() {
+              injector.remount("mutation");
             }
-            comments.closeAll();
-            tab.unmount();
-            editsTab.unmount();
-            done.unmount();
-            rail.unmount();
-            rail.mount();
-            tab = createTab();
-            editsTab = makeEditsTab();
-            done = createDoneTab2();
-            hostNode = doc.getElementById(markers.OVERLAY_ROOT_ID);
-            merge();
-            return !!hostNode;
-          }
+          });
           var injector = ns.inject.install({
             document: doc,
             window: win,
-            ensureRoot,
+            isHostOnPage: keeper.isOnPage,
+            isHostWaiting: keeper.isWaiting,
+            ensureRoot: function() {
+              return keeper.putBack() === "put back";
+            },
             rebind: function() {
-              var movedPages = refreshPage();
-              if (!readOnlyActive && !rail.isPresenting()) {
-                comments.bind({ page });
-                editing.bind({ page });
-              }
-              if (movedPages) forgetThePageWeLeft();
+              refreshPage();
+              access.arm();
               rail.refreshScheme();
-              refreshStylePanel();
+              styleDesk.refresh();
             },
             merge,
             onRemount: opts.onRemount || null
@@ -2710,7 +2280,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             });
             if (started && typeof started.then === "function" && typeof editing.recoverWithdrawn === "function") {
               started.then(function(lock) {
-                if (!lock || !lock.acquired || readOnlyActive) return;
+                if (!lock || !lock.acquired || access.isReadOnly()) return;
                 var recovered = editing.recoverWithdrawn();
                 if (recovered.length) ns.replay.schedule(ns.replay.REASON.BOOT);
               });
@@ -2719,55 +2289,54 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             done.readOpenTab();
           }
           ns.replay.schedule(ns.replay.REASON.BOOT);
-          var adopting = null;
-          var onSite = !!(win.location && /\.lahe(\.localhost)?$/.test(String(win.location.hostname || "")));
-          var hasOldSpellings = config.aliases && config.aliases.length || config.spellings && config.spellings.length;
-          if (opts.startSync !== false && (hasOldSpellings || onSite) && typeof sync.readRecords === "function" && typeof store.adopt === "function") {
-            adopting = sync.readRecords().then(function(answer2) {
-              if (tab && typeof tab.showOthers === "function") counters3.othersShown = tab.showOthers(answer2.others);
-              if (readOnlyActive || typeof sync.isReadOnly === "function" && sync.isReadOnly()) return [];
-              var mine = answer2.records.filter(function(item) {
-                return item && record.samePage(item, page);
-              });
-              var adopted = [];
-              failures.tolerateStorageQuota(function() {
-                adopted = store.adopt(reviewId, mine);
-              }, function(failure2) {
-                rail.failures.add(failure2);
-              });
-              counters3.adopted += adopted.length;
-              if (adopted.length) {
+          if (opts.startSync !== false && rules.asksForOldRecords(win.location.hostname, config)) {
+            rules.bringOldRecords({
+              read: sync.readRecords,
+              mayWrite: function() {
+                return !access.isReadOnly() && !sync.isReadOnly();
+              },
+              isHere: thisPage.holds,
+              adopt: function(records) {
+                var adopted = [];
+                failures.tolerateStorageQuota(function() {
+                  adopted = store.adopt(reviewId, records);
+                }, rail.failures.add);
+                return adopted;
+              },
+              showOthers: function(groups) {
+                counters3.othersShown = tab.showOthers(groups);
+              },
+              adopted: function(items) {
+                counters3.adopted += items.length;
                 merge();
                 ns.replay.schedule(ns.replay.REASON.BOOT);
               }
-              return adopted;
             });
           }
           ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
           ns.replay.onSettled(function() {
             if (!handle || current2 !== handle) return;
-            repaintHighlights(refreshItems());
+            repaintMarks();
             settledOnce = true;
-            runRevertCheck();
-            paintWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId));
+            checkPage();
+            var painted = rules.markWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId), {
+              document: doc,
+              comments,
+              isProtected: protect.isProtected
+            });
+            counters3.changesPainted += painted.marked;
+            if (painted.texts) ns.sync.noteStableBlocks(painted.texts);
           });
-          var checkReopened = {};
-          var settledOnce = false;
-          function runRevertCheck() {
-            if (readOnlyActive) return [];
-            var body = doc && doc.body;
-            if (!body) return [];
-            var pageText = ns.replay.pageTextOf(body);
-            var options2 = ns.replay.pageCheckOptions(body, {
-              stampCarriable: typeof sync.stampCarriable === "function" ? sync.stampCarriable() : null
-            });
-            var items2 = refreshItems();
-            var ids = ns.replay.pageCheckIds(items2, pageText, options2).filter(function(id) {
-              return !checkReopened[id];
-            });
-            counters3.revertChecks += 1;
-            ids.forEach(function(id) {
-              checkReopened[id] = true;
+          var checkOnce = rules.createCheckOnce({
+            body: function() {
+              return doc.body;
+            },
+            records: book.all,
+            stampCarriable: sync.stampCarriable,
+            mayWrite: function() {
+              return !access.isReadOnly();
+            },
+            reopen: function(id) {
               done.reopen(id, {
                 note: ns.replay.STAMP_LOST_NOTE,
                 notice: null,
@@ -2775,9 +2344,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 pageCheck: true
               });
               counters3.revertReopens += 1;
-            });
-            if (ids.length) refreshItems();
-            return ids;
+            }
+          });
+          var settledOnce = false;
+          function checkPage() {
+            if (current2 !== handle || access.isReadOnly()) return;
+            counters3.revertChecks += 1;
+            checkOnce.run();
           }
           var handle = {
             booted: true,
@@ -2798,10 +2371,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             // The document style switch, and a way to fetch its list again.
             styleSwitch,
             // The keep request's own handler, the one the panel's button runs.
-            askForStyle,
-            styleList: function() {
-              return styleList;
-            },
+            askForStyle: styleDesk.ask,
+            styleList: styleDesk.list,
             tab: function() {
               return tab;
             },
@@ -2811,9 +2382,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             doneTab: function() {
               return done;
             },
-            // The revert check the settling window runs on its own. Exposed so a test
-            // can run it at a known moment rather than racing the timer.
-            revertCheck: runRevertCheck,
             /** Hidden for a presentation? Read it, or set it, the way the chord does. */
             present: function(next) {
               if (next !== void 0) rail.setPresenting(!!next);
@@ -2823,15 +2391,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
              * How long a LAHE reload waits after the reviewer last touched anything.
              *
              * Read it, or set it. A browser test shortens it rather than sitting out
-             * ten real seconds; INTERACTION_BUSY_MS is the only place the real number
-             * is written.
+             * ten real seconds.
              */
-            interactionBusy: function(ms) {
-              if (typeof ms === "number" && ms >= 0) interactionBusyMs = ms;
-              return interactionBusyMs;
-            },
+            interactionBusy: activity.busyMs,
             /** How long ago that was, so a spec can see the guard is actually armed. */
-            sinceInteraction,
+            sinceInteraction: activity.since,
             /** Has the boot's settling window closed and its repaint run? A spec waits on it rather than on a clock. */
             settled: function() {
               return settledOnce;
@@ -2841,7 +2405,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             changedBlocks: function() {
               return comments.highlights ? comments.highlights.changedKeys() : [];
             },
-            paintWhatChanged,
             sync,
             exporter,
             editing,
@@ -2849,9 +2412,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             protect,
             injector,
             merge,
-            items: function() {
-              return items;
-            },
+            items: book.all,
             remount: injector.remount,
             statusLog: function() {
               return statusLog.slice();
@@ -2861,6 +2422,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               sync.stop();
               if (choices) choices.unbind();
               injector.teardown();
+              keeper.stop();
               if (pageObserver) pageObserver.disconnect();
               pageObserver = null;
               ns.replay.cancelQuietPass();
@@ -2873,6 +2435,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               editsTab.unmount();
               done.unmount();
               rail.unmount();
+              ns.listeners.shared.offGroup(ns.listeners.GROUP.INTERACTION);
+              ns.listeners.shared.offGroup(ns.listeners.GROUP.PRESENT);
               if (win[GLOBAL] && win[GLOBAL].handle === handle) delete win[GLOBAL];
               current2 = null;
             }
@@ -3103,7 +2667,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
         function autoBoot() {
           if (typeof document === "undefined" || typeof window === "undefined") return null;
-          var config = readScriptConfig(document, ownScript);
+          var config = rules.readScriptConfig(document, ownScript);
           if (!config.review) return null;
           return boot({ script: ownScript });
         }
@@ -3113,15 +2677,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           // Why this page has no rail on it, or null when it has one. The ONLY value
           // it takes today is SKIPPED_FRAMED, and it is static: nothing sets it back.
           skipped: skipped2,
-          SKIPPED_FRAMED,
-          isFramed,
-          frameDecision,
+          SKIPPED_FRAMED: rules.SKIPPED_FRAMED,
+          isFramed: rules.isFramed,
+          frameDecision: rules.frameDecision,
           boot,
           booted: function() {
             return current2;
           },
-          readScriptConfig,
-          resolveConfig
+          readScriptConfig: rules.readScriptConfig,
+          resolveConfig: rules.resolveConfig
         };
         if (typeof window !== "undefined" && typeof document !== "undefined") {
           if (document.readyState === "loading") {
@@ -9923,10 +9487,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       cache.delete(reviewId);
       cache.set(reviewId, { stamp: stamps.move(key), events });
     }
-    function replaced(queue, event) {
-      const at = queue.findIndex((queued) => queued.event_id === event.event_id);
-      if (at !== -1) return queue.with(at, event);
-      const kept2 = isContent(event) ? queue.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue;
+    function replaced(queue2, event) {
+      const at = queue2.findIndex((queued) => queued.event_id === event.event_id);
+      if (at !== -1) return queue2.with(at, event);
+      const kept2 = isContent(event) ? queue2.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue2;
       return [...kept2, event];
     }
     return {
@@ -9939,9 +9503,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       acknowledge: (reviewId, eventIds) => {
         const accepted = new Set(eventIds);
-        const queue = load(reviewId);
-        const kept2 = queue.filter((event) => !accepted.has(event.event_id));
-        if (kept2.length !== queue.length) save(reviewId, kept2);
+        const queue2 = load(reviewId);
+        const kept2 = queue2.filter((event) => !accepted.has(event.event_id));
+        if (kept2.length !== queue2.length) save(reviewId, kept2);
       }
     };
   }
@@ -13198,11 +12762,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       else host.removeAttribute(HIDDEN_ATTR);
     };
     const build2 = (page) => {
-      if (page.getElementById(SURFACE_ID)) {
-        throw new Error(
-          "highlight.surface: the page already holds " + SURFACE_ID + ", so this would be the second one. Everything the library draws goes in the ONE surface: pass the same highlights instance around (highlight.shared), or call teardown() first."
-        );
-      }
       const host = page.createElement("div");
       host.id = SURFACE_ID;
       markChrome(host);
@@ -13219,7 +12778,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
     const current2 = () => {
       if (!doc) return null;
-      if (!built?.host.isConnected) built = build2(doc);
+      built ??= build2(doc);
       return built;
     };
     return {
@@ -17195,7 +16754,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     let says = "plain";
     let hadContent = false;
     function pageIsEmpty() {
-      if (!hadContent) hadContent = leafWalk(doc.body).some((block) => !isInsideOverlay(block));
+      if (!hadContent) hadContent = leavesAfter(doc.body, { parent: null, before: null }, 1).length > 0;
       return !hadContent;
     }
     function fileName2() {
@@ -20018,6 +19577,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       show: (shown2) => {
         if (shown2 && node.hidden === true && !isFocused(field)) field.value = port.readDraft();
         setHidden(node, !shown2);
+        paintSendButton(send, port.isHeld());
         paint2();
       },
       takeOver: (from) => {
@@ -21270,6 +20830,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           if (live.has(id)) continue;
           memory2.forget(id);
           mine.row = takeOff4(id, mine.row);
+          rail.releaseCard(id, TAB.DONE);
           if (rail.cardNode(id) === null && !mine.box?.field.value.trim()) held.delete(id);
         }
       },
@@ -22446,11 +22007,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       row2.draw(editView(item));
       memory2.drew(item, overlay.cardNode(item.id), today());
     }
-    function drop(id) {
+    function takeOut(id) {
       const row2 = rows.get(id);
       rows.delete(id);
       memory2.forget(id);
       if (row2 && !overlay.detachCardNode(id, row2.node)) row2.node.remove();
+    }
+    function drop(id) {
+      takeOut(id);
+      overlay.releaseCard(id, TAB.ACTIVE);
     }
     function refreshNow() {
       if (!mounted || !page || !host) return;
@@ -22510,7 +22075,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       unmount: () => {
         unsubscribe?.();
         unsubscribe = null;
-        for (const id of [...rows.keys()]) drop(id);
+        for (const id of [...rows.keys()]) takeOut(id);
         memory2.clear();
         mounted = false;
       },
@@ -22735,7 +22300,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     MAX_BLOCKS_SCANNED: () => MAX_BLOCKS_SCANNED,
     MAX_TAGS_SCANNED: () => MAX_TAGS_SCANNED,
     blockCandidates: () => blockCandidates,
-    blockPath: () => blockPath,
     blockTextsIn: () => blockTextsIn,
     createPathReader: () => createPathReader,
     isInsideMirror: () => isInsideMirror,
@@ -22814,13 +22378,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function blockTextsIn(doc) {
     return blockCandidates(doc).map((block) => block.text);
   }
-  function placeAmongSiblings(node) {
-    let place2 = 0;
-    for (let sibling = node.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
-      if (sibling.tagName === node.tagName) place2 += 1;
-    }
-    return place2;
-  }
   function pathOf2(el, placeOf2) {
     const steps = [];
     let node = el;
@@ -22847,9 +22404,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return places2.get(node) ?? 0;
     }
     return (el) => pathOf2(el, placeOf2);
-  }
-  function blockPath(el) {
-    return pathOf2(el, placeAmongSiblings);
   }
 
   // src/browser/review-layer/review/reload/changed-blocks.ts
@@ -23156,6 +22710,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   __export(reading_place_exports, {
     VIEWPORT_MARKER_KEY: () => VIEWPORT_MARKER_KEY,
     VIEWPORT_MARKER_VERSION: () => VIEWPORT_MARKER_VERSION,
+    dropReadingPlace: () => dropReadingPlace,
     findUniqueBlock: () => findUniqueBlock,
     giveScrollingBack: () => giveScrollingBack,
     lastReloadRestore: () => lastReloadRestore,
@@ -23205,6 +22760,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return;
     }
     setScrollRestoration(win, "auto");
+  }
+  function dropReadingPlace(win) {
+    marker2.forget(win);
+    giveScrollingBack(win);
   }
   function topBlockAnchor(win, blocks) {
     const height = win.innerHeight;
@@ -24054,8 +23613,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         presses = { first: presses?.first ?? now, last: now };
       },
       dueInMs: (item, now) => isDraft(item) ? Math.max(FLUSH.HELPER_DEBOUNCE_MS, draftDueAt(item.id) - now) : FLUSH.HELPER_DEBOUNCE_MS,
-      plan: (queue, facts) => {
-        const free = queue.filter((event) => !facts.inFlight.has(event.event_id));
+      plan: (queue2, facts) => {
+        const free = queue2.filter((event) => !facts.inFlight.has(event.event_id));
         if (free.length === 0) return { kind: "nothing" };
         const allowed = facts.held ? free.filter((event) => event["event"] === EVENT.REPLY_SEEN) : free;
         if (allowed.length === 0) return { kind: "held" };
@@ -24226,16 +23785,16 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         inFlight,
         unloadBytesLeft: UNLOAD_MAX_BYTES - requests.keepaliveInFlight()
       };
-      let queue = store.pendingEvents(review);
-      let plan = planner.plan(queue, facts);
+      let queue2 = store.pendingEvents(review);
+      let plan = planner.plan(queue2, facts);
       while (plan.kind === "never_fits") {
         const { event } = plan;
         refusals.tooBig(event);
         tolerateStorageQuota(() => {
           store.acknowledge(review, [event.event_id]);
         }, onFailure);
-        queue = queue.filter((queued) => queued !== event);
-        plan = planner.plan(queue, facts);
+        queue2 = queue2.filter((queued) => queued !== event);
+        plan = planner.plan(queue2, facts);
       }
       return plan;
     }
@@ -24499,6 +24058,48 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         const stamp2 = replyStamp(item);
         if (!item.id || !stamp2) return null;
         return event(EVENT.REPLY_SEEN, { item: item.id, payload: { stamp: stamp2 } });
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/never-queued.ts
+  function neverQueued(facts) {
+    const waiting = new Set(facts.queued.map((event) => event["item"]));
+    return facts.items.filter(
+      (item) => isUnansweredReady(item) && !waiting.has(item.id) && item.rev > (facts.acceptedRev(item.id) ?? 0)
+    );
+  }
+  function createSecondTry(options) {
+    const { review, store, isReadOnly, queue: queue2 } = options;
+    let kept2 = /* @__PURE__ */ new Set();
+    let hasStarted = false;
+    let isTrying = false;
+    function tryAgain(items) {
+      if (isTrying || isReadOnly()) return;
+      isTrying = true;
+      try {
+        const queued = store.pendingEvents(review);
+        const due = neverQueued({ items, queued, acceptedRev: (id) => store.acknowledgedRev(review, id) });
+        kept2 = new Set(due.map((item) => item.id));
+        for (const item of due) {
+          if (!queue2(item)) return;
+          kept2.delete(item.id);
+        }
+      } finally {
+        isTrying = false;
+      }
+    }
+    return {
+      keep: (id) => {
+        kept2.add(id);
+      },
+      now: () => {
+        if (kept2.size > 0) tryAgain([...kept2].flatMap((id) => store.readItem(review, id) ?? []));
+      },
+      atStart: () => {
+        if (hasStarted) return;
+        hasStarted = true;
+        tryAgain(store.read(review));
       }
     };
   }
@@ -25196,6 +24797,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       onFailure
     });
+    const secondTry = createSecondTry({
+      review,
+      store,
+      isReadOnly: () => hold.isReadOnly(),
+      queue: (item) => recordItem(item, { immediate: "ready" }) !== null
+    });
     const records = createRecordsReader({ review, pagePath: pagePath2, requests });
     const reloader = createPageReloader({
       review,
@@ -25245,6 +24852,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       onRefused: guarded(options.onRefused),
       onHeld: () => {
         onHeld();
+        secondTry.atStart();
         poster.pollAnswered();
       },
       onFailure,
@@ -25277,7 +24885,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     async function heard(answer2, sentAt, from) {
       const told2 = connection.answered(answer2, sentAt, from);
-      if (answer2.kind === "ok") hold.serverIsBack();
+      if (answer2.kind === "ok") {
+        hold.serverIsBack();
+        secondTry.now();
+      }
       await told2;
     }
     function onPolicyViolation(event) {
@@ -25290,24 +24901,30 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (hold.isReadOnly()) return Promise.resolve({ outcome: "nothing", sent: 0, remaining: store.pendingCount(review) });
       return poster.flushNow(reason);
     }
-    function queue(event) {
-      store.queueEvent(review, event);
-      poster.noteWrite();
-      return event;
+    function isQueued2(event) {
+      const refused2 = tolerateStorageQuota(() => {
+        store.queueEvent(review, event);
+      }, onFailure);
+      if (refused2 === null) poster.noteWrite();
+      return refused2 === null;
     }
     function queueNow(make, item) {
       if (item === null || hold.isReadOnly()) return null;
       const event = make(item);
-      if (event === null) return null;
-      queue(event);
+      if (event === null || !isQueued2(event)) return null;
       poster.schedule(0);
       statusLine.refresh();
+      secondTry.now();
       return event;
     }
     function recordItem(item, how = {}) {
       if (hold.isReadOnly()) return null;
       const { immediate } = how;
-      const event = queue(itemEvents.written(item, how.existing === true));
+      const event = itemEvents.written(item, how.existing === true);
+      if (!isQueued2(event)) {
+        secondTry.keep(item.id);
+        return null;
+      }
       const withdrawn = how.withdrawnFromReady === true && immediate === void 0 && isDraft(item);
       planner.noteWrite(item, { press: how.press === true, withdrawn });
       if (immediate === void 0) {
@@ -25319,9 +24936,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         poster.schedule(0, immediate === "ready" ? "ordinary" : "leaving_box");
       }
       statusLine.refresh();
+      secondTry.now();
       return event;
     }
-    async function endReview() {
+    async function endReview2() {
       const drained = await poster.drain();
       const unsent = drained.remaining;
       const failed = (reason) => ({ ok: false, endedAt: null, outstandingKept: null, unsent, reason });
@@ -25351,7 +24969,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         leaving.start();
         watch.start();
         poll.start();
-        starting = hold.start();
+        starting = hold.start().then((lock) => {
+          if (lock.acquired === true) secondTry.atStart();
+          return lock;
+        });
         return starting;
       },
       stop: () => {
@@ -25373,7 +24994,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         return goodbye ?? sendBeforeLeaving();
       },
       takeover: hold.takeover,
-      endReview,
+      endReview: endReview2,
       readRecords: records.read,
       isReadOnly: hold.isReadOnly,
       stampCarriable: poll.stampCarriable,
@@ -28082,10 +27703,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       remove,
       unpaint: (id) => highlights?.clear(id) ?? false,
-      repaint: (id) => {
+      repaint: (id, known3) => {
         if (!highlights || !page) return false;
         return withPageReading(page, () => {
-          const item = records.current(id);
+          const item = known3 ?? records.current(id);
           const element = item?.region.ref ? resolve(item.region.ref, page).element : null;
           const range = item && element ? repaintRange(element, item, page) : null;
           return !!item && !!range && !!highlights.paint(id, range, NAME.COMMENT, paintQuoteOf(item));
@@ -28163,7 +27784,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         });
       }
     };
-    const queue = (item, post) => {
+    const queue2 = (item, post) => {
       const saysTakenBack = takenBackUnsaid.delete(item.id) && isDraft(item);
       const said2 = saysTakenBack ? { ...post, withdrawnFromReady: true } : post;
       durably(() => {
@@ -28176,7 +27797,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const land2 = (item, then) => {
       if (!isWritten(item)) return false;
       waiting.delete(item.id);
-      if (then.queue) queue(item, then.post);
+      if (then.queue) queue2(item, then.post);
       then.onSaved?.();
       if (then.event) tell(item, then.event);
       return true;
@@ -29325,10 +28946,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (region.lost?.code !== code || region.lost.reason !== reason) {
       item.region = { ...region, lost: { code, reason, at: (/* @__PURE__ */ new Date()).toISOString() } };
       on2.persist?.(item);
-      clearBadges(item.id, ANCHOR_FAILURE_CODES.filter((other) => other !== code), on2);
-      const { considered: candidates, survivors } = refusal2;
-      setBadge(item.id, { code, detail: { verdict: refusal2.reason, candidates, survivors } }, on2);
     }
+    clearBadges(item.id, ANCHOR_FAILURE_CODES.filter((other) => other !== code), on2);
+    const { considered: candidates, survivors } = refusal2;
+    setBadge(item.id, { code, detail: { verdict: refusal2.reason, candidates, survivors } }, on2);
     return { kind: "lost", reason: refusal2.reason, deferred: false };
   }
   function clearLost(item, on2) {
@@ -34148,7 +33769,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var CLEARED_GROUPS = [GROUP.DOCUMENT, GROUP.NAVIGATION, GROUP.COMMENTS, GROUP.EDITING];
   var LOG_LIMIT = 50;
   function install2(options) {
-    const { document: doc, window: win, ensureRoot, rebind, merge, onRemount } = options;
+    const { document: doc, window: win, isHostOnPage, isHostWaiting, ensureRoot, rebind, merge, onRemount } = options;
     const registry = options.registry ?? shared;
     const counters3 = {
       remounts: 0,
@@ -34166,13 +33787,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return pageKeyFor(pageFrom(win.location));
     }
     function isHostMissing() {
-      return !doc.getElementById(SURFACE_ID);
+      return !isHostOnPage() && !isHostWaiting();
     }
     function clear() {
       return CLEARED_GROUPS.reduce((cleared, group2) => cleared + registry.offGroup(group2), 0);
     }
     function remount(reason = "manual") {
-      const rootWasMissing = isHostMissing();
+      const rootWasMissing = !isHostOnPage();
       pageKey2 = keyNow();
       const handlersCleared = clear();
       counters3.handlersCleared += handlersCleared;
@@ -34282,6 +33903,810 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var converted37 = Object.assign({}, inject_exports);
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.inject = converted37;
+
+  // src/browser/review-layer/boot/script-config.ts
+  var script_config_exports = {};
+  __export(script_config_exports, {
+    readScriptConfig: () => readScriptConfig,
+    resolveConfig: () => resolveConfig
+  });
+  var NO_TAG = {
+    review: null,
+    token: null,
+    helper: null,
+    frames: null,
+    start: null,
+    notes: null,
+    documentPage: null,
+    from: null
+  };
+  function listIn3(value, isOne) {
+    try {
+      const list = JSON.parse(value);
+      return Array.isArray(list) && list.length <= ALIAS_MAX ? list.filter(isOne) : [];
+    } catch {
+      return [];
+    }
+  }
+  function readScriptConfig(page, script) {
+    const running = script?.getAttribute(SCRIPT_ATTR.REVIEW) ? script : null;
+    const tag = running ?? page?.querySelector(SCRIPT_SELECTOR);
+    if (!tag) return NO_TAG;
+    const said2 = (name) => tag.getAttribute(name) || null;
+    const aliases = said2(SCRIPT_ATTR.ALIASES);
+    const pathAliases = said2(SCRIPT_ATTR.PATH_ALIASES);
+    const spellings = said2(SCRIPT_ATTR.SPELLINGS);
+    return {
+      review: said2(SCRIPT_ATTR.REVIEW),
+      token: said2(SCRIPT_ATTR.TOKEN),
+      helper: said2(SCRIPT_ATTR.HELPER),
+      frames: said2(SCRIPT_ATTR.FRAMES),
+      start: said2(SCRIPT_ATTR.START),
+      notes: said2(SCRIPT_ATTR.NOTES),
+      documentPage: said2(SCRIPT_ATTR.DOCUMENT),
+      from: running ? "currentScript" : "selector",
+      ...aliases === null ? {} : { aliases: listIn3(aliases, isLoopbackPortOrigin) },
+      ...pathAliases === null ? {} : { pathAliases: listIn3(pathAliases, isPathAlias) },
+      ...spellings === null ? {} : { spellings: listIn3(spellings, isSpelling) }
+    };
+  }
+  function resolveConfig(page, options, script) {
+    const tag = readScriptConfig(page, script);
+    return {
+      review: options.review || tag.review,
+      token: options.token === void 0 ? tag.token : options.token,
+      helper: options.helper || tag.helper || DEFAULT_HELPER_ORIGIN,
+      frames: tag.frames,
+      startsHidden: tag.start?.toLowerCase() === START_HIDDEN,
+      notes: tag.notes === NOTES_ON,
+      documentPage: tag.documentPage === DOCUMENT_ON,
+      aliases: tag.aliases ?? [],
+      pathAliases: tag.pathAliases ?? [],
+      spellings: tag.spellings ?? [],
+      from: options.review ? "options" : tag.from
+    };
+  }
+
+  // src/browser/review-layer/boot/frame-rule.ts
+  var frame_rule_exports = {};
+  __export(frame_rule_exports, {
+    FRAMED_REASON: () => FRAMED_REASON,
+    SKIPPED_FRAMED: () => SKIPPED_FRAMED,
+    frameDecision: () => frameDecision,
+    isFramed: () => isFramed
+  });
+  var SKIPPED_FRAMED = "framed";
+  var FRAMED_REASON = "this document is inside a frame, so the library did not boot. The window that framed it owns the review. Add " + SCRIPT_ATTR.FRAMES + '="' + FRAMES_ALLOW + '" to the script tag to review a framed document anyway.';
+  function isFramed(win) {
+    if (!win) return false;
+    try {
+      return Boolean(win.top) && win.top !== win;
+    } catch {
+      return true;
+    }
+  }
+  function frameDecision(win, frames) {
+    const framed = isFramed(win);
+    const skip = framed && frames?.toLowerCase() !== FRAMES_ALLOW;
+    return { framed, skip, reason: skip ? SKIPPED_FRAMED : null };
+  }
+
+  // src/browser/review-layer/boot/this-page.ts
+  var this_page_exports = {};
+  __export(this_page_exports, {
+    createThisPage: () => createThisPage
+  });
+  function createThisPage(options) {
+    const { aliases, pathAliases, spellings } = options.addresses;
+    function look() {
+      const { origin, pathname, href } = options.location();
+      return pageFrom(
+        { origin: origin ?? null, pathname: pathname ?? null, href: href ?? null, title: options.title() },
+        { seq: 1, aliases, path_aliases: pathAliases, spellings }
+      );
+    }
+    let page = look();
+    return {
+      now: () => page,
+      look,
+      moved: () => {
+        const next = look();
+        if (pageKeyFor(next) === pageKeyFor(page)) return false;
+        page = next;
+        return true;
+      },
+      holds: (item) => samePage(item, page)
+    };
+  }
+
+  // src/browser/review-layer/storage/page-store.ts
+  var page_store_exports = {};
+  __export(page_store_exports, {
+    createPageStore: () => createPageStore
+  });
+  function createPageStore(whole, isHere) {
+    return {
+      ...whole,
+      isPageStore: true,
+      read: (reviewId) => whole.read(reviewId).filter(isHere),
+      readItem: (reviewId, id) => {
+        const item = whole.readItem(reviewId, id);
+        return item && isHere(item) ? item : null;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/record-book.ts
+  var record_book_exports = {};
+  __export(record_book_exports, {
+    createRecordBook: () => createRecordBook
+  });
+  function createRecordBook(options) {
+    const { store, whole, reviewId } = options;
+    let items = [];
+    const known2 = /* @__PURE__ */ new Set();
+    function reread2() {
+      items = store.read(reviewId);
+      known2.clear();
+      for (const item of items) known2.add(item.id);
+      return items;
+    }
+    function took(id) {
+      const item = store.readItem(reviewId, id);
+      const at = items.findIndex((held) => held.id === id);
+      if (item === null) {
+        if (at !== -1) items = items.toSpliced(at, 1);
+        known2.delete(id);
+        return null;
+      }
+      items = at === -1 ? [...items, item] : items.with(at, item);
+      known2.add(id);
+      return item;
+    }
+    function isInReview(id) {
+      if (known2.has(id)) return true;
+      if (whole.readItem(reviewId, id) === null) return false;
+      known2.add(id);
+      return true;
+    }
+    reread2();
+    return { all: () => items, took, reread: reread2, isInReview };
+  }
+
+  // src/browser/review-layer/review/after-save.ts
+  var after_save_exports = {};
+  __export(after_save_exports, {
+    createAfterSave: () => createAfterSave,
+    drawQueued: () => drawQueued,
+    postOptions: () => postOptions,
+    queue: () => queue
+  });
+  var isQueued = /* @__PURE__ */ Symbol("queued");
+  var TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
+  function postOptions(event, note) {
+    if (event === "ready") return { immediate: "ready" };
+    return note?.withdrawnFromReady ? { withdrawnFromReady: true } : void 0;
+  }
+  function queue(sync, item, options) {
+    sync.recordItem(item, options);
+    return { item, [isQueued]: true };
+  }
+  function drawQueued(rail, queued) {
+    rail.upsertCard(queued.item);
+  }
+  function createAfterSave(options) {
+    const { book, rail, sync, write: write2, bindElement: bindElement2, paintChoices: paintChoices2, refreshOpen, refreshDone, oweScan } = options;
+    function commentRemoved(item) {
+      book.took(item.id);
+      rail.removeCard(item.id);
+      sync.deleteItem(item);
+      if (isChoice(item)) paintChoices2();
+    }
+    return {
+      comment: (item, event, madeOn, note) => {
+        if (event === "closed") return;
+        if (event === "removed") {
+          commentRemoved(item);
+          return;
+        }
+        book.took(item.id);
+        if (madeOn) bindElement2(item.id, madeOn);
+        drawQueued(rail, queue(sync, item, postOptions(event, note)));
+      },
+      edit: (item, event) => {
+        const isTyping = event === "typed";
+        if (!isTyping) oweScan();
+        const stored = book.took(item.id);
+        if (stored) rail.upsertCard(stored);
+        else rail.removeCard(item.id);
+        if (isRevert(item) && item.reverts !== null) rail.setCardNotice(item.reverts, TOOK_BACK_NOTICE);
+        if (!isTyping) refreshDone();
+      },
+      placed: (item) => {
+        if (write2(item) === "refused") {
+          rail.upsertCard(item);
+          return;
+        }
+        book.took(item.id);
+        drawQueued(rail, queue(sync, item, { existing: true }));
+      },
+      closed: (item) => {
+        if (write2(item) === "refused") return;
+        sync.closeItem(item);
+        book.took(item.id);
+        rail.upsertCard(item);
+        rail.setCardState(item.id, STATE.HANDLED);
+        refreshOpen();
+        refreshDone();
+        paintChoices2();
+      },
+      pressed: (item) => {
+        book.took(item.id);
+        rail.upsertCard(item);
+        refreshOpen();
+        refreshDone();
+        paintChoices2();
+      }
+    };
+  }
+
+  // src/browser/review-layer/boot/access.ts
+  var access_exports = {};
+  __export(access_exports, {
+    createAccess: () => createAccess,
+    mayWrite: () => mayWrite
+  });
+  function mayWrite(facts) {
+    return facts.isPlaced && !facts.isReadOnly && !facts.isPresenting;
+  }
+  function createAccess(parts) {
+    let isPlaced2 = false;
+    let isReadOnly = false;
+    const mayNow = () => mayWrite({ isPlaced: isPlaced2, isReadOnly, isPresenting: parts.isPresenting() });
+    function arm() {
+      if (mayNow()) parts.armGestures();
+    }
+    return {
+      isReadOnly: () => isReadOnly,
+      mayWrite: mayNow,
+      arm,
+      lost: (info) => {
+        if (!isReadOnly) {
+          isReadOnly = true;
+          parts.disarmGestures();
+          parts.lockCards();
+        }
+        parts.showRefusal(info);
+      },
+      held: () => {
+        if (!isReadOnly) return;
+        isReadOnly = false;
+        arm();
+        parts.lockCards();
+        parts.hideRefusal();
+        parts.heldAgain();
+      },
+      present: (presenting) => {
+        if (presenting) parts.disarmGestures();
+        else arm();
+      },
+      placed: () => {
+        isPlaced2 = true;
+        arm();
+      }
+    };
+  }
+
+  // src/browser/review-layer/boot/reader-activity.ts
+  var reader_activity_exports = {};
+  __export(reader_activity_exports, {
+    INTERACTION_BUSY_MS: () => INTERACTION_BUSY_MS,
+    createReaderActivity: () => createReaderActivity
+  });
+  var INTERACTION_BUSY_MS = 1e4;
+  var ACTS = ["pointerdown", "keydown", "wheel", "touchstart"];
+  function createReaderActivity(options) {
+    const { document: doc, listeners: listeners2, now } = options;
+    let lastAt = null;
+    let busyFor = INTERACTION_BUSY_MS;
+    function acted(event) {
+      if (event.isTrusted !== false) lastAt = now();
+    }
+    const since2 = () => lastAt === null ? Infinity : now() - lastAt;
+    for (const type of ACTS) listeners2.on(doc, type, acted, { capture: true, passive: true }, GROUP.INTERACTION);
+    return {
+      since: since2,
+      busyMs: (ms) => {
+        if (ms !== void 0 && ms >= 0) busyFor = ms;
+        return busyFor;
+      },
+      isRecent: () => since2() < busyFor
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-chords.ts
+  var rail_chords_exports = {};
+  __export(rail_chords_exports, {
+    bindRailChords: () => bindRailChords,
+    chordAct: () => chordAct
+  });
+  var REVIEW_CHORDS = /* @__PURE__ */ new Set([
+    GESTURE.COMMENT_ON_SELECTION,
+    GESTURE.ENTER_ELEMENT_PICK,
+    GESTURE.EDIT_BLOCK,
+    GESTURE.ENTER_EDIT_STATE
+  ]);
+  function chordAct(event, facts) {
+    const { key, code, metaKey, ctrlKey, shiftKey } = event;
+    const { gesture, preventDefault } = gestureFor({ type: "keydown", key, code, metaKey, ctrlKey, shiftKey });
+    if (gesture === GESTURE.TOGGLE_PRESENT) return { act: "present", preventDefault, needsRail: true };
+    const opensBox = REVIEW_CHORDS.has(gesture) && !facts.isPresenting;
+    if (opensBox && facts.isReadOnly) return { act: "nudge", preventDefault, needsRail: true };
+    if (gesture === GESTURE.TOGGLE_RAIL && !facts.isPresenting) return { act: "toggle rail", preventDefault, needsRail: true };
+    return { act: "the page's", preventDefault: false, needsRail: opensBox };
+  }
+  function takesFocus(node) {
+    return "focus" in node && typeof node.focus === "function";
+  }
+  function bindRailChords(options) {
+    const { document: doc, listeners: listeners2, rail, isReadOnly, isLahes, bringBack } = options;
+    let hadFocus = null;
+    function pageFocus() {
+      const node = doc.activeElement;
+      return node === null || node === doc.body || node === doc.documentElement || isLahes(node) ? null : node;
+    }
+    function giveFocusBack() {
+      const back = hadFocus;
+      hadFocus = null;
+      rail.releaseFocus();
+      if (back?.isConnected && takesFocus(back)) {
+        back.focus();
+        return;
+      }
+      const left = doc.activeElement;
+      if (left && left !== doc.body && takesFocus(left)) left.blur();
+      doc.body.focus();
+    }
+    function toggle() {
+      if (rail.isCollapsed()) {
+        hadFocus = pageFocus();
+        rail.collapse(false);
+        rail.focusFirstControl();
+        return;
+      }
+      const wasInRail = rail.focusedControl() !== null;
+      rail.collapse(true);
+      if (wasInRail) giveFocusBack();
+      else hadFocus = null;
+    }
+    listeners2.on(
+      doc,
+      "keydown",
+      (event) => {
+        const facts = { isReadOnly: isReadOnly(), isPresenting: rail.isPresenting() };
+        const { act, preventDefault, needsRail } = chordAct(event, facts);
+        if (needsRail) bringBack();
+        if (preventDefault) event.preventDefault();
+        switch (act) {
+          case "present":
+            rail.setPresenting(!rail.isPresenting());
+            return;
+          case "nudge":
+            rail.nudgeRefusal();
+            return;
+          case "toggle rail":
+            toggle();
+            return;
+          case "the page's":
+            return;
+        }
+      },
+      { capture: true },
+      GROUP.PRESENT
+    );
+  }
+
+  // src/browser/review-layer/rail/style-desk.ts
+  var style_desk_exports = {};
+  __export(style_desk_exports, {
+    createStyleDesk: () => createStyleDesk
+  });
+  function createStyleDesk(options) {
+    const { styles, rail, records, mintNote } = options;
+    let list = { loaded: false, styles: [] };
+    const names = /* @__PURE__ */ new Map();
+    const nameOf2 = (id) => id === RESERVED_ID ? RESERVED_NAME : names.get(id) ?? null;
+    function refresh() {
+      const isAvailable = styles.usesHouseStyle();
+      rail.setStyleAvailable(isAvailable);
+      if (!isAvailable) return;
+      const shown2 = styles.shown();
+      rail.setStyleView(
+        panelView({
+          shown: shown2,
+          documentId: styles.documentStyle(),
+          list: list.styles,
+          listLoaded: list.loaded,
+          waiting: styles.isPreviewing() && isWaiting(records(), shown2),
+          removed: styles.removed(),
+          knownNames: Object.fromEntries(names)
+        })
+      );
+    }
+    async function load() {
+      const got = await styles.fetchList();
+      if (got.answer === "unanswered") return got;
+      list = { loaded: true, styles: got.styles };
+      for (const { id, name } of got.styles) names.set(id, name);
+      const shown2 = styles.shown();
+      const isListed = shown2 === RESERVED_ID || got.styles.some((style) => style.id === shown2);
+      if (styles.isPreviewing() && !isListed) styles.dropMissing(nameOf2(shown2));
+      refresh();
+      return got;
+    }
+    function ask(id) {
+      if (id !== styles.shown() || isWaiting(records(), id)) return null;
+      const words2 = noteWords(id, nameOf2(id) ?? id);
+      if (words2 === null) return null;
+      const asked = mintNote(words2);
+      refresh();
+      return asked;
+    }
+    styles.onChange(refresh);
+    rail.onStylePanel({
+      open: load,
+      pick: (id) => styles.preview(id, { name: nameOf2(id) }),
+      back: () => styles.back(),
+      dismiss: () => {
+        styles.dismissRemoved();
+      },
+      ask
+    });
+    const kept2 = styles.previewName();
+    if (styles.isPreviewing() && kept2 !== null) names.set(styles.shown(), kept2);
+    refresh();
+    if (styles.isPreviewing()) void load();
+    return { nameOf: nameOf2, refresh, load, ask, list: () => list };
+  }
+
+  // src/browser/review-layer/review/review-ends.ts
+  var review_ends_exports = {};
+  __export(review_ends_exports, {
+    endReview: () => endReview,
+    takeReviewHere: () => takeReviewHere
+  });
+  var STILL_OPEN = "The review is still open in another window.";
+  async function takeReviewHere(options) {
+    const { reviewId, store, sync, rail, isReadOnly, onFailure } = options;
+    rail.markRefusalPending();
+    const lock = await store.claimWindow(reviewId).catch(() => null);
+    const answer2 = await sync.takeover();
+    if (answer2.ok) return answer2;
+    const reason = answer2.reason || (lock?.reason ?? STILL_OPEN);
+    if (isReadOnly()) rail.showRefusal({ reason, tried: true });
+    else if (answer2.why !== "no_answer") onFailure(failure("SECOND_WINDOW_REFUSED", reason));
+    return answer2;
+  }
+  function endReview(options) {
+    const { records, sync, rail, edits } = options;
+    async function listHandEdits() {
+      const tab = edits();
+      const count3 = tab.rowCount();
+      rail.selectTab(TAB.ACTIVE);
+      if (count3 === 0) return END_REVIEW.ENDED_NO_EDITS;
+      rail.setActiveFilter(FILTER.EDITS);
+      const isSaved = await tab.exportList().then((list) => list.ok, () => false);
+      return isSaved ? END_REVIEW.ENDED_WITH_LIST : END_REVIEW.ENDED;
+    }
+    async function run() {
+      const ended = await sync.endReview();
+      if (!ended.ok) return { ok: false, message: END_REVIEW.FAILED, detail: ended.reason };
+      const listed2 = await listHandEdits();
+      return { ok: true, message: ended.unsent ? listed2 + " " + END_REVIEW.UNSENT : listed2 };
+    }
+    return rail.promptEndReview({ ...endReviewCounts(records()), run });
+  }
+
+  // src/browser/review-layer/review/show-place.ts
+  var show_place_exports = {};
+  __export(show_place_exports, {
+    clearOthers: () => clearOthers,
+    repaintOpen: () => repaintOpen,
+    showOnPage: () => showOnPage
+  });
+  function elementAt3(range) {
+    const node = range.startContainer;
+    if (!node.isConnected) return null;
+    return node instanceof Element ? node : node.parentElement;
+  }
+  function scrollTo(element) {
+    element.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  function showOnPage(id, on2) {
+    const { document: doc, highlights, locate: locate2, item } = on2;
+    const painted = highlights?.rangeFor(id) ?? null;
+    const at = painted && elementAt3(painted);
+    if (painted && at) {
+      scrollTo(at);
+      highlights?.emphasize(painted);
+      return true;
+    }
+    const element = locate2(id);
+    if (!element?.isConnected) return false;
+    scrollTo(element);
+    const whole = doc.createRange();
+    whole.selectNodeContents(element);
+    highlights?.emphasize(whole, paintQuoteOf(item(id)));
+    return true;
+  }
+  function isMarked(item) {
+    return (item.kind === KIND.COMMENT || item.kind === KIND.NOTE) && item.state !== STATE.HANDLED;
+  }
+  function clearOthers(items, comments) {
+    const here = new Set(items.map((item) => item.id));
+    for (const id of comments.highlights?.paintedIds() ?? []) {
+      if (!here.has(id) && !comments.boxFor(id)) comments.unpaint(id);
+    }
+  }
+  function sayError2(error) {
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
+  function repaintOpen(items, on2) {
+    const { document: doc, comments } = on2;
+    let hasFailed = false;
+    comments.highlights?.ensureStylesheet();
+    withPageReading(doc, () => {
+      for (const item of items.filter(isMarked)) {
+        if (comments.boxFor(item.id)) continue;
+        try {
+          comments.repaint(item.id, item);
+        } catch (error) {
+          if (!hasFailed) sayError2(error);
+          hasFailed = true;
+        }
+      }
+    });
+  }
+
+  // src/browser/review-layer/review/reload/changed-marks.ts
+  var changed_marks_exports = {};
+  __export(changed_marks_exports, {
+    markWhatChanged: () => markWhatChanged
+  });
+  function markWhatChanged(before, on2) {
+    const { document: doc, comments, isProtected: isProtected2 } = on2;
+    const { highlights } = comments;
+    const blocks = blockCandidates(doc);
+    if (!highlights || blocks.length > SNAPSHOT_MAX_BLOCKS) return { marked: 0, texts: null };
+    const texts = blocks.map((block) => block.text);
+    const changed = diffBlockTexts(before, texts);
+    const pathOf3 = createPathReader();
+    const boxed = changed.length === 0 ? [] : comments.openBoxes().flatMap((box2) => highlights.rangeFor(box2.id)?.commonAncestorContainer ?? []);
+    const isBusy = (el) => isProtected2(el) || boxed.some((node) => el.contains(node));
+    let marked = 0;
+    for (const index of changed) {
+      const block = blocks[index];
+      if (!block?.el.isConnected) continue;
+      const { el, text: text2 } = block;
+      if (isExcludedBlock(before, text2, pathOf3(el)) || isVisuallyHidden(el) || isBusy(el)) continue;
+      const range = doc.createRange();
+      range.selectNodeContents(el);
+      if (highlights.markChanged(String(index) + ":" + text2, range)) marked += 1;
+    }
+    return { marked, texts };
+  }
+
+  // src/browser/review-layer/review/check-once.ts
+  var check_once_exports = {};
+  __export(check_once_exports, {
+    createCheckOnce: () => createCheckOnce
+  });
+  function createCheckOnce(options) {
+    const { body, records, stampCarriable, mayWrite: mayWrite2, reopen } = options;
+    const asked = /* @__PURE__ */ new Set();
+    return {
+      run: () => {
+        const page = mayWrite2() ? body() : null;
+        if (!page) return [];
+        const how = pageCheckOptions(page, { stampCarriable: stampCarriable() });
+        const ids = pageCheckIds(records(), pageTextOf(page), how).filter((id) => !asked.has(id));
+        for (const id of ids) {
+          asked.add(id);
+          reopen(id);
+        }
+        return ids;
+      }
+    };
+  }
+
+  // src/browser/review-layer/boot/old-address.ts
+  var old_address_exports = {};
+  __export(old_address_exports, {
+    asksForOldRecords: () => asksForOldRecords,
+    bringOldRecords: () => bringOldRecords
+  });
+  var STABLE_HOST = /\.lahe(\.localhost)?$/;
+  function asksForOldRecords(hostname, addresses) {
+    return addresses.aliases.length > 0 || addresses.spellings.length > 0 || STABLE_HOST.test(hostname);
+  }
+  async function bringOldRecords(options) {
+    const held = await options.read();
+    options.showOthers(held.others);
+    if (!options.mayWrite()) return [];
+    const taken3 = options.adopt(held.records.filter(isValidItem).filter(options.isHere));
+    if (taken3.length > 0) options.adopted(taken3);
+    return taken3;
+  }
+
+  // src/browser/review-layer/boot/reader-place.ts
+  var reader_place_exports = {};
+  __export(reader_place_exports, {
+    putReaderBack: () => putReaderBack
+  });
+  var ACTS2 = ["keydown", "pointerdown", "wheel", "touchstart"];
+  var DRIFT_PX = 1;
+  function restore2(win, reviewId) {
+    if (!restoreViewportAfterReload(win, reviewId)) return;
+    const landing = lastReloadRestore();
+    if (landing?.byBlock) steadyAfterReload(win, { text: landing.text, offset: landing.offset, settleMs: SETTLE_MS });
+  }
+  function watchReader(win) {
+    const startedAt = win.scrollY;
+    const watching = new AbortController();
+    let acted = false;
+    const listen = (type, hasActed) => {
+      win.addEventListener(type, () => {
+        acted ||= hasActed();
+      }, { capture: true, passive: true, signal: watching.signal });
+    };
+    for (const type of ACTS2) listen(type, () => true);
+    listen("scroll", () => Math.abs(win.scrollY - startedAt) > DRIFT_PX);
+    return () => {
+      watching.abort();
+      return acted;
+    };
+  }
+  function putReaderBack(win, reviewId, styles) {
+    const { landed } = styles.restore();
+    if (!landed) {
+      restore2(win, reviewId);
+      return;
+    }
+    const readerActed = watchReader(win);
+    const settled = () => {
+      if (readerActed()) dropReadingPlace(win);
+      else restore2(win, reviewId);
+    };
+    landed.then(settled, settled);
+  }
+
+  // src/browser/review-layer/boot/surface-keeper.ts
+  var surface_keeper_exports = {};
+  __export(surface_keeper_exports, {
+    PUT_BACK_AT_ONCE: () => PUT_BACK_AT_ONCE,
+    PUT_BACK_WAIT_MS: () => PUT_BACK_WAIT_MS,
+    createSurfaceKeeper: () => createSurfaceKeeper
+  });
+  var PUT_BACK_AT_ONCE = 5;
+  var PUT_BACK_WAIT_MS = [250, 1e3, 4e3, 15e3];
+  var THROWN_OUT_MS = 100;
+  var LONGEST_WAIT_MS = PUT_BACK_WAIT_MS[3];
+  var TOLD_BY = ["scroll", "focusin", "input", "keyup", "pointerup"];
+  var QUIETLY = { capture: true, passive: true };
+  function selectionIn2(root) {
+    if ("getSelection" in root && typeof root.getSelection === "function") {
+      const own = Reflect.apply(root.getSelection, root, []);
+      if (own instanceof Selection) return own;
+    }
+    return root.ownerDocument.getSelection();
+  }
+  function caretIn2(root, element) {
+    if (!("isContentEditable" in element) || element.isContentEditable !== true) return null;
+    const selection = selectionIn2(root);
+    const { anchorNode: anchor, focusNode: focus } = selection ?? { anchorNode: null, focusNode: null };
+    if (!selection || !anchor || !focus || !element.contains(anchor) || !element.contains(focus)) return null;
+    return { anchor, anchorOffset: selection.anchorOffset, focus, focusOffset: selection.focusOffset };
+  }
+  function createSurfaceKeeper(options) {
+    const { document: doc, rail, clock, again } = options;
+    const { host, root } = options.surface();
+    const roots = [rail.root, root].filter((each) => each !== null);
+    let kept2 = null;
+    let puts = 0;
+    let lastPutAt = 0;
+    let timer = null;
+    let isDue = false;
+    const isOnPage2 = () => host?.isConnected ?? true;
+    function focusedNow() {
+      for (const each of roots) {
+        const element = each.activeElement;
+        if (element) return { root: each, element, caret: caretIn2(each, element) };
+      }
+      return null;
+    }
+    function note() {
+      if (isOnPage2()) kept2 = { rail: rail.read(), focused: focusedNow() };
+    }
+    function noteLeaving() {
+      queueMicrotask(note);
+    }
+    function restore3({ rail: state, focused }) {
+      const isFree = doc.activeElement === null || doc.activeElement === doc.body;
+      if (focused?.element.isConnected && isFree) {
+        const { caret } = focused;
+        focusOn(focused.element, { preventScroll: true });
+        if (caret) {
+          selectionIn2(focused.root)?.setBaseAndExtent(caret.anchor, caret.anchorOffset, caret.focus, caret.focusOffset);
+        }
+      }
+      rail.restore(state);
+    }
+    function put() {
+      if (!host) return;
+      const last2 = kept2;
+      (doc.querySelector("body") ?? doc.documentElement).append(host);
+      lastPutAt = clock.now();
+      if (last2) restore3(last2);
+    }
+    function endWait() {
+      if (timer !== null) clock.clearTimeout(timer);
+      timer = null;
+      isDue = false;
+    }
+    function wait() {
+      const step = Math.min(puts - PUT_BACK_AT_ONCE, PUT_BACK_WAIT_MS.length - 1);
+      timer = clock.setTimeout(() => {
+        timer = null;
+        isDue = true;
+        again();
+      }, PUT_BACK_WAIT_MS[step] ?? LONGEST_WAIT_MS);
+    }
+    for (const each of roots) {
+      for (const type of TOLD_BY) each.addEventListener(type, note, QUIETLY);
+      each.addEventListener("focusout", noteLeaving, QUIETLY);
+    }
+    note();
+    return {
+      isOnPage: isOnPage2,
+      isWaiting: () => timer !== null,
+      putBack: () => {
+        if (isOnPage2()) return "there";
+        if (timer !== null) return "waiting";
+        if (!isDue) {
+          const stayed = clock.now() - lastPutAt;
+          if (stayed >= LONGEST_WAIT_MS) puts = 0;
+          else if (stayed >= THROWN_OUT_MS) puts = Math.min(puts, PUT_BACK_AT_ONCE);
+          if (puts >= PUT_BACK_AT_ONCE) {
+            wait();
+            return "waiting";
+          }
+        }
+        isDue = false;
+        puts += 1;
+        put();
+        return "put back";
+      },
+      bringBack: () => {
+        if (isOnPage2()) return;
+        endWait();
+        put();
+      },
+      stop: () => {
+        endWait();
+        for (const each of roots) {
+          for (const type of TOLD_BY) each.removeEventListener(type, note, QUIETLY);
+          each.removeEventListener("focusout", noteLeaving, QUIETLY);
+        }
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/boot/script-config.ts
+  var converted38 = Object.assign({}, script_config_exports, frame_rule_exports, this_page_exports, page_store_exports, record_book_exports, after_save_exports, access_exports, reader_activity_exports, rail_chords_exports, style_desk_exports, review_ends_exports, show_place_exports, changed_marks_exports, check_once_exports, old_address_exports, reader_place_exports, surface_keeper_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.bootRules = converted38;
 
   // lahe-entry.js
   var import_layer = __toESM(require_layer());

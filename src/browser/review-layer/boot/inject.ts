@@ -7,7 +7,6 @@ import type { PageLocation } from "../../../domain/page-identity.ts";
 import { GROUP, shared } from "../listeners.ts";
 import type { ListenerGroup, ListenerRegistry, ListenerTarget } from "../listeners.ts";
 import { MORPH_EVENTS } from "../protection/morph-frameworks.ts";
-import { SURFACE_ID } from "../protection/surface-names.ts";
 import { REASON, schedule } from "../review/replay.ts";
 import { hookRoutes } from "./route-hooks.ts";
 import type { RouteHistory } from "./route-hooks.ts";
@@ -57,7 +56,6 @@ export interface InjectEvent {
 }
 export interface InjectDocument extends ListenerTarget<InjectEvent> {
   readonly documentElement: object;
-  getElementById(id: string): unknown;
 }
 export interface InjectWindow extends ListenerTarget<InjectEvent> {
   readonly location: PageLocation;
@@ -71,6 +69,8 @@ export interface InjectOptions {
   readonly document: InjectDocument;
   readonly window: InjectWindow;
   readonly registry?: ListenerRegistry;
+  readonly isHostOnPage: () => boolean;
+  readonly isHostWaiting: () => boolean;
   readonly ensureRoot: () => boolean;
   readonly rebind: () => void;
   readonly merge: () => void;
@@ -80,7 +80,7 @@ export interface InjectOptions {
 const LOG_LIMIT = 50;
 
 export function install(options: InjectOptions): Injector {
-  const { document: doc, window: win, ensureRoot, rebind, merge, onRemount } = options;
+  const { document: doc, window: win, isHostOnPage, isHostWaiting, ensureRoot, rebind, merge, onRemount } = options;
   const registry = options.registry ?? shared;
   const counters: InjectCounters = {
     remounts: 0,
@@ -100,7 +100,7 @@ export function install(options: InjectOptions): Injector {
   }
 
   function isHostMissing(): boolean {
-    return !doc.getElementById(SURFACE_ID);
+    return !isHostOnPage() && !isHostWaiting();
   }
 
   function clear(): number {
@@ -108,7 +108,7 @@ export function install(options: InjectOptions): Injector {
   }
 
   function remount(reason: RemountReason = "manual"): Remount {
-    const rootWasMissing = isHostMissing();
+    const rootWasMissing = !isHostOnPage();
     pageKey = keyNow();
     const handlersCleared = clear();
     counters.handlersCleared += handlersCleared;

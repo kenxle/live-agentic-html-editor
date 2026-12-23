@@ -17,17 +17,7 @@ const dgram = require("node:dgram");
 const http = require("node:http");
 const net = require("node:net");
 
-const { freePort } = require("../helpers/free_port.js");
-
-function freeUdpPort() {
-  return new Promise((resolve) => {
-    const socket = dgram.createSocket("udp4");
-    socket.bind(0, "127.0.0.1", () => {
-      const port = socket.address().port;
-      socket.close(() => resolve(port));
-    });
-  });
-}
+const { freePort, freeUdpPort } = require("../helpers/free_port.js");
 
 /** A DNS A query for one name. */
 function query(name) {

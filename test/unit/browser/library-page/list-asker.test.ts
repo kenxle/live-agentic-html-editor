@@ -18,6 +18,8 @@ interface Rig {
   readonly fire: () => Promise<void>;
   readonly timers: () => number;
   stop: boolean;
+  stamp: string | null;
+  again: number;
 }
 
 function settle(): Promise<void> {
@@ -32,15 +34,22 @@ function rig(): Rig {
   const made: Rig = {
     log,
     stop: false,
+    stamp: null,
+    again: 0,
     asker: createListAsker({
-      ask: () => {
+      stamp: () => made.stamp,
+      ask: (since) => {
         asked += 1;
-        log.push("ask " + String(asked));
+        log.push("ask " + String(asked) + (since === null ? "" : " since " + since));
         assert.equal(out.length, 0, "never two out at once");
         return new Promise((resolve) => out.push(resolve));
       },
       take: (answer, number) => {
         log.push("take " + String(number) + (answer.ok ? " good" : " " + answer.reason));
+        if (made.again > 0) {
+          made.again -= 1;
+          return Promise.resolve("again");
+        }
         return Promise.resolve(made.stop ? "stop" : "go-on");
       },
       later: (run) => {
@@ -158,6 +167,7 @@ test("a take that throws does not end the polling", async () => {
   let asks = 0;
   let timers = 0;
   const asker = createListAsker({
+    stamp: () => null,
     ask: () => {
       asks += 1;
       return Promise.resolve(GOOD);
@@ -170,4 +180,39 @@ test("a take that throws does not end the polling", async () => {
   });
   await asker.refresh();
   assert.deepEqual([asks, timers], [1, 1]);
+});
+
+test("each request is handed the stamp held when it leaves", async () => {
+  const r = rig();
+  r.stamp = "a.1";
+  void r.asker.refresh();
+  await r.answer(DOWN);
+  r.stamp = "a.2";
+  await r.answer(GOOD);
+  await r.fire();
+  assert.deepEqual(r.log, ["ask 1 since a.1", "ask 2 since a.1", "take 2 good", "ask 3 since a.2"]);
+});
+
+test("an answer that could not be laid over the list is asked for again at once, whole, and refresh waits for it", async () => {
+  const r = rig();
+  r.stamp = "a.1";
+  r.again = 1;
+  mark(r, "a", r.asker.refresh());
+  await r.answer(GOOD);
+  assert.deepEqual(r.log, ["ask 1 since a.1", "take 1 good", "ask 2"]);
+  assert.equal(r.timers(), 0);
+  assert.equal(r.asker.nextNumber(), 3);
+  await r.answer(GOOD);
+  assert.deepEqual(r.log.slice(3), ["take 2 good", "done a"]);
+  assert.equal(r.timers(), 1);
+});
+
+test("a second answer that cannot be used waits for the next turn of the poll", async () => {
+  const r = rig();
+  r.again = 2;
+  void r.asker.refresh();
+  await r.answer(GOOD);
+  await r.answer(GOOD);
+  assert.deepEqual(r.log, ["ask 1", "take 1 good", "ask 2", "take 2 good"]);
+  assert.equal(r.timers(), 1);
 });

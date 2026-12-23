@@ -310,6 +310,10 @@ The file-name title is skipped by the walk but still counts as a block for the l
 A record's type says what the layer and the helper write. What comes back from browser storage or the log may be older or forged: a missing region, a null block, a list that is not one. The domain reads such a field as absent, and a copy carries it as it came, so one bad record never stops a page check, a replay pass or a fold. `isList`, `listOf` and `stringOrNull` are that reading, spelled once. It is not on the record's bridge. `validateRun`, `validateChoice` and `validateItem` are where a bad record is refused.
 
 
+## `library-changes.ts`: the Library's order, and laying changes over a list
+
+The server sorts the Library's list with `sessionOrder` and `reviewOrder`, and the page sorts again with the same two after laying changes over the list it holds, so both sides are one spelling. A session is newest first and then the lower id; a review is newest first and then the higher id. `applyChanges` takes the sessions that left out first: one that left and came back is named in both lists, and its old reviews must not stay. A session and a review that did not change keep their objects, which is how the page knows what to read again.
+
 ## `lifecycle.ts`: item states and who may move them
 
 There are four states. `draft` is the reviewer still thinking: durable, never actionable. `ready` is the reviewer saying an agent may act (sending a comment, or an edit committing). `handled` is an agent saying it made the change, or the reviewer closing the card themselves (`closed_by` says which). `not_handled` is an agent saying it did not, with a reason the reviewer reads. Two things people keep turning into a fifth state are not states: `question` is a reply status that leaves the item ready, because the work is still outstanding and the card is where the question is answered; and reopening is the move from handled back to ready, after which the item is simply ready.

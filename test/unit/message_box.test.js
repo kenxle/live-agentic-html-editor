@@ -343,3 +343,12 @@ test("with Hold on the Send button says where the words go", () => {
   const { send } = w.make();
   assert.equal(send.textContent, "Send to queue");
 });
+
+test("a box that was off the page while Hold changed says what its button does when it is shown again", () => {
+  const w = world();
+  w.state.held = true;
+  const { made, send } = w.make();
+  w.state.held = false;
+  made.show(true);
+  assert.equal(send.textContent, "Send");
+});

@@ -103,7 +103,7 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    record, or reads the text of the whole page.
 2. **Know which paths are hot.** These run constantly:
    - every keystroke in an edit or a comment box (`editing` and `comments`
-     emit `typed`; `index.js`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
+     emit `typed`; `after-save.ts`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
      and `rail/tabs/done.ts` listen);
    - every page change the observer sees (`replay.noteMutations`);
    - every poll tick (`review/sync/`);
@@ -197,10 +197,13 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   paragraph with no record: at most eight elements and no search of the page. A
   record's own paragraph written anew, or a new comment: one text searched, at
   most sixteen elements. Twenty `replaceState` calls by the page make no remount
-  and no pass, and a commit's own task reads no leaf text. With an edit open,
-  each of ten mouse moves reads at most ten markups, and an edit of 300 blocks
-  where nothing moves reads at most three boxes a frame and asks for no style. A
-  new hot path gets a case here.
+  and no pass, and a commit's own task reads no leaf text. A pass where
+  nothing changed reads storage at most ten times, at 100 records and at 300: each
+  open record once read it for itself (350 and 950 reads). A key in an edit and
+  one in a comment box read no whole list, and a sent comment reads none either.
+  With an edit open, each of ten mouse moves reads at most ten markups, and an
+  edit of 300 blocks where nothing moves reads at most three boxes a frame and
+  asks for no style. A new hot path gets a case here.
 - **The rail's own cases in the same file** count every write to the rail and
   every search in it. Naming all 362 cards again with nothing changed writes
   nothing and searches nothing. A changed answer about the agent writes to no
@@ -341,6 +344,22 @@ page vouched for, the new reader's are 1,382, 5,042 and 5,312.
 | 7,300 | 42,262 | 2,120 |
 | 7,300, after one new site | 115,262 | 2,139 |
 
+**The Library page is sent only what changed** (`src/server/library/list-answers.ts`,
+`src/browser/library-page/held-list.ts`). It names the list it holds with a
+stamp. Measured on a generated list of 7,300 reviews in 640 sessions, one Linux
+machine, December 2026:
+
+| The answer | Bytes |
+| --- | --- |
+| The whole list (a first ask, or a stamp the server cannot answer) | 4.5 MB, longest turn about 2 ms |
+| Nothing changed | 224 |
+| One agent's time moved | 476 |
+| One row changed | 977 |
+
+The page reads again only the sessions whose object is new and keeps the cards
+of the others (`size.test.ts`), unless a live agent came or went. The server
+still builds the list at each ask, as above; only the sending changed.
+
 ## The monitor's poll
 
 Each agent leaves one `lahe monitor` running, so its quiet poll costs work for
@@ -368,8 +387,6 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   page, took about 0.4 s with pandoc inside it. pandoc now runs beside the
   helper; the rest of that fold has not been measured again.
 
-- **An open Library page** is still sent the whole answer, 6 MB at 7,300
-  reviews, every 15 s. Sending only what changed is slice SV6d.
 - **A plain `lahe status`** asks the helper about every review, one after
   another. It took 5 to 8 minutes on 7,300, nearly all of it waiting: about 13 s
   of CPU in the command and 7 s in the helper. Asking about several at once, or
@@ -395,7 +412,7 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   noticed; until then its page may load without its review.
 
 - **A commit** is still over 50 ms, though it no longer draws a Done card. What
-  is left is replay and the reading of the page's blocks in `index.js`.
+  is left is replay and the reading of the page's blocks (`owed-scan.ts`).
   The rail's share is small now: a card
   whose record did not change is compared and not written.
 - **A follow-up** is over 50 ms: mostly finding the passage again.

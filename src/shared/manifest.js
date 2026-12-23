@@ -404,6 +404,31 @@ var LAYER_FILES = [
     why: "remount, route detection, CSP refusal. Needs listeners and replay"
   },
   {
+    path: "src/browser/review-layer/boot/script-config.ts",
+    owner: "TypeScript B12",
+    registers: ["bootRules"],
+    modules: [
+      "src/browser/review-layer/boot/script-config.ts",
+      "src/browser/review-layer/boot/frame-rule.ts",
+      "src/browser/review-layer/boot/this-page.ts",
+      "src/browser/review-layer/storage/page-store.ts",
+      "src/browser/review-layer/review/record-book.ts",
+      "src/browser/review-layer/review/after-save.ts",
+      "src/browser/review-layer/boot/access.ts",
+      "src/browser/review-layer/boot/reader-activity.ts",
+      "src/browser/review-layer/rail/rail-chords.ts",
+      "src/browser/review-layer/rail/style-desk.ts",
+      "src/browser/review-layer/review/review-ends.ts",
+      "src/browser/review-layer/review/show-place.ts",
+      "src/browser/review-layer/review/reload/changed-marks.ts",
+      "src/browser/review-layer/review/check-once.ts",
+      "src/browser/review-layer/boot/old-address.ts",
+      "src/browser/review-layer/boot/reader-place.ts",
+      "src/browser/review-layer/boot/surface-keeper.ts"
+    ],
+    why: "the rules index.js follows as it starts and joins the parts, registered as one name. Read by index.js only"
+  },
+  {
     path: "src/layer/index.js",
     owner: "2D",
     why: "boots the library. Last, because it calls into everything"

@@ -79,7 +79,27 @@
         editing: require("./editing.js"),
         zoom: require("./zoom.js"),
         protect: require("./protect.js"),
-        exporter: require("./export.js")
+        exporter: require("./export.js"),
+        bootRules: Object.assign(
+          {},
+          require("../browser/review-layer/boot/script-config.ts"),
+          require("../browser/review-layer/boot/frame-rule.ts"),
+          require("../browser/review-layer/boot/this-page.ts"),
+          require("../browser/review-layer/storage/page-store.ts"),
+          require("../browser/review-layer/review/record-book.ts"),
+          require("../browser/review-layer/review/after-save.ts"),
+          require("../browser/review-layer/boot/access.ts"),
+          require("../browser/review-layer/boot/reader-activity.ts"),
+          require("../browser/review-layer/rail/rail-chords.ts"),
+          require("../browser/review-layer/rail/style-desk.ts"),
+          require("../browser/review-layer/review/review-ends.ts"),
+          require("../browser/review-layer/review/show-place.ts"),
+          require("../browser/review-layer/review/reload/changed-marks.ts"),
+          require("../browser/review-layer/review/check-once.ts"),
+          require("../browser/review-layer/boot/old-address.ts"),
+          require("../browser/review-layer/boot/reader-place.ts"),
+          require("../browser/review-layer/boot/surface-keeper.ts")
+        )
       }),
       null
     );
@@ -94,6 +114,9 @@
   var record = ns.record;
   var markers = ns.markers;
   var failures = ns.failures;
+  // What the script tag says, the frame rule, which page this is, and the
+  // records of this page: src/browser/review-layer/boot/ and beside it.
+  var rules = ns.bootRules;
 
   // The global the library publishes about itself. The browser test harness
   // reads counters off it (test/helpers/README.md, "the counter contract"), and
@@ -101,197 +124,6 @@
   // is a development tool that only ever runs on a page whose author added its
   // script tag, so there is nothing here to hide behind a flag.
   var GLOBAL = "__lahe";
-
-  // How long after the reviewer last touched anything a LAHE reload waits.
-  //
-  // Ken clicked a toast, the rail opened on the card, and two seconds later a
-  // rebuild reloaded the page: the card "disappeared out from in front of me".
-  // The open-edit and open-box checks did not catch it, because reading is not
-  // typing. A reload is never urgent, and ten seconds of stillness is a cheap
-  // way to be sure nobody is mid-thought. The reload is deferred, not
-  // cancelled: every poll re-asks, so it lands as soon as they stop.
-  var INTERACTION_BUSY_MS = 10000;
-
-  // How long boot waits for a restored document style preview to load before
-  // it puts the reader back anyway (docs/features/20260930.01_style_switcher).
-  // A page server answers a local stylesheet in milliseconds; this bounds the
-  // case where it never answers at all.
-  var STYLE_RESTORE_WAIT_MS = 1500;
-
-  // ---------------------------------------------------------------------------
-  // Configuration
-  // ---------------------------------------------------------------------------
-
-  /**
-   * The script tag's config, read the way protocol.js specifies: the running
-   * script first, then the selector, which is what covers `defer` and any case
-   * where currentScript is null by the time boot is called.
-   *
-   * @param {Document} doc
-   * @param {HTMLScriptElement} [script]
-   * @returns {{review: string|null, token: string|null, helper: string|null, from: string|null}}
-   */
-  function readScriptConfig(doc, script) {
-    var attr = protocol.SCRIPT_ATTR;
-    var tag = script && script.getAttribute && script.getAttribute(attr.REVIEW) ? script : null;
-    var from = tag ? "currentScript" : null;
-    if (!tag && doc && typeof doc.querySelector === "function") {
-      tag = doc.querySelector(protocol.SCRIPT_SELECTOR);
-      from = tag ? "selector" : null;
-    }
-    if (!tag) return { review: null, token: null, helper: null, frames: null, start: null, notes: null, documentPage: null, from: null };
-    var config = {
-      review: tag.getAttribute(attr.REVIEW) || null,
-      token: tag.getAttribute(attr.TOKEN) || null,
-      helper: tag.getAttribute(attr.HELPER) || null,
-      // The two opt-ins (protocol.SCRIPT_ATTR): boot in a frame anyway, and
-      // start with nothing of the library's on screen.
-      frames: tag.getAttribute(attr.FRAMES) || null,
-      start: tag.getAttribute(attr.START) || null,
-      // A `lahe write` notes review: the one value protocol.NOTES_ON, or null.
-      notes: tag.getAttribute(attr.NOTES) || null,
-      // A page the helper serves itself (choice buttons): the one value
-      // protocol.DOCUMENT_ON, or null.
-      documentPage: tag.getAttribute(attr.DOCUMENT) || null,
-      from: from
-    };
-    // Only a tag on a stable address carries aliases, so only then is the
-    // key there at all.
-    if (tag.getAttribute(attr.ALIASES)) config.aliases = parseAliases(tag.getAttribute(attr.ALIASES));
-    if (tag.getAttribute(attr.PATH_ALIASES)) config.pathAliases = parsePathAliases(tag.getAttribute(attr.PATH_ALIASES));
-    if (tag.getAttribute(attr.SPELLINGS)) config.spellings = parseSpellings(tag.getAttribute(attr.SPELLINGS));
-    return config;
-  }
-
-  /**
-   * The old origins of this page's stable address (protocol.SCRIPT_ATTR.ALIASES),
-   * or []. Only plain loopback origins, at most protocol.ALIAS_MAX: the helper
-   * writes nothing else, so anything else was not the helper's.
-   */
-  function parseAliases(value) {
-    if (!value) return [];
-    var list;
-    try { list = JSON.parse(value); } catch (err) { return []; }
-    if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-    return list.filter(function (alias) {
-      return typeof alias === "string" && /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(alias);
-    });
-  }
-
-  /**
-   * The old paths of this page (protocol.SCRIPT_ATTR.PATH_ALIASES), or []. Only
-   * absolute paths, at most protocol.ALIAS_MAX, as the helper writes them.
-   */
-  function parsePathAliases(value) {
-    if (!value) return [];
-    var list;
-    try { list = JSON.parse(value); } catch (err) { return []; }
-    if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-    return list.filter(protocol.isPathAlias);
-  }
-
-  /** This page's other addresses in its review ("origin path"), or []. */
-  function parseSpellings(value) {
-    if (!value) return [];
-    var list;
-    try { list = JSON.parse(value); } catch (err) { return []; }
-    if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-    return list.filter(protocol.isSpelling);
-  }
-
-  /** Explicit options win over the tag; the tag is the default, not the law. */
-  function resolveConfig(doc, options, script) {
-    var opts = options || {};
-    var fromTag = readScriptConfig(doc, script);
-    return {
-      review: opts.review || fromTag.review,
-      token: opts.token !== undefined ? opts.token : fromTag.token,
-      helper: opts.helper || fromTag.helper || protocol.DEFAULT_HELPER_ORIGIN,
-      frames: opts.frames !== undefined ? opts.frames : fromTag.frames,
-      start: opts.start !== undefined ? opts.start : fromTag.start,
-      // True only on a notes review (design call 2). Editing reads it to open
-      // an empty page for typing; every other empty page stays in reading.
-      notes: opts.notes !== undefined ? opts.notes === true : fromTag.notes === protocol.NOTES_ON,
-      // True only on a page the helper serves itself. choices.js arms choice
-      // groups only then; a dev server's page never carries the attribute.
-      documentPage:
-        opts.documentPage !== undefined ? opts.documentPage === true : fromTag.documentPage === protocol.DOCUMENT_ON,
-      aliases: Array.isArray(opts.aliases) ? opts.aliases : fromTag.aliases || [],
-      pathAliases: Array.isArray(opts.pathAliases) ? opts.pathAliases : fromTag.pathAliases || [],
-      spellings: Array.isArray(opts.spellings) ? opts.spellings : fromTag.spellings || [],
-      from: opts.review ? "options" : fromTag.from
-    };
-  }
-
-  // ---------------------------------------------------------------------------
-  // A page inside a frame is not a page to review
-  // ---------------------------------------------------------------------------
-  //
-  // reveal.js's speaker-notes window is what found this. Pressing S on a deck
-  // opens a second window whose job is to show the notes, and the way it shows
-  // the current slide is to embed THE SAME DECK in an iframe (older versions
-  // load plugin/notes/notes.html, newer ones write an inline document; both
-  // frame the deck with a `?receiver` style query and talk to the real window
-  // over postMessage). That embedded copy carries the deck's own script tags,
-  // so the library booted a second time, on the same review, in a window the
-  // reviewer never asked to review anything in.
-  //
-  // What the reviewer then saw was the two windows fighting over the review's
-  // window claim: refusal panels, a read-only rail, and a heartbeat churning
-  // between them. Ken, presenting: "something is happening when I pull up
-  // speaker notes where LAHE is trying to interact with them."
-  //
-  // So a framed document boots NOTHING: no rail, no pill, no sync, no
-  // listeners, no storage writes. It is not an error and it is not announced on
-  // the page, because the page is the notes window's business and the reviewer
-  // is looking at the real one. The decision is readable afterwards as
-  // LAHE.layer.skipped, which is how a test and a curious developer tell "the
-  // library was framed" from "the script tag is wrong".
-  //
-  // A page that genuinely wants to review an embedded document opts back in
-  // with data-lahe-frames="allow" on the script tag.
-
-  var SKIPPED_FRAMED = "framed";
-
-  var FRAMED_REASON =
-    "this document is inside a frame, so the library did not boot. The window that framed it owns the review. " +
-    'Add ' + protocol.SCRIPT_ATTR.FRAMES + '="' + protocol.FRAMES_ALLOW + '" to the script tag to review a framed document anyway.';
-
-  /**
-   * Are we inside a frame?
-   *
-   * Pure over a window-shaped object, so the rule is unit-testable with no
-   * browser. A cross-origin top THROWS on access, and that throw is itself the
-   * answer: only a framed document can have a top it is not allowed to read.
-   *
-   * @param {Object} win anything with a `top`
-   * @returns {boolean}
-   */
-  function isFramed(win) {
-    if (!win) return false;
-    try {
-      if (!win.top) return false;
-      return win.top !== win;
-    } catch (error) {
-      return true;
-    }
-  }
-
-  /**
-   * Should this document boot?
-   *
-   * @param {Object} win
-   * @param {string|null} [frames] the script tag's data-lahe-frames value
-   * @returns {{framed: boolean, skip: boolean, reason: (string|null)}}
-   */
-  function frameDecision(win, frames) {
-    var framed = isFramed(win);
-    if (!framed) return { framed: false, skip: false, reason: null };
-    if (String(frames || "").toLowerCase() === protocol.FRAMES_ALLOW) {
-      return { framed: true, skip: false, reason: null };
-    }
-    return { framed: true, skip: true, reason: SKIPPED_FRAMED };
-  }
 
   // ---------------------------------------------------------------------------
   // Boot
@@ -326,16 +158,16 @@
       return { booted: false, reason: "no document: the layer needs a page", version: VERSION };
     }
 
-    var config = resolveConfig(doc, opts, opts.script || ownScript);
+    var config = rules.resolveConfig(doc, opts, opts.script || ownScript);
 
     // BEFORE the missing-review throw, and before anything is bound, mounted or
     // written: a framed document is not this library's business at all, and a
     // frame with no review id on it should be silent rather than loud.
-    var frames = frameDecision(win, config.frames);
+    var frames = rules.frameDecision(win, config.frames);
     if (frames.skip) {
       skipped = frames.reason;
       if (api) api.skipped = frames.reason;
-      return { booted: false, skipped: frames.reason, reason: FRAMED_REASON, version: VERSION };
+      return { booted: false, skipped: frames.reason, reason: rules.FRAMED_REASON, version: VERSION };
     }
 
     if (!config.review) {
@@ -356,6 +188,19 @@
 
     var reviewId = config.review;
 
+    // The page in front of the reviewer. Everything reads `page` when it is
+    // called, and only a remount moves it (refreshPage).
+    var thisPage = rules.createThisPage({
+      location: function () {
+        return win.location;
+      },
+      title: function () {
+        return doc.title;
+      },
+      addresses: config
+    });
+    var page = thisPage.now();
+
     // THE DOCUMENT STYLE PREVIEW, put back first (docs/features/
     // 20260930.01_style_switcher). A kept preview survives the agent's rebuild,
     // and it goes on BEFORE the reading position is restored just below, so the
@@ -368,62 +213,21 @@
         document: doc,
         window: win,
         reviewId: reviewId,
-        // The page's identity as records spell it, read at call time. pageNow
-        // is a declaration further down and is hoisted.
+        // The page's identity as records spell it, read at call time.
         pagePath: function () {
-          return pageNow().path;
+          return thisPage.look().path;
         },
         blocks: function () {
           return ns.sync.blockCandidates(doc);
         },
         nameOf: function (id) {
-          return styleNameOf(id);
+          return styleDesk ? styleDesk.nameOf(id) : null;
         }
       });
-    var restoredStyle = styleSwitch.restore();
-
-    // LAHE's hashless auto-reload leaves one exact, one-shot viewport marker.
-    // Consume it before mounting the rail, merging records, or replaying edits,
-    // all of which are avoidable layout work. This call only lives on boot, so
-    // an SPA/Turbo remount and a bfcache restore never apply numeric scrolling.
-    //
-    // A restored style preview changes the layout once its stylesheet and fonts
-    // land, so the reader is put back after that, not before: the block would
-    // otherwise be placed against the document's own style and then move. The
-    // wait is bounded, so a stylesheet that never answers cannot hold the
-    // reader at the top of the page.
-    if (restoredStyle && restoredStyle.landed && typeof win.setTimeout === "function") {
-      var putBack = false;
-      var putReaderBack = function () {
-        if (putBack) return;
-        putBack = true;
-        restoreReadingPosition();
-      };
-      restoredStyle.landed.then(putReaderBack, putReaderBack);
-      win.setTimeout(putReaderBack, STYLE_RESTORE_WAIT_MS);
-    } else {
-      restoreReadingPosition();
-    }
-
-    function restoreReadingPosition() {
-      if (ns.sync.restoreViewportAfterReload(win, reviewId)) {
-        // The restore put the reviewer's block back under their eye. The page is
-        // not finished arriving yet, though: mermaid has not drawn, images with no
-        // dimensions have not reserved their space, and a webfont may still swap.
-        // Each of those moves the layout after the restore, which is the jump the
-        // reviewer sees. So the block is re-asserted across the same window replay
-        // defers a lost verdict over, and the page is held invisible for the first
-        // few hundred milliseconds of it so the correcting does not read as jitter.
-        var landing = ns.sync.lastReloadRestore();
-        if (landing && landing.byBlock) {
-          ns.sync.steadyAfterReload(win, {
-            text: landing.text,
-            offset: landing.offset,
-            settleMs: ns.replay.SETTLE_MS
-          });
-        }
-      }
-    }
+    // The kept style, then the reader's place, before anything else costs the page
+    // a layout. Only here, so a remount or a restore from the browser's page
+    // cache never scrolls.
+    rules.putReaderBack(win, reviewId, styleSwitch);
 
     var store = opts.store || ns.store.createStore();
     var rail =
@@ -435,116 +239,36 @@
         // is reviewed comes up with nothing of the library's on screen. The
         // reviewer's own stored choice does the same job on an ordinary page;
         // the rail reads that one itself.
-        present: String(config.start || "").toLowerCase() === protocol.START_HIDDEN
+        present: config.startsHidden
       });
     rail.mount();
 
-    // The page in front of the reviewer RIGHT NOW, re-read rather than pinned at
-    // boot. An SPA or a Turbo app changes the document under one boot: inject.js
-    // remounts on pushState, turbo:load and popstate, and a `page` computed once
-    // kept stamping the OLD path onto records made after the navigation. The
-    // record then belonged to a page the reviewer was no longer on, and the
-    // scope filter hid it on the next real load: their own comment, gone.
-    function pageNow() {
-      return record.pageFrom(
-        { origin: win.location.origin, pathname: win.location.pathname, href: win.location.href, title: doc.title },
-        { seq: 1, aliases: config.aliases, path_aliases: config.pathAliases, spellings: config.spellings }
-      );
-    }
-
-    var page = pageNow();
-
     // Called on every remount (inject.js's rebind), which is the moment the
-    // document may have become a different page. Everything downstream reads
-    // `page` at call time: the scoped store's filter, comments.bind, and the
-    // handle the tests read.
-    /**
-     * Re-read which page this is, and say whether it CHANGED.
-     *
-     * The boolean matters. Everything downstream reads `page` at call time, so a
-     * new page identity is enough to make the next read correct, and that is
-     * where this stopped. What it never did was tell anything that the reads
-     * already on screen were now wrong.
-     */
+    // document may have become a different page.
     function refreshPage() {
-      var next = pageNow();
-      if (record.pageKeyFor(next) === record.pageKeyFor(page)) return false;
-      page = next;
+      if (!thisPage.moved()) return;
+      page = thisPage.now();
       if (handle) handle.page = page;
-      return true;
+      // As at a start, the open rows go on a new card before Done's question does.
+      tab.refresh();
     }
 
-    /**
-     * Drop what the page we just left had on screen.
-     *
-     * A FULL LOAD NEVER NEEDED THIS, which is why it was missing. A new document
-     * boots with an empty rail and fills it from the scoped store, so page A's
-     * cards are gone because nothing ever drew them. A client-side navigation
-     * (Turbo, and every Rails app does this) keeps the document: the URL changes,
-     * the body is swapped, and the rail is still holding every card it drew for
-     * the page that is no longer here.
-     *
-     * The scoped store was right the whole time and so were the records: they
-     * carry the path they were made on, and the next read filters correctly. It
-     * was only the rail that kept showing them, which is the half a reviewer
-     * actually looks at (Ken, live, 2026-08-25, walking a Rails app).
-     *
-     * Each tab drops its own rows for items it can no longer see, and dropping a
-     * row releases the card, so this is the tabs' own refresh and no new rule
-     * about what belongs on screen.
-     */
-    function forgetThePageWeLeft() {
-      if (tab && typeof tab.refresh === "function") tab.refresh();
-      if (done && typeof done.refresh === "function") done.refresh();
-      if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
-    }
+    // This page's records only. The rail, sync, Copy and Export get the whole
+    // store: they answer for the review, not for this page.
+    var scopedStore = rules.createPageStore(store, thisPage.holds);
 
-    // -------------------------------------------------------------------------
-    // THIS PAGE'S RECORDS, AND NOBODY ELSE'S
-    // -------------------------------------------------------------------------
-    //
-    // A review MAY span pages: the records carry page_origin and page_path,
-    // review.json groups by page, and `lahe add` re-attaches a second page to an
-    // existing review on purpose. But browser storage is keyed by REVIEW ID (it
-    // has to be, so one page's rail is one review), so store.read hands back
-    // every record the review holds, whichever page made it.
-    //
-    // The layer can only act on the ONE document it is loaded into, so anything
-    // from another page is filtered out HERE, at the single read boundary, and
-    // every surface below is handed the scoped store: replay and anchoring, the
-    // rail's Active and Done lists, the count pill, and the highlights. A
-    // second page attached to a live review otherwise inherited all 78 of the
-    // first page's items, tried to re-anchor them here, and listed them in the
-    // rail (Ken, live, 2026-08-17).
-    //
-    // FILTERED, NEVER DELETED. A foreign record is another page's outstanding
-    // work: it is not removed, not acknowledged, not re-posted, and not touched
-    // in any way. It is simply not this page's business. `lahe status` and
-    // review.json still show the whole review, which is where an agent looks.
-    //
-    // record.samePage carries the rule, including what file:// does to it.
-    // Export keeps the UNSCOPED store deliberately: Copy and Export are the
-    // reviewer handing over the review, not this page's slice of it.
-    var scopedStore = pageScoped(store);
+    // The list replay reads, one record changed at a time.
+    var book = rules.createRecordBook({ store: scopedStore, whole: store, reviewId: reviewId });
 
-    // Reads `page` at call time, never a copy: after a navigation the filter has
-    // to answer for the page the reviewer is on now (see refreshPage).
-    function pageScoped(inner) {
-      var wrapper = Object.create(null);
-      Object.keys(inner).forEach(function (name) {
-        wrapper[name] = inner[name];
-      });
-      wrapper.read = function (id) {
-        return inner.read(id).filter(function (item) {
-          return record.samePage(item, page);
-        });
-      };
-      wrapper.readItem = function (id, itemId) {
-        var got = inner.readItem(id, itemId);
-        return got && record.samePage(got, page) ? got : null;
-      };
-      return wrapper;
-    }
+    // The Done tab also writes on its own, when an answer or a follow-up that a
+    // full storage refused lands later. Its writes tell the book themselves.
+    var doneStore = Object.assign({}, scopedStore, {
+      write: function (review, item) {
+        var written = scopedStore.write(review, item);
+        book.took(item.id);
+        return written;
+      }
+    });
 
     // A failure the comment surface cannot act on, most of all a browser storage
     // that is full while the reviewer is typing, goes to the rail's own failure
@@ -566,37 +290,49 @@
           if (sync && typeof sync.flushNow === "function") sync.flushNow("blur");
         }
       });
-    comments.bind({ page: page });
 
-    // -------------------------------------------------------------------------
-    // Is the reviewer in the middle of something?
-    // -------------------------------------------------------------------------
-    //
-    // One timestamp, four event types, bound once on the document in the
-    // capture phase. Capture on the document is enough for both halves of the
-    // question: an event inside the rail's closed shadow root still propagates
-    // out to the document (retargeted, which does not matter here, since only
-    // the TIME is wanted), so this sees a click on a card and a click on the
-    // page through the same handler, with no listener inside the rail at all.
-    //
-    // isTrusted is the whole of "not our own synthetic events": every event the
-    // library dispatches itself is untrusted by construction, so nothing the
-    // tool does to the page can make the tool think the reviewer is busy.
-    var lastInteractionAt = 0;
-    var interactionBusyMs = INTERACTION_BUSY_MS;
+    // Whether someone just touched the page, which holds a reload off.
+    var activity = rules.createReaderActivity({
+      document: doc,
+      listeners: ns.listeners.shared,
+      now: function () {
+        return Date.now();
+      }
+    });
 
-    function noteInteraction(event) {
-      if (event && event.isTrusted === false) return;
-      lastInteractionAt = Date.now();
-    }
-
-    function sinceInteraction() {
-      if (!lastInteractionAt) return Infinity;
-      return Date.now() - lastInteractionAt;
-    }
-
-    ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (type) {
-      ns.listeners.shared.on(doc, type, noteInteraction, { capture: true, passive: true }, ns.listeners.GROUP.INTERACTION);
+    // Who may write. Made before the tabs, which ask it as they mount. Keys are
+    // bound by access.placed(), once everything they reach is made.
+    var access = rules.createAccess({
+      isPresenting: rail.isPresenting,
+      armGestures: function () {
+        comments.bind({ page: page });
+        editing.bind({ page: page });
+        tab.ensureNoteBox();
+      },
+      disarmGestures: function () {
+        comments.closeAll();
+        comments.unbind();
+        editing.teardown();
+      },
+      lockCards: function () {
+        rail.failures.clear("SECOND_WINDOW_REFUSED");
+        done.setReadOnly();
+        tab.setReadOnly();
+        rail.setPdfEnabled(!access.isReadOnly());
+      },
+      showRefusal: function (info) {
+        rail.showRefusal(info);
+      },
+      hideRefusal: function () {
+        rail.hideRefusal();
+      },
+      heldAgain: function () {
+        // This window holds the review now, so it does what a start does for a
+        // holder: commit what a dead window left as a draft.
+        if (editing.recoverWithdrawn().length) ns.replay.schedule(ns.replay.REASON.BOOT);
+        if (settledOnce) checkPage();
+        conflictToasts.sync();
+      }
     });
 
     // The Active tab's contents live INSIDE the rail's own Active pane, so
@@ -616,9 +352,7 @@
         host: rail.tabBody(ns.overlay.TAB.ACTIVE),
         // The same answer the Done tab gets: a refused window locks its
         // add-another-message boxes, and a click on one gets the way out.
-        isReadOnly: function () {
-          return readOnlyActive;
-        }
+        isReadOnly: access.isReadOnly
       });
       made.mount();
       return made;
@@ -626,7 +360,7 @@
 
     function createDoneTab() {
       var made = ns.tabDone.createDoneTab({
-        store: scopedStore,
+        store: doneStore,
         // The whole review, for the one question that is not about this page:
         // whether a record it already announced is still in the review at all.
         allStore: store,
@@ -643,20 +377,16 @@
           // list has to show the fixed words.
           if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
           // A continuation that leaves the record waiting for the agent has
-          // to reach the page now, and replay reads the items CACHE, so the
-          // cache is refreshed first. Two cases need it: "Use the fixes" on a
+          // to reach the page now. Two cases need it: "Use the fixes" on a
           // placed run (branch three rewrites the blocks in place), and a
           // refused card the reviewer sends back (a reply, or Keep mine on its
           // clash). Replay skips a refused card, so without this its words
           // stay off the page until the next reload (spec 20261011.01).
           if (next && ns.record.isReplayable(next)) {
-            refreshItems();
             ns.replay.schedule(ns.replay.REASON.REPLY, { immediate: true });
           }
         },
-        isReadOnly: function () {
-          return readOnlyActive;
-        },
+        isReadOnly: access.isReadOnly,
         // Present mode. A reply that folds while the reviewer is presenting
         // must not toast over a slide, and must still be waiting for them when
         // they come back: see the onPresent handler below, which asks the Done
@@ -680,73 +410,11 @@
     // revertChecks counts the check having RUN on this load, which is what a
     // test waits on: "the check ran and reopened nothing" is a real result and
     // an arbitrary sleep is the only other way to observe it.
-    var counters = { merges: 0, cardsDrawn: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
+    var counters = { merges: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
 
-    // The window-session state machine's boot half (D5, findings 1/12, NEW-2). A
-    // window that loses the claim goes READ-ONLY: its edit and comment handlers
-    // are torn down so it writes nothing to the shared bucket, and the refusal
-    // panel is shown. Its button re-claims with a takeover, and on success the
-    // handlers are re-installed and the panel hidden.
-    var readOnlyActive = false;
     // The choice groups on this page (choice buttons). Made after the rail,
-    // sync and replay are wired; the hooks above read it when they fire.
+    // sync and replay are wired; the hooks below read it when they fire.
     var choices = null;
-
-    function enterReadOnly(info) {
-      if (readOnlyActive) {
-        rail.showRefusal(info);
-        return;
-      }
-      readOnlyActive = true;
-      // The panel carries the whole message (what happened, the takeover
-      // button), so the chip saying the same two sentences beside it is
-      // clutter, not information: one surface per fact (Ken, 2026-08-18).
-      // exitReadOnly's clear stays for the panel-less paths; this clear covers
-      // entering read-only with the chip already standing.
-      rail.failures.clear("SECOND_WINDOW_REFUSED");
-      comments.closeAll();
-      // unbind, NEVER comments.teardown(): teardown also tears down the SHARED
-      // highlight surface the rail lives in, and the next gesture after a
-      // takeover then died on highlight.surface's second-host guard. The
-      // reviewer pressed "Review here instead", the helper granted it, and the
-      // window still could not comment (first-real-use bug two, 2026-08-14).
-      comments.unbind();
-      editing.teardown();
-      done.setReadOnly();
-      if (tab && typeof tab.setReadOnly === "function") tab.setReadOnly();
-      rail.setPdfEnabled(false);
-      rail.showRefusal(info);
-    }
-
-    function exitReadOnly() {
-      if (!readOnlyActive) return;
-      readOnlyActive = false;
-      // NOT WHILE PRESENTING. Getting the claim back is not a reason to put
-      // comment and edit handlers back on a page the reviewer is showing a
-      // room; leaving present mode re-arms them (see applyPresent).
-      if (!rail.isPresenting()) {
-        comments.bind({ page: page });
-        editing.bind({ page: page });
-        if (tab && typeof tab.ensureNoteBox === "function") tab.ensureNoteBox();
-      }
-      done.setReadOnly();
-      if (tab && typeof tab.setReadOnly === "function") tab.setReadOnly();
-      rail.setPdfEnabled(true);
-      rail.hideRefusal();
-      // The condition ended, so its chip goes too (clear, not dismiss: dismiss
-      // would suppress every future refusal's chip).
-      rail.failures.clear("SECOND_WINDOW_REFUSED");
-      // This window is now the review's holder, so it does what boot does for
-      // a holder: commit what a dead window left as a draft. After a crash the
-      // helper still names the dead window for a while, so the next load
-      // starts read-only and only gets here once it takes the review back.
-      if (typeof editing.recoverWithdrawn === "function" && editing.recoverWithdrawn().length) {
-        ns.replay.schedule(ns.replay.REASON.BOOT);
-      }
-      // A collision flagged while this window was refused was held, not spent.
-      // The reviewer has taken the review back, so tell it now.
-      if (conflictToasts) conflictToasts.sync();
-    }
 
     var sync = opts.sync || ns.sync.createSync({
       review: reviewId,
@@ -770,15 +438,9 @@
       // stamp. The page check declines to run its stamp half until it has
       // this, so the first answer is the moment to run the check once.
       onStampCarriable: function () {
-        // Only after the settle pass has run: before it, the pass itself will
-        // read the answer (it arrives within the settle window on any live
-        // helper). Running the check early, ahead of replay's boot pass, is
-        // not the fix for a check that ran on a guess.
-        if (!settledOnce || typeof win.setTimeout !== "function") return;
-        win.setTimeout(function () {
-          if (!handle || current !== handle) return;
-          runRevertCheck();
-        }, 0);
+        // Before the page has settled, the settle handler reads this answer. A
+        // microtask, so that the replies in the same answer are folded first.
+        if (settledOnce) queueMicrotask(checkPage);
       },
       onFailure: function (failure) {
         rail.failures.add(failure);
@@ -794,10 +456,7 @@
       // A choice group shows "kept" until the helper stores its press, and
       // "open" from then on.
       onAcknowledged: function () {
-        if (choices) {
-          refreshItems();
-          ns.replay.paintChoices();
-        }
+        if (choices) ns.replay.paintChoices();
       },
       // The helper refused a run event (record.validateRun), so the agent has
       // not seen it. The refusal lives in sync; the card asks for it through
@@ -806,12 +465,8 @@
       onItemRefused: function (itemId) {
         rail.refreshCard(itemId);
       },
-      onRefused: function (info) {
-        enterReadOnly(info);
-      },
-      onHeld: function () {
-        exitReadOnly();
-      },
+      onRefused: access.lost,
+      onHeld: access.held,
       onReplies: function (events) {
         // An answer to a change the reviewer undid before this page heard it.
         events.forEach(function (event) {
@@ -822,12 +477,8 @@
         // file decides what each one does to a card.
         done.applyReplies(events);
         // A reply moves a choice group's state (open to done, question, not
-        // handled) without a repaint of the page. Replay reads the items
-        // cache, so the cache is read again from the store first.
-        if (choices) {
-          refreshItems();
-          ns.replay.paintChoices();
-        }
+        // handled) without a repaint of the page.
+        if (choices) ns.replay.paintChoices();
         // The Active tab's rows depend on the reply too, and nothing else tells
         // them it arrived. Two things on an outstanding row turn on "has this
         // been answered yet": the note's own editability, and the box for adding
@@ -836,7 +487,7 @@
         // then refused, which is a control that looks live and does nothing.
         if (tab && typeof tab.refresh === "function") tab.refresh();
         // Any reply to a style request ends its waiting line.
-        if (typeof refreshStylePanel === "function") refreshStylePanel();
+        styleDesk.refresh();
       },
       // R36's reload, the two halves boot owns. Mid-work means an open edit
       // session or a comment box on screen: the reload waits for both, because a
@@ -846,11 +497,8 @@
         // busyBoxes, not openBoxes: the rail's page-note box is open for the
         // whole session, and counting it deferred the reload forever.
         if (comments && typeof comments.busyBoxes === "function" && comments.busyBoxes().length > 0) return true;
-        // READING IS WORK TOO. See INTERACTION_BUSY_MS: a reviewer who just
-        // clicked a card is looking at it, and swapping the page under them is
-        // the same injury as swapping it under a half-typed sentence.
-        if (sinceInteraction() < interactionBusyMs) return true;
-        return false;
+        // Reading is work too: a reviewer who just clicked a card is looking at it.
+        return activity.isRecent();
       },
       // What the rail is showing, read at the last moment before the document
       // goes away, so the page that replaces it can put it back.
@@ -875,41 +523,13 @@
     // The refusal panel's "Review here instead" button (finding 12), through the
     // same action seam Copy and Export use.
     rail.onAction("takeover", function () {
-      rail.markRefusalPending();
-      // BOTH REFUSALS, not just the helper's. The two shapes fail differently
-      // (D5): the helper refuses a window it cannot see the storage of, and the
-      // client Web Lock refuses a second tab in the same browser profile. This
-      // button only ever posted to the helper, so on a helperless local refusal
-      // the one fix offered to the reviewer could never work. The lock claim
-      // runs first and its answer is honest: it succeeds once the other tab is
-      // gone and it says so while the other tab is alive.
-      var reclaimLock =
-        store && typeof store.claimWindow === "function"
-          ? store.claimWindow(reviewId).catch(function () {
-              return null;
-            })
-          : Promise.resolve(null);
-
-      return reclaimLock.then(function (claimed) {
-        return sync.takeover().then(function (result) {
-          if (result && result.ok) return result;
-          // Still refused. On a READ-ONLY window the panel is the right place to
-          // say so and the button goes back to pressable. On a window that is
-          // NOT read-only the panel must not appear at all: it was only ever
-          // reachable from a stale chip, hideRefusal only runs on the way out of
-          // read-only, and the reviewer was left with a permanent panel over a
-          // page they could still edit. The chip says it instead, and it has an
-          // X.
-          var reason =
-            (result && result.reason) ||
-            (claimed && claimed.acquired === false && claimed.reason) ||
-            "The review is still open in another window.";
-          if (readOnlyActive) rail.showRefusal({ reason: reason, tried: true });
-          // No answer says nothing about who holds the review, and this window
-          // still does. A chip here once said that another window had it.
-          else if (!result || result.why !== "no_answer") rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
-          return result;
-        });
+      return rules.takeReviewHere({
+        reviewId: reviewId,
+        store: store,
+        sync: sync,
+        rail: rail,
+        isReadOnly: access.isReadOnly,
+        onFailure: rail.failures.add
       });
     });
 
@@ -934,7 +554,7 @@
     // reviewer would type, ready at once, and shows the tab its card lands in
     // (docs/features/20261008.01_pdf_button). The note box is left alone.
     rail.onAction(ns.overlay.PDF.ACTION, function () {
-      if (readOnlyActive) return null;
+      if (access.isReadOnly()) return null;
       var asked = comments.mintReadyNote(ns.overlay.PDF.REQUEST, page);
       rail.selectTab(ns.overlay.TAB.ACTIVE);
       return asked;
@@ -983,7 +603,21 @@
         rail.failures.add(failure);
       }
     });
-    editing.bind({ page: page });
+
+    // The chords that hide, show and open the rail. Bound before the page's own
+    // keys are, so that they come first, and in a group no remount clears: while
+    // the review is hidden this is the only way back.
+    rules.bindRailChords({
+      document: doc,
+      listeners: ns.listeners.shared,
+      rail: rail,
+      isReadOnly: access.isReadOnly,
+      isLahes: markers.isInsideOverlay,
+      bringBack: function () {
+        keeper.bringBack();
+      }
+    });
+    access.placed();
 
     // The zoom viewer: a magnifier button on graphs and large images, opening a
     // full-screen view to zoom and pan (docs/features/20261007.01_zoom_viewer).
@@ -1056,25 +690,6 @@
     //            painted again, and anything that answered during the talk is
     //            put in front of them through the ordinary waiting path (up to
     //            three as messages, a bigger pile as one count)
-    //
-    // The way out is one chord, gestures.TOGGLE_PRESENT, bound below. It is the
-    // only listener of ours a hidden library leaves armed, which is why it is
-    // bound in its own group that no remount clears.
-
-    function applyPresent(presenting) {
-      if (presenting) {
-        zoom.close();
-        zoom.hideButton();
-        comments.closeAll();
-        comments.unbind();
-        editing.teardown();
-        return;
-      }
-      if (readOnlyActive) return;
-      comments.bind({ page: page });
-      editing.bind({ page: page });
-      if (tab && typeof tab.ensureNoteBox === "function") tab.ensureNoteBox();
-    }
 
     // A card announces the send key, so it hears when the reviewer changes it.
     rail.onSendKey(function () {
@@ -1082,11 +697,15 @@
     });
 
     rail.onPresent(function (presenting) {
-      applyPresent(presenting);
+      if (presenting) {
+        zoom.close();
+        zoom.hideButton();
+      }
+      access.present(presenting);
       if (presenting) return;
       // Back on screen: the reviewer's own marks first (nothing repainted them
       // while they were unregistered), then whatever answered during the talk.
-      repaintHighlights(refreshItems());
+      repaintMarks();
       if (!done) return;
       // Two different piles, and both of them are the reviewer's:
       //   toastWaiting    answers that arrived during the talk and have never
@@ -1100,225 +719,23 @@
       if (conflictToasts) conflictToasts.sync();
     });
 
-    // -------------------------------------------------------------------------
-    // Opening and closing the panel from the keyboard
-    // -------------------------------------------------------------------------
-    //
-    // Ken: "we need a hotkey to toggle the rail. Ideally left hand only, that
-    // doesn't conflict with common hotkeys." Which key, and why that one, is
-    // argued out in the gesture table; this is what the press does.
-    //
-    // THE SAME SEAM THE PILL AND THE COLLAPSE ARROW USE, preference and all.
-    // rail.collapse persists the choice, and that is the point: a reviewer who
-    // pressed a key made a decision, unlike a toast that opened the panel to
-    // show them something. Present mode refuses the chord entirely, because a
-    // panel sliding out in front of a room is the thing present mode exists to
-    // stop, and Cmd-Shift-X is the way back. A read-only window still toggles:
-    // the panel is what carries the refusal, so hiding it would hide the
-    // explanation.
-    //
-    // WHERE THE KEYBOARD GOES. Opening lands it on the first control in the open
-    // tab, so the reviewer who never touched the mouse can work. Closing gives
-    // it back to whatever on the page held it when they opened the panel, and to
-    // the body when that element is gone.
-
-    /** Who had the keyboard on the page before the chord opened the panel. */
-    var railFocusReturn = null;
-
-    function pageFocusHolder() {
-      var node = doc.activeElement;
-      if (!node || node === doc.body || node === doc.documentElement) return null;
-      // The library's own surfaces are not the page. A closed shadow root
-      // reports its HOST as the page's activeElement, so without this the panel
-      // remembers itself as the place the keyboard came from and hands it
-      // straight back to itself on the way out.
-      if (markers.isInsideOverlay(node)) return null;
-      return node;
-    }
-
-    function returnFocusToPage() {
-      var back = railFocusReturn;
-      railFocusReturn = null;
-      // FIRST, and unconditionally. Hiding the rail is not the same thing as
-      // blurring what was inside it: Firefox leaves the focus on the hidden
-      // control while its window is in the background, and from out here that
-      // reads as the library's own host holding the keyboard. The rail takes
-      // the focus off its own control by name, and only then is there a page to
-      // give it back to.
-      rail.releaseFocus();
-      if (back && back.isConnected === true && typeof back.focus === "function") {
-        try {
-          back.focus();
-          return;
-        } catch (err) {
-          // A node that refuses the focus falls through to the body below.
-        }
-      }
-      var held = doc.activeElement;
-      if (held && held !== doc.body && typeof held.blur === "function") held.blur();
-      if (doc.body && typeof doc.body.focus === "function") doc.body.focus();
-    }
-
-    function toggleRail() {
-      if (rail.isCollapsed()) {
-        railFocusReturn = pageFocusHolder();
-        rail.collapse(false);
-        rail.focusFirstControl();
-        return;
-      }
-      // Only the keyboard that was IN the panel is handed back. A reviewer who
-      // put the panel away while writing a comment on the page keeps their
-      // caret exactly where it was.
-      var hadFocus = !!rail.focusedControl();
-      rail.collapse(true);
-      if (hadFocus) returnFocusToPage();
-      else railFocusReturn = null;
-    }
-
-    // The two chords, in the capture phase on the document, in one listener
-    // group. Capture matters twice: it beats the page's own handlers to the key
-    // on a deck that binds everything, and it sees a press inside the rail's
-    // closed root before the root's own typing fence stops it. The fence is on
-    // the bubbling phase, so a reviewer mid-sentence in a comment box still gets
-    // both chords and the page still gets neither.
-    function isReviewChord(gesture) {
-      var G = ns.gestures.GESTURE;
-      return (
-        gesture === G.COMMENT_ON_SELECTION ||
-        gesture === G.ENTER_ELEMENT_PICK ||
-        gesture === G.EDIT_BLOCK ||
-        gesture === G.ENTER_EDIT_STATE
-      );
-    }
-    ns.listeners.shared.on(
-      doc,
-      "keydown",
-      function (event) {
-        var decided = ns.gestures.gestureFor({
-          type: "keydown",
-          key: event.key,
-          // The physical key, which is what makes the digit chord survive Shift
-          // and the keyboard layout.
-          code: event.code,
-          metaKey: event.metaKey === true,
-          ctrlKey: event.ctrlKey === true,
-          shiftKey: event.shiftKey === true
-        });
-        // EXACTLY THESE TWO CHORDS AND NOTHING ELSE. Every other key, in either
-        // mode, is the page's, which is what makes leaving this listener armed
-        // while the library is hidden honest.
-        if (decided.gesture === ns.gestures.GESTURE.TOGGLE_PRESENT) {
-          if (decided.preventDefault) event.preventDefault();
-          rail.setPresenting(!rail.isPresenting());
-          return;
-        }
-        // A READ-ONLY WINDOW ANSWERS THE COMMENT AND EDIT CHORDS. Their own
-        // handlers are unbound while the review is open in another window, so
-        // without this the chord did nothing at all, and nothing is what Ken
-        // read as broken (board row LAHE-readonly-click-feedback). The chord is
-        // taken (it would have been taken in a writable window too) and the
-        // refusal panel is shown and pulsed.
-        if (readOnlyActive && !rail.isPresenting() && isReviewChord(decided.gesture)) {
-          if (decided.preventDefault) event.preventDefault();
-          if (typeof rail.nudgeRefusal === "function") rail.nudgeRefusal();
-          return;
-        }
-        if (decided.gesture !== ns.gestures.GESTURE.TOGGLE_RAIL) return;
-        // Hidden means hidden. The press is the page's while the reviewer is
-        // presenting, so it is not even taken from them.
-        if (rail.isPresenting()) return;
-        if (decided.preventDefault) event.preventDefault();
-        toggleRail();
-      },
-      { capture: true },
-      ns.listeners.GROUP.PRESENT
-    );
-
     // A page that boots hidden (the reviewer's own stored choice, or
-    // data-lahe-start="hidden") has to have its gestures disarmed too: the
-    // surfaces above were mounted and bound before this line.
-    if (rail.isPresenting()) applyPresent(true);
+    // data-lahe-start="hidden") never bound its keys. Its note box closes too.
+    if (rail.isPresenting()) access.present(true);
 
-    // -------------------------------------------------------------------------
-    // End review (D10)
-    // -------------------------------------------------------------------------
-    //
-    // The rail holds the door and asks the question; this is where the answer
-    // meets the work. Three things happen in a fixed order, and the order is
-    // the whole correctness of it:
-    //
-    //   1. the outbox is drained, so the reviewer's last keystrokes reach the
-    //      helper BEFORE the archive event does. sync.endReview does this
-    //      itself, so no caller can forget it,
-    //   2. the archive event lands,
-    //   3. the hand-edit list is put in front of the reviewer.
-    //
-    // Step 3 is not decoration. R39's list exists so style-guide patterns can be
-    // spotted, and the hand-edit cards have held it all along; what they never
-    // had was the MOMENT. A list always on screen is one a reviewer stops seeing
-    // by the third comment, so the payoff happens at the close, which is when a
-    // session's worth of edits reads as a pattern rather than as a row.
+    // End review (D10): the whole review, not this page's part of it.
     rail.onAction("end", function () {
-      // The whole review, not this page's slice: ending ends every page of it,
-      // so the count has to be honest about the pages the reviewer is not
-      // looking at.
-      var counts = ns.overlay.endReviewCounts(store.read(reviewId));
-      return rail.promptEndReview({
-        unanswered: counts.unanswered,
-        drafts: counts.drafts,
-        run: function () {
-          return sync.endReview().then(function (result) {
-            var words = ns.overlay.END_REVIEW;
-            if (!result.ok) {
-              return { ok: false, message: words.FAILED, detail: result.reason };
-            }
-            return surfaceHandEdits().then(function (surfaced) {
-              var message = surfaced.count === 0 ? words.ENDED_NO_EDITS : surfaced.saved ? words.ENDED_WITH_LIST : words.ENDED;
-              // Said out loud rather than assumed: anything still queued is in
-              // browser storage and goes out on the next load, which is not
-              // obvious to someone who just closed their review.
-              if (result.unsent) message += " " + words.UNSENT;
-              return {
-                ok: true,
-                message: message,
-                endedAt: result.endedAt,
-                outstandingKept: result.outstandingKept,
-                handEdits: surfaced.count,
-                saved: surfaced.saved
-              };
-            });
-          });
+      return rules.endReview({
+        records: function () {
+          return store.read(reviewId);
+        },
+        sync: sync,
+        rail: rail,
+        edits: function () {
+          return editsTab;
         }
       });
     });
-
-    /**
-     * The closing step: the session's hand edits, in front of the reviewer.
-     *
-     * It reuses the hand-edit rows' own export seam rather than formatting a
-     * second list. Two lists of one thing is how the two of them start
-     * disagreeing. On screen, the Active pane is filtered to hand edits, so the
-     * list the file holds is the list the reviewer is looking at.
-     */
-    function surfaceHandEdits() {
-      var count = editsTab && typeof editsTab.rowCount === "function" ? editsTab.rowCount() : 0;
-      rail.selectTab(ns.overlay.TAB.ACTIVE);
-      if (count && typeof rail.setActiveFilter === "function") rail.setActiveFilter(ns.overlay.FILTER.EDITS);
-      if (!count || !editsTab || typeof editsTab.exportList !== "function") {
-        return Promise.resolve({ count: count, saved: false });
-      }
-      return editsTab.exportList().then(
-        function (out) {
-          return { count: count, saved: !!(out && out.ok) };
-        },
-        function () {
-          // A file that would not save is not a reason to leave the review
-          // open: the list is on screen either way, and the message says which
-          // of the two happened.
-          return { count: count, saved: false };
-        }
-      );
-    }
 
     function makeEditsTab() {
       var made = ns.tabEdits.createEditsTab({
@@ -1335,130 +752,55 @@
       return made;
     }
 
-    // The records replay runs over. Read from the store and CACHED between
-    // changes, not re-read per pass: replay stamps a lost region on the object
-    // it was handed, and a fresh copy every pass would throw that stamp away and
-    // re-stamp it, which turns "this record was untouched" into a diff on every
-    // pass. Every write refreshes the cache.
-    var items = scopedStore.read(reviewId);
-
-    function refreshItems() {
-      items = scopedStore.read(reviewId);
-      return items;
-    }
-
-    // The load-merge. Everything browser storage holds for this review comes
-    // back as a card, drafts included. It runs on boot AND after every remount:
-    // a page restored from the back/forward cache never re-ran boot, and its
-    // rail would otherwise show whatever it showed before the reviewer left.
+    // The load-merge: what browser storage holds for this page is what the rail
+    // and the page show. It runs at a start and after every remount. Each tab
+    // draws what changed and lets go of what is not here, so a remount on the same
+    // page names no card, and a move leaves none of the page that was left.
     function merge() {
-      var merged = refreshItems();
-      merged.forEach(function (item) {
-        rail.upsertCard(item);
-        counters.cardsDrawn += 1;
-      });
-      repaintHighlights(merged);
+      book.reread();
+      done.refresh();
+      tab.refresh();
+      editsTab.refresh();
+      rules.clearOthers(book.all(), comments);
+      repaintMarks();
       counters.merges += 1;
-      return merged;
     }
 
-    // The kinds that carry a mark on the page. An edit is not one of them: its
-    // mark IS the changed text, which replay puts back.
-    var PAINTED_KINDS = [record.KIND.COMMENT, record.KIND.NOTE];
-
-    /**
-     * Put the reviewer's marks back on the page.
-     *
-     * A highlight is DOM, so it dies with the page and it is not restored by
-     * anything else here: the records come back from browser storage, the cards
-     * are redrawn above, replay puts committed edits back, and until this
-     * existed the passages themselves came back bare (found on a reload,
-     * 2026-08-14). The reviewer's marks are their map of what they have already
-     * looked at, so a reload that erases them is a reviewer reading the page
-     * twice.
-     *
-     * comments.repaint resolves the record's own anchor against the page as it
-     * is now and paints nothing when it does not bind, which is the honest
-     * answer and the same one replay gives: a passage the agent deleted stays
-     * unpainted and keeps its lost state.
-     *
-     * A HANDLED item is skipped, because a handled item having no highlight is
-     * the rule (R37), not an accident. An item whose box is open is skipped too:
-     * its paint is the louder ACTIVE one, and repainting would quietly downgrade
-     * the passage the reviewer is looking at right now.
-     */
-    function repaintHighlights(merged) {
-      // Every open highlight is found again against the same page, so they
-      // share one reading of its text (anchor.withPageReading). The stylesheet
-      // goes on first: added by the first paint, it would change the page in
-      // the middle of that reading and throw it away.
-      if (comments.highlights && comments.highlights.ensureStylesheet) comments.highlights.ensureStylesheet();
-      ns.anchor.withPageReading(doc, function () {
-        merged.forEach(function (item) {
-          if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
-          if (item[record.FIELD.STATE] === record.STATE.HANDLED) return;
-          var id = item[record.FIELD.ID];
-          if (comments.boxFor(id)) return;
-          comments.repaint(id);
-        });
-      });
+    // The marks of open comments, found again on the page as it is now.
+    function repaintMarks() {
+      rules.repaintOpen(book.all(), { document: doc, comments: comments });
     }
 
     merge();
 
-    // Ken's copy, on the card the reviewer just took back.
-    var TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
-
-    editing.onChange(function (item, event) {
-      // The reviewer just changed a block, so the reading this page compares
-      // against has to include it. Without this their own edit looks like a
-      // block the page changed by itself, it lands in the exclusion set, and
-      // whatever occupies that position after the rebuild is silently not
-      // painted: the agent's new paragraph, most often, which is the one thing
-      // they most need to see.
-      //
-      // Not per keystroke: this reads the text of every block on the page, and
-      // on a large page that was a long task per key (docs/ongoing/PERFORMANCE.md).
-      // While they type, their block is protected and the change painter skips
-      // it (blockIsBusy), and the commit that ends the edit owes the reading.
-      if (event !== "typed") owedScan.owe();
-      // No sync call here: editing posts through the sync it was handed, on the
-      // same act that wrote the record, and posts the delete on the act that
-      // removes one (edit-records.ts, reached from undo and retire). And NO replay pass here either. The pass
-      // that follows a commit comes out of protect.release(), once, through the
-      // ordinary scheduler; a second one scheduled from this callback would run
-      // against the same page for no reason and would hide a regression in the
-      // one that matters.
-      refreshItems();
-      // The record may be GONE: undo reverts the region and removes the record,
-      // and it emits the item it removed. Upserting it put the card back that
-      // the store had just dropped, so an undone hand edit left a ghost card
-      // with no row in any tab. Ask the store what is true rather than trusting
-      // the event's payload.
-      var id = item[record.FIELD.ID];
-      var still = scopedStore.readItem(reviewId, id);
-      if (still) rail.upsertCard(still);
-      else rail.removeCard(id);
-      // A TAKE-BACK arrives as a new record, and the card it takes back says so.
-      // Undoing a handled hand edit keeps that record (R38) and mints the work
-      // of removing the change from the source, so the Done card would otherwise
-      // sit there reading "I made this change" with no sign the reviewer had
-      // just undone it and a new row appearing elsewhere for no visible reason.
-      if (record.isRevert(item)) {
-        rail.setCardNotice(item[record.FIELD.REVERTS], TOOK_BACK_NOTICE);
-      }
-      // And the Done tab has to hear about it. A HANDLED hand edit's Reopen
-      // button lives in the Edits row's footer, so when undo drops that row the
-      // button goes with it and the Done row is left on a card with no controls
-      // at all. Done's own refresh drops the row for a record that is no longer
-      // there, which is the whole repair.
-      //
-      // Not on a keystroke: typing changes the words of an open record, never
-      // which records are done, and Done's refresh repaints every card it
-      // holds. Run per key on a review with dozens of done cards, it made
-      // typing lag seconds behind (test/browser/typing_cost.spec.js).
-      if (event !== "typed") done.refresh();
+    // What follows a saved change: queue it, then draw it, in the order
+    // review/after-save.ts gives for each kind. It listens after the tabs do: the
+    // Done tab folds an answer that waited before anything here draws the record.
+    var after = rules.createAfterSave({
+      book: book,
+      rail: rail,
+      sync: sync,
+      write: function (item) {
+        var refused = failures.tolerateStorageQuota(function () {
+          store.write(reviewId, item);
+        }, rail.failures.add);
+        return refused ? "refused" : "saved";
+      },
+      bindElement: ns.replay.bindElement,
+      paintChoices: function () {
+        ns.replay.paintChoices();
+      },
+      refreshOpen: function () {
+        tab.refresh();
+        editsTab.refresh();
+      },
+      refreshDone: function () {
+        done.refresh();
+      },
+      oweScan: owedScan.owe
     });
+
+    editing.onChange(after.edit);
 
     // MARK AS DONE (docs/features/20261012.01_rail_cleanup). The reviewer
     // closes an outstanding card from its state chip, without waiting for an
@@ -1468,190 +810,40 @@
     // this revision, and every tab repaints from the record.
     rail.onCardClose(function (id, action) {
       if (action !== ns.overlay.MARK_DONE.ACTION) return;
-      if (readOnlyActive) return;
+      if (access.isReadOnly()) return;
       var item = scopedStore.readItem(reviewId, id);
       if (!item || !ns.lifecycle.canClose(item)) return;
-      var closed = ns.lifecycle.closeItem(item, new Date().toISOString());
-      scopedStore.write(reviewId, closed);
-      sync.closeItem(closed);
-      refreshItems();
-      rail.upsertCard(closed);
-      rail.setCardState(id, record.STATE.HANDLED);
-      if (tab && typeof tab.refresh === "function") tab.refresh();
-      if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
-      // Done draws the closed card, says the reviewer closed it, and takes the
-      // highlight off the page.
-      done.refresh();
-      // A closed choice shows done on its group.
-      if (choices) ns.replay.paintChoices();
+      after.closed(ns.lifecycle.closeItem(item, new Date().toISOString()));
     });
 
-    comments.onChange(function (item, event, createdOnElement, meta) {
-      // The reviewer deleted their own item. The card goes, and so does the
-      // helper's copy: an item left in review.json after the browser dropped it
-      // is work the agent would do that nobody is asking for. sync posts
-      // nothing for an item it never sent (a draft deleted before its first
-      // flush), so the log stays honest either way.
-      if (event === "removed") {
-        rail.removeCard(item[record.FIELD.ID]);
-        sync.deleteItem(item);
-        // A deleted press takes its mark off its group.
-        if (record.isChoice(item)) {
-          refreshItems();
-          ns.replay.paintChoices();
-        }
-        return;
-      }
-      // "closed" is not a change to the record: the state it would post was
-      // already posted by the keystroke or by ready.
-      if (event === "closed") return;
-      // The cache first, and before the binding below. A record the cache has
-      // not picked up yet is a record the next pass cannot see, and a pass that
-      // cannot see a record used to drop what it holds for it. Replay asks the
-      // store rather than the cache now (its `hasItem`), so this is no longer
-      // load-bearing; it stays because a rail, a replay pass and an exporter
-      // reading a list that is one item behind the store is its own small class
-      // of bug.
-      refreshItems();
-      // Creation is a binding: hand replay the node the item was made on, so
-      // the still-bound rule covers element picks the text matcher can never
-      // re-find (comments loads before replay, so the bridge is here).
-      if (createdOnElement) ns.replay.bindElement(item[ns.record.FIELD.ID], createdOnElement);
-      // sync.recordItem BEFORE rail.upsertCard, on purpose (docs/features/
-      // 20260917.01_hold_toggle): the card's own paint reads whether this
-      // item's event is sitting in the outbox (store.pendingEvents) to decide
-      // "held" vs "ready", and recordItem is what puts it there. Painting
-      // first read a "ready" card for one tick and only ever self-corrected
-      // when something else happened to trigger a repaint (sync.js holds its
-      // status line steady on purpose and does not repaint on every queued
-      // event, see recomputeStatus), which is what the reviewer's own comment
-      // count is: it stops moving after this many.
-      sync.recordItem(
-        item,
-        event === "ready"
-          ? { immediate: "ready" }
-          : meta && meta.withdrawnFromReady
-            ? { withdrawnFromReady: true }
-            : undefined
-      );
-      rail.upsertCard(item);
-    });
+    comments.onChange(after.comment);
 
     // -------------------------------------------------------------------------
     // The Document style panel (docs/features/20260930.01_style_switcher)
     // -------------------------------------------------------------------------
     //
-    // The style switch (rail/style-*.ts) does the page work and owns the words, overlay.js draws
-    // the panel, comments.js mints the keep request. This is where they meet.
-    // The list is fetched each time the panel opens, never on boot, except to
-    // name a preview that came back with the page.
-    var styleList = { loaded: false, styles: [] };
-    // Every name this page has seen in a list, kept after a style leaves it,
-    // so a style removed while the page is open is still named by its name.
-    var knownStyleNames = Object.create(null);
-
-    function styleNameOf(id) {
-      if (id === ns.styleSwitch.HOUSE_ID) return ns.styleSwitch.HOUSE_NAME;
-      var styles = styleList ? styleList.styles : [];
-      for (var i = 0; i < styles.length; i += 1) if (styles[i].id === id) return styles[i].name;
-      return knownStyleNames ? knownStyleNames[id] || null : null;
-    }
-
-    function refreshStylePanel() {
-      if (!rail) return null;
-      if (!styleSwitch.usesHouseStyle()) {
-        rail.setStyleAvailable(false);
-        return null;
+    // The style switch (rail/style-*.ts) does the page work, the desk owns the
+    // panel's list, names and one request, and comments.js mints the request.
+    var styleDesk = rules.createStyleDesk({
+      styles: styleSwitch,
+      rail: rail,
+      records: book.all,
+      mintNote: function (words) {
+        return comments.mintReadyNote(words, page);
       }
-      var shown = styleSwitch.shown();
-      rail.setStyleAvailable(true);
-      return rail.setStyleView(
-        ns.styleSwitch.panelView({
-          shown: shown,
-          documentId: styleSwitch.documentStyle(),
-          list: styleList.styles,
-          listLoaded: styleList.loaded,
-          // Only a preview can be waiting, and reading the records copies all of them.
-          waiting: styleSwitch.isPreviewing() && ns.styleSwitch.isWaiting(scopedStore.read(reviewId), shown),
-          removed: styleSwitch.removed(),
-          knownNames: knownStyleNames
-        })
-      );
-    }
-
-    function loadStyleList() {
-      return styleSwitch.fetchList().then(function (got) {
-        // A helper that is restarting has not removed any style, so the list on
-        // screen, the preview and its stored choice all stay.
-        if (got.answer === "unanswered") return got;
-        styleList = { loaded: true, styles: got.styles };
-        got.styles.forEach(function (entry) {
-          knownStyleNames[entry.id] = entry.name;
-        });
-        // A preview of a style the list no longer has: it was removed while the
-        // page was open. End it the way a failed load ends, which also drops the
-        // stored choice so the next reload does not try it again.
-        var shownId = styleSwitch.shown();
-        if (
-          styleSwitch.isPreviewing() &&
-          shownId !== ns.styleSwitch.HOUSE_ID &&
-          !got.styles.some(function (entry) {
-            return entry.id === shownId;
-          })
-        ) {
-          styleSwitch.dropMissing(knownStyleNames[shownId] || null);
-        }
-        refreshStylePanel();
-        return got;
-      });
-    }
-
-    // ONE request. A press while one for this style is still waiting sends
-    // nothing new. Named, so a spec can prove the guard by calling it.
-    function askForStyle(id) {
-      if (id !== styleSwitch.shown()) return null;
-      if (ns.styleSwitch.isWaiting(scopedStore.read(reviewId), id)) return null;
-      var words = ns.styleSwitch.noteWords(id, styleNameOf(id) || id);
-      if (!words) return null;
-      var asked = comments.mintReadyNote(words, page);
-      refreshStylePanel();
-      return asked;
-    }
-
+    });
     // A switch has landed: the open boxes follow their passages, and the rail
     // follows the page's ground (a style with a dark ground gets a dark rail).
     styleSwitch.onSettled(function () {
-      if (comments && typeof comments.replaceOpenBoxes === "function") comments.replaceOpenBoxes();
-      if (rail) rail.refreshScheme();
+      comments.replaceOpenBoxes();
+      rail.refreshScheme();
     });
-    styleSwitch.onChange(refreshStylePanel);
-    // A note reworded or deleted, or a reply folded in (onReplies, below), can
-    // end the waiting line.
-    // This runs on every keystroke in a comment box, so it does nothing while
-    // there is no preview for a note to be waiting on.
+    // A note reworded or deleted can end the waiting line. This runs on every
+    // keystroke in a comment box, so it does nothing while there is no preview
+    // for a note to be waiting on.
     comments.onChange(function () {
-      if (styleSwitch.isPreviewing()) refreshStylePanel();
+      if (styleSwitch.isPreviewing()) styleDesk.refresh();
     });
-    rail.onStylePanel({
-      open: loadStyleList,
-      pick: function (id) {
-        return styleSwitch.preview(id, { name: styleNameOf(id) });
-      },
-      back: function () {
-        return styleSwitch.back();
-      },
-      dismiss: function () {
-        return styleSwitch.dismissRemoved();
-      },
-      ask: askForStyle
-    });
-    // A preview that came back with the page brought its name from storage, so
-    // the line names it before the list has answered.
-    if (styleSwitch.isPreviewing() && styleSwitch.previewName()) {
-      knownStyleNames[styleSwitch.shown()] = styleSwitch.previewName();
-    }
-    refreshStylePanel();
-    if (styleSwitch.isPreviewing()) loadStyleList();
 
     // -------------------------------------------------------------------------
     // Protection, and replay
@@ -1696,7 +888,7 @@
         return store.readItem(reviewId, id) || null;
       },
       isHidden: function () {
-        return rail.isPresenting() || readOnlyActive;
+        return rail.isPresenting() || access.isReadOnly();
       }
     });
 
@@ -1704,12 +896,24 @@
     // refreshing the rail run on their own schedules (replies on the sync poll,
     // merge on remount, rail on onChange), so a replay pass may raise a
     // provisional collision that a later fold clears. That is the intended trade.
+    // Replay asks each open record's card for the badges it put there itself.
+    // rail.cardBadges adds a refusal by the helper, which costs a storage read
+    // for each card at every pass, and replay has no use for it. The rest is the
+    // rail's own, read through it so that a spec can count the calls.
+    var replayCards = Object.create(rail, {
+      cardBadges: {
+        value: function (id) {
+          var card = rail.getCard(id);
+          return card ? card.badges : [];
+        }
+      }
+    });
+
     ns.replay.configure({
-      root: doc.body || doc,
-      items: function () {
-        return items;
-      },
-      cards: rail,
+      // The document, not the body of this moment: a page can swap its body.
+      root: doc,
+      items: book.all,
+      cards: replayCards,
       protect: protect,
       document: doc,
       // For one thing only: the conflict card's "take the page's" button, which
@@ -1747,46 +951,12 @@
         conflictToasts.resolved(id);
       },
       // Is this record still in the review at all? Replay asks before it lets
-      // go of anything it holds per record, and the answer comes from the
-      // UNSCOPED store rather than from `items` above. `items` is a page-scoped
-      // cache that a change updates afterwards, so it answers "no" for a record
-      // made a moment ago and for every record made on another page of the same
-      // review, and neither of those is gone. See replay's releaseRetired.
-      hasItem: function (id) {
-        return !!store.readItem(reviewId, id);
-      },
-      // How a record replay changed gets written down. `items` above is a
-      // CACHE, and merge() replaces it from the store on every remount, so a
-      // change replay only made in memory dies at the next morph. That is what
-      // made "Keep mine" a one-shot: the accepted page state it recorded was
-      // gone before the pass that needed it (2026-08-14).
-      persist: function (item) {
-        // Storage is full: the card still says what replay found, the chip says
-        // why it will not last, and nothing goes out that this browser does not
-        // hold. The next pass tries again.
-        var refused = ns.failures.tolerateStorageQuota(function () {
-          store.write(reviewId, item);
-        }, rail.failures.add);
-        if (refused) {
-          rail.upsertCard(item);
-          return;
-        }
-        refreshItems();
-        rail.upsertCard(item);
-        // AND THE HELPER HEARS IT TOO. The lost stamp is the reviewer's answer
-        // on the card and the AGENT'S answer in review.json, and until this
-        // call the second half never left the browser: a record replay knew it
-        // could not place read as healthy in the file the agent works from
-        // (RF19, and the quiet failure Ken named on 2026-09-11). Replay only
-        // persists on a transition, never per pass, so this is one post when
-        // something actually changed.
-        // `existing` because this record is never new here: replay only ever
-        // re-stamps a record it found in the store. Without it the post reads
-        // as item.created after every reload (sync's seenItems is in-memory),
-        // or as item.ready, which wakes the agent for a field the reviewer
-        // never typed. Both were live on 2026-09-14.
-        if (sync && typeof sync.recordItem === "function") sync.recordItem(item, { existing: true });
-      }
+      // go of anything it holds per record, and the answer is for the whole
+      // review, not for this page's list: a record made on another page of the
+      // same review is not gone. See replay's releaseRetired.
+      hasItem: book.isInReview,
+      // How a record replay changed gets written down, queued and drawn.
+      persist: after.placed
     });
 
     // -------------------------------------------------------------------------
@@ -1812,7 +982,7 @@
           pickMode: comments.pickMode().active === true,
           editing: editing.isEditing(),
           editState: typeof editing.isInEditState === "function" && editing.isInEditState(),
-          mayWrite: !readOnlyActive && !(typeof sync.isReadOnly === "function" && sync.isReadOnly()),
+          mayWrite: !access.isReadOnly() && !(typeof sync.isReadOnly === "function" && sync.isReadOnly()),
           presenting: rail.isPresenting()
         };
       },
@@ -1820,185 +990,25 @@
         return ns.comments.headingTextFor(element, doc);
       },
       listeners: { registry: ns.listeners.shared, group: ns.listeners.GROUP.CHOICES },
-      onPress: function (item) {
-        refreshItems();
-        rail.upsertCard(item);
-        if (tab && typeof tab.refresh === "function") tab.refresh();
-        done.refresh();
-        ns.replay.paintChoices();
-      }
+      onPress: after.pressed
     });
     choices.arm();
     choices.bind();
 
-    // -------------------------------------------------------------------------
-    // Clicking a card to find its place on the page
-    // -------------------------------------------------------------------------
-    //
-    // The rail decides what counts as a click on a card (not a control, not a
-    // selection, not a drag). This is the other half: where the card points, and
-    // saying so on the page. Three answers, and all three are honest:
-    //
-    //  - a live highlight. The passage is painted, so its own range is the
-    //    target: scroll it to the middle and wash it for a moment.
-    //  - no highlight. A handled item's paint is gone by rule (R37), so the
-    //    region is re-found through the SAME anchoring replay uses, and the
-    //    element it binds to is emphasized instead.
-    //  - nowhere. A page-level note points at nothing and a lost anchor points
-    //    at nothing findable. Both do nothing, quietly: no jump, no error. The
-    //    lost card already carries its notice.
-    function jumpToItem(id) {
-      var range = comments.highlights ? comments.highlights.rangeFor(id) : null;
-      if (range && rangeIsLive(range)) {
-        scrollToNode(nodeOf(range));
-        comments.highlights.emphasize(range);
-        return true;
-      }
-      var element = ns.replay.locate(id);
-      if (!element || !element.isConnected) return false;
-      scrollToNode(element);
-      if (comments.highlights && typeof doc.createRange === "function") {
-        var over = doc.createRange();
-        over.selectNodeContents(element);
-        // Weighed against the reviewer's words like any whole-element paint,
-        // so a jump to a one-line comment bound to a container of every
-        // paragraph scrolls there without washing all of them.
-        comments.highlights.emphasize(over, quoteOfItem(id));
-      }
-      return true;
-    }
-
-    function quoteOfItem(id) {
-      return record.paintQuoteOf(scopedStore.readItem(reviewId, id));
-    }
-
-    function rangeIsLive(range) {
-      var node = range.startContainer;
-      return !!(node && node.isConnected !== false);
-    }
-
-    function nodeOf(range) {
-      var node = range.startContainer;
-      if (node && node.nodeType !== 1) node = node.parentElement;
-      return node;
-    }
-
-    // Centered, so the passage is not left under the reviewer's own rail or off
-    // the top edge, and smooth, so they can see the page move rather than
-    // arriving somewhere new with no idea how.
-    function scrollToNode(node) {
-      if (!node || typeof node.scrollIntoView !== "function") return false;
-      node.scrollIntoView({ block: "center", behavior: "smooth" });
-      return true;
-    }
-
-    rail.onCardActivate(jumpToItem);
+    // A click on a card shows its place on the page.
+    rail.onCardActivate(function (id) {
+      rules.showOnPage(id, {
+        document: doc,
+        highlights: comments.highlights,
+        locate: ns.replay.locate,
+        item: function (itemId) {
+          return scopedStore.readItem(reviewId, itemId);
+        }
+      });
+    });
 
     // "The page changed, so replay gets a pass."
     //
-    // -------------------------------------------------------------------------
-    // What the agent changed, lit up for a moment
-    // -------------------------------------------------------------------------
-    //
-    // Ken, on the reload: "New things appearing or disappearing in a doc should
-    // use the highlight and fade micro interaction so that we can see them
-    // better... When text changes on the page, give it a highlight and fade. Not
-    // the grey-blue highlight that the cursor does, but a highlighter attention
-    // highlight."
-    //
-    // The reviewer asked for something, the agent edited the source, the page
-    // rebuilt, and LAHE reloaded it under them. Without this they are looking at
-    // a page that is different in a way they cannot see, and finding the change
-    // is their job. This makes it the tool's job: the blocks whose words are new
-    // or different wear a highlighter mark for a couple of seconds and then it
-    // is gone.
-    //
-    // WHY THE COMPARISON IS FAIR. The reviewer's own outstanding edits are on
-    // both sides of it. The page that left had replay's records applied to it,
-    // and the snapshot here is taken after replay's boot pass has applied them
-    // to the page that arrived, so a re-applied edit is identical on both sides
-    // and cancels. What is left is what the agent did.
-
-    // A MUTATING PAGE IS NOT AN AGENT EDIT, and this mark only ever means the
-    // agent. An earlier version of this also painted changes that landed with
-    // no reload, on the theory that a dev server hot-swapping a block was the
-    // same event. It is not, and a reveal.js deck showed why: a countdown timer
-    // and a slide number both rewrite themselves every second, and both lit up.
-    // There is no way to tell a self-changing element from a hot swap from
-    // inside the page, so the whole path is gone. The comparison runs once, on
-    // the reload LAHE fired because the agent rebuilt the file.
-
-    /**
-     * Is the reviewer in this block right now?
-     *
-     * Two ways they can be, and both mean hands off: the block is protected
-     * (2B has it open for an edit), or a comment box is open on words inside it.
-     * A mark over text someone is working in is noise at best, and at worst it
-     * reads as the tool having changed what they were typing.
-     */
-    function blockIsBusy(el) {
-      try {
-        if (protect && typeof protect.isProtected === "function" && protect.isProtected(el)) return true;
-        var boxes = typeof comments.openBoxes === "function" ? comments.openBoxes() : [];
-        for (var i = 0; i < boxes.length; i += 1) {
-          var range = comments.highlights ? comments.highlights.rangeFor(boxes[i].id) : null;
-          var node = range ? range.commonAncestorContainer : null;
-          if (node && (el === node || (typeof el.contains === "function" && el.contains(node)))) return true;
-        }
-      } catch (error) {
-        // A check that throws is not a licence to paint over someone's work.
-        return true;
-      }
-      return false;
-    }
-
-    /**
-     * Paint every block whose text is new or different, against the snapshot the
-     * page that left wrote down.
-     *
-     * @param {Object|null} before the snapshot from sync.takeBlockSnapshot,
-     *        which carries the old page's texts AND the blocks it was already
-     *        changing on its own
-     * @returns {number} how many blocks were marked
-     */
-    function paintWhatChanged(before) {
-      if (!comments.highlights || typeof doc.createRange !== "function") return 0;
-      var entries = ns.sync.blockCandidates(doc);
-      // Over the cap the scan is truncated, so the list is not a description of
-      // this page and comparing it would light up everything past the cut. The
-      // feature sits this page out, which is what the cap is for.
-      if (entries.length > ns.sync.SNAPSHOT_MAX_BLOCKS) return 0;
-      var texts = entries.map(function (entry) {
-        return entry.text;
-      });
-      var changed = ns.sync.diffBlockTexts(before, texts);
-      var marked = 0;
-      changed.forEach(function (index) {
-        var el = entries[index].el;
-        if (!el || !el.isConnected) return;
-        // The page's own moving parts: a clock, a slide number, a status line
-        // that rewrites itself. The old page said which ones those were, by
-        // where they sit and by the text they wore. See sync.isExcludedBlock.
-        if (ns.sync.isExcludedBlock(before, entries[index].text, ns.sync.blockPath(el))) return;
-        // The screen-reader copy, checked here rather than in the scan because
-        // it is a layout read: one per block about to be painted, not one per
-        // block on the page. See sync.isVisuallyHidden.
-        if (ns.sync.isVisuallyHidden(el)) return;
-        if (blockIsBusy(el)) return;
-        var range = doc.createRange();
-        range.selectNodeContents(el);
-        // Keyed by position and text together, so two blocks that now say the
-        // same thing are two marks rather than one overwriting the other.
-        if (comments.highlights.markChanged(index + ":" + entries[index].text, range)) marked += 1;
-      });
-      // This page's reading, for the snapshot it will write down if it is
-      // reloaded. Taken after the settling window, so what it holds is the page
-      // standing still rather than the page still arriving.
-      ns.sync.noteStableBlocks(texts);
-      counters.changesPainted += marked;
-      return marked;
-    }
-
     // The ORDINARY coalescing path, deliberately: no {immediate: true} anywhere
     // in this file. replay.schedule races the frame against a 50ms timer, so a
     // page that is not painting still runs its pass; forcing a pass immediate
@@ -2012,92 +1022,68 @@
     // frame. Any other batch reaches schedule exactly as before. See
     // replay.noteMutations.
     var pageObserver = null;
-    if (typeof win.MutationObserver === "function" && doc.body) {
+    if (typeof win.MutationObserver === "function") {
       pageObserver = new win.MutationObserver(function (records) {
         ns.replay.noteMutations(records);
       });
-      pageObserver.observe(doc.body, { childList: true, characterData: true, subtree: true });
+      pageObserver.observe(doc, { childList: true, characterData: true, subtree: true });
     }
 
     // -------------------------------------------------------------------------
     // The remount contract
     // -------------------------------------------------------------------------
 
-    // The host element the whole library draws into. Held by reference, and
-    // that reference is the difference between a cheap remount and a lossy one.
-    var hostNode = doc.getElementById(markers.OVERLAY_ROOT_ID);
-
-    /**
-     * Put the overlay root back when a morph took it.
-     *
-     * RE-ATTACH THE SAME NODE rather than building a new one. The node holds a
-     * closed shadow root, and every piece of the library caches something
-     * inside it: the rail's DOM, the comment surface's root, the Active tab's
-     * pane, the box stylesheets. Removing an element from the document does not
-     * destroy it, so appending the same node back leaves every one of those
-     * references valid, keeps the reviewer's open box open, and costs one DOM
-     * insertion. Building a fresh host instead leaves those caches pointing
-     * into a detached root, which looks like the library working (records are
-     * still written) while nothing the reviewer types is on screen.
-     *
-     * The rebuild path stays for the case where there is no node to re-attach.
-     *
-     * @returns {boolean} true when this call put a root back
-     */
-    function ensureRoot() {
-      if (doc.getElementById(markers.OVERLAY_ROOT_ID)) return false;
-
-      if (hostNode && !hostNode.isConnected) {
-        (doc.body || doc.documentElement).appendChild(hostNode);
-        return true;
+    // The host, kept on the page: always the same node, with the pane's scroll
+    // and the focus it had (boot/surface-keeper.ts).
+    var keeper = rules.createSurfaceKeeper({
+      document: doc,
+      surface: comments.highlights.surface,
+      rail: {
+        // The rail draws in a closed root of its own inside the host.
+        root: rail.tabBody(ns.overlay.TAB.ACTIVE).getRootNode(),
+        read: rail.railState,
+        restore: function (state) {
+          rail.applyRailState({ scroll: state.scroll });
+        }
+      },
+      clock: {
+        now: function () {
+          return Date.now();
+        },
+        setTimeout: function (run, ms) {
+          return win.setTimeout(run, ms);
+        },
+        clearTimeout: function (timer) {
+          win.clearTimeout(timer);
+        }
+      },
+      again: function () {
+        injector.remount("mutation");
       }
-
-      // Nothing to re-attach: build the surface again from the rail down. Every
-      // box the reviewer had open died with the old root, so they are closed
-      // first; their text is already durable, because a draft is written on the
-      // keystroke and not on the close.
-      comments.closeAll();
-      tab.unmount();
-      editsTab.unmount();
-      done.unmount();
-      rail.unmount();
-      rail.mount();
-      // The tab holds the pane node it was given, and that node went with the
-      // old root, so the tab is built again against the new one.
-      tab = createTab();
-      editsTab = makeEditsTab();
-      done = createDoneTab();
-      hostNode = doc.getElementById(markers.OVERLAY_ROOT_ID);
-      merge();
-      return !!hostNode;
-    }
+    });
 
     var injector = ns.inject.install({
       document: doc,
       window: win,
-      ensureRoot: ensureRoot,
+      isHostOnPage: keeper.isOnPage,
+      isHostWaiting: keeper.isWaiting,
+      ensureRoot: function () {
+        return keeper.putBack() === "put back";
+      },
       rebind: function () {
         // The document may be a different page now (an SPA navigation is what
         // brought us here), so the page identity is re-read BEFORE anything is
         // bound to it: a record made after this stamps the page it was made on.
-        var movedPages = refreshPage();
-        // A remount must not resurrect the gestures in a refused window: Ken's
-        // read-only tab re-armed Cmd-Shift-C on its first Turbo navigation and
-        // opened comment boxes that could do nothing (first-real-use bug,
-        // 2026-08-14). exitReadOnly re-binds when the window becomes holder.
-        if (!readOnlyActive && !rail.isPresenting()) {
-          comments.bind({ page: page });
-          editing.bind({ page: page });
-        }
-        // The rail is the one surface that survives a client-side navigation
-        // with its contents intact, so it is the one that has to be told.
-        if (movedPages) forgetThePageWeLeft();
+        refreshPage();
+        // Never in a refused window or while presenting: a read-only tab once got
+        // its keys back at its first Turbo visit and opened boxes that did nothing.
+        access.arm();
         // The page that comes back from a navigation or a morph is not required
         // to have the background the page that left had, and the library wears
         // the PAGE's scheme rather than the OS's.
         rail.refreshScheme();
         // Nor is it required to use the house style.
-        refreshStylePanel();
+        styleDesk.refresh();
       },
       merge: merge,
       onRemount: opts.onRemount || null
@@ -2118,7 +1104,7 @@
       // (spec 20260922.01, requirement 6).
       if (started && typeof started.then === "function" && typeof editing.recoverWithdrawn === "function") {
         started.then(function (lock) {
-          if (!lock || !lock.acquired || readOnlyActive) return;
+          if (!lock || !lock.acquired || access.isReadOnly()) return;
           var recovered = editing.recoverWithdrawn();
           if (recovered.length) ns.replay.schedule(ns.replay.REASON.BOOT);
         });
@@ -2147,29 +1133,28 @@
     // addresses in this review (a link address), and, read-only, comments on
     // this file already filed in another review. Those go to the Active tab's
     // own list, never into the store or the outbox.
-    var adopting = null;
-    var onSite = !!(win.location && /\.lahe(\.localhost)?$/.test(String(win.location.hostname || "")));
-    var hasOldSpellings = (config.aliases && config.aliases.length) || (config.spellings && config.spellings.length);
-    if (opts.startSync !== false && (hasOldSpellings || onSite) &&
-        typeof sync.readRecords === "function" && typeof store.adopt === "function") {
-      adopting = sync.readRecords().then(function (answer) {
-        if (tab && typeof tab.showOthers === "function") counters.othersShown = tab.showOthers(answer.others);
-        if (readOnlyActive || (typeof sync.isReadOnly === "function" && sync.isReadOnly())) return [];
-        var mine = answer.records.filter(function (item) {
-          return item && record.samePage(item, page);
-        });
-        var adopted = [];
-        failures.tolerateStorageQuota(function () {
-          adopted = store.adopt(reviewId, mine);
-        }, function (failure) {
-          rail.failures.add(failure);
-        });
-        counters.adopted += adopted.length;
-        if (adopted.length) {
+    if (opts.startSync !== false && rules.asksForOldRecords(win.location.hostname, config)) {
+      rules.bringOldRecords({
+        read: sync.readRecords,
+        mayWrite: function () {
+          return !access.isReadOnly() && !sync.isReadOnly();
+        },
+        isHere: thisPage.holds,
+        adopt: function (records) {
+          var adopted = [];
+          failures.tolerateStorageQuota(function () {
+            adopted = store.adopt(reviewId, records);
+          }, rail.failures.add);
+          return adopted;
+        },
+        showOthers: function (groups) {
+          counters.othersShown = tab.showOthers(groups);
+        },
+        adopted: function (items) {
+          counters.adopted += items.length;
           merge();
           ns.replay.schedule(ns.replay.REASON.BOOT);
         }
-        return adopted;
       });
     }
 
@@ -2198,65 +1183,32 @@
     ns.replay.onSettled(function () {
       // A torn-down library paints nothing: teardown drops `current`.
       if (!handle || current !== handle) return;
-      repaintHighlights(refreshItems());
+      repaintMarks();
       settledOnce = true;
-      runRevertCheck();
+      checkPage();
       // And what the agent changed, now that the page has finished drawing
-      // itself and replay has put the reviewer's own records back. Both sides
-      // of the comparison therefore include those records, which is what
-      // keeps a re-applied edit from being reported as news.
-      paintWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId));
+      // itself and replay has put the reviewer's own records back, so that a
+      // re-applied edit is on both sides of the comparison and is no news.
+      var painted = rules.markWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId), {
+        document: doc,
+        comments: comments,
+        isProtected: protect.isProtected
+      });
+      counters.changesPainted += painted.marked;
+      if (painted.texts) ns.sync.noteStableBlocks(painted.texts);
     });
 
-    /**
-     * The page check, run ONCE per page load: the stamp round, and nothing
-     * else.
-     *
-     * After the agent answers handled, the page is the file. A handled card
-     * whose words, blocks, tag, bold or italic are no longer on the page is
-     * left alone: the reviewer sees the page as it is and edits or comments
-     * again, as in any document (spec
-     * docs/features/20261011.01_stuck_replayed_blocks). What stays is the
-     * request for a data-lahe-id the agent did not carry into an HTML source.
-     * It is a tool round: the rail draws nothing for it, and replay writes
-     * nothing for it (record.isReplayable).
-     *
-     * ONCE PER ITEM PER LOAD, and never a loop. On 2026-09-10 the check and
-     * an agent answered each other thirteen times in thirty six minutes. Three
-     * things hold it now:
-     *
-     *   the stamp     the record remembers which revision the check created,
-     *                 so a handled reply answering that revision is left alone
-     *                 (record.answeredPageCheckReopen)
-     *   the cooldown  no item is reopened by the check twice inside a minute
-     *                 (replay.CHECK_REOPEN_COOLDOWN_MS)
-     *   this set      and no item is reopened twice in one page load,
-     *                 however many times this function is called
-     */
-    var checkReopened = {};
-    // Set by the settle pass; the first stamp_carriable answer runs the page
-    // check only once this is true (see onStampCarriable in the sync options).
-    var settledOnce = false;
-
-    function runRevertCheck() {
-      if (readOnlyActive) return [];
-      var body = doc && doc.body;
-      if (!body) return [];
-      var pageText = ns.replay.pageTextOf(body);
-      // The helper's answer about the SOURCE. A Markdown review renders to
-      // HTML, so the page cannot tell on its own that its source has nowhere
-      // to put a data-lahe-id, and a check that assumed it could reopened
-      // every handled edit of every Markdown review once (2026-09-14).
-      var options = ns.replay.pageCheckOptions(body, {
-        stampCarriable: typeof sync.stampCarriable === "function" ? sync.stampCarriable() : null
-      });
-      var items = refreshItems();
-      var ids = ns.replay.pageCheckIds(items, pageText, options).filter(function (id) {
-        return !checkReopened[id];
-      });
-      counters.revertChecks += 1;
-      ids.forEach(function (id) {
-        checkReopened[id] = true;
+    // The page check: once for each record in a load (review/check-once.ts).
+    var checkOnce = rules.createCheckOnce({
+      body: function () {
+        return doc.body;
+      },
+      records: book.all,
+      stampCarriable: sync.stampCarriable,
+      mayWrite: function () {
+        return !access.isReadOnly();
+      },
+      reopen: function (id) {
         done.reopen(id, {
           note: ns.replay.STAMP_LOST_NOTE,
           notice: null,
@@ -2264,10 +1216,16 @@
           pageCheck: true
         });
         counters.revertReopens += 1;
-      });
-      // No replay pass is scheduled: a stamp round writes nothing on the page.
-      if (ids.length) refreshItems();
-      return ids;
+      }
+    });
+    // Set once the settling window has closed. The server's first word on whether
+    // the source can hold an id runs the check only after that.
+    var settledOnce = false;
+
+    function checkPage() {
+      if (current !== handle || access.isReadOnly()) return;
+      counters.revertChecks += 1;
+      checkOnce.run();
     }
 
     var handle = {
@@ -2289,10 +1247,8 @@
       // The document style switch, and a way to fetch its list again.
       styleSwitch: styleSwitch,
       // The keep request's own handler, the one the panel's button runs.
-      askForStyle: askForStyle,
-      styleList: function () {
-        return styleList;
-      },
+      askForStyle: styleDesk.ask,
+      styleList: styleDesk.list,
       tab: function () {
         return tab;
       },
@@ -2302,9 +1258,6 @@
       doneTab: function () {
         return done;
       },
-      // The revert check the settling window runs on its own. Exposed so a test
-      // can run it at a known moment rather than racing the timer.
-      revertCheck: runRevertCheck,
       /** Hidden for a presentation? Read it, or set it, the way the chord does. */
       present: function (next) {
         if (next !== undefined) rail.setPresenting(!!next);
@@ -2314,15 +1267,11 @@
        * How long a LAHE reload waits after the reviewer last touched anything.
        *
        * Read it, or set it. A browser test shortens it rather than sitting out
-       * ten real seconds; INTERACTION_BUSY_MS is the only place the real number
-       * is written.
+       * ten real seconds.
        */
-      interactionBusy: function (ms) {
-        if (typeof ms === "number" && ms >= 0) interactionBusyMs = ms;
-        return interactionBusyMs;
-      },
+      interactionBusy: activity.busyMs,
       /** How long ago that was, so a spec can see the guard is actually armed. */
-      sinceInteraction: sinceInteraction,
+      sinceInteraction: activity.since,
       /** Has the boot's settling window closed and its repaint run? A spec waits on it rather than on a clock. */
       settled: function () {
         return settledOnce;
@@ -2332,7 +1281,6 @@
       changedBlocks: function () {
         return comments.highlights ? comments.highlights.changedKeys() : [];
       },
-      paintWhatChanged: paintWhatChanged,
       sync: sync,
       exporter: exporter,
       editing: editing,
@@ -2340,9 +1288,7 @@
       protect: protect,
       injector: injector,
       merge: merge,
-      items: function () {
-        return items;
-      },
+      items: book.all,
       remount: injector.remount,
       statusLog: function () {
         return statusLog.slice();
@@ -2355,6 +1301,7 @@
         sync.stop();
         if (choices) choices.unbind();
         injector.teardown();
+        keeper.stop();
         if (pageObserver) pageObserver.disconnect();
         pageObserver = null;
         // And the quiet pass it may have left held (replay.noteMutations).
@@ -2368,6 +1315,8 @@
         editsTab.unmount();
         done.unmount();
         rail.unmount();
+        ns.listeners.shared.offGroup(ns.listeners.GROUP.INTERACTION);
+        ns.listeners.shared.offGroup(ns.listeners.GROUP.PRESENT);
         if (win[GLOBAL] && win[GLOBAL].handle === handle) delete win[GLOBAL];
         current = null;
       }
@@ -2638,7 +1587,7 @@
 
   function autoBoot() {
     if (typeof document === "undefined" || typeof window === "undefined") return null;
-    var config = readScriptConfig(document, ownScript);
+    var config = rules.readScriptConfig(document, ownScript);
     if (!config.review) return null;
     return boot({ script: ownScript });
   }
@@ -2649,15 +1598,15 @@
     // Why this page has no rail on it, or null when it has one. The ONLY value
     // it takes today is SKIPPED_FRAMED, and it is static: nothing sets it back.
     skipped: skipped,
-    SKIPPED_FRAMED: SKIPPED_FRAMED,
-    isFramed: isFramed,
-    frameDecision: frameDecision,
+    SKIPPED_FRAMED: rules.SKIPPED_FRAMED,
+    isFramed: rules.isFramed,
+    frameDecision: rules.frameDecision,
     boot: boot,
     booted: function () {
       return current;
     },
-    readScriptConfig: readScriptConfig,
-    resolveConfig: resolveConfig
+    readScriptConfig: rules.readScriptConfig,
+    resolveConfig: rules.resolveConfig
   };
 
   // Runs at the bottom of the concatenated bundle, which is the bottom of the

@@ -25,12 +25,12 @@ read-when: Changing how replay lands a reviewer's words, or when their text appe
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -71,19 +71,6 @@ function markdownWith(paragraphs) {
     .join("\n");
 }
 
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
-}
-
 function labelled(output, label) {
   const match = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);
   return match ? match[1] : null;
@@ -111,9 +98,12 @@ test.describe("the reviewer's words land on the page once", () => {
 
     const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir });
     delete env.XDG_STATE_HOME;
-    world = { root: root, stateDir: stateDir, source: source, env: env, port: await freePort() };
+    world = { root: root, stateDir: stateDir, source: source, env: env };
 
-    const output = runReview();
+    const { result: output } = await onFreePort((port) => {
+      world.port = port;
+      return runReview();
+    });
     world.session = labelled(output, "session");
     world.review = labelled(output, "review");
     world.open = labelled(output, "open");

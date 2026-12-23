@@ -101,6 +101,8 @@ A record is looked for by every text it is known by, newest first, because the w
 
 **Lost is not said while the page draws.** A diagram replaces its text a moment after the load. The window starts at the end of the first pass, because on a loaded machine the page was not even read once in the first two seconds. A page still changing extends it, to a limit: a chart that never stops must not hide a real loss. A remount starts the two seconds again and keeps the limit of the first pass, so a page that remounts all the time reaches it too. When the window ends, the owed check runs, and then `onSettled`: the boot's second repaint, the page check and the marks on changed blocks.
 
+**A lost record says so after every load.** The badge is asked for again in each pass, though the record already says lost: once, a comment that was lost before the reload had a card with nothing on it.
+
 **Guesses come after every record.** A guess never writes, and a write changes what the page says. A guess is made again only when the page changed (`page-changes.ts`), because each one looks at every element. Only what a guess uses counts: text, elements, `class`, `id`, the author's region and `data-lahe`. If its mark is gone while the page did not change, the mark is painted again without asking.
 
 **A guess on a whole section is not painted.** A wash over everything points at nothing. The card says it is somewhere in the section, and a click still goes there.
@@ -138,6 +140,36 @@ A leaf that holds a new block's words and words nobody typed is a conflict, look
 A press is found by its group's name alone. No fallback may bind it to another group.
 
 After the agent answers, the page is the file. The check asks for one thing, a lost `data-lahe-id`, once per answer and never twice in a minute: it and an agent once answered each other thirteen times in thirty-six minutes. Only the helper knows whether the source can hold an id, so no answer means no.
+
+## `record-book.ts`, `after-save.ts`: what follows a save
+
+**One record at a time.** The book holds this page's records as last read. After a save the one record is read again; the whole list is read only at a merge. A key once read every record of the review.
+
+**Keep the object that was handed on.** Replay stamps the object it was given. A record read a second time is another object without the stamp, so a pass and a card must see the one the book holds.
+
+**The queue, then the card.** A card asks whether its change waits. Drawn first, it said Ready while Hold kept it back. `drawQueued` takes a `Queued`, which only `queue` can make, so the wrong order does not compile. An edit's card is the exception: `editing/` queues for itself before it tells anyone.
+
+**The store is asked, not the event.** An edit that was undone still sends an event, and drawing what the event carried brought the card back as a ghost with no record behind it.
+
+**What replay writes is `existing`.** A place it noted is not something the reviewer typed, and posting it as new woke an agent for nothing.
+
+**A closed record that storage refuses changes nothing on screen.** The card would say Done, and the next load would say otherwise.
+
+## `show-place.ts`: a click on a card
+
+Three honest answers: the mark that is on the page; the element, when nothing is painted; or no, and the card says the words are not on the page. The passage goes to the middle of the window, because at the edge a heading that sticks to the top covers it.
+
+`repaintOpen` puts the highlight stylesheet in first: put in during the painting, it threw away the reading of the page all the marks share. A record whose repaint fails is said once and does not stop the others. What a repaint may cover is under `repaint-range.ts`.
+
+## `check-once.ts`: the page check
+
+Three things keep the check and an agent from answering each other forever, which they did thirteen times in thirty-six minutes: the stamp on the record says which revision the check made, no record is asked for twice in a minute, and this module asks for none twice in one load. A window that may not write does not check; it checks when it gets the review.
+
+## `review-ends.ts`: taking a review here, and ending it
+
+"Review here instead" asks two that refuse for different reasons: the browser's lock knows of a second tab, the server of a second window whose storage it cannot see. The lock comes first; with the server alone, the button could never work without one. No answer from the server says nothing about who holds the review, so a window that holds it raises nothing.
+
+Ending goes: the queue is sent, the end is recorded, the list of hand edits is shown. In the other order the last words miss the end. The list has its moment here because one that is always on screen is no longer seen by the third comment, and at the close a session's edits read as a pattern.
 
 ## `comment-session.ts`, `comment-records.ts`: the words
 

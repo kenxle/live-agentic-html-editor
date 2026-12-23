@@ -87,6 +87,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `catalog_actions.js` | `server/library/actions.ts`, `action-bodies.ts`, `action-parts.ts`, `open.ts`, `hand-over.ts`, `idle-sessions.ts`, `server/system/stop-ask.ts`, and `server/library/listed-parts.ts` (types) | SV6 |
 | (new, under the old files) | `server/store/found-file.ts` | SV6-0 |
 | `catalog_reader.js` | `server/library/reader.ts`, `catalog.ts`, `placed-reviews.ts`, `site-changes.ts`, `review-facts.ts`, `last-worked.ts`, `own-page.ts`, `document-checks.ts`, `projects.ts`, `old-servers.ts`, `placing.ts`, `sessions-seen.ts`, `fold-rows.ts`, `row-answer.ts`, `listed-parts.ts` | SV6 |
+| (new, with the Library's list) | `domain/library-changes.ts`, `server/library/list-answers.ts`, `browser/library-page/held-list.ts` | SV6d |
 | `summary.js` | `server/menu-bar/`: `summary.ts`, `kept-parts.ts`, `kept-sessions.ts`, `reply-watch.ts`, `unread.ts`, `cutoff.ts`, `sections.ts`, `menu-text.ts`; `contract/menu-summary.ts`; `server/library/listed-parts.ts` | SV6 |
 | `index.js` | `server/main.ts` | SV7 |
 

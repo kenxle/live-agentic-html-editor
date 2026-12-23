@@ -3,6 +3,7 @@
  */
 
 import fs from "node:fs";
+import { JSON_CONTENT_TYPE } from "../../contract/headers.ts";
 import { CATALOG_LOG } from "../../contract/library.ts";
 import { isSafeId } from "../../contract/safe-id.ts";
 import { badRequest } from "../http/route-types.ts";
@@ -16,18 +17,20 @@ import { parseOpen, parseRename, parseRequest, parseStar } from "./action-bodies
 import type { RenameBody } from "./action-bodies.ts";
 import { failed, logAction } from "./action-parts.ts";
 import type { ActionParts } from "./action-parts.ts";
+import type { ListedReviews } from "./catalog.ts";
 import { createOwedAnswers, requestReview } from "./hand-over.ts";
 import { createIdleSessions } from "./idle-sessions.ts";
 import type { Swept } from "./idle-sessions.ts";
 import { createLauncher } from "./launch.ts";
 import type { Launcher } from "./launch.ts";
+import { createListAnswers } from "./list-answers.ts";
 import { openReview } from "./open.ts";
 import type { RequestQueue } from "./requests.ts";
 import type { LibrarySites } from "./sites.ts";
 import type { CatalogStore } from "./store.ts";
 
 export interface CatalogActions {
-  list(nowMs: number): Promise<Outcome>;
+  list(nowMs: number, since: string | null): Promise<Outcome>;
   open(body: unknown, nowMs: number): Promise<Outcome>;
   star(body: unknown, nowMs: number): Outcome;
   rename(body: unknown, nowMs: number): Outcome;
@@ -37,7 +40,7 @@ export interface CatalogActions {
 
 export interface CatalogActionsOptions {
   readonly dir: string;
-  readonly reader: { list(nowMs: number): Promise<object> } & ActionParts["reader"];
+  readonly reader: { list(nowMs: number): Promise<ListedReviews> } & ActionParts["reader"];
   readonly queue: RequestQueue;
   readonly store: CatalogStore;
   readonly sessions: SessionStore;
@@ -72,6 +75,12 @@ export function createCatalogActions(options: CatalogActionsOptions): CatalogAct
     statFile: options.statFile ?? ((file) => fs.statSync(file))
   };
   const owed = createOwedAnswers(parts);
+  const answers = createListAnswers({
+    nextTurn: () =>
+      new Promise((resolve) => {
+        setImmediate(resolve);
+      })
+  });
   const reviewOwners = createReviewOwners();
   let saidStuck = false;
 
@@ -115,10 +124,11 @@ export function createCatalogActions(options: CatalogActionsOptions): CatalogAct
   }
 
   return {
-    async list(nowMs) {
+    async list(nowMs, since) {
       owed.settle(nowMs);
-      const body = await reader.list(nowMs);
-      return { status: 200, body: { ...body, state_dir: flagFor(dir), launch: launcher.describe() } };
+      const listed = await reader.list(nowMs);
+      const bytes = await answers.answer({ ...listed, state_dir: flagFor(dir), launch: launcher.describe() }, since);
+      return { status: 200, catalogRaw: { contentType: JSON_CONTENT_TYPE, bytes } };
     },
     open(body, nowMs) {
       const parsed = parseOpen(body);

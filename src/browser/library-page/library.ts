@@ -288,13 +288,36 @@ function sessionTitle(session: SessionFacts, newest: LibraryReview | undefined):
   return fill(TEXT.UNNAMED_SESSION, { name: display === "" ? session.id : display });
 }
 
-export function* readInSlices(value: unknown, reviewsPerSlice: number): Generator<undefined, Library | null, undefined> {
+interface SessionRead {
+  readonly projects: readonly string[];
+  readonly entries: readonly LibraryReview[];
+  readonly cards: readonly LibraryCard[];
+}
+
+export interface ReadMemo {
+  hasAgent: boolean;
+  sessions: WeakMap<object, SessionRead>;
+}
+
+export function createReadMemo(): ReadMemo {
+  return { hasAgent: false, sessions: new WeakMap() };
+}
+
+export function* readInSlices(
+  value: unknown,
+  reviewsPerSlice: number,
+  memo: ReadMemo = createReadMemo()
+): Generator<undefined, Library | null, undefined> {
   if (!isJsonObject(value)) return null;
   const sessions: unknown = value["sessions"];
   if (!Array.isArray(sessions)) return null;
 
   const attached = attachedOf(value["attached"]);
   const hasAgent = liveAgent(attached) !== null;
+  if (memo.hasAgent !== hasAgent) {
+    memo.hasAgent = hasAgent;
+    memo.sessions = new WeakMap();
+  }
   const launch = value["launch"];
   const sessionIds = new Set<string>();
   const byReview = new Map<string, LibraryReview>();
@@ -307,6 +330,13 @@ export function* readInSlices(value: unknown, reviewsPerSlice: number): Generato
     const id = text(raw["id"]);
     if (id === null || id === "" || sessionIds.has(id)) continue;
     sessionIds.add(id);
+    const kept = memo.sessions.get(raw);
+    if (kept !== undefined) {
+      for (const project of kept.projects) projects.add(project);
+      for (const entry of kept.entries) byReview.set(entry.review.id, entry);
+      for (const card of kept.cards) cards.push(card);
+      continue;
+    }
     const named = texts(raw["projects"]);
     for (const project of named) projects.add(project);
     const reviewIds: string[] = [];
@@ -351,12 +381,10 @@ export function* readInSlices(value: unknown, reviewsPerSlice: number): Generato
     }
 
     session.title = sessionTitle(session, entries.at(-1));
-    if (id === LEGACY) {
-      cards.push(...legacyCards(session, entries));
-    } else {
-      for (const entry of entries) entry.cardTitle = session.title;
-      cards.push(cardOf(id, session.title, session, named, session.last, entries));
-    }
+    if (id !== LEGACY) for (const entry of entries) entry.cardTitle = session.title;
+    const made = id === LEGACY ? legacyCards(session, entries) : [cardOf(id, session.title, session, named, session.last, entries)];
+    for (const card of made) cards.push(card);
+    memo.sessions.set(raw, { projects: named, entries, cards: made });
   }
 
   return {

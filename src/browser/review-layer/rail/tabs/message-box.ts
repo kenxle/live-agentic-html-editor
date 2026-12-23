@@ -156,6 +156,7 @@ export function createMessageBox(make: MakeElement, id: string, look: BoxLook, p
     show: (shown) => {
       if (shown && node.hidden === true && !isFocused(field)) field.value = port.readDraft();
       setHidden(node, !shown);
+      paintSendButton(send, port.isHeld());
       paint();
     },
     takeOver: (from) => {
