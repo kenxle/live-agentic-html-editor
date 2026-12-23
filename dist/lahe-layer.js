@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+d3a29c891e1b
+ * version 0.4.0+855c86c483d7
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+d3a29c891e1b";
+  g.LAHE.version = "0.4.0+855c86c483d7";
 })();
 (() => {
   var __create = Object.create;
@@ -58,951 +58,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
     mod
   ));
-
-  // src/layer/tab_done.js
-  var require_tab_done = __commonJS({
-    "src/layer/tab_done.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.tabDone = factory(
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.protocol,
-            root.LAHE.failures,
-            root.LAHE.overlay,
-            root.LAHE.gestures,
-            root.LAHE.doneWords
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("../shared/protocol.js"),
-            __require("../shared/failures.js"),
-            __require("./overlay.js"),
-            __require("../shared/gestures.js"),
-            Object.assign(
-              {},
-              __require("../browser/review-layer/rail/tabs/reply-fold.ts"),
-              __require("../browser/review-layer/rail/tabs/reply-events.ts"),
-              __require("../browser/review-layer/rail/tabs/record-keeper.ts"),
-              __require("../browser/review-layer/rail/tabs/read-marks.ts"),
-              __require("../browser/review-layer/rail/tabs/visits.ts"),
-              __require("../browser/review-layer/rail/tabs/reply-words.ts"),
-              __require("../browser/review-layer/rail/tabs/reply-toasts.ts"),
-              __require("../browser/review-layer/rail/tabs/thread-view.ts"),
-              __require("../browser/review-layer/rail/tabs/proofread.ts"),
-              __require("../browser/review-layer/rail/tabs/continuing.ts"),
-              __require("../browser/review-layer/rail/tabs/record-memory.ts")
-            )
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, protocol, failures, overlayModule, gestures, doneWords) {
-        "use strict";
-        var ROW_CLASS = "lahe-done-row";
-        var ASK_CLASS = "lahe-ask";
-        var ASKING_ATTR = overlayModule.CARD_ASKING_ATTR;
-        var UNSEEN_ATTR = overlayModule.CARD_UNSEEN_ATTR;
-        var SHEET_KEY = "tab_done";
-        var STYLE2 = [
-          "." + ROW_CLASS + "{display:flex;flex-direction:column;gap:8px}",
-          // Reopen wears the rail's own card-action register (`.cardact`), so every
-          // control that sits on a card has one voice rather than one per file.
-          // On a hand-edit card this row draws nothing at all: the reviewer's words
-          // are empty and Reopen has moved into the Edits row's own footer, so both
-          // slots are hidden rather than left as two blank gaps in the card.
-          "." + ROW_CLASS + " .lahe-done-said:empty{display:none}",
-          "." + ROW_CLASS + " .cardacts:empty{display:none}",
-          // The Done row is a column so the reviewer's turn can sit on its own side.
-          // A turn with nothing in its bubble (a hand edit carries no note) is not
-          // drawn at all, rather than left as an empty bubble.
-          "." + ROW_CLASS + " .turn:has(> .lahe-done-said:empty){display:none}",
-          // --- the earlier exchanges -------------------------------------------------
-          //
-          // Every turn is a turn (overlay.js's fillTurn), so the thread is just more
-          // of the conversation above the current exchange, at the card's own 8px.
-          // No rule under it: the bubbles already say where one message ends.
-          ".lahe-thread{display:flex;flex-direction:column;gap:8px}",
-          ".lahe-thread-round,.lahe-round-turns,.lahe-thread-pending{display:flex;flex-direction:column;gap:8px}",
-          ".lahe-thread-round[data-lahe-open='false']{display:none}",
-          // ONE FOLD FOR THE OLD PART OF A LONG THREAD, the way chat apps do it. A
-          // row per round, each with its own chevron, put a header between every
-          // pair of bubbles and spaced the card unevenly. Now the older rounds sit
-          // behind one quiet line at the top, and the newest is always open.
-          ".lahe-thread-earlier{align-self:center;display:inline-flex;align-items:center;gap:5px;",
-          "min-height:24px;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:550;",
-          "color:var(--ink-faint);background:none;border:0;cursor:pointer}",
-          ".lahe-thread-earlier:hover{color:var(--ink-soft);background:var(--sunken)}",
-          ".lahe-thread-earlier:focus-visible{outline:2px solid var(--accent);outline-offset:1px}",
-          ".lahe-thread-earlier svg{width:10px;height:10px;transform:rotate(0deg);transition:transform 120ms ease}",
-          ".lahe-thread-earlier[aria-expanded='true'] svg{transform:rotate(90deg)}",
-          "@media (prefers-reduced-motion:reduce){.lahe-thread-earlier svg{transition:none}}",
-          ".lahe-followup{display:flex;flex-direction:column;gap:7px;padding-top:8px}",
-          ".lahe-followup textarea{box-sizing:border-box;width:100%;min-height:72px;resize:vertical;border:1px solid var(--line);border-radius:7px;padding:8px 9px;background:var(--paper);color:var(--ink);font:inherit;line-height:1.4}",
-          ".lahe-followup textarea:focus{outline:2px solid var(--accent);outline-offset:1px}",
-          // A read-only window's composer: locked, not disabled, so a click still
-          // gets its answer (highlight.js setLocked).
-          ".lahe-followup [data-lahe-locked='true']{opacity:.55;cursor:not-allowed}",
-          ".lahe-followup .cardacts{justify-content:flex-end}",
-          // The question. An agent turn like any other, on the agent's side, made
-          // loud by what only it wears: the accent wash, an accent edge all the way
-          // round the bubble, the asking line in accent ink with a dot, and words a
-          // step larger than anything else on the card. It does not move or animate.
-          "." + ASK_CLASS + " .lahe-ask-who{color:var(--accent-ink)}",
-          "." + ASK_CLASS + " .lahe-ask-name{color:var(--accent-ink);font-weight:650}",
-          "." + ASK_CLASS + " .lahe-ask-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);",
-          "flex:none;align-self:center}",
-          "." + ASK_CLASS + ".turn .lahe-ask-text.bubble{font-size:14.5px;line-height:1.45;background:var(--accent-wash);",
-          "border:2px solid var(--accent)}",
-          // The proofreading fixes and their two answers run the turn's full width.
-          "." + ASK_CLASS + " .lahe-ask-fixes,." + ASK_CLASS + " .lahe-ask-acts{align-self:stretch}",
-          // The card carrying a question is pulled to the top of its pane and given
-          // the accent border, so it is the first thing in the tab and reads as one
-          // object with the block inside it.
-          ".card[" + ASKING_ATTR + "='true']{order:-1;border-color:var(--accent)}",
-          // The proofreading answers sit under the question, two at equal weight.
-          "." + ASK_CLASS + " .lahe-ask-acts{justify-content:flex-start}",
-          // The fixes "Use the fixes" would apply, as from and to, one per row.
-          "." + ASK_CLASS + " .lahe-ask-fixes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}",
-          "." + ASK_CLASS + " .lahe-fix{font-size:13px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere;",
-          "border-top:1px solid var(--rule,rgba(128,128,128,.25));padding-top:6px}",
-          "." + ASK_CLASS + " .lahe-fix-where{display:block;font-size:11px;font-weight:600;color:var(--ink-faint)}",
-          "." + ASK_CLASS + " .lahe-fix-from{text-decoration:line-through;color:var(--ink-faint);white-space:pre-wrap}",
-          "." + ASK_CLASS + " .lahe-fix-to{white-space:pre-wrap}",
-          "." + ASK_CLASS + " .lahe-ask-acts [hidden]{display:none}",
-          // The unseen mark. A reply the agent flagged (or a question, or a refusal)
-          // that folded while the reviewer was looking at another tab is the only
-          // sign they get that an answer arrived, so the card carries one: its own
-          // border, on all four sides, turns the accent color. Not a stripe down the
-          // left edge: the owner called that one-sided colored edge, curving
-          // round the card's corner, slop. It costs no layout, and a card that is
-          // also a question already wears the same accent border.
-          //
-          // The mark OUTLIVES the badge by one visit. Opening the tab clears the
-          // count, and the cards that were unread when the reviewer got there keep
-          // this rule until they leave the tab. Otherwise the badge says four and the
-          // tab it sends them to has no way of saying which four.
-          ".card[" + UNSEEN_ATTR + "='true']{border-color:var(--accent)}"
-        ].join("");
-        var pages = /* @__PURE__ */ new WeakMap();
-        function pageFor(store, reviewId) {
-          if (!pages.has(store)) pages.set(store, /* @__PURE__ */ Object.create(null));
-          var reviews = pages.get(store);
-          if (!reviews[reviewId]) {
-            var page = { waiting: [], refused: /* @__PURE__ */ Object.create(null), report: function() {
-            } };
-            page.records = doneWords.createRecordKeeper(store, reviewId, function(failure2) {
-              page.report(failure2);
-            });
-            reviews[reviewId] = page;
-          }
-          return reviews[reviewId];
-        }
-        function createDoneTab(options) {
-          var opts = options || {};
-          var rail = opts.overlay || overlayModule.shared;
-          var store = opts.store || null;
-          var allStore = opts.allStore || null;
-          var reviewId = opts.reviewId || null;
-          var comments = opts.comments || null;
-          var sync = opts.sync || null;
-          var onContinued = typeof opts.onContinued === "function" ? opts.onContinued : function() {
-          };
-          var isReadOnly = typeof opts.isReadOnly === "function" ? opts.isReadOnly : function() {
-            return false;
-          };
-          var isHidden = typeof opts.isHidden === "function" ? opts.isHidden : function() {
-            return false;
-          };
-          var doc = Object.prototype.hasOwnProperty.call(opts, "document") ? opts.document : typeof document !== "undefined" ? document : null;
-          if (!store) throw new TypeError("createDoneTab: a store is required; the Done tab reads the reviewer's own records");
-          if (!reviewId) throw new TypeError("createDoneTab: a review id is required; storage is keyed by it");
-          var mounted = false;
-          var styleNode = null;
-          var rows = /* @__PURE__ */ Object.create(null);
-          var asks = /* @__PURE__ */ Object.create(null);
-          var threads = /* @__PURE__ */ Object.create(null);
-          var composers = /* @__PURE__ */ Object.create(null);
-          var roundState = /* @__PURE__ */ Object.create(null);
-          var counters3 = { refused: 0 };
-          var unwatch = [];
-          var turned = /* @__PURE__ */ Object.create(null);
-          var page = pageFor(store, reviewId);
-          page.report = function(failure2) {
-            rail.failures.add(failure2);
-          };
-          var memory2 = doneWords.createRecordMemory();
-          var marks = doneWords.createReadMarks(store, reviewId, function(item) {
-            var client = typeof sync === "function" ? sync() : sync;
-            if (!client || typeof client.markReplySeen !== "function") return;
-            failures.tolerateStorageQuota(function() {
-              client.markReplySeen(item);
-            }, page.report);
-          });
-          var visits = doneWords.createVisits(rail, marks);
-          var records = {
-            items: page.records.items,
-            item: page.records.item,
-            retry: page.records.retry,
-            keep: function(item) {
-              var kept2 = page.records.keep(item);
-              if (kept2 === "kept") page.refused[item.id] = true;
-              else delete page.refused[item.id];
-              return kept2;
-            }
-          };
-          var toasts = doneWords.createReplyToasts({
-            rail,
-            life: doneWords.lifeOf(reviewId),
-            item: records.item,
-            unread: function() {
-              var items = records.items();
-              var ids = record.unseenReplyIds(items, marks.marks());
-              return items.filter(function(item) {
-                return ids.indexOf(item.id) !== -1;
-              });
-            },
-            isQuiet,
-            isWatching: isInSight,
-            open: jumpToCard,
-            openTabOf: openTabFor,
-            read: readOne,
-            now: function() {
-              return Date.now();
-            },
-            timers: doc && doc.defaultView || null
-          });
-          var continuing = doneWords.createContinuing({
-            records,
-            post: postReady,
-            readDraft: function(id) {
-              return store.readFollowupDraft(reviewId, id);
-            },
-            clearDraft: function(id) {
-              failures.tolerateStorageQuota(function() {
-                store.clearFollowupDraft(reviewId, id);
-              }, page.report);
-            },
-            isReadOnly
-          });
-          function el(tag, className, text2) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
-            markers.markChrome(node);
-            return node;
-          }
-          function isQuiet() {
-            return isReadOnly() || isHidden();
-          }
-          function isInSight(item) {
-            return !isHidden() && visits.isWatching(overlayModule.paneForItem(item));
-          }
-          function ensureStyle() {
-            if (!doc || styleNode && styleNode.isConnected) return;
-            styleNode = rail.ensureStyleSheet(SHEET_KEY, STYLE2);
-          }
-          function mount() {
-            if (mounted) return api;
-            mounted = true;
-            unwatch = [
-              rail.onTabSelect(function(tab) {
-                if (isQuiet()) endVisit();
-                else visit(tab);
-              }),
-              // Opening the rail on the tab it was already on is a visit too. A
-              // refused window has it forced open, which is the tool talking.
-              rail.onCollapse(function(collapsed) {
-                if (collapsed) endVisit();
-                else if (!isQuiet()) visit(rail.currentTab());
-              }),
-              // "Collapse all" names every card and says which is the last, so the
-              // records are read once for all of them.
-              rail.onCardCollapse(function(id, folded, more) {
-                turned[id] = true;
-                if (more) return;
-                var ids = turned;
-                turned = /* @__PURE__ */ Object.create(null);
-                if (!folded && isQuiet()) return;
-                marks.batch(function() {
-                  var items = records.items();
-                  if (folded) {
-                    visits.fresh().ids.forEach(function(each) {
-                      if (ids[each]) visits.folded(each, items);
-                    });
-                  } else {
-                    marks.read(items, function(item) {
-                      return ids[item.id] === true;
-                    });
-                  }
-                  paintUnseen(items);
-                });
-              })
-            ];
-            if (comments && typeof comments.onChange === "function") {
-              unwatch.push(
-                comments.onChange(function(item, event) {
-                  if (event !== "ready" && event !== "reworded" && event !== "closed") return;
-                  if (page.waiting.some(function(held) {
-                    return held.item === item.id;
-                  })) refreshAfterThisTask();
-                })
-              );
-            }
-            refresh();
-            if (typeof sync !== "function" || sync()) readOpenTab();
-            toasts.waiting();
-            toasts.start();
-            return api;
-          }
-          function readOpenTab() {
-            if (mounted && !isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
-          }
-          function refreshAfterThisTask() {
-            Promise.resolve().then(function() {
-              if (mounted) refresh();
-            });
-          }
-          function paintUnseen(items) {
-            toasts.settled(visits.paint(items));
-          }
-          function visit(tab) {
-            marks.batch(function() {
-              var items = records.items();
-              visits.arrive(tab, items);
-              paintUnseen(items);
-            });
-          }
-          function endVisit() {
-            visits.leave();
-            paintUnseen(records.items());
-          }
-          function readOne(id) {
-            if (isReadOnly()) return;
-            marks.batch(function() {
-              var items = records.items();
-              visits.opened(id, items);
-              paintUnseen(items);
-            });
-          }
-          function refresh() {
-            if (!mounted) return api;
-            var told2 = marks.batch(function() {
-              var due = applyWaitingAnswers();
-              if (!isReadOnly()) {
-                records.retry().forEach(function(item) {
-                  delete page.refused[item.id];
-                });
-              }
-              rail.batchCards(refreshNow);
-              return due;
-            });
-            tell(told2);
-            return api;
-          }
-          function refreshNow() {
-            forgetGoneItems();
-            ensureStyle();
-            var items = records.items();
-            var live = /* @__PURE__ */ Object.create(null);
-            var day = (/* @__PURE__ */ new Date()).toDateString();
-            items.forEach(function(item) {
-              var id = item.id;
-              live[id] = true;
-              var also = besideRecord(item, day);
-              if (memory2.isDrawn(item, rail.cardNode(id), also) && !isDrawnOver(item)) {
-                setNotice(item);
-                return;
-              }
-              drawItem(item);
-              memory2.drew(item, rail.cardNode(id), also);
-            });
-            memory2.ids().forEach(function(id) {
-              if (!live[id]) memory2.forget(id);
-            });
-            Object.keys(rows).forEach(function(id) {
-              if (!live[id]) dropRow(id);
-            });
-            paintUnseen(items);
-          }
-          function besideRecord(item, day) {
-            if (record.isChoice(item)) return day + "\n" + overlayModule.choiceAnswerText(item, doc);
-            if (item.reply && item.reply.proofread === true) return day + "\n" + String(isReadOnly());
-            return day;
-          }
-          function isDrawnOver(item) {
-            if (!page.refused[item.id] && !record.toolRoundOf(item)) return false;
-            var card = rail.getCard(item.id);
-            return !!card && (card.state === "held" ? record.STATE.READY : card.state) !== record.displayState(item);
-          }
-          function drawItem(item) {
-            var id = item.id;
-            var tool = record.toolRoundOf(item);
-            var handled = record.displayState(item) === record.STATE.HANDLED;
-            var thread = doneWords.threadView(item);
-            if (thread || item.reply || handled) rail.upsertCard(item);
-            if (thread) drawThread(id, thread);
-            else clearThread(id);
-            setNotice(item);
-            if (!item.reply) clearComposer(id);
-            else if (!tool) drawComposer(id);
-            if (item.reply && !tool && item.reply.status === record.REPLY_STATUS.QUESTION) drawQuestion(item);
-            else clearQuestion(id);
-            var turn = doneWords.agentTurn(item);
-            var card = rail.getCard(id);
-            if (card && (turn || card.agentMessage)) rail.setAgentMessage(id, turn);
-            if (!handled) {
-              dropRow(id);
-              return;
-            }
-            if (comments && typeof comments.unpaint === "function") comments.unpaint(id);
-            drawRow(item);
-          }
-          function setNotice(item) {
-            var line = doneWords.noticeOf(item);
-            if (line !== void 0) showNotice(item.id, line);
-          }
-          function showNotice(id, line) {
-            var card = rail.getCard(id);
-            if (card && card.notice !== line) rail.setCardNotice(id, line);
-          }
-          function drawRow(item) {
-            if (!doc) return;
-            var id = item.id;
-            if (!rows[id]) {
-              var row2 = el("div", ROW_CLASS);
-              row2.setAttribute("data-lahe-item", id);
-              var turn = el("div", "lahe-done-turn");
-              overlayModule.fillTurn(turn, el, {
-                side: "you",
-                who: "You",
-                at: reviewerAt(item),
-                bubble: el("div", "lahe-done-said", "")
-              });
-              row2.appendChild(turn);
-              rows[id] = row2;
-              rail.attachCardNode(id, row2);
-            }
-            rows[id].querySelector(".lahe-done-said").textContent = doneWords.reviewerWords(item, doc);
-            var cap = rows[id].querySelector(".turn__cap");
-            var time = cap.querySelector(".turn__time");
-            if (reviewerAt(item) && !time) {
-              time = el("time", "turn__time", "");
-              cap.appendChild(time);
-            }
-            overlayModule.setTurnTime(time, reviewerAt(item));
-          }
-          function dropRow(id) {
-            var row2 = rows[id];
-            if (row2 && row2.parentNode) row2.parentNode.removeChild(row2);
-            delete rows[id];
-          }
-          function reviewerAt(item) {
-            return item.updated_at || item.created_at || null;
-          }
-          function drawThread(id, view) {
-            if (!doc) return;
-            if (!threads[id]) {
-              threads[id] = el("section", "lahe-thread");
-              threads[id].setAttribute("aria-label", "Earlier exchanges");
-              rail.prependCardNode(id, threads[id]);
-            }
-            var node = threads[id];
-            while (node.firstChild) node.removeChild(node.firstChild);
-            if (!roundState[id] || roundState[id].total !== view.rounds.length) {
-              roundState[id] = { total: view.rounds.length, earlierOpen: false };
-            }
-            if (view.folded > 0) node.appendChild(buildEarlier(id, node, view));
-            view.rounds.forEach(function(turns, index) {
-              var pair = el("div", "lahe-thread-round");
-              pair.setAttribute("data-lahe-round", String(index));
-              var host = el("div", "lahe-round-turns");
-              turns.forEach(function(turn) {
-                appendTurn(host, turn);
-              });
-              pair.appendChild(host);
-              node.appendChild(pair);
-              openRound(pair, index >= view.folded || roundState[id].earlierOpen);
-            });
-            if (view.pending) {
-              var pending = el("div", "lahe-thread-pending");
-              appendTurn(pending, view.pending);
-              node.appendChild(pending);
-            }
-          }
-          function buildEarlier(id, thread, view) {
-            var button = el("button", "lahe-thread-earlier");
-            button.setAttribute("type", "button");
-            var chev = el("span", "lahe-thread-earlier-chev");
-            chev.innerHTML = overlayModule.CHEVRON_ICON;
-            button.appendChild(chev);
-            var label = el("span", "lahe-thread-earlier-label", "");
-            button.appendChild(label);
-            var paint2 = function(open3) {
-              button.setAttribute("aria-expanded", open3 ? "true" : "false");
-              label.textContent = doneWords.earlierWords(open3, view.hiddenTurns);
-            };
-            paint2(roundState[id].earlierOpen);
-            button.addEventListener("click", function() {
-              var open3 = !roundState[id].earlierOpen;
-              roundState[id].earlierOpen = open3;
-              Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index) {
-                if (index < view.folded) openRound(pair, open3);
-              });
-              paint2(open3);
-            });
-            return button;
-          }
-          function openRound(pair, open3) {
-            pair.setAttribute("data-lahe-open", open3 ? "true" : "false");
-          }
-          function appendTurn(host, turn) {
-            var node = el("div", "lahe-thread-turn");
-            node.setAttribute("data-lahe-turn", turn.side === "agent" ? "agent" : "reviewer");
-            overlayModule.fillTurn(node, el, {
-              side: turn.side,
-              who: turn.who,
-              at: turn.at,
-              text: turn.text,
-              files: turn.files,
-              names: { cap: "lahe-thread-head", time: "lahe-thread-time", text: "lahe-thread-text" }
-            });
-            host.appendChild(node);
-          }
-          function clearThread(id) {
-            var node = threads[id];
-            if (node) rail.detachCardNode(id, node);
-            delete threads[id];
-            delete roundState[id];
-          }
-          function drawComposer(id) {
-            if (!doc) return null;
-            if (composers[id]) {
-              var saved = store.readFollowupDraft(reviewId, id);
-              var field = composers[id].querySelector("textarea");
-              if (field !== field.getRootNode().activeElement && field.value !== saved) field.value = saved;
-              paintComposer(composers[id]);
-              return composers[id];
-            }
-            var node = el("section", "lahe-followup");
-            node.setAttribute("data-lahe-followup", id);
-            var input = el("textarea", "lahe-followup-input");
-            input.id = "lahe-followup-" + id;
-            input.setAttribute("aria-label", "Follow up");
-            input.setAttribute("rows", "3");
-            input.setAttribute("placeholder", "Add a new message");
-            input.value = store.readFollowupDraft(reviewId, id);
-            input.addEventListener("input", function() {
-              if (isReadOnly()) return;
-              store.writeFollowupDraft(reviewId, id, input.value);
-              paintComposer(node);
-            });
-            input.addEventListener("keydown", function(event) {
-              if (isReadOnly()) {
-                if (overlayModule.isTypingKey(event)) rail.nudgeRefusal();
-                return;
-              }
-              if (gestures.isSendEvent(event, store.readSendKey())) {
-                event.preventDefault();
-                submitFollowup(id, input.value);
-              }
-            });
-            node.addEventListener("pointerdown", function() {
-              if (isReadOnly()) rail.nudgeRefusal();
-            });
-            node.appendChild(input);
-            var actions = el("div", "cardacts");
-            var send = el("button", "cardact", "Send");
-            send.setAttribute("type", "button");
-            overlayModule.paintSendButton(send, store.isHeld(reviewId), "Send");
-            send.addEventListener("click", function() {
-              submitFollowup(id, input.value);
-            });
-            actions.appendChild(send);
-            node.appendChild(actions);
-            composers[id] = node;
-            paintComposer(node);
-            rail.attachCardContinuation(id, node);
-            return node;
-          }
-          function paintComposer(node) {
-            var field = node.querySelector("textarea");
-            var send = node.querySelector("button");
-            var locked = isReadOnly();
-            overlayModule.setLocked(field, locked);
-            overlayModule.setLocked(send, locked);
-            overlayModule.paintSendForField(send, field, false);
-          }
-          function focusComposer(id) {
-            if (isReadOnly()) return null;
-            var item = records.item(id);
-            var node = composers[id] || (item && item.reply ? drawComposer(id) : null);
-            var input = node && node.querySelector("textarea");
-            if (input) input.focus();
-            return input || null;
-          }
-          function clearComposer(id) {
-            var node = composers[id];
-            if (node) rail.detachCardNode(id, node);
-            delete composers[id];
-          }
-          function showContinued(sent, stays) {
-            if (sent.kind === "refused") return;
-            var next = sent.next;
-            var id = next.id;
-            refresh();
-            if (!sent.quiet) showNotice(id, sent.notice);
-            onContinued(next);
-            refresh();
-            if (sent.quiet) return;
-            if (comments && typeof comments.repaint === "function") comments.repaint(id);
-            rail.selectTab(stays ? overlayModule.paneForItem(next) : rail.TAB.ACTIVE);
-            rail.revealCard(id);
-            focusCard(rail.cardNode(id));
-          }
-          function focusCard(card) {
-            if (!card) return;
-            card.tabIndex = -1;
-            card.focus();
-          }
-          function submitFollowup(id, text2) {
-            if (isReadOnly()) rail.nudgeRefusal();
-            showContinued(continuing.followUp(id, String(text2 || "")), false);
-            return records.item(id);
-          }
-          function answerProofread(id, which) {
-            showContinued(continuing.answerProofread(id, which), true);
-          }
-          function reopenItem(id, options2) {
-            showContinued(continuing.reopen(id, options2 || {}), false);
-            return records.item(id);
-          }
-          function postReady(item) {
-            var client = typeof sync === "function" ? sync() : sync;
-            if (client && typeof client.recordItem === "function") {
-              return !!client.recordItem(item, { immediate: "ready" });
-            }
-            store.queueEvent(
-              reviewId,
-              protocol.newEvent({
-                event: protocol.EVENT.ITEM_READY,
-                event_id: record.randomId("evt"),
-                review: reviewId,
-                item: item.id,
-                rev: item.rev,
-                page_path: item.page_path,
-                page_title: item.page_title,
-                page_seq: item.page_seq,
-                payload: { record: item }
-              })
-            );
-            return true;
-          }
-          function applyReplies(events) {
-            var applied = [];
-            marks.batch(function() {
-              applied = (Array.isArray(events) ? events : []).map(doneWords.readPolledEvent).map(applyEvent).filter(Boolean);
-              markArrived(applied);
-              refresh();
-            });
-            return tell(applied);
-          }
-          function applyEvent(event) {
-            if (!event) return null;
-            if (event.kind === "rejected") {
-              rail.failures.add(failures.failure("REPLY_LINE_MALFORMED", event.detail));
-              return { kind: "rejected", item: null, toast: false };
-            }
-            var item = records.item(event.item);
-            if (!item) return null;
-            if (event.kind === "seen") {
-              return marks.adopt(item, event.stamp) ? { kind: "seen", item: item.id, toast: false } : null;
-            }
-            return applyAnswer(item, event);
-          }
-          function applyAnswer(item, event) {
-            var fold = doneWords.foldReply(item, event);
-            if (fold.kind === "nothing") return null;
-            if (fold.kind === "wait") {
-              page.waiting = page.waiting.filter(function(held) {
-                return held.item !== event.item || held.reply.at !== event.reply.at;
-              }).concat(event);
-              return null;
-            }
-            if (fold.kind === "stale") {
-              counters3.refused += 1;
-              if (!rail.getCard(item.id)) rail.upsertCard(item);
-              showNotice(item.id, doneWords.staleNotice(doneWords.agentName(event.reply)));
-              return { kind: "refused", item: item.id, toast: false };
-            }
-            var next = fold.next;
-            records.keep(next);
-            showNotice(next.id, doneWords.noticeOf(next) || null);
-            if (next.state === record.STATE.HANDLED) {
-              failures.ANCHOR_FAILURE_CODES.forEach(function(code) {
-                rail.clearCardBadge(next.id, code);
-              });
-            }
-            return {
-              kind: "folded",
-              item: next.id,
-              toast: record.replyStamp(item) !== record.replyStamp(next),
-              read: isReadOnArrival(next)
-            };
-          }
-          function isReadOnArrival(item) {
-            if (record.toolRoundOf(item) || !record.needsToSeeReply(item.reply)) return true;
-            return isInSight(item) && !rail.isCardCollapsed(item.id);
-          }
-          function markArrived(applied) {
-            if (isReadOnly()) return;
-            var read2 = /* @__PURE__ */ new Map();
-            applied.forEach(function(one) {
-              if (one.kind === "folded") read2.set(one.item, one.read);
-            });
-            if (!read2.size) return;
-            var came = new Map(Array.from(read2.keys()).map(function(id, at) {
-              return [id, at];
-            }));
-            var place2 = function(item) {
-              return came.has(item.id) ? came.get(item.id) : came.size;
-            };
-            var items = records.items().sort(function(a, b) {
-              return place2(a) - place2(b);
-            });
-            marks.read(items, function(item) {
-              return read2.get(item.id) === true;
-            });
-          }
-          function tell(applied) {
-            return applied.map(function(one) {
-              return { kind: one.kind, item: one.item, toast: one.toast && toasts.arrived(one.item) !== null };
-            });
-          }
-          function applyWaitingAnswers() {
-            if (!page.waiting.length) return [];
-            var due = [];
-            page.waiting = page.waiting.filter(function(event) {
-              var item = records.item(event.item);
-              if (!item) return isInReview(event.item);
-              if (doneWords.foldReply(item, event).kind === "wait") return true;
-              due.push(event);
-              return false;
-            });
-            var applied = due.map(applyEvent).filter(Boolean);
-            markArrived(applied);
-            return applied;
-          }
-          function isInReview(id) {
-            return !!allStore && !!allStore.readItem(reviewId, id);
-          }
-          function forgetGoneItems() {
-            var life = doneWords.lifeOf(reviewId);
-            if (!allStore || life.announced.size + life.neglected.size === 0) return;
-            toasts.forget(new Set(Array.from(life.announced).concat(Array.from(life.neglected)).filter(isInReview)));
-          }
-          function jumpToCard(id) {
-            var item = records.item(id);
-            if (!item) return;
-            rail.collapse(false);
-            rail.selectTab(overlayModule.paneForItem(item));
-            rail.revealCard(id);
-            rail.setCardCollapsed(id, false);
-            var node = rail.cardNode(id);
-            if (node) node.scrollIntoView({ block: "nearest" });
-            focusCard(node);
-            readOne(id);
-          }
-          function openTabFor(ids) {
-            var most = /* @__PURE__ */ Object.create(null);
-            ids.map(records.item).forEach(function(item) {
-              if (!item) return;
-              var tab = overlayModule.paneForItem(item);
-              most[tab] = (most[tab] || 0) + 1;
-            });
-            var tabs = Object.keys(most).sort(function(a, b) {
-              return most[b] - most[a];
-            });
-            rail.collapse(false);
-            if (tabs.length) rail.selectTab(tabs[0]);
-          }
-          function drawQuestion(item) {
-            if (!doc) return;
-            var id = item.id;
-            var reply = item.reply;
-            if (!asks[id]) {
-              asks[id] = buildQuestion(id);
-              rail.attachCardNode(id, asks[id]);
-            }
-            var node = asks[id];
-            node.querySelector(".lahe-ask-name").textContent = doneWords.agentName(reply) + " is asking";
-            overlayModule.setTurnTime(node.querySelector(".lahe-ask-time"), reply.at);
-            node.querySelector(".lahe-ask-text").textContent = doneWords.agentText(reply.text);
-            paintProofread(node, id, doneWords.proofreadOffer(item));
-            markCard(id, true);
-          }
-          function paintProofread(node, id, offer) {
-            var acts = node.querySelector("[data-lahe-proofread]");
-            if (!offer) {
-              if (acts) acts.parentNode.removeChild(acts);
-              return;
-            }
-            paintFixes(node, acts, offer.fixes);
-            if (!acts) {
-              acts = el("div", "cardacts lahe-ask-acts");
-              acts.setAttribute("data-lahe-proofread", "");
-              [
-                ["use-fixes", doneWords.PROOFREAD.USE_LABEL, "use"],
-                ["keep-mine", doneWords.PROOFREAD.KEEP_LABEL, "keep"]
-              ].forEach(function(one) {
-                var button = el("button", "cardact", one[1]);
-                button.setAttribute("type", "button");
-                button.setAttribute("data-lahe-act", one[0]);
-                button.addEventListener("click", function() {
-                  answerProofread(id, one[2]);
-                });
-                acts.appendChild(button);
-              });
-              node.appendChild(acts);
-            }
-            var use = acts.querySelector("[data-lahe-act='use-fixes']");
-            use.hidden = !offer.useFixes;
-            use.disabled = isReadOnly();
-            acts.querySelector("[data-lahe-act='keep-mine']").disabled = isReadOnly();
-          }
-          function paintFixes(node, acts, fixes) {
-            var list = node.querySelector(".lahe-ask-fixes");
-            if (!fixes.length) {
-              if (list) list.parentNode.removeChild(list);
-              return;
-            }
-            if (!list) {
-              list = el("ol", "lahe-ask-fixes");
-              list.setAttribute("data-lahe-fixes", "");
-              node.insertBefore(list, acts);
-            }
-            while (list.firstChild) list.removeChild(list.firstChild);
-            fixes.forEach(function(fix) {
-              var row2 = el("li", "lahe-fix");
-              row2.setAttribute("data-lahe-fix", "");
-              row2.appendChild(el("span", "lahe-fix-where", fix.where));
-              var from = el("span", "lahe-fix-from", fix.from);
-              from.setAttribute("data-lahe-fix-from", "");
-              var to = el("span", "lahe-fix-to", fix.to);
-              to.setAttribute("data-lahe-fix-to", "");
-              row2.appendChild(from);
-              row2.appendChild(doc.createTextNode(" \u2192 "));
-              row2.appendChild(to);
-              list.appendChild(row2);
-            });
-          }
-          function buildQuestion(id) {
-            var node = el("aside", ASK_CLASS);
-            node.setAttribute("data-lahe-item", id);
-            node.setAttribute("role", "note");
-            var parts = overlayModule.fillTurn(node, el, {
-              side: "agent",
-              who: "",
-              at: null,
-              bubble: el("p", "lahe-ask-text", ""),
-              names: { cap: "lahe-ask-who", who: "lahe-ask-name" }
-            });
-            parts.cap.insertBefore(el("span", "lahe-ask-dot"), parts.cap.firstChild);
-            parts.cap.appendChild(el("time", "turn__time lahe-ask-time", ""));
-            return node;
-          }
-          function clearQuestion(id) {
-            var node = asks[id];
-            if (node && node.parentNode) node.parentNode.removeChild(node);
-            delete asks[id];
-            markCard(id, false);
-          }
-          function markCard(id, asking) {
-            var node = rail.cardNode(id);
-            if (!node || node.getAttribute(ASKING_ATTR) === "true" === asking) return;
-            if (asking) node.setAttribute(ASKING_ATTR, "true");
-            else node.removeAttribute(ASKING_ATTR);
-          }
-          function unmount() {
-            unwatch.forEach(function(stop) {
-              stop();
-            });
-            unwatch = [];
-            toasts.stop();
-            visits.drop();
-            memory2.clear();
-            Object.keys(rows).forEach(dropRow);
-            Object.keys(asks).forEach(clearQuestion);
-            Object.keys(threads).forEach(clearThread);
-            Object.keys(composers).forEach(clearComposer);
-            styleNode = null;
-            mounted = false;
-          }
-          var api = {
-            mount,
-            readOpenTab,
-            unmount,
-            refresh,
-            applyReplies,
-            reopen: reopenItem,
-            followUp: submitFollowup,
-            focusFollowup: focusComposer,
-            setReadOnly: function() {
-              Object.keys(composers).forEach(function(id) {
-                paintComposer(composers[id]);
-              });
-              toasts.waiting();
-              toasts.start();
-            },
-            followup: function(id) {
-              return composers[id] || null;
-            },
-            thread: function(id) {
-              return threads[id] || null;
-            },
-            question: function(id) {
-              return asks[id] || null;
-            },
-            questionIds: function() {
-              return Object.keys(asks);
-            },
-            rowCount: function() {
-              return Object.keys(rows).length;
-            },
-            unseenIds: function() {
-              var unseen = visits.unseen();
-              return overlayModule.TABS.reduce(function(ids, tab) {
-                return ids.concat(unseen[tab] || []);
-              }, []);
-            },
-            unseenByTab: visits.unseen,
-            markedIds: visits.marked,
-            freshIds: function() {
-              return visits.fresh().ids;
-            },
-            freshTab: function() {
-              return visits.fresh().tab;
-            },
-            toastWaiting: toasts.waiting,
-            sweepNeglected: toasts.sweep,
-            neglectDelay: toasts.delay,
-            announcedIds: function() {
-              return Array.from(doneWords.lifeOf(reviewId).announced);
-            },
-            neglectedIds: function() {
-              return Array.from(doneWords.lifeOf(reviewId).neglected);
-            },
-            counters: counters3
-          };
-          return api;
-        }
-        return { createDoneTab };
-      });
-    }
-  });
 
   // src/layer/editing.js
   var require_editing = __commonJS({
@@ -4462,7 +3517,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+d3a29c891e1b";
+        var VERSION = "0.4.0+855c86c483d7";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -4715,7 +3770,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             ns.listeners.shared.on(doc, type, noteInteraction, { capture: true, passive: true }, ns.listeners.GROUP.INTERACTION);
           });
           var tab = createTab();
-          var done = createDoneTab();
+          var done = createDoneTab2();
           function createTab() {
             var made = ns.tabActive.createActiveTab({
               store: scopedStore,
@@ -4732,7 +3787,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             made.mount();
             return made;
           }
-          function createDoneTab() {
+          function createDoneTab2() {
             var made = ns.tabDone.createDoneTab({
               store: scopedStore,
               // The whole review, for the one question that is not about this page:
@@ -5519,7 +4574,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             rail.mount();
             tab = createTab();
             editsTab = makeEditsTab();
-            done = createDoneTab();
+            done = createDoneTab2();
             hostNode = doc.getElementById(markers.OVERLAY_ROOT_ID);
             merge();
             return !!hostNode;
@@ -22133,7 +21188,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       host.cards().paneShown();
       return now;
     }
-    function focusCard(id) {
+    function focusCard2(id) {
       const node = id ? host.cards().cardNode(id) : null;
       if (!id || !node) return null;
       node.tabIndex = -1;
@@ -22217,7 +21272,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         const { scroll } = wanted;
         const scrolls = pane !== void 0 && scroll !== void 0 && scroll >= 0;
         if (scrolls) pane.scrollTop = scroll;
-        return { collapsed: collapses, tab: chosen2, scroll: scrolls, focused: focusCard(wanted.focused) };
+        return { collapsed: collapses, tab: chosen2, scroll: scrolls, focused: focusCard2(wanted.focused) };
       },
       onTabSelect: tabbed.add,
       onCollapse: folded.add,
@@ -22768,12 +21823,27 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     label: "Add another message to this comment",
     placeholder: "Add another message"
   };
+  var FOLLOW_UP_LOOK = {
+    section: "lahe-followup",
+    mark: "data-lahe-followup",
+    field: "lahe-followup-input",
+    fieldId: "lahe-followup-",
+    rows: 3,
+    actions: "cardacts",
+    button: "cardact",
+    label: "Follow up",
+    placeholder: "Add a new message"
+  };
   function isField(node) {
     return node.tagName === "TEXTAREA";
   }
   function isFocused(field) {
     const root = field.getRootNode();
     return "activeElement" in root && root.activeElement === field;
+  }
+  function typingIn(card, mark2) {
+    const field = card?.querySelector("[" + mark2 + "]")?.querySelector("textarea");
+    return field && isFocused(field) ? field : null;
   }
   function createMessageBox(make, id, look, port) {
     const node = make("section", look.section);
@@ -23086,11 +22156,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/rail/tabs/record-memory.ts
-  var record_memory_exports = {};
-  __export(record_memory_exports, {
-    createRecordMemory: () => createRecordMemory,
-    sameRecord: () => sameRecord
-  });
   function sameRecord(first, second) {
     const a = Object.entries(first);
     const b = new Map(Object.entries(second));
@@ -23264,111 +22329,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.tabActive = converted25;
 
-  // src/browser/review-layer/rail/tabs/reply-fold.ts
-  var reply_fold_exports = {};
-  __export(reply_fold_exports, {
-    foldReply: () => foldReply
+  // src/browser/review-layer/rail/tabs/done.ts
+  var done_exports = {};
+  __export(done_exports, {
+    createDoneTab: () => createDoneTab
   });
-  var NOTHING3 = { kind: "nothing" };
-  function isKnown(item, event) {
-    return threadOf(item).some(
-      (round) => round.rev === event.rev && [round.agent, ...round.agent.previous ?? []].some((reply) => reply.at === event.reply.at)
-    );
-  }
-  function isSameAnswer(earlier, reply) {
-    return earlier.at !== null && earlier.at === reply.at && earlier.status === reply.status && earlier.text === reply.text && earlier.reason === reply.reason;
-  }
-  function foldReply(item, event) {
-    if (isClosedByReviewer(item)) return NOTHING3;
-    if (!event.accepted || !replyApplies(item, event.rev)) {
-      const waiting = item.state !== STATE.HANDLED && !item.reply;
-      return waiting && !isKnown(item, event) ? { kind: "stale" } : NOTHING3;
-    }
-    if (isDraft(item)) return { kind: "wait" };
-    const held = item.reply;
-    if (held?.at && event.reply.at && event.reply.at < held.at) return NOTHING3;
-    if (held?.previous?.some((earlier) => isSameAnswer(earlier, event.reply))) return NOTHING3;
-    const next = {
-      ...item,
-      state: event.state ?? item.state,
-      reply: retainReplies(item, event.reply),
-      handled_not_on_page: event.notOnPage
-    };
-    delete next.closed_by;
-    delete next.closed_at;
-    if (next.state === STATE.HANDLED && next.region.lost) next.region = { ...next.region, lost: null };
-    const same = next.reply === held && next.state === item.state && next.region === item.region && next.handled_not_on_page === item.handled_not_on_page && item.closed_by === void 0 && item.closed_at === void 0;
-    return same ? NOTHING3 : { kind: "folded", next };
-  }
-
-  // src/browser/review-layer/rail/tabs/reply-events.ts
-  var reply_events_exports = {};
-  __export(reply_events_exports, {
-    readPolledEvent: () => readPolledEvent
-  });
-  var text = (value) => typeof value === "string" && value !== "" ? value : null;
-  function suggestionsOf(value) {
-    const list = Array.isArray(value) ? value : [];
-    return list.flatMap((entry) => {
-      if (!isJsonObject(entry)) return [];
-      const { block, from, to } = entry;
-      return typeof block === "number" && typeof from === "string" && typeof to === "string" ? [{ block, from, to }] : [];
-    });
-  }
-  function replyOf(value, at) {
-    const reply = isJsonObject(value) ? value : {};
-    const status = REPLY_STATUSES.find((known2) => known2 === reply["status"]);
-    if (status === void 0) return null;
-    const files = Array.isArray(reply["files"]) ? reply["files"] : [];
-    return {
-      status,
-      agent: text(reply["agent"]),
-      reason: text(reply["reason"]),
-      text: text(reply["text"]),
-      files: [...files],
-      at,
-      user_needs_to_see_reply: reply["user_needs_to_see_reply"] === true,
-      ...reply["proofread"] === true ? { proofread: true, suggestions: suggestionsOf(reply["suggestions"]) } : {}
-    };
-  }
-  function rejected(event) {
-    const line = event["line"];
-    const where = typeof line === "number" || typeof line === "string" ? String(line) : "?";
-    return {
-      kind: "rejected",
-      detail: (text(event["file"]) ?? "a reply file") + " line " + where + ": " + (text(event["reason"]) ?? "unreadable")
-    };
-  }
-  function readPolledEvent(value) {
-    if (!isJsonObject(value)) return null;
-    if (value["event"] === "reply.rejected") return rejected(value);
-    const item = text(value["item"]);
-    if (item === null) return null;
-    if (value["event"] === "reply.seen") {
-      const stamp2 = text(value["stamp"]);
-      return stamp2 === null ? null : { kind: "seen", item, stamp: stamp2 };
-    }
-    if (value["event"] !== "reply.folded") return null;
-    const reply = replyOf(value["reply"], text(value["ts"]));
-    const rev = value["rev"];
-    if (reply === null || typeof rev !== "number") return null;
-    const state = value["state"];
-    return {
-      kind: "folded",
-      item,
-      rev,
-      reply,
-      accepted: value["accepted"] === true,
-      state: isItemState(state) ? state : null,
-      notOnPage: value["handled_not_on_page"] === true
-    };
-  }
 
   // src/browser/review-layer/rail/tabs/record-keeper.ts
-  var record_keeper_exports = {};
-  __export(record_keeper_exports, {
-    createRecordKeeper: () => createRecordKeeper
-  });
   function answerOf(item) {
     return JSON.stringify([item.state, item.reply, item.handled_not_on_page, item.region]);
   }
@@ -23446,163 +22413,99 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
-  // src/browser/review-layer/rail/tabs/read-marks.ts
-  var read_marks_exports = {};
-  __export(read_marks_exports, {
-    createReadMarks: () => createReadMarks,
-    marksAfter: () => marksAfter,
-    unreadByTab: () => unreadByTab
-  });
-  function markOf(marks, id) {
-    return Object.hasOwn(marks, id) ? marks[id] : void 0;
+  // src/browser/review-layer/rail/tabs/reply-events.ts
+  var text = (value) => typeof value === "string" && value !== "" ? value : null;
+  function suggestionsOf(value) {
+    const list = Array.isArray(value) ? value : [];
+    return list.flatMap((entry) => {
+      if (!isJsonObject(entry)) return [];
+      const { block, from, to } = entry;
+      return typeof block === "number" && typeof from === "string" && typeof to === "string" ? [{ block, from, to }] : [];
+    });
   }
-  function saysTheSame2(first, second) {
-    const ids = Object.keys(first);
-    return ids.length === Object.keys(second).length && ids.every((id) => markOf(first, id) === markOf(second, id));
-  }
-  function marksAfter(items, prior, read2) {
-    const next = [];
-    for (const item of items) {
-      const stamp2 = replyStamp(item);
-      if (stamp2 === null) continue;
-      const mark2 = read2(item) ? stamp2 : markOf(prior, item.id);
-      if (mark2 !== void 0) next.push([item.id, mark2]);
-    }
-    return Object.fromEntries(next);
-  }
-  function unreadByTab(items, marks) {
-    const unread = new Set(unseenReplyIds(items, marks));
-    const tabs = {};
-    for (const item of items) if (unread.has(item.id)) (tabs[paneForItem(item)] ??= []).push(item.id);
-    return tabs;
-  }
-  function createReadMarks(store, reviewId, post) {
-    let held = null;
-    function batch(run) {
-      if (held !== null) return run();
-      const before = store.readSeenReplies(reviewId);
-      const mine = { before, now: before, read: /* @__PURE__ */ new Map() };
-      held = mine;
-      try {
-        return run();
-      } finally {
-        held = null;
-        if (!saysTheSame2(before, mine.now)) store.writeSeenReplies(reviewId, Object.fromEntries(marksIn(mine.now)));
-        for (const item of mine.read.values()) post(item);
-      }
-    }
+  function replyOf(value, at) {
+    const reply = isJsonObject(value) ? value : {};
+    const status = REPLY_STATUSES.find((known2) => known2 === reply["status"]);
+    if (status === void 0) return null;
+    const files = Array.isArray(reply["files"]) ? reply["files"] : [];
     return {
-      batch,
-      marks: () => held?.now ?? store.readSeenReplies(reviewId),
-      read: (items, covers2) => {
-        batch(() => {
-          if (held === null) return;
-          const before = held.now;
-          held.now = marksAfter(items, before, covers2);
-          for (const item of items) {
-            if (markOf(held.now, item.id) !== replyStamp(item)) continue;
-            if (isUnreadReply(item, markOf(before, item.id))) held.read.set(item.id, item);
-          }
-        });
-      },
-      adopt: (item, stamp2) => batch(() => {
-        if (held === null || item === null || replyStamp(item) !== stamp2 || markOf(held.now, item.id) === stamp2) return false;
-        held.now = { ...held.now, [item.id]: stamp2 };
-        return true;
-      })
+      status,
+      agent: text(reply["agent"]),
+      reason: text(reply["reason"]),
+      text: text(reply["text"]),
+      files: [...files],
+      at,
+      user_needs_to_see_reply: reply["user_needs_to_see_reply"] === true,
+      ...reply["proofread"] === true ? { proofread: true, suggestions: suggestionsOf(reply["suggestions"]) } : {}
     };
   }
-  function marksIn(marks) {
-    return Object.entries(marks).flatMap(([id, mark2]) => mark2 === void 0 ? [] : [[id, mark2]]);
-  }
-
-  // src/browser/review-layer/rail/tabs/visits.ts
-  var visits_exports = {};
-  __export(visits_exports, {
-    createVisits: () => createVisits
-  });
-  function setMark(node, name, on2) {
-    if (node.getAttribute(name) === "true" === on2) return;
-    if (on2) node.setAttribute(name, "true");
-    else node.removeAttribute(name);
-  }
-  function createVisits(rail, marks) {
-    let unseen = {};
-    let visited = null;
-    let fresh = /* @__PURE__ */ new Set();
-    let marked = /* @__PURE__ */ new Set();
-    function wear(id, seen, unread) {
-      const card = rail.cardNode(id);
-      if (card === null) return;
-      setMark(card, CARD_UNSEEN_ATTR, seen);
-      setMark(card, CARD_UNREAD_ATTR, unread);
-    }
-    function leave() {
-      visited = null;
-      fresh = /* @__PURE__ */ new Set();
-    }
+  function rejected(event) {
+    const line = event["line"];
+    const where = typeof line === "number" || typeof line === "string" ? String(line) : "?";
     return {
-      arrive: (tab, items) => {
-        visited = tab;
-        fresh = new Set(unreadByTab(items, marks.marks())[tab] ?? []);
-        marks.read(items, (item) => paneForItem(item) === tab && !rail.isCardCollapsed(item.id));
-      },
-      leave,
-      opened: (id, items) => {
-        marks.read(items, (item) => item.id === id);
-      },
-      folded: (id, items) => {
-        const unread = Object.values(unreadByTab(items, marks.marks())).some((ids) => ids.includes(id));
-        if (!unread) fresh.delete(id);
-      },
-      paint: (items) => {
-        unseen = unreadByTab(items, marks.marks());
-        const unread = new Set(TABS.flatMap((tab) => unseen[tab] ?? []));
-        const wearing = /* @__PURE__ */ new Set([...unread, ...fresh]);
-        for (const id of marked) if (!wearing.has(id)) wear(id, false, false);
-        for (const id of wearing) wear(id, true, unread.has(id));
-        marked = wearing;
-        for (const tab of TABS) rail.setTabNewCount(tab, unseen[tab]?.length ?? 0);
-        return unread;
-      },
-      isWatching: (tab) => rail.currentTab() === tab && !rail.isCollapsed(),
-      unseen: () => unseen,
-      fresh: () => ({ tab: visited, ids: [...fresh] }),
-      marked: () => [...marked],
-      drop: () => {
-        for (const id of marked) wear(id, false, false);
-        marked = /* @__PURE__ */ new Set();
-        unseen = {};
-        leave();
-      }
+      kind: "rejected",
+      detail: (text(event["file"]) ?? "a reply file") + " line " + where + ": " + (text(event["reason"]) ?? "unreadable")
+    };
+  }
+  function readPolledEvent(value) {
+    if (!isJsonObject(value)) return null;
+    if (value["event"] === "reply.rejected") return rejected(value);
+    const item = text(value["item"]);
+    if (item === null) return null;
+    if (value["event"] === "reply.seen") {
+      const stamp2 = text(value["stamp"]);
+      return stamp2 === null ? null : { kind: "seen", item, stamp: stamp2 };
+    }
+    if (value["event"] !== "reply.folded") return null;
+    const reply = replyOf(value["reply"], text(value["ts"]));
+    const rev = value["rev"];
+    if (reply === null || typeof rev !== "number") return null;
+    const state = value["state"];
+    return {
+      kind: "folded",
+      item,
+      rev,
+      reply,
+      accepted: value["accepted"] === true,
+      state: isItemState(state) ? state : null,
+      notOnPage: value["handled_not_on_page"] === true
     };
   }
 
-  // src/browser/review-layer/rail/tabs/reply-words.ts
-  var reply_words_exports = {};
-  __export(reply_words_exports, {
-    aboutLine: () => aboutLine,
-    agentName: () => agentName,
-    agentText: () => agentText,
-    agentTurn: () => agentTurn,
-    clip: () => clip,
-    followUpNotice: () => followUpNotice,
-    noticeOf: () => noticeOf,
-    reviewerWords: () => reviewerWords,
-    staleNotice: () => staleNotice,
-    toastLabel: () => toastLabel,
-    toastText: () => toastText,
-    waitingSentence: () => waitingSentence
-  });
+  // src/browser/review-layer/rail/tabs/reply-fold.ts
+  var NOTHING3 = { kind: "nothing" };
+  function isKnown(item, event) {
+    return threadOf(item).some(
+      (round) => round.rev === event.rev && [round.agent, ...round.agent.previous ?? []].some((reply) => reply.at === event.reply.at)
+    );
+  }
+  function isSameAnswer(earlier, reply) {
+    return earlier.at !== null && earlier.at === reply.at && earlier.status === reply.status && earlier.text === reply.text && earlier.reason === reply.reason;
+  }
+  function foldReply(item, event) {
+    if (isClosedByReviewer(item)) return NOTHING3;
+    if (!event.accepted || !replyApplies(item, event.rev)) {
+      const waiting = item.state !== STATE.HANDLED && !item.reply;
+      return waiting && !isKnown(item, event) ? { kind: "stale" } : NOTHING3;
+    }
+    if (isDraft(item)) return { kind: "wait" };
+    const held = item.reply;
+    if (held?.at && event.reply.at && event.reply.at < held.at) return NOTHING3;
+    if (held?.previous?.some((earlier) => isSameAnswer(earlier, event.reply))) return NOTHING3;
+    const next = {
+      ...item,
+      state: event.state ?? item.state,
+      reply: retainReplies(item, event.reply),
+      handled_not_on_page: event.notOnPage
+    };
+    delete next.closed_by;
+    delete next.closed_at;
+    if (next.state === STATE.HANDLED && next.region.lost) next.region = { ...next.region, lost: null };
+    const same = next.reply === held && next.state === item.state && next.region === item.region && next.handled_not_on_page === item.handled_not_on_page && item.closed_by === void 0 && item.closed_at === void 0;
+    return same ? NOTHING3 : { kind: "folded", next };
+  }
 
   // src/browser/review-layer/rail/tabs/proofread.ts
-  var proofread_exports2 = {};
-  __export(proofread_exports2, {
-    PROOFREAD: () => PROOFREAD,
-    answeredProofread: () => answeredProofread,
-    keepMineRecord: () => keepMineRecord,
-    proofreadOffer: () => proofreadOffer
-  });
   var PROOFREAD = {
     USE_LABEL: "Use the fixes",
     USE_TEXT: "Use the fixes you listed. Change nothing else.",
@@ -23739,14 +22642,656 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return head + ", " + String(questions) + " of them are questions.";
   }
 
+  // src/browser/review-layer/rail/tabs/arrivals.ts
+  var pages = /* @__PURE__ */ new WeakMap();
+  function pageFor(store, reviewId) {
+    const reviews = pages.get(store) ?? /* @__PURE__ */ new Map();
+    pages.set(store, reviews);
+    const known2 = reviews.get(reviewId);
+    if (known2) return known2;
+    const refused2 = /* @__PURE__ */ new Set();
+    const keeper = createRecordKeeper(store, reviewId, (refusal2) => {
+      page.report(refusal2);
+    });
+    const page = {
+      records: {
+        ...keeper,
+        keep: (item) => {
+          const answer2 = keeper.keep(item);
+          if (answer2 === "kept") refused2.add(item.id);
+          else refused2.delete(item.id);
+          return answer2;
+        }
+      },
+      refused: refused2,
+      waiting: [],
+      report: () => void 0
+    };
+    reviews.set(reviewId, page);
+    return page;
+  }
+  var isPresent = (value) => value !== null;
+  function createArrivals(port) {
+    const { page, rail, cards, marks } = port;
+    const { records } = page;
+    function isReadOnArrival(item) {
+      if (toolRoundOf(item) !== null || !needsToSeeReply(item.reply)) return true;
+      return port.isInSight(item) && !rail.isCardCollapsed(item.id);
+    }
+    function landed(item, next) {
+      records.keep(next);
+      cards.handOver(next);
+      cards.say(next.id, noticeOf(next) ?? null);
+      if (next.state === STATE.HANDLED) for (const code of ANCHOR_FAILURE_CODES) rail.clearCardBadge(next.id, code);
+      return {
+        kind: "folded",
+        item: next.id,
+        toast: replyStamp(item) !== replyStamp(next),
+        isRead: isReadOnArrival(next)
+      };
+    }
+    function answer2(item, event) {
+      const fold = foldReply(item, event);
+      switch (fold.kind) {
+        case "nothing":
+          return null;
+        case "wait":
+          page.waiting = [
+            ...page.waiting.filter((held) => held.item !== event.item || held.reply.at !== event.reply.at),
+            event
+          ];
+          return null;
+        case "stale":
+          port.counters.refused += 1;
+          if (!rail.getCard(item.id)) rail.upsertCard(item);
+          cards.say(item.id, staleNotice(agentName(event.reply)));
+          return { kind: "refused", item: item.id, toast: false };
+        case "folded":
+          return landed(item, fold.next);
+      }
+    }
+    function applyOne(event) {
+      if (event.kind === "rejected") {
+        rail.failures.add(failure("REPLY_LINE_MALFORMED", event.detail));
+        return { kind: "rejected", item: null, toast: false };
+      }
+      const item = records.item(event.item);
+      if (!item) return null;
+      if (event.kind === "folded") return answer2(item, event);
+      return marks.adopt(item, event.stamp) ? { kind: "seen", item: item.id, toast: false } : null;
+    }
+    function markArrived(outcomes) {
+      if (port.isReadOnly()) return;
+      const read2 = /* @__PURE__ */ new Map();
+      for (const one of outcomes) if (one.kind === "folded") read2.set(one.item, one.isRead);
+      if (read2.size === 0) return;
+      const order2 = new Map([...read2.keys()].map((id, at) => [id, at]));
+      const place2 = (item) => order2.get(item.id) ?? order2.size;
+      const items = [...records.items()].sort((a, b) => place2(a) - place2(b));
+      marks.read(items, (item) => read2.get(item.id) === true);
+    }
+    function applyAll(events) {
+      const outcomes = events.map(applyOne).filter(isPresent);
+      markArrived(outcomes);
+      return outcomes;
+    }
+    function takeDue() {
+      const due = [];
+      page.waiting = page.waiting.filter((event) => {
+        const item = records.item(event.item);
+        if (!item) return port.isInReview(event.item);
+        if (foldReply(item, event).kind === "wait") return true;
+        due.push(event);
+        return false;
+      });
+      return due;
+    }
+    return {
+      apply: (events) => {
+        const list = Array.isArray(events) ? events : [];
+        return applyAll(list.map(readPolledEvent).filter(isPresent));
+      },
+      applyWaiting: () => page.waiting.length === 0 ? [] : applyAll(takeDue()),
+      isWaiting: (id) => page.waiting.some((held) => held.item === id)
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/continuing.ts
+  var REFUSED = { kind: "refused" };
+  function reopened(item, options) {
+    const note = options.note ?? "";
+    if (options.pageCheck) return pageCheckReopenOf(item, note, null, options.tool ?? null);
+    const next = reopenIssue(item);
+    return note.trim() === "" ? next : { ...next, note: appendNoteOnce(next.note, note) };
+  }
+  function createContinuing(port) {
+    function send(item, next, notice) {
+      assertTransition(item.state, STATE.READY, ACTOR.REVIEWER);
+      if (!port.post(next)) return REFUSED;
+      port.records.keep(next);
+      port.clearDraft(next.id);
+      const quiet = toolRoundOf(next) !== null;
+      return { kind: "sent", next, quiet, notice: quiet ? null : notice };
+    }
+    const answerable = (id) => port.isReadOnly() ? null : port.records.item(id);
+    return {
+      followUp: (id, words2) => {
+        const item = answerable(id);
+        if (!item?.reply || words2.trim() === "") return REFUSED;
+        return send(item, followUp(item, words2), followUpNotice());
+      },
+      answerProofread: (id, answer2) => {
+        const item = answerable(id);
+        const offer = item && proofreadOffer(item);
+        if (!item || !offer) return REFUSED;
+        const next = answer2 === "use" ? offer.useFixes : keepMineRecord(item);
+        return next === null ? REFUSED : send(item, next, PROOFREAD.WAITING);
+      },
+      reopen: (id, options) => {
+        const item = answerable(id);
+        if (!item || port.readDraft(id).trim() !== "") return REFUSED;
+        return send(item, reopened(item, options), options.notice || followUpNotice());
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/turn-time.ts
+  function drawTurnTime(time, at) {
+    setText(time, captionTimeLabel(at));
+    setAttribute(time, "datetime", at);
+    setAttribute(time, "title", at === null ? null : fullTime(at));
+  }
+
+  // src/browser/review-layer/rail/tabs/question-node.ts
+  function fixRow(make, fix) {
+    const row2 = make("li", "lahe-fix");
+    setAttribute(row2, "data-lahe-fix", "");
+    const from = make("span", "lahe-fix-from", fix.from);
+    setAttribute(from, "data-lahe-fix-from", "");
+    const to = make("span", "lahe-fix-to", fix.to);
+    setAttribute(to, "data-lahe-fix-to", "");
+    row2.append(make("span", "lahe-fix-where", fix.where), from, " \u2192 ", to);
+    return row2;
+  }
+  function createQuestionNode(make, id, answer2) {
+    const node = make("aside", "lahe-ask");
+    setAttribute(node, "data-lahe-item", id);
+    setAttribute(node, "role", "note");
+    const text2 = make("p", "lahe-ask-text", "");
+    const { cap, who } = fillTurn(node, make, {
+      side: "agent",
+      bubble: text2,
+      names: { cap: "lahe-ask-who", who: "lahe-ask-name" }
+    });
+    cap.insertBefore(make("span", "lahe-ask-dot"), who);
+    const time = cap.appendChild(make("time", "turn__time lahe-ask-time", ""));
+    const fixes = make("ol", "lahe-ask-fixes");
+    setAttribute(fixes, "data-lahe-fixes", "");
+    let fixesSay = "";
+    const answers = make("div", "cardacts lahe-ask-acts");
+    setAttribute(answers, "data-lahe-proofread", "");
+    const answerButton = (act, label, which) => {
+      const button = answers.appendChild(make("button", "cardact", label));
+      setAttribute(button, "type", "button");
+      setAttribute(button, "data-lahe-act", act);
+      button.addEventListener("click", () => {
+        answer2(which);
+      });
+      return button;
+    };
+    const use = answerButton("use-fixes", PROOFREAD.USE_LABEL, "use");
+    const keep = answerButton("keep-mine", PROOFREAD.KEEP_LABEL, "keep");
+    function drawFixes(next) {
+      const says = JSON.stringify(next);
+      if (says !== fixesSay) {
+        fixesSay = says;
+        fixes.textContent = "";
+        for (const fix of next) fixes.appendChild(fixRow(make, fix));
+      }
+      if (next.length === 0) fixes.remove();
+      else if (fixes.parentNode !== node) node.insertBefore(fixes, answers);
+    }
+    return {
+      node,
+      draw: (item) => {
+        const reply = item.reply;
+        setText(who, agentName(reply) + " is asking");
+        setText(text2, agentText(reply?.text ?? null));
+        drawTurnTime(time, reply?.at ?? null);
+        const offer = proofreadOffer(item);
+        if (offer === null) {
+          fixes.remove();
+          answers.remove();
+          return;
+        }
+        if (answers.parentNode !== node) node.appendChild(answers);
+        drawFixes(offer.fixes);
+        setHidden(use, offer.useFixes === null);
+      },
+      lock: (readOnly) => {
+        for (const button of [use, keep]) setAttribute(button, "disabled", readOnly ? "" : null);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/thread-view.ts
+  var SHORT_THREAD = 2;
+  var DID = {
+    handled: "Did this.",
+    not_handled: "Did not do this.",
+    question: "Asked a question."
+  };
+  function roundStartsExpanded(agent, index, total) {
+    if (index === total - 1 || total <= SHORT_THREAD) return true;
+    return agent?.status === REPLY_STATUS.QUESTION || agent?.status === REPLY_STATUS.NOT_HANDLED;
+  }
+  function foldedRoundCount(rounds) {
+    const firstOpen = rounds.findIndex((round, index) => roundStartsExpanded(round.agent, index, rounds.length));
+    return Math.max(0, firstOpen);
+  }
+  function yourTurn(text2, at) {
+    return { side: "you", who: "You", at: at || null, text: text2, files: [] };
+  }
+  function agentsTurn(reply) {
+    const words2 = [reply.text, reply.reason === reply.text ? null : reply.reason].filter(Boolean).join("\n\n");
+    return {
+      side: "agent",
+      who: agentName({ agent: reply.agent ?? null }),
+      at: reply.at || null,
+      text: words2 ? boundData(words2, REPLY_TEXT_MAX) ?? "" : reply.status ? DID[reply.status] : "",
+      files: listOf(reply.files).filter((file) => typeof file === "string" && file !== "")
+    };
+  }
+  function turnsOf(round, isRun) {
+    const { note, change, at } = round.reviewer ?? {};
+    const said2 = [note, isRun || change === note ? null : change].filter(Boolean).join("\n");
+    const agent = round.agent ?? {};
+    return [...said2 ? [yourTurn(said2, at)] : [], ...listOf(agent.previous).map(agentsTurn), agentsTurn(agent)];
+  }
+  function threadView(item) {
+    if (threadOf(item).length === 0) return null;
+    const isRun = runSummary(item) !== null;
+    const exchanges = chronologicalThread(item).filter((round) => !isToolRound(round));
+    const rounds = exchanges.map((round) => turnsOf(round, isRun));
+    const folded = foldedRoundCount(exchanges);
+    return {
+      rounds,
+      folded,
+      hiddenTurns: rounds.slice(0, folded).reduce((sum, turns) => sum + turns.length, 0),
+      pending: answeredProofread(item) ? yourTurn(item.note ?? "", item.updated_at) : null
+    };
+  }
+  function earlierWords(open3, hiddenTurns) {
+    if (open3) return "Hide earlier messages";
+    return hiddenTurns === 1 ? "Show 1 earlier message" : "Show " + String(hiddenTurns) + " earlier messages";
+  }
+
+  // src/browser/review-layer/rail/tabs/thread-node.ts
+  function appendTurn(make, host, turn) {
+    const node = make("div", "lahe-thread-turn");
+    setAttribute(node, "data-lahe-turn", turn.side === "agent" ? "agent" : "reviewer");
+    fillTurn(node, make, { ...turn, names: { cap: "lahe-thread-head", time: "lahe-thread-time", text: "lahe-thread-text" } });
+    host.appendChild(node);
+  }
+  function roundNode(make, turns, at) {
+    const node = make("div", "lahe-thread-round");
+    setAttribute(node, "data-lahe-round", String(at));
+    const host = node.appendChild(make("div", "lahe-round-turns"));
+    for (const turn of turns) appendTurn(make, host, turn);
+    return node;
+  }
+  function createThreadNode(make) {
+    const node = make("section", "lahe-thread");
+    setAttribute(node, "aria-label", "Earlier exchanges");
+    const earlier = make("button", "lahe-thread-earlier");
+    setAttribute(earlier, "type", "button");
+    const chevron = earlier.appendChild(make("span", "lahe-thread-earlier-chev"));
+    chevron.innerHTML = CHEVRON_ICON;
+    const label = earlier.appendChild(make("span", "lahe-thread-earlier-label", ""));
+    let rounds = [];
+    let pending = null;
+    let folded = 0;
+    let hiddenTurns = 0;
+    let isOpen2 = false;
+    function paintFold() {
+      setAttribute(earlier, "aria-expanded", String(isOpen2));
+      setText(label, earlierWords(isOpen2, hiddenTurns));
+      rounds.forEach((round, at) => setAttribute(round.node, "data-lahe-open", String(isOpen2 || at >= folded)));
+    }
+    function drawRounds(view, day) {
+      const next = view.rounds.map((turns) => ({ turns, says: JSON.stringify([day, turns]) }));
+      const changed = next.findIndex((round, at) => round.says !== rounds[at]?.says);
+      const same = changed === -1 ? next.length : changed;
+      if (same === next.length && same === rounds.length) return;
+      pending?.node.remove();
+      pending = null;
+      for (const gone of rounds.slice(same)) gone.node.remove();
+      const added = next.slice(same).map(({ turns, says }, at) => ({
+        says,
+        node: node.appendChild(roundNode(make, turns, same + at))
+      }));
+      rounds = [...rounds.slice(0, same), ...added];
+    }
+    function drawPending(turn, day) {
+      const says = JSON.stringify([day, turn]);
+      if (pending?.says === says) return;
+      pending?.node.remove();
+      pending = null;
+      if (turn === null) return;
+      const host = make("div", "lahe-thread-pending");
+      appendTurn(make, host, turn);
+      pending = { says, node: node.appendChild(host) };
+    }
+    earlier.addEventListener("click", () => {
+      isOpen2 = !isOpen2;
+      paintFold();
+    });
+    return {
+      node,
+      draw: (view, day) => {
+        if (view.rounds.length !== rounds.length) isOpen2 = false;
+        ({ folded, hiddenTurns } = view);
+        drawRounds(view, day);
+        drawPending(view.pending, day);
+        if (folded === 0) earlier.remove();
+        else if (node.firstChild !== earlier) node.insertBefore(earlier, node.firstChild);
+        paintFold();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/done-cards.ts
+  function createDoneRow(make, page, id) {
+    const node = make("div", "lahe-done-row");
+    setAttribute(node, "data-lahe-item", id);
+    const said2 = make("div", "lahe-done-said", "");
+    const host = make("div", "lahe-done-turn");
+    const { cap } = fillTurn(host, make, { side: "you", who: "You", bubble: said2 });
+    const time = cap.appendChild(make("time", "turn__time", ""));
+    node.appendChild(host);
+    return {
+      node,
+      draw: (item) => {
+        setText(said2, reviewerWords(item, page));
+        drawTurnTime(time, item.updated_at || item.created_at);
+      }
+    };
+  }
+  function caretIsInNote(card) {
+    const note = card?.querySelector("[data-lahe-note-editor]");
+    const root = note?.getRootNode();
+    return root !== void 0 && "activeElement" in root && root.activeElement === note;
+  }
+  function createDoneCards(port) {
+    const { page, rail } = port;
+    const memory2 = createRecordMemory();
+    const held = /* @__PURE__ */ new Map();
+    const plain = page && maker(page);
+    const make = plain && ((tag, className, text2) => markChrome(plain(tag, className, text2)));
+    function heldFor(id) {
+      const known2 = held.get(id);
+      if (known2) return known2;
+      const made = { card: null, thread: null, box: null, question: null, row: null };
+      held.set(id, made);
+      return made;
+    }
+    function takeOff2(id, part) {
+      if (part && !rail.detachCardNode(id, part.node)) part.node.remove();
+      return null;
+    }
+    function markAsking(id, asking) {
+      const card = rail.cardNode(id);
+      if (card) setAttribute(card, CARD_ASKING_ATTR, asking ? "true" : null);
+    }
+    function putBack2(id, mine) {
+      const card = rail.cardNode(id);
+      if (mine.card === card) return;
+      mine.card = card;
+      if (mine.thread) rail.prependCardNode(id, mine.thread.node);
+      if (mine.box) rail.attachCardContinuation(id, mine.box.node);
+      if (mine.question) rail.attachCardNode(id, mine.question.node);
+      if (mine.row) rail.attachCardNode(id, mine.row.node);
+    }
+    function boxFor(id, build2) {
+      const mine = heldFor(id);
+      if (!mine.box) {
+        mine.box = createMessageBox(build2, id, FOLLOW_UP_LOOK, port.box(id));
+        rail.attachCardContinuation(id, mine.box.node);
+      }
+      mine.box.show(true);
+      return mine.box;
+    }
+    function carryWords(id, words2, build2) {
+      const box2 = boxFor(id, build2);
+      if (box2.field.value === words2) return;
+      box2.field.value = words2;
+      box2.paint();
+    }
+    function drawThread(id, view, day, mine, build2) {
+      if (!view) {
+        mine.thread = takeOff2(id, mine.thread);
+        return;
+      }
+      if (!mine.thread) {
+        mine.thread = createThreadNode(build2);
+        rail.prependCardNode(id, mine.thread.node);
+      }
+      mine.thread.draw(view, day);
+    }
+    function drawQuestion(item, mine, build2) {
+      const isAsking = item.reply?.status === REPLY_STATUS.QUESTION && toolRoundOf(item) === null;
+      if (isAsking && !mine.question) {
+        mine.question = createQuestionNode(build2, item.id, (which) => {
+          port.answer(item.id, which);
+        });
+        rail.attachCardNode(item.id, mine.question.node);
+      }
+      if (!isAsking) mine.question = takeOff2(item.id, mine.question);
+      mine.question?.draw(item);
+      mine.question?.lock(port.isReadOnly());
+      markAsking(item.id, isAsking);
+    }
+    function drawRow(item, mine, build2, document2) {
+      if (!mine.row) {
+        mine.row = createDoneRow(build2, document2, item.id);
+        rail.attachCardNode(item.id, mine.row.node);
+      }
+      mine.row.draw(item);
+    }
+    function say(id, line) {
+      const card = rail.getCard(id);
+      if (card && card.notice !== line) rail.setCardNotice(id, line);
+    }
+    function sayWhatItAsks(item) {
+      const line = noticeOf(item);
+      if (line !== void 0) say(item.id, line);
+    }
+    function drawAgentMessage(item) {
+      const turn = agentTurn(item);
+      const card = rail.getCard(item.id);
+      if (card && (turn || card.agentMessage)) rail.setAgentMessage(item.id, turn);
+    }
+    function drawItem(item, day) {
+      const { id } = item;
+      const isHandled = displayState(item) === STATE.HANDLED;
+      const mine = heldFor(id);
+      const thread = threadView(item);
+      if (thread || item.reply || isHandled) rail.upsertCard(item);
+      putBack2(id, mine);
+      if (make) drawThread(id, thread, day, mine, make);
+      sayWhatItAsks(item);
+      if (!item.reply) mine.box = takeOff2(id, mine.box);
+      else if (make && toolRoundOf(item) === null) boxFor(id, make);
+      if (make) drawQuestion(item, mine, make);
+      drawAgentMessage(item);
+      if (!isHandled) {
+        mine.row = takeOff2(id, mine.row);
+        return;
+      }
+      port.unpaint(id);
+      if (make && page) drawRow(item, mine, make, page);
+    }
+    function isDrawnOver(item) {
+      if (!port.isRefused(item.id) && toolRoundOf(item) === null) return false;
+      const card = rail.getCard(item.id);
+      return card !== null && (card.state === "held" ? STATE.READY : card.state) !== displayState(item);
+    }
+    const besideRecord = (item, day) => isChoice(item) ? day + "\n" + choiceAnswerText(item, page) : day;
+    const idsWith = (part) => [...held].flatMap(([id, mine]) => mine[part] ? [id] : []);
+    return {
+      say,
+      draw: (item, day) => {
+        const beside2 = besideRecord(item, day);
+        if (memory2.isDrawn(item, rail.cardNode(item.id), beside2) && !isDrawnOver(item)) {
+          sayWhatItAsks(item);
+          return;
+        }
+        drawItem(item, day);
+        memory2.drew(item, rail.cardNode(item.id), beside2);
+      },
+      handOver: (item) => {
+        if (!make || !item.reply || toolRoundOf(item) !== null) return;
+        const card = rail.cardNode(item.id);
+        const from = typingIn(card, "data-lahe-add");
+        if (from) {
+          boxFor(item.id, make).takeOver(from);
+          return;
+        }
+        const left = card?.querySelector("[data-lahe-add]")?.querySelector("textarea")?.value ?? "";
+        if (left.trim() !== "") carryWords(item.id, left, make);
+        if (caretIsInNote(card)) boxFor(item.id, make).field.focus();
+      },
+      drop: (live) => {
+        for (const [id, mine] of held) {
+          if (live.has(id)) continue;
+          memory2.forget(id);
+          mine.row = takeOff2(id, mine.row);
+          if (rail.cardNode(id) === null && !mine.box?.field.value.trim()) held.delete(id);
+        }
+      },
+      thread: (id) => held.get(id)?.thread?.node ?? null,
+      question: (id) => held.get(id)?.question?.node ?? null,
+      questionIds: () => idsWith("question"),
+      box: (id) => held.get(id)?.box ?? null,
+      rowCount: () => idsWith("row").length,
+      lock: () => {
+        for (const { box: box2, question } of held.values()) {
+          box2?.paint();
+          question?.lock(port.isReadOnly());
+        }
+      },
+      clear: () => {
+        for (const [id, mine] of held) {
+          for (const part of [mine.row, mine.question, mine.thread, mine.box]) takeOff2(id, part);
+          markAsking(id, false);
+        }
+        held.clear();
+        memory2.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/done-css.ts
+  var DONE_CSS = [
+    ".lahe-done-row{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-done-row .lahe-done-said:empty{display:none}",
+    ".lahe-done-row .cardacts:empty{display:none}",
+    ".lahe-done-row .turn:has(> .lahe-done-said:empty){display:none}",
+    ".lahe-thread{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-thread-round,.lahe-round-turns,.lahe-thread-pending{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-thread-round[data-lahe-open='false']{display:none}",
+    ".lahe-thread-earlier{align-self:center;display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:550;color:var(--ink-faint);background:none;border:0;cursor:pointer}",
+    ".lahe-thread-earlier:hover{color:var(--ink-soft);background:var(--sunken)}",
+    ".lahe-thread-earlier:focus-visible{outline:2px solid var(--accent);outline-offset:1px}",
+    ".lahe-thread-earlier svg{width:10px;height:10px;transform:rotate(0deg);transition:transform 120ms ease}",
+    ".lahe-thread-earlier[aria-expanded='true'] svg{transform:rotate(90deg)}",
+    "@media (prefers-reduced-motion:reduce){.lahe-thread-earlier svg{transition:none}}",
+    ".lahe-followup{display:flex;flex-direction:column;gap:7px;padding-top:8px}",
+    ".lahe-followup textarea{box-sizing:border-box;width:100%;min-height:72px;resize:vertical;border:1px solid var(--line);border-radius:7px;padding:8px 9px;background:var(--paper);color:var(--ink);font:inherit;line-height:1.4}",
+    ".lahe-followup textarea:focus{outline:2px solid var(--accent);outline-offset:1px}",
+    ".lahe-followup [data-lahe-locked='true']{opacity:.55;cursor:not-allowed}",
+    ".lahe-followup .cardacts{justify-content:flex-end}",
+    ".lahe-ask .lahe-ask-who{color:var(--accent-ink)}",
+    ".lahe-ask .lahe-ask-name{color:var(--accent-ink);font-weight:650}",
+    ".lahe-ask .lahe-ask-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;align-self:center}",
+    ".lahe-ask.turn .lahe-ask-text.bubble{font-size:14.5px;line-height:1.45;background:var(--accent-wash);border:2px solid var(--accent)}",
+    ".lahe-ask .lahe-ask-fixes,.lahe-ask .lahe-ask-acts{align-self:stretch}",
+    ".card[" + CARD_ASKING_ATTR + "='true']{order:-1;border-color:var(--accent)}",
+    ".lahe-ask .lahe-ask-acts{justify-content:flex-start}",
+    ".lahe-ask .lahe-ask-fixes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}",
+    ".lahe-ask .lahe-fix{font-size:13px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere;border-top:1px solid var(--line);padding-top:6px}",
+    ".lahe-ask .lahe-fix-where{display:block;font-size:11px;font-weight:600;color:var(--ink-faint)}",
+    ".lahe-ask .lahe-fix-from{text-decoration:line-through;color:var(--ink-faint);white-space:pre-wrap}",
+    ".lahe-ask .lahe-fix-to{white-space:pre-wrap}",
+    ".lahe-ask .lahe-ask-acts [hidden]{display:none}",
+    ".card[" + CARD_UNSEEN_ATTR + "='true']{border-color:var(--accent)}"
+  ].join("");
+
+  // src/browser/review-layer/rail/tabs/read-marks.ts
+  function markOf(marks, id) {
+    return Object.hasOwn(marks, id) ? marks[id] : void 0;
+  }
+  function saysTheSame2(first, second) {
+    const ids = Object.keys(first);
+    return ids.length === Object.keys(second).length && ids.every((id) => markOf(first, id) === markOf(second, id));
+  }
+  function marksAfter(items, prior, read2) {
+    const next = [];
+    for (const item of items) {
+      const stamp2 = replyStamp(item);
+      if (stamp2 === null) continue;
+      const mark2 = read2(item) ? stamp2 : markOf(prior, item.id);
+      if (mark2 !== void 0) next.push([item.id, mark2]);
+    }
+    return Object.fromEntries(next);
+  }
+  function unreadByTab(items, marks) {
+    const unread = new Set(unseenReplyIds(items, marks));
+    const tabs = {};
+    for (const item of items) if (unread.has(item.id)) (tabs[paneForItem(item)] ??= []).push(item.id);
+    return tabs;
+  }
+  function createReadMarks(store, reviewId, post) {
+    let held = null;
+    function batch(run) {
+      if (held !== null) return run();
+      const before = store.readSeenReplies(reviewId);
+      const mine = { before, now: before, read: /* @__PURE__ */ new Map() };
+      held = mine;
+      try {
+        return run();
+      } finally {
+        held = null;
+        if (!saysTheSame2(before, mine.now)) store.writeSeenReplies(reviewId, Object.fromEntries(marksIn(mine.now)));
+        for (const item of mine.read.values()) post(item);
+      }
+    }
+    return {
+      batch,
+      marks: () => held?.now ?? store.readSeenReplies(reviewId),
+      read: (items, covers2) => {
+        batch(() => {
+          if (held === null) return;
+          const before = held.now;
+          held.now = marksAfter(items, before, covers2);
+          for (const item of items) {
+            if (markOf(held.now, item.id) !== replyStamp(item)) continue;
+            if (isUnreadReply(item, markOf(before, item.id))) held.read.set(item.id, item);
+          }
+        });
+      },
+      adopt: (item, stamp2) => batch(() => {
+        if (held === null || item === null || replyStamp(item) !== stamp2 || markOf(held.now, item.id) === stamp2) return false;
+        held.now = { ...held.now, [item.id]: stamp2 };
+        return true;
+      })
+    };
+  }
+  function marksIn(marks) {
+    return Object.entries(marks).flatMap(([id, mark2]) => mark2 === void 0 ? [] : [[id, mark2]]);
+  }
+
   // src/browser/review-layer/rail/tabs/reply-toasts.ts
-  var reply_toasts_exports = {};
-  __export(reply_toasts_exports, {
-    NEGLECT_MS: () => NEGLECT_MS,
-    createReplyToasts: () => createReplyToasts,
-    forgetPageLife: () => forgetPageLife,
-    lifeOf: () => lifeOf
-  });
   var NEGLECT_MS = 12e4;
   var KEY_START = "reply:";
   var WAITING_END = ":waiting";
@@ -23757,10 +23302,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const life = { announced: /* @__PURE__ */ new Set(), neglected: /* @__PURE__ */ new Set(), count: null };
     lives.set(reviewId, life);
     return life;
-  }
-  function forgetPageLife(reviewId) {
-    if (reviewId === void 0) lives.clear();
-    else lives.delete(reviewId);
   }
   function itemOfKey(key) {
     if (!key.startsWith(KEY_START)) return null;
@@ -23892,115 +23433,364 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
-  // src/browser/review-layer/rail/tabs/thread-view.ts
-  var thread_view_exports = {};
-  __export(thread_view_exports, {
-    earlierWords: () => earlierWords,
-    foldedRoundCount: () => foldedRoundCount,
-    roundStartsExpanded: () => roundStartsExpanded,
-    threadView: () => threadView
-  });
-  var SHORT_THREAD = 2;
-  var DID = {
-    handled: "Did this.",
-    not_handled: "Did not do this.",
-    question: "Asked a question."
-  };
-  function roundStartsExpanded(agent, index, total) {
-    if (index === total - 1 || total <= SHORT_THREAD) return true;
-    return agent?.status === REPLY_STATUS.QUESTION || agent?.status === REPLY_STATUS.NOT_HANDLED;
+  // src/browser/review-layer/rail/tabs/visits.ts
+  function setMark(node, name, on2) {
+    if (node.getAttribute(name) === "true" === on2) return;
+    if (on2) node.setAttribute(name, "true");
+    else node.removeAttribute(name);
   }
-  function foldedRoundCount(rounds) {
-    const firstOpen = rounds.findIndex((round, index) => roundStartsExpanded(round.agent, index, rounds.length));
-    return Math.max(0, firstOpen);
-  }
-  function yourTurn(text2, at) {
-    return { side: "you", who: "You", at: at || null, text: text2, files: [] };
-  }
-  function agentsTurn(reply) {
-    const words2 = [reply.text, reply.reason === reply.text ? null : reply.reason].filter(Boolean).join("\n\n");
-    return {
-      side: "agent",
-      who: agentName({ agent: reply.agent ?? null }),
-      at: reply.at || null,
-      text: words2 ? boundData(words2, REPLY_TEXT_MAX) ?? "" : reply.status ? DID[reply.status] : "",
-      files: listOf(reply.files).filter((file) => typeof file === "string" && file !== "")
-    };
-  }
-  function turnsOf(round, isRun) {
-    const { note, change, at } = round.reviewer ?? {};
-    const said2 = [note, isRun || change === note ? null : change].filter(Boolean).join("\n");
-    const agent = round.agent ?? {};
-    return [...said2 ? [yourTurn(said2, at)] : [], ...listOf(agent.previous).map(agentsTurn), agentsTurn(agent)];
-  }
-  function threadView(item) {
-    if (threadOf(item).length === 0) return null;
-    const isRun = runSummary(item) !== null;
-    const exchanges = chronologicalThread(item).filter((round) => !isToolRound(round));
-    const rounds = exchanges.map((round) => turnsOf(round, isRun));
-    const folded = foldedRoundCount(exchanges);
-    return {
-      rounds,
-      folded,
-      hiddenTurns: rounds.slice(0, folded).reduce((sum, turns) => sum + turns.length, 0),
-      pending: answeredProofread(item) ? yourTurn(item.note ?? "", item.updated_at) : null
-    };
-  }
-  function earlierWords(open3, hiddenTurns) {
-    if (open3) return "Hide earlier messages";
-    return hiddenTurns === 1 ? "Show 1 earlier message" : "Show " + String(hiddenTurns) + " earlier messages";
-  }
-
-  // src/browser/review-layer/rail/tabs/continuing.ts
-  var continuing_exports = {};
-  __export(continuing_exports, {
-    createContinuing: () => createContinuing
-  });
-  var REFUSED = { kind: "refused" };
-  function reopened(item, options) {
-    const note = options.note ?? "";
-    if (options.pageCheck) return pageCheckReopenOf(item, note, null, options.tool ?? null);
-    const next = reopenIssue(item);
-    return note.trim() === "" ? next : { ...next, note: appendNoteOnce(next.note, note) };
-  }
-  function createContinuing(port) {
-    function send(item, next, notice) {
-      assertTransition(item.state, STATE.READY, ACTOR.REVIEWER);
-      if (!port.post(next)) return REFUSED;
-      port.records.keep(next);
-      port.clearDraft(next.id);
-      const quiet = toolRoundOf(next) !== null;
-      return { kind: "sent", next, quiet, notice: quiet ? null : notice };
+  function createVisits(rail, marks) {
+    let unseen = {};
+    let visited = null;
+    let fresh = /* @__PURE__ */ new Set();
+    let marked = /* @__PURE__ */ new Set();
+    function wear(id, seen, unread) {
+      const card = rail.cardNode(id);
+      if (card === null) return;
+      setMark(card, CARD_UNSEEN_ATTR, seen);
+      setMark(card, CARD_UNREAD_ATTR, unread);
     }
-    const answerable = (id) => port.isReadOnly() ? null : port.records.item(id);
+    function leave() {
+      visited = null;
+      fresh = /* @__PURE__ */ new Set();
+    }
     return {
-      followUp: (id, words2) => {
-        const item = answerable(id);
-        if (!item?.reply || words2.trim() === "") return REFUSED;
-        return send(item, followUp(item, words2), followUpNotice());
+      arrive: (tab, items) => {
+        visited = tab;
+        fresh = new Set(unreadByTab(items, marks.marks())[tab] ?? []);
+        marks.read(items, (item) => paneForItem(item) === tab && !rail.isCardCollapsed(item.id));
       },
-      answerProofread: (id, answer2) => {
-        const item = answerable(id);
-        const offer = item && proofreadOffer(item);
-        if (!item || !offer) return REFUSED;
-        const next = answer2 === "use" ? offer.useFixes : keepMineRecord(item);
-        return next === null ? REFUSED : send(item, next, PROOFREAD.WAITING);
+      leave,
+      opened: (id, items) => {
+        marks.read(items, (item) => item.id === id);
       },
-      reopen: (id, options) => {
-        const item = answerable(id);
-        if (!item || port.readDraft(id).trim() !== "") return REFUSED;
-        return send(item, reopened(item, options), options.notice || followUpNotice());
+      folded: (id, items) => {
+        const unread = Object.values(unreadByTab(items, marks.marks())).some((ids) => ids.includes(id));
+        if (!unread) fresh.delete(id);
+      },
+      paint: (items) => {
+        unseen = unreadByTab(items, marks.marks());
+        const unread = new Set(TABS.flatMap((tab) => unseen[tab] ?? []));
+        const wearing = /* @__PURE__ */ new Set([...unread, ...fresh]);
+        for (const id of marked) if (!wearing.has(id)) wear(id, false, false);
+        for (const id of wearing) wear(id, true, unread.has(id));
+        marked = wearing;
+        for (const tab of TABS) rail.setTabNewCount(tab, unseen[tab]?.length ?? 0);
+        return unread;
+      },
+      isWatching: (tab) => rail.currentTab() === tab && !rail.isCollapsed(),
+      unseen: () => unseen,
+      fresh: () => ({ tab: visited, ids: [...fresh] }),
+      marked: () => [...marked],
+      drop: () => {
+        for (const id of marked) wear(id, false, false);
+        marked = /* @__PURE__ */ new Set();
+        unseen = {};
+        leave();
       }
     };
   }
 
-  // lahe-register:src/browser/review-layer/rail/tabs/reply-fold.ts
-  var converted26 = Object.assign({}, reply_fold_exports, reply_events_exports, record_keeper_exports, read_marks_exports, visits_exports, reply_words_exports, reply_toasts_exports, thread_view_exports, proofread_exports2, continuing_exports, record_memory_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.doneWords = converted26;
+  // src/browser/review-layer/rail/tabs/done.ts
+  var isPresent2 = (value) => value !== null;
+  function focusCard(card) {
+    if (!card) return;
+    card.tabIndex = -1;
+    card.focus();
+  }
+  function createDoneTab(options) {
+    const { store, allStore, reviewId, overlay: rail, comments } = options;
+    const page = options.document === void 0 ? globalThis.document : options.document;
+    const syncNow = () => options.sync?.() ?? null;
+    const isReadOnly = options.isReadOnly ?? (() => false);
+    const isHidden = options.isHidden ?? (() => false);
+    const isQuiet = () => isReadOnly() || isHidden();
+    const kept2 = pageFor(store, reviewId);
+    kept2.report = (refusal2) => {
+      rail.failures.add(refusal2);
+    };
+    const { records } = kept2;
+    const life = lifeOf(reviewId);
+    const counters3 = { refused: 0 };
+    let unwatch = [];
+    let mounted = false;
+    let turned = /* @__PURE__ */ new Set();
+    const marks = createReadMarks(store, reviewId, (item) => {
+      const sync = syncNow();
+      if (sync) tolerateStorageQuota(() => {
+        sync.markReplySeen(item);
+      }, kept2.report);
+    });
+    const visits = createVisits(rail, marks);
+    const isInReview = (id) => Boolean(allStore?.readItem(reviewId, id));
+    const isInSight = (item) => !isHidden() && visits.isWatching(paneForItem(item));
+    const toasts = createReplyToasts({
+      rail,
+      life,
+      item: (id) => records.item(id),
+      unread: () => {
+        const items = records.items();
+        const unread = new Set(unseenReplyIds(items, marks.marks()));
+        return items.filter((item) => unread.has(item.id));
+      },
+      isQuiet,
+      isWatching: isInSight,
+      open: jumpToCard,
+      openTabOf: openTabFor,
+      read: readOne,
+      now: Date.now,
+      timers: page?.defaultView ?? null
+    });
+    const continuing = createContinuing({
+      records,
+      post: postReady,
+      readDraft: (id) => cards.box(id)?.field.value ?? store.readFollowupDraft(reviewId, id),
+      clearDraft: (id) => {
+        tolerateStorageQuota(() => {
+          store.clearFollowupDraft(reviewId, id);
+        }, kept2.report);
+      },
+      isReadOnly
+    });
+    const boxPort = (id) => ({
+      readDraft: () => store.readFollowupDraft(reviewId, id),
+      writeDraft: (words2) => {
+        if (!isReadOnly()) store.writeFollowupDraft(reviewId, id, words2);
+      },
+      clearDraft: () => void 0,
+      onFailure: kept2.report,
+      sendKey: () => store.readSendKey(),
+      isHeld: () => rail.isHeld(),
+      isReadOnly,
+      nudge: () => {
+        rail.nudgeRefusal();
+      },
+      send: (words2) => {
+        const sent = continuing.followUp(id, words2);
+        showContinued(sent, false);
+        return sent.kind === "sent";
+      }
+    });
+    const cards = createDoneCards({
+      page,
+      rail,
+      box: boxPort,
+      answer: (id, which) => {
+        showContinued(continuing.answerProofread(id, which), true);
+      },
+      unpaint: (id) => comments?.unpaint?.(id),
+      isReadOnly,
+      isRefused: (id) => kept2.refused.has(id)
+    });
+    const arrivals = createArrivals({ page: kept2, rail, cards, marks, counters: counters3, isReadOnly, isInSight, isInReview });
+    function paintUnseen(items) {
+      toasts.settled(visits.paint(items));
+    }
+    function visit(tab) {
+      marks.batch(() => {
+        const items = records.items();
+        visits.arrive(tab, items);
+        paintUnseen(items);
+      });
+    }
+    function endVisit() {
+      visits.leave();
+      paintUnseen(records.items());
+    }
+    function readOne(id) {
+      if (isReadOnly()) return;
+      marks.batch(() => {
+        const items = records.items();
+        visits.opened(id, items);
+        paintUnseen(items);
+      });
+    }
+    function turnCards(ids, folded) {
+      marks.batch(() => {
+        const items = records.items();
+        if (folded) for (const id of visits.fresh().ids.filter((one) => ids.has(one))) visits.folded(id, items);
+        else marks.read(items, (item) => ids.has(item.id));
+        paintUnseen(items);
+      });
+    }
+    function readOpenTab() {
+      if (mounted && !isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
+    }
+    function refresh() {
+      if (!mounted) return;
+      const told2 = marks.batch(() => {
+        const due = arrivals.applyWaiting();
+        const landed = isReadOnly() ? [] : records.retry();
+        rail.batchCards(drawAll);
+        for (const item of landed) kept2.refused.delete(item.id);
+        return due;
+      });
+      tell(told2);
+    }
+    function refreshAfterThisTask() {
+      queueMicrotask(refresh);
+    }
+    function drawAll() {
+      forgetGoneItems();
+      rail.ensureStyleSheet("tab_done", DONE_CSS);
+      const items = records.items();
+      const day = (/* @__PURE__ */ new Date()).toDateString();
+      for (const item of items) cards.draw(item, day);
+      cards.drop(new Set(items.map((item) => item.id)));
+      paintUnseen(items);
+    }
+    function showContinued(sent, stays) {
+      if (sent.kind === "refused") return;
+      const { next, quiet, notice } = sent;
+      refresh();
+      if (!quiet) cards.say(next.id, notice);
+      options.onContinued?.(next);
+      refresh();
+      if (quiet) return;
+      comments?.repaint?.(next.id);
+      rail.selectTab(stays ? paneForItem(next) : TAB.ACTIVE);
+      rail.revealCard(next.id);
+      focusCard(rail.cardNode(next.id));
+    }
+    function postReady(item) {
+      const sync = syncNow();
+      if (sync) return Boolean(sync.recordItem(item, { immediate: "ready" }));
+      if (!isSafeId(reviewId)) throw new Error("the Done tab: a review id is required; storage is keyed by it");
+      store.queueEvent(reviewId, newEvent({
+        event: EVENT.ITEM_READY,
+        event_id: randomId("evt"),
+        review: reviewId,
+        item: item.id,
+        rev: item.rev,
+        page_path: item.page_path,
+        page_title: item.page_title,
+        page_seq: item.page_seq,
+        payload: { record: item }
+      }));
+      return true;
+    }
+    function applyReplies(events) {
+      const outcomes = marks.batch(() => {
+        const applied = arrivals.apply(events);
+        refresh();
+        return applied;
+      });
+      return tell(outcomes);
+    }
+    function tell(outcomes) {
+      return outcomes.map((one) => ({
+        kind: one.kind,
+        item: one.item,
+        toast: one.toast && toasts.arrived(one.item) !== null
+      }));
+    }
+    function forgetGoneItems() {
+      if (!allStore || life.announced.size + life.neglected.size === 0) return;
+      toasts.forget(new Set([...life.announced, ...life.neglected].filter(isInReview)));
+    }
+    function jumpToCard(id) {
+      const item = records.item(id);
+      if (!item) return;
+      rail.collapse(false);
+      rail.selectTab(paneForItem(item));
+      rail.revealCard(id);
+      rail.setCardCollapsed(id, false);
+      const card = rail.cardNode(id);
+      card?.scrollIntoView({ block: "nearest" });
+      focusCard(card);
+      readOne(id);
+    }
+    function openTabFor(ids) {
+      const tabs = ids.map((id) => records.item(id)).filter(isPresent2).map(paneForItem);
+      const inTab = (tab) => tabs.filter((one) => one === tab).length;
+      rail.collapse(false);
+      const [first] = [...new Set(tabs)].sort((a, b) => inTab(b) - inTab(a));
+      if (first) rail.selectTab(first);
+    }
+    function mount() {
+      if (mounted) return;
+      mounted = true;
+      unwatch = [
+        rail.onTabSelect((tab) => {
+          if (isQuiet()) endVisit();
+          else visit(tab);
+        }),
+        rail.onCollapse((collapsed) => {
+          if (collapsed) endVisit();
+          else if (!isQuiet()) visit(rail.currentTab());
+        }),
+        rail.onCardCollapse((id, folded, more) => {
+          turned.add(id);
+          if (more) return;
+          const ids = turned;
+          turned = /* @__PURE__ */ new Set();
+          if (folded || !isQuiet()) turnCards(ids, folded);
+        }),
+        comments?.onChange((item, event) => {
+          if (event !== "ready" && event !== "reworded" && event !== "closed") return;
+          if (arrivals.isWaiting(item.id)) refreshAfterThisTask();
+        }) ?? (() => void 0)
+      ];
+      refresh();
+      if (!options.sync || syncNow()) readOpenTab();
+      toasts.waiting();
+      toasts.start();
+    }
+    return {
+      counters: counters3,
+      mount,
+      readOpenTab,
+      refresh,
+      applyReplies,
+      unmount: () => {
+        for (const stop of unwatch) stop();
+        unwatch = [];
+        toasts.stop();
+        visits.drop();
+        cards.clear();
+        mounted = false;
+      },
+      reopen: (id, how = {}) => {
+        showContinued(continuing.reopen(id, how), false);
+        return records.item(id);
+      },
+      followUp: (id, words2) => {
+        if (isReadOnly()) rail.nudgeRefusal();
+        showContinued(continuing.followUp(id, words2), false);
+        return records.item(id);
+      },
+      setReadOnly: () => {
+        cards.lock();
+        toasts.waiting();
+        toasts.start();
+      },
+      toastWaiting: () => toasts.waiting(),
+      sweepNeglected: () => toasts.sweep(),
+      neglectDelay: (ms) => toasts.delay(ms),
+      followup: (id) => cards.box(id)?.node ?? null,
+      focusFollowup: (id) => {
+        const field = isReadOnly() ? null : cards.box(id)?.field ?? null;
+        field?.focus();
+        return field;
+      },
+      thread: (id) => cards.thread(id),
+      question: (id) => cards.question(id),
+      questionIds: () => cards.questionIds(),
+      rowCount: () => cards.rowCount(),
+      unseenIds: () => TABS.flatMap((tab) => visits.unseen()[tab] ?? []),
+      unseenByTab: () => visits.unseen(),
+      markedIds: () => visits.marked(),
+      freshIds: () => visits.fresh().ids,
+      freshTab: () => visits.fresh().tab,
+      announcedIds: () => [...life.announced],
+      neglectedIds: () => [...life.neglected]
+    };
+  }
 
-  // lahe-entry.js
-  var import_tab_done = __toESM(require_tab_done());
+  // lahe-register:src/browser/review-layer/rail/tabs/done.ts
+  var converted26 = Object.assign({}, done_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.tabDone = converted26;
 
   // src/browser/review-layer/rail/tabs/edits.ts
   var edits_exports = {};

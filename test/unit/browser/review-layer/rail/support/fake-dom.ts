@@ -30,6 +30,8 @@ export class FakeNode {
   selectionStart = 0;
   selectionEnd = 0;
   readOnly = false;
+  tabIndex = 0;
+  innerHTML = "";
 
   constructor(world: FakeWorld, tag: string) {
     this.world = world;
@@ -99,6 +101,25 @@ export class FakeNode {
     child.parentNode = this;
     this.childNodes.push(child);
     return child;
+  }
+  insertBefore(child: FakeNode, next: FakeNode | null): FakeNode {
+    child.remove();
+    this.world.writes += 1;
+    child.parentNode = this;
+    const at = next === null ? this.childNodes.length : this.childNodes.indexOf(next);
+    this.childNodes.splice(at === -1 ? this.childNodes.length : at, 0, child);
+    return child;
+  }
+  append(...children: readonly (FakeNode | string)[]): void {
+    for (const child of children) {
+      if (typeof child !== "string") {
+        this.appendChild(child);
+        continue;
+      }
+      const words = new FakeNode(this.world, "#text");
+      words.textContent = child;
+      this.appendChild(words);
+    }
   }
   removeChild(child: FakeNode): FakeNode {
     this.world.writes += 1;

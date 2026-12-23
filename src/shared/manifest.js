@@ -292,28 +292,10 @@ var LAYER_FILES = [
     why: "Active tab contents"
   },
   {
-    path: "src/browser/review-layer/rail/tabs/reply-fold.ts",
-    owner: "TypeScript B8a",
-    registers: ["doneWords"],
-    modules: [
-      "src/browser/review-layer/rail/tabs/reply-fold.ts",
-      "src/browser/review-layer/rail/tabs/reply-events.ts",
-      "src/browser/review-layer/rail/tabs/record-keeper.ts",
-      "src/browser/review-layer/rail/tabs/read-marks.ts",
-      "src/browser/review-layer/rail/tabs/visits.ts",
-      "src/browser/review-layer/rail/tabs/reply-words.ts",
-      "src/browser/review-layer/rail/tabs/reply-toasts.ts",
-      "src/browser/review-layer/rail/tabs/thread-view.ts",
-      "src/browser/review-layer/rail/tabs/proofread.ts",
-      "src/browser/review-layer/rail/tabs/continuing.ts",
-      "src/browser/review-layer/rail/tabs/record-memory.ts"
-    ],
-    why: "what an agent's answer does, says and marks, in eleven modules registered as one name for tab_done.js; B8b moves them under tabDone. Needs record, failures and the rail's words"
-  },
-  {
-    path: "src/layer/tab_done.js",
-    owner: "3A",
-    why: "Done tab contents, the agent-reply attachments, and the question treatment"
+    path: "src/browser/review-layer/rail/tabs/done.ts",
+    owner: "TypeScript B8b",
+    registers: ["tabDone"],
+    why: "Done tab contents: what an agent's answer does to a card, and what the card then shows"
   },
   {
     path: "src/browser/review-layer/rail/tabs/edits.ts",
@@ -528,6 +510,11 @@ var FORWARDERS = [
     path: "src/layer/tab_active.js",
     owner: "TypeScript B7b",
     why: "forwards to rail/tabs/active.ts for index.js in Node"
+  },
+  {
+    path: "src/layer/tab_done.js",
+    owner: "TypeScript B8b",
+    why: "forwards to rail/tabs/done.ts for index.js in Node"
   },
   {
     path: "src/layer/tab_edits.js",

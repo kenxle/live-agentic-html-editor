@@ -316,6 +316,36 @@ test("Add another message with storage full keeps the text in its field", async 
   expect(await theItem(page)).toMatchObject({ note: "first\n\nand second", rev: 2 });
 });
 
+test("Follow up with storage full keeps the words through a refresh, says why, and sends them", async ({ page }) => {
+  await booted(page, "words-full-follow-up");
+  await sendComment(page, "#two", "first");
+  const sent = await theItem(page);
+  await page.evaluate((id) => {
+    window.__lahe.handle.doneTab().applyReplies([
+      { event: "reply.folded", item: id, rev: 1, ts: new Date().toISOString(), accepted: true, state: "ready", reply: { status: "question", agent: "claude", text: "Which one?" } }
+    ]);
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (String(key).indexOf("lahe.followups.") === 0) throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      return write.call(this, key, value);
+    };
+  }, sent.id);
+  const FOLLOW_UP = ".lahe-followup textarea";
+  await focusInRail(page, sent.id, FOLLOW_UP);
+  await page.keyboard.type("the second one");
+  const box = await page.evaluate((id) => {
+    const node = window.__lahe.rail.cardNode(id).querySelector(".lahe-followup");
+    node.querySelector("textarea").blur();
+    window.__lahe.handle.doneTab().refresh();
+    return { words: node.querySelector("textarea").value, off: node.querySelector("button").disabled };
+  }, sent.id);
+  expect(box).toEqual({ words: "the second one", off: false });
+  expect(await page.evaluate(() => window.__lahe.failures().map((f) => f.code))).toContain("STORAGE_QUOTA");
+  await focusInRail(page, sent.id, FOLLOW_UP);
+  await page.keyboard.press("Enter");
+  expect(await theItem(page)).toMatchObject({ note: "the second one", state: "ready", rev: 2 });
+});
+
 test("Send on a draft's card leaves nothing open behind it", async ({ page }) => {
   await booted(page, "words-card-send");
   await openBox(page, "#four");
