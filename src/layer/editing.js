@@ -5936,14 +5936,17 @@
       commit({ reason: "click outside" });
     }
 
-    function onUnload() {
+    function onUnload(event) {
       var committed = commit({ reason: "navigation" });
       // The record and its event are already durable in browser storage by the
       // time this line runs. The post is an attempt, not the guarantee: a body
       // over the keepalive cap, or an engine that drops the request, costs
       // latency and never the edit, because the next page load re-posts
       // anything the helper never acknowledged.
-      if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
+      // beforeunload only says the page may leave: a click on a mail or download
+      // link fires it and the page stays, still holding the review.
+      if (sync && event && event.type === "beforeunload" && typeof sync.mayLeave === "function") sync.mayLeave();
+      else if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
       return committed;
     }
 
