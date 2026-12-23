@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/anchoring/`: finding the words a record is about
 
-This folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts`, `block-build.ts` and the anchor engine: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `page-element.ts`, `page-reading.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts`, `candidates.ts`, `pointing.ts`, `likeness.ts` and `saved-identity.ts`. The old paths, `src/shared/regions.js`, `src/shared/uniqueness.js`, `src/layer/anchor.js` and `src/layer/pointing.js`, forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
+This folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts`, `block-build.ts` and the anchor engine: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `page-element.ts`, `page-reading.ts`, `kept-reading.ts`, `page-change.ts`, `page-renewal.ts`, `page-facts.ts`, `page-words.ts`, `page-names.ts`, `found-places.ts`, `signature-search.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts`, `candidates.ts`, `pointing.ts`, `likeness.ts` and `saved-identity.ts`. The old paths, `src/shared/regions.js`, `src/shared/uniqueness.js`, `src/layer/anchor.js` and `src/layer/pointing.js`, forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -89,13 +89,34 @@ Saved signatures and probes are compared as text with what the page gives now. C
 
 Every question the engine asks is about text, and asked one element at a time each reads the page again. That froze a 4,000-element page for 26 seconds. A reading works each fact out at most once, when first asked.
 
-A reading is only good until the page changes. The session watches the page and renews the reading when it has, so a caller cannot forget to say so. It watches with a `MutationObserver` and reads its pending records directly, which works in the middle of a task. Lahe's own attributes are ignored, apart from the stamp and the role, or every pass would throw its reading away. With no window to watch (a simulated page) the engine reads again for every lookup: slower, never wrong. The root handed in may be an element, and replay hands in `body`, so the window is found through the element's own document. Looking for it on the root alone rebuilt the reading for every record and made loading a large review four times slower.
+A reading is only good until the page changes. The session watches the page and renews the reading when it has, so a caller cannot forget to say so. It watches with a `MutationObserver` and reads its pending records directly, which works in the middle of a task. An attribute counts only when a reading or a guess uses it (`page-change.ts` has the list). With no window to watch (a simulated page) the engine reads again for every lookup: slower, never wrong. The root handed in may be an element, and replay hands in `body`, so the window is found through the element's own document. Looking for it on the root alone rebuilt the reading for every record and made loading a large review four times slower.
 
 An icon looks forward for its heading because it sits above its own panel's title; words look back.
 
-**A reading that survives a write.** Replay finds a record, writes it, finds the next. Each write threw the reading away, so 50 edits read the page 51 times. `renew` forgets only the changed place and the containers around it. An attribute change forgets everything: too many answers depend on attributes, and a pass writes none that count. The random comparison in `page-reading.test.ts` is what holds this; a new kind of answer in `PageReading` must be added to it (`support/reading-comparison.ts`) and to `renew`.
+**A reading that survives a change.** A pass once read the page anew each time, and 97% of the time got the answers of the pass before. Replay now keeps one reading for as long as the layer runs (`kept-reading.ts`), and `withPageReading` joins it. A change makes stale only the facts it can touch (`page-renewal.ts`). It climbs from the changed place to the top and reads nothing. The random comparison in `page-reading.test.ts` is what holds this. A new kind of answer in `PageReading` must be added to it (`support/reading-comparison.ts`), to `page-renewal.ts`, and to `page-renewal.test.ts` with the change that ends it.
 
-An element's words are put together from its own loose text and its block children's words, so a changed paragraph does not make its containers read the page again. Loose text is normalized twice, because one pass can bring an accent next to its letter by removing the zero-width character between them, and only the next joins the two. The renewed reading is a new object, because `likeness.ts` remembers by reading. The rings are made again whenever an element came or went: one new neighbor changes the rings of everything below it.
+| Fact | Ends when |
+| --- | --- |
+| skipped, drawing | `data-lahe` changes on the element |
+| children, places among siblings | the child list changes, or `data-lahe` on a child |
+| parts, words, the joined line of the siblings | text or children change below, outside a skipped element |
+| heading facts | text or children change below, a skipped element included: a heading is read by its `textContent` |
+| signature | one of its attributes changes; for an svg, anything in it |
+| stamp, author's region, choice group | that attribute changes, `class` on a group, or an element comes or goes |
+| all elements, by tag, the rings | an element comes or goes, or `data-lahe` changes |
+| text and markup as replay compares them | anything at all changes in the element |
+
+**Only for elements on the page.** No observer sees an element change once it has left. So an element that leaves loses its facts with everything in it, and one outside the scope is read anew each time. A block changed while it was away and put back in its old place looks like no change at all in its parent; it counts as new for that reason.
+
+**Changes inside a drawing or a script** touch no words above it. A live chart redraws on every hover.
+
+**Where a saved text was found** (`found-places.ts`) stands while none of its elements was touched and the text is not in a changed stretch of the page's words. A stretch has a margin longer than the text on each side. Without the margin, a text that runs over the edge of a new block is missed, and so is one that comes together when the block between leaves. The rest of the answer, the rivals, the climb, the stamp, is worked out again after every change that can matter: it costs nothing to do from kept facts, and it depends on too much to prove.
+
+**The search** (`page-words.ts`) looks in the parent's text to see which child to enter, where it once asked each of 560 sections. That needs a child's words to be in its parent's. An accent at the start of an inline element breaks it, because it joins the letter before. Such text is marked odd when it is read: every child is asked there, and no found place outlives a change on that page.
+
+**One observer.** Guesses for lost comments and the decision marks hear about changes from the kept reading. Tearing the layer down stops it. An edit left open is committed by the teardown and runs one more pass, so `replay.ts` lets go again after it.
+
+An element's words are put together from its own loose text and its block children's words, so a changed paragraph does not make its containers read the page again. Loose text is normalized twice, because one pass can bring an accent next to its letter by removing the zero-width character between them, and only the next joins the two. The renewed reading is a new object after any change that counts, because `likeness.ts` and `repaint-range.ts` remember by reading. The rings are made again whenever an element came or went: one new neighbor changes the rings of everything below it.
 
 ## `signature.ts`, `element-markup.ts`: elements with no words
 

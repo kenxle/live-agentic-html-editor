@@ -101,12 +101,12 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 4. **Do not write the DOM when nothing changed.** A write the browser has to
    restyle costs the same whether or not the value moved. Compare first
    (`setTextIfChanged`, `paintSendButton`).
-5. **Resolves against one page share one reading of it.** Finding a record's
-   place reads the text of every element. Several resolves in a row (a replay
-   pass, a highlight repaint) run inside `anchor.withPageReading`. The engine
-   notices a change to the page itself and renews the reading, so a caller
-   never has to say the page moved. After a write it reads the changed block
-   again, not the page.
+5. **One reading of the page is kept while replay runs.** A pass, a highlight
+   repaint and a new comment all answer from it (`kept-reading.ts`). One
+   observer says what changed, and a change drops only the facts it can touch.
+   A caller never has to say the page moved. Several resolves in a row still
+   run inside `anchor.withPageReading`: on a page nobody keeps a reading of,
+   that is what makes them share one.
 6. **The reviewer's own typing is not a page change replay must answer at
    once.** Their block is protected while they type, so a change inside it
    waits for the quiet pass, the same as a chart redrawing
@@ -117,9 +117,12 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 8. **A run reads its own blocks and two more.** Finding a reviewer's new blocks
    starts at their anchor and stops there, never at the end of the page
    (`leavesAfter`).
-9. **A pass reads the page once, whatever it writes.** Finding, comparing,
-   guessing and painting decisions share one reading, and guesses come after
-   the last write.
+9. **A pass costs what changed since the last one.** With nothing changed it
+   reads no element and searches no text. After one paragraph changed it reads
+   that paragraph and what holds it. A record is searched for only when its
+   element was touched, or its words could be in what changed. A class or a
+   style costs nothing. Never skip by a clock or a guess: where an answer
+   cannot be proved to stand, it is asked again.
 10. **A pass that changes nothing tells the rail nothing.** Replay asks the card
     what it shows before it sets a badge, and a guess for a lost comment stands
     until the page changes (`page-changes.ts`).
@@ -146,9 +149,16 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   most ten child nodes read for each, and makes one comment over three sections,
   at most two attribute reads an element. A key in an edit of forty blocks reads
   the markup of one. Fifty edits put back onto a rebuilt page read each text at
-  most twice, twenty runs in place read at most ten blocks each, and twenty lost
-  comments on an unchanged page ask for no guess and repaint no card. A new hot
-  path gets a case here.
+  once, and its own few again, twenty runs in place read at most ten blocks each, and twenty lost
+  comments on an unchanged page ask for no guess and repaint no card. With 300
+  open records, a pass where nothing changed, or only classes and styles did,
+  reads no element, searches no text and writes nothing on the rail. One changed
+  paragraph with no record: at most eight elements and no search of the page. A
+  record's own paragraph written anew, or a new comment: one text searched, at
+  most sixteen elements. A new hot path gets a case here.
+- **`kept-reading.test.ts`** counts the same at two sizes, 20 and 200 sections,
+  and `page-renewal.test.ts` changes the page in the one way that ends each kept
+  fact.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,
@@ -176,6 +186,17 @@ Chromium on Ken's Mac, `test/browser/large_review.spec.js`.
 | Typing 10 characters in a comment box | 430 card repaints | 20 card repaints, no long task |
 | Committing one edit | 2.1 s | about 0.2 s |
 | Loading the review | four tasks of 1.4 to 2.5 s | one of about 0.7 s |
+
+A replay pass on the same page with 300 open records, headless Chromium on a
+4-core Linux machine, old and new in turns. Medians of 21, in ms; the tables are
+in [B5c.md](../features/20261112.01_typescript_migration/slices/B5c.md).
+
+| A pass | Before | After | Before, slowed 4x | After, slowed 4x |
+| --- | --- | --- | --- | --- |
+| 300 comments, nothing changed | 82 | 2.6 | 315 | 7.8 |
+| 250 comments and 50 edits in place, nothing changed | 77 | 2.6 | 305 | 8.5 |
+| the same, one paragraph changed before each pass | 69 | 6.7 | 311 | 26 |
+| One new reference (`mint`) on a page already read | 35 | 1.0 | 187 | 4.5 |
 
 In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 
@@ -253,12 +274,9 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   has not changed since it was drawn.
 - **The load** (about 0.7 s): the boot draws every card and finds every open
   record once.
-- **The quiet replay pass after typing** (about 60 ms with 42 open records):
-  each resolve still walks the page's elements once, with a memo lookup per
-  element.
-
-- **Opening a comment** costs one `mint`, about 75 ms on 10,000 elements,
-  because it looks at every element to see that the words are there once.
+- **The first pass after a load or a replaced page** reads the whole page once.
+- **A page that changes thousands of places in one task** pays about 2 µs a
+  change to keep the reading right, whether or not a pass follows.
 - **The rail on a comment event.** Every event but `typed` repaints every card
   of the Active tab, twice for a Send. Opening a box and Send were about 270
   and 230 ms with 301 open comments, about half of it the rail.
