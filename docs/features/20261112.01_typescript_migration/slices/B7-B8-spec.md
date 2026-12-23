@@ -1711,3 +1711,45 @@ The spec is written as if every recommendation were accepted.
 | LAHE-gate-rewrites-mark-done-shots | leaves it |
 | LAHE-verification-map-coverage | leaves it |
 | new | the B9 and SV4 items above, if those slices do not take them |
+
+## Hand-back
+
+**Size.** 100 statements, 35 new modules besides B6b's `elements.ts`. 206 old unit cases: 118 move, 87 stay, 1 dropped. One browser case dropped, five specs boot the tab in a real rail. `rail-types.ts`, `index.js`, `editing.js` and `comments.js` do not change.
+
+**Worst find.** An answer that lands while a sent comment is being reworded in its card makes the old code recurse until the stack is full: revision 471, marked done, with words no agent saw. A question or a refusal saves half a sentence at a new revision. A slow machine makes it likely. **A two-change fix on main is tried and described in section 11. Recommended at once.**
+
+**What someone would notice.**
+- Rewording is never interrupted by an answer.
+- An answer under "Add another message" takes words and caret into the follow-up box. Today the next keys reach the page.
+- A full storage no longer wipes a reply or drops answers.
+- "Answered an older version" no longer comes back at each load.
+- "4 replies are waiting" goes once one was read.
+- Answers that came while read-only are told after a takeover.
+- **For the owner:** "It is back in front of the agent" becomes "It is on its way to the agent", or "It waits with your other held messages".
+
+**Security.** Nothing needs the owner. Section 10 names four checks to keep.
+
+**Work that grew too fast,** at 560 records, trial against today:
+- the known answers of every load: 2,028 ms and 5.6 million characters written, to 8 ms and none;
+- one answer: 301 ms to 8;
+- a commit (360 records): 247 to 72;
+- a refresh of Done: 420 to 1;
+- one comment opened, sent or closed: 162 cards or more drawn, to one.
+
+**Not under 50 ms from these slices:** the load, a commit, a follow-up, opening a box. The rest is replay's, `mint`'s, the rail's and `index.js`'s.
+
+**Limits changed.** No value. An answer that cannot be applied or stored now waits, and a reminder that comes due while read-only is told later.
+
+**Open questions, with my recommendation.**
+1. Draw a Done card's inside only when shown: later, on its own.
+2. The fix on main first: yes.
+3. A truer tip for Undo: yes, shown to the owner.
+4. The follow-up's words: yes.
+5. Move the caret with the answer: yes.
+6. Show the words of an answer that came too late: not here.
+
+**The cut.** B7a zoom, Sonnet. B7b Active tab and edit rows, Sonnet. B8a Done's rules, Opus. B8b Done's cards, Opus. The first three side by side; B8b after B7b and B8a. With one builder, B8a first. They share the manifest, the bridge test, `record-memory.ts` and two specs. Linux with Chromium is enough.
+
+**For B9:** the poll moves on before its answers are handled, so any error there loses them until a reload.
+
+**Proved by running:** the counts, every fault marked proved, the fix, the rule for an answer against the old one (57,930 comparisons), and that the signatures in this file compile. **Only read:** most other statements, the callers, `sync.js`, and everything about Firefox and WebKit. The new modules were not written, no browser spec was run, and milliseconds are single runs.
