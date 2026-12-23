@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+d5e1d5f22eb4
+ * version 0.4.0+2f042bec59af
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+d5e1d5f22eb4";
+  g.LAHE.version = "0.4.0+2f042bec59af";
 })();
 (() => {
   var __create = Object.create;
@@ -19876,7 +19876,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+d5e1d5f22eb4";
+        var VERSION = "0.4.0+2f042bec59af";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -21384,6 +21384,7 @@
     FILE_TITLE_VALUE: () => FILE_TITLE_VALUE,
     OVERLAY_ROOT_ID: () => OVERLAY_ROOT_ID,
     PROTECTED_ATTR: () => PROTECTED_ATTR,
+    RENDER_NOTE: () => RENDER_NOTE,
     RENDER_NOTE_NAME: () => RENDER_NOTE_NAME,
     ROLE_CHROME: () => ROLE_CHROME,
     ROLE_WRAP: () => ROLE_WRAP,
@@ -21411,6 +21412,7 @@
   var AUTHOR_REGION_ATTR = "data-review-region";
   var RENDER_NOTE_NAME = "lahe-render-note";
   var DRAWN_FROM_NAME = "lahe-drawn-from";
+  var RENDER_NOTE = { MISSING: "pandoc", SLOW: "slow", FAILED: "failed" };
   var TOOL_ATTR_PREFIX = "data-lahe";
   var TOOL_CLASS_PREFIX = "lahe-";
   var ELEMENT_NODE = 1;
