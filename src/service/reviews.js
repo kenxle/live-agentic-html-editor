@@ -969,7 +969,7 @@ function createReviews(options) {
   // for an agent that edited the source and did not rerun the review command.
   // It is the only way the page ever moves for that agent, so it must not be
   // conditional on anything the agent does. See src/service/rebuild.js.
-  var rebuilder = rebuildModule.createRebuilder({ dir: dir, log: log, clock: clock, ttlMs: MTIME_TTL_MS });
+  var rebuilder = rebuildModule.createRebuilder({ dir: dir, log: log });
 
   /**
    * The origin the healed script line names the helper by.
@@ -1076,15 +1076,15 @@ function createReviews(options) {
     // runs first, so the artifact an older address reads stays current too.
     // STAT ONLY: a site's page gets its script line in the response.
     var siteFile = pageRoutesModule.fileForPage(dir, pageOrigin, pagePath);
-    // A RENDER THAT IS NOT READY SAYS NOTHING (null), here and for a linked
-    // page: the page reloads once, onto the new render, and not onto a wait.
+    // WHILE A RENDER IS BEING DRAWN the number is the version the page shows,
+    // here and for a linked page: the page reloads once, onto the new render.
     if (siteFile && !reviewFormatModule.isLinkedPage(pagePath)) {
       try {
-        if (rebuildModule.waitsFor(rebuilder.refresh(review), siteFile) || pageRoutesModule.stillDrawing(siteFile)) return null;
+        rebuilder.refresh(review);
       } catch (error) {
         log.helperLog("review " + review.id + ": the re-render trigger threw and was ignored: " + error.message);
       }
-      return healModule.fileMtimeIso(siteFile);
+      return pageRoutesModule.pageTime(siteFile);
     }
     // A LINKED DOCUMENT RELOADS ON ITS OWN FILE (spec 20260922.02, requirement
     // 7). A page under a /.lahe-source/ mount rides the review of the page that
@@ -1095,13 +1095,8 @@ function createReviews(options) {
     // script line goes into the response, and a linked file is somebody's own
     // document. A path the lookup cannot vouch for reloads nothing.
     if (reviewFormatModule.isLinkedPage(pagePath)) {
-      var linkedFile = null;
-      try {
-        linkedFile = pageRoutesModule.linkedFileForPage(dir, review.id, pagePath);
-      } catch (error) {
-        linkedFile = null;
-      }
-      return linkedFile && !pageRoutesModule.stillDrawing(linkedFile) ? healModule.fileMtimeIso(linkedFile) : null;
+      var linkedFile = linkedFileOf(review.id, pagePath);
+      return linkedFile ? pageRoutesModule.pageTime(linkedFile) : null;
     }
     var paths = targetPathsOf(review);
     if (paths.length === 0) return null;
@@ -1160,6 +1155,25 @@ function createReviews(options) {
     // instead of making one page reload for another page's write.
     if (!selected) return paths.length === 1 ? newest : null;
     return byPath[selected] || null;
+  }
+
+  /** The linked document a page path names for this review, or null. */
+  function linkedFileOf(reviewId, pagePath) {
+    try {
+      return pageRoutesModule.linkedFileForPage(dir, reviewId, pagePath);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /** True while the Markdown page asking is being drawn again. */
+  function pageIsBehind(reviewId, pagePath, pageOrigin) {
+    var review = get(reviewId);
+    if (!review) return false;
+    var file = reviewFormatModule.isLinkedPage(pagePath)
+      ? linkedFileOf(review.id, pagePath)
+      : pageRoutesModule.fileForPage(dir, pageOrigin, pagePath);
+    return !!file && pageRoutesModule.isBehind(file);
   }
 
   /**
@@ -1755,6 +1769,7 @@ function createReviews(options) {
     touch: touch,
     lastSeenAt: lastSeenAt,
     targetMtime: targetMtime,
+    pageIsBehind: pageIsBehind,
     sourcePath: sourcePath,
     lastHealAt: lastHealAt,
     configOf: configOf,

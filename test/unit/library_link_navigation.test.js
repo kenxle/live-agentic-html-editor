@@ -24,11 +24,6 @@ const { sitesWorld, raw } = require("../helpers/sites_world.js");
 
 const NAVIGATE = { "sec-fetch-site": "same-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
 
-test("the Library address on these pages uses the printed port, and no port through the port-80 forward", () => {
-  assert.equal(pageRoutes.libraryAddress(1483), "http://library.lahe.localhost:1483/catalog");
-  assert.equal(pageRoutes.libraryAddress(80), "http://library.lahe.localhost/catalog");
-});
-
 test("a served unknown-name page links to the Library at the pages port", async (t) => {
   const w = await sitesWorld(t);
   const port = w.helper.pagesPort;

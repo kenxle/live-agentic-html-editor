@@ -19,6 +19,7 @@ export const TURBO_PERMANENT_ATTR = "data-turbo-permanent";
 export const AUTHOR_REGION_ATTR = "data-review-region";
 export const RENDER_NOTE_NAME = "lahe-render-note";
 export const DRAWN_FROM_NAME = "lahe-drawn-from";
+export const RENDER_NOTE = { MISSING: "pandoc", SLOW: "slow", FAILED: "failed" } as const;
 
 export type ToolRole = typeof ROLE_CHROME | typeof ROLE_WRAP;
 
