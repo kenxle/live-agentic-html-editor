@@ -1119,11 +1119,7 @@ test("Enter still works after the page put a block beside the open one", async (
 test("a paste over all of a table cell leaves the pasted words and nothing else", async ({ page }) => {
   await open(page, "#cell", 0);
   await page.keyboard.press("Shift+End");
-  await page.evaluate(() => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", "one line");
-    document.querySelector("#cell").dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  });
+  await fw.pasteText(page, "one line");
   await leave(page);
   expect((await stored(page))[0]).toMatchObject({ after: "one line", after_html: "one line" });
 });
