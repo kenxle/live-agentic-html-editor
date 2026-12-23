@@ -1,11 +1,47 @@
 ---
-read-when: Changing a file in src/browser/review-layer/review/reload/, or working out why one of them does what it does.
+read-when: Changing a file in src/browser/review-layer/review/reload/ or review/sync/, or working out why one of them does what it does.
 not-for: How the TypeScript projects and the lint gate are set up; see README.md in this folder.
 ---
 
 # `src/browser/review-layer/review/`: how the page talks to the server
 
-Source files carry no comments except their `read-when` header. The why, the traps and the history live here. So far this covers `reload/`, reloading a rebuilt page. The sending, the connection and the window are still in `src/layer/sync.js`, which calls these modules through `src/layer/reload_parts.js`.
+Source files carry no comments except their `read-when` header. The why, the traps and the history live here. So far this covers `reload/`, reloading a rebuilt page, and `sync/`: a request, the events, the answers and the words. The timers, the posting, the connection judge, the poll and the window are still in `src/layer/sync.js`, which calls these modules through `src/layer/reload_parts.js` and `src/layer/sync_parts.js`.
+
+## What the page promises
+
+Nothing typed waits for the network, and nothing typed is lost to it. Browser storage has every key first. A post that fails is tried for ever.
+
+Late is not gone. The owner's machine runs at a load of 50 to 90, and Lahe answers late there. So a late answer is used, a missing one is not a "no", and nothing is said for ten seconds. Each rule here that looks slow was once quick, and told a reviewer something false.
+
+## `requests.ts`
+
+The page's address and Lahe's differ, so the browser asks before each request and hides a refusal from the page: a wrong token, a wrong address and a dead server all read "Failed to fetch". Health is the one request that needs no asking first. It carries no token, since whatever answers at that port has proved nothing. A redirect is an error: browsers send our header on to the new address. The limit doubles because a server that needs 31 seconds would otherwise be asked for ever and never heard.
+
+The reason a request failed is shown behind a chip's Details, and some browsers put a bad header's value in the message, so the token is taken out of it.
+
+A server may repeat a request in its error, so the token is taken out of every error body before anyone reads it: the words of an error end up behind Details, and a chip is kept in browser storage.
+
+## `item-events.ts`
+
+After a reload the page has seen nothing, so "first seen" would call an old item new, and a lost stamp once posted as ready woke an agent for a field nobody typed. That is what `existing` is for. A read mark has no `rev`, because an accepted event with one marks the item confirmed.
+
+A delete or a close follows only an item the helper has heard of or will. Memory is empty after a reload, so browser storage answers too: a confirmed rev, or an event still queued.
+
+## `refusals.ts`
+
+The ids make every repeat harmless. An event that the server names as refused will be refused again, so it leaves the queue and the card says so. The words are in the record. A refusal found in storage is read once; one that is not there is asked for again, because another window may write it.
+
+An answer that names none of the events sent stored none of them (`namesAny`), whatever its status. It is treated as an error, with the pause before the next try. Taken as a success it was posted again hundreds of times a second while the page said that the work was stored. For the same reason only the code `PROTO_REVIEW_RETIRED` on a post retires the page: nothing takes that back until a reload, so another program's 410 must not do it.
+
+## `claim-answer.ts`, `connection-words.ts`
+
+Only a body that says refused is a refusal. A server that is down, or turns the token away, is not another window, and locking a window out on a check that never ran loses work. The words behind a chip are a message the reviewer hands to an agent as it stands, so they name the page, the review and the fix, and never the token.
+
+A beat under a second or over a day is not one a server means, and a timer given one runs without pause.
+
+## `attention.ts`
+
+Each open tab once asked every second, for ever. Only one tab has the focus. Beside a terminal, a page is seen and not used, so it asks every 30 seconds. A pointer move counts as a return because a click into a frame gives the page no focus event.
 
 ## `page-reloader.ts`, `page-version.ts`
 

@@ -42,7 +42,7 @@ export interface Store extends Preferences, ChipStore, FollowupDrafts, WindowSes
   pendingCount: Outbox["count"];
   queueEvent: Outbox["queue"];
   acknowledge: Outbox["acknowledge"];
-  markAcknowledged: (reviewId: string, id: string, rev: number) => void;
+  markAcknowledged: (reviewId: string, marked: readonly Pick<Item, "id" | "rev">[]) => void;
   acknowledgedRev: DeliveryMarks["confirmedRev"];
   markRefused: DeliveryMarks["refuse"];
   clearRefused: DeliveryMarks["clearRefusal"];
@@ -117,9 +117,8 @@ export function createStore(options: StoreOptions = {}): Store {
     pendingCount: outbox.count,
     queueEvent: outbox.queue,
     acknowledge: outbox.acknowledge,
-    markAcknowledged: (reviewId, id, rev) => {
-      const item = items.readItem(reviewId, id);
-      if (item && item.rev === rev) marks.confirm(reviewId, [item]);
+    markAcknowledged: (reviewId, marked) => {
+      marks.confirm(reviewId, marked.filter((mark) => items.readItem(reviewId, mark.id)?.rev === mark.rev));
     },
     acknowledgedRev: marks.confirmedRev,
     markRefused: marks.refuse,

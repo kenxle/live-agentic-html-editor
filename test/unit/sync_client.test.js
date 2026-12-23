@@ -431,7 +431,7 @@ test("after a reload, deleting an item the helper acknowledged still queues item
   const sent = before.recordItem(item, { immediate: "ready" });
   // The helper accepted the post: the outbox drops it and the item is stamped.
   store.acknowledge("review-1", [sent.event_id]);
-  store.markAcknowledged("review-1", item.id, item.rev);
+  store.markAcknowledged("review-1", [{ id: item.id, rev: item.rev }]);
   before.stop();
 
   // The reload: a new client over the same browser storage.
