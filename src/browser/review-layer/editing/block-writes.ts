@@ -54,7 +54,7 @@ function newParagraph(page: Document): Element {
   return paragraph;
 }
 
-export function placeAfter({ blocks }: WriteAt, block: Element, added: Element, moved: string | null): void {
+function placeAfter({ blocks }: WriteAt, block: Element, added: Element, moved: string | null): void {
   const { parent, before } =
     block !== blocks.anchor()
       ? { parent: block.parentNode, before: block.nextSibling }

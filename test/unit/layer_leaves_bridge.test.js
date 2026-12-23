@@ -69,7 +69,7 @@ const EXPORTS = {
     "createStepHistory", "createTakeBack", "decideInput", "deleteAdded", "deleteItem", "deleteSpan", "deletedBlock",
     "draftEdit", "ensureLine", "enterFor", "escaped", "foldWords", "growsEdit", "hasWords", "isAtEnd", "isAtStart",
     "isInputMethodKey", "isNestedShape", "isOnlyMovedWords", "isSameSitting", "letsGoOfBlock", "liveRange",
-    "makeEditable", "mergeUnits", "movedOffAnchor", "movedOnSplit", "openedEdit", "originOf", "placeAfter",
+    "makeEditable", "mergeUnits", "movedOffAnchor", "movedOnSplit", "openedEdit", "originOf",
     "placeCaretIn", "placeSplit", "plainPieces", "prepareCommands", "recoveredEdit", "selectFrom", "shapeOf",
     "sittingIn", "storedBlock", "tailTagFor", "takeOutEmpty", "textsIn", "typeStateAt", "unitsOf", "verdictOf",
     "versionOf", "versionOfMarkup", "wasCommitted", "writeBreakIn", "writeEnter", "writeFormat", "writeStep",
