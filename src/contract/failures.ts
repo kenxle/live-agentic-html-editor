@@ -176,7 +176,7 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     SEVERITY.BLOCKING,
     true,
     SURFACE.FAILURES_LIST,
-    "Lahe is turning this page's work away. Your work is kept in this browser, so reload the page to try again.",
+    "Lahe won't accept work from this copy of the page. Your work is kept in this browser, so reload the page to try again.",
     "If this comes back after a reload, your agent can fix it.",
     { standing: true, folded: true, offer: COPY_OFFER }
   ),
@@ -192,8 +192,8 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     SEVERITY.WARNING,
     true,
     SURFACE.FAILURES_LIST,
-    "Lahe is running but could not save your last work. It is kept in this browser and will be sent again.",
-    "If this stays up, ask your agent to look at Lahe's log.",
+    "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+    "If this stays up, ask your agent to run lahe serve.",
     { standing: true, folded: true }
   ),
   STORAGE_QUOTA: row(
