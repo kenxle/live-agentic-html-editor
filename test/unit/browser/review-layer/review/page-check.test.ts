@@ -52,6 +52,12 @@ function runNamed(name: string): Item {
   return handled({ ...found.item, region: { ...found.item.region, ref: { ...found.item.region.ref, stamp: STAMP } } });
 }
 
+test("words with an ampersand or a tag's name are known on the page by what they say", () => {
+  const item = stamped(STAMP, { after: "Q &amp; A about &lt;b&gt;", after_html: "Q &amp; A about &lt;b&gt;" });
+  assert.equal(pageCheckReasonFor(item, page("Q & A about <b>"), rebuilt([])), PAGE_CHECK_REASON.STAMP);
+  assert.equal(pageCheckReasonFor(item, page("Q &amp; A about &lt;b&gt;"), rebuilt([])), null);
+});
+
 test("the words are on the page and the id is not: the id is asked for", () => {
   const item = stamped(STAMP);
   assert.equal(pageCheckReasonFor(item, page(AFTER), rebuilt(["e-something-else"])), PAGE_CHECK_REASON.STAMP);

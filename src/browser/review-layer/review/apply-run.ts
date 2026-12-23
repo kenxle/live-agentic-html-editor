@@ -4,10 +4,10 @@
 
 import { PLACEMENT, isRevert } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
-import { blockText } from "../../../domain/block-text.ts";
 import { runClashFor } from "../anchoring/blocks.ts";
 import { scopeOf } from "../anchoring/page-tree.ts";
 import { pageStampOf } from "../anchoring/kept-reading.ts";
+import { valueInMarkup } from "./comparison-memory.ts";
 import { clearConflict, endDisplaced } from "./conflicts.ts";
 import { clearLost, markLost } from "./lost-state.ts";
 import { replaceLeaf, writeRunAnchor } from "./page-write.ts";
@@ -122,7 +122,7 @@ export function applyRun(item: Item, on: Replaying, page: PageWatch): Outcome {
   if (isCompared && on.commit?.item === id) {
     endDisplaced(id);
     const said = on.commit.pageSaid;
-    const theirs = said ? blockText(said.html) : null;
+    const theirs = said ? valueInMarkup(item, said.html) : null;
     if (theirs !== null && compare(view, { text: theirs }).branch === BRANCH.CONTENT_CHANGED) {
       return holdRun(item, view, { element, theirs, displaced: true }, on);
     }

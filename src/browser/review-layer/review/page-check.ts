@@ -5,7 +5,7 @@
 import { STAMP_ATTR } from "../../../contract/markers.ts";
 import { STATE, isHandEdit } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
-import { blockTextFromNode } from "../../../domain/block-text.ts";
+import { blockTextFromNode, savedWords } from "../../../domain/block-text.ts";
 import type { TextSourceNode } from "../../../domain/block-text.ts";
 import { PAGE_CHECK_STAMP_NOTE } from "../../../domain/page-check.ts";
 import { takenBackIds } from "../../../domain/revert.ts";
@@ -30,7 +30,7 @@ export interface StampedPage {
 function wordsLanded(item: Item, pageWords: string): boolean {
   const blocks = listOf(item.new_blocks);
   if (blocks.length > 0) return blocks.every((block) => pageWords.includes(exactWords(block.html)));
-  const after = normalizeText(item.after ?? "");
+  const after = normalizeText(savedWords(item.after ?? ""));
   return after !== "" && pageWords.includes(after);
 }
 

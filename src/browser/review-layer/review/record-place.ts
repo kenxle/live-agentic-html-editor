@@ -6,10 +6,11 @@ import { isJsonObject } from "../../../contract/json-object.ts";
 import { KIND } from "../../../contract/record.ts";
 import type { Item, RegionRef } from "../../../contract/record.ts";
 import { acceptedPageTexts } from "../../../domain/accepted-page-texts.ts";
-import { textOf } from "../../../domain/block-text.ts";
+import { savedWords } from "../../../domain/block-text.ts";
 import { comparisonFields, priorAfters } from "../../../domain/item-revisions.ts";
 import { anchorTagOf } from "../../../domain/run-record.ts";
 import { paintQuoteOf } from "../../../domain/subject.ts";
+import { normalizeText } from "../../../domain/text.ts";
 import { STAMP_REASON, resolve } from "../anchoring/anchor.ts";
 import type { Resolution, ResolveOptions } from "../anchoring/anchor.ts";
 import { findByStamp } from "../anchoring/element-readers.ts";
@@ -36,17 +37,14 @@ function certain(element: Element): CertainPlace {
 
 function textsOf(item: Item, ref: RegionRef): readonly string[] {
   const fields = comparisonFields(item);
-  const known: readonly unknown[] = [
-    item[fields.after],
-    item.after,
-    item[fields.before],
-    item.before,
-    ...priorAfters(item, fields.after),
+  const saved = [item[fields.after], item.after, item[fields.before], item.before, ...priorAfters(item, fields.after)];
+  const probe = isJsonObject(ref) ? ref["probe"] : null;
+  const texts = [
+    ...saved.map((value) => savedWords(value ?? "")),
     ...acceptedPageTexts(item),
-    isJsonObject(ref) ? ref["probe"] : null
-  ];
-  const texts = known.map((value) => (typeof value === "string" ? textOf(value) : "")).filter((text) => text !== "");
-  return [...new Set(texts)];
+    typeof probe === "string" ? probe : ""
+  ].map(normalizeText);
+  return [...new Set(texts)].filter((text) => text !== "");
 }
 
 const places = createRecordMemory<Place>();

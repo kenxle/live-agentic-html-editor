@@ -71,6 +71,8 @@ The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`
 
 **A record's markup is used only while it says the record's words.** Otherwise an older wording would go back onto the page. Text is written with its line breaks, never flattened.
 
+**A record's words are read, the page's are taken as they are.** A record says `Q &amp; A` for what the page shows as "Q & A" (see `block-text.ts` in [domain.md](domain.md)). `savedWords` reads the record's side, in the comparison, in the search and when a text is written without its markup, which goes in as text and never as markup. What the page says, an accepted page text and the saved probe are page words already. `valueInMarkup` turns what the page tried to say during an edit into page words, because it is kept as markup.
+
 **Every write goes through `page-write.ts`,** inside the write epoch, and is safe to repeat: a pass that stopped half way is finished by the next one.
 
 **A certain place and a probable one are two types.** The agent must never get an edit on a guess, and a write takes only the first. The anchor of a run that was only guessed stays a guess on later passes too, until the engine finds it or the reviewer answers. A whole section is never that guess: Keep mine writes the reviewer's paragraph over the place the card asks about.

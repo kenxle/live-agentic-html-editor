@@ -10,13 +10,14 @@ const { FakeDocument, FakeElement, FakeNode } = require("./browser/review-layer/
 const anchor = require("../../src/layer/anchor.js");
 const record = require("../../src/shared/record.js");
 const replay = require("../../src/layer/replay.js");
+const { blockText } = require("../../src/domain/block-text.ts");
 const { buildRunAfter } = require("../../src/domain/run-record.ts");
 
 const PIECE = /<(\/?)([a-z][a-z0-9-]*)([^>]*)>|([^<]+)/g;
 const TEXT_NODE = 3;
 
 function decoded(text) {
-  return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, "\u00A0").replace(/&amp;/g, "&");
 }
 
 class LiveText extends FakeNode {
@@ -153,6 +154,26 @@ function runRecord({ page, at = 0, anchor: after, tag = null, blocks = [], place
   });
 }
 
+/** The record of a plain edit on the block at `at`, spelled as the editor stores it; `after` is markup. */
+function editRecord({ page, at, after, kind = "edit" }) {
+  const doc = livePage(page);
+  const element = doc.main.elements[at];
+  const ref = anchor.mint({ element, root: doc });
+  ref.stamp = null;
+  const isDelete = kind === "delete";
+  return record.newItem({
+    kind,
+    state: "ready",
+    before: blockText(element.innerHTML),
+    before_html: element.innerHTML,
+    after: isDelete ? null : blockText(after),
+    after_html: isDelete ? null : after,
+    region: { ref, label: "", lost: null },
+    page_origin: "http://127.0.0.1:4000",
+    page_path: "/page.html"
+  });
+}
+
 /** What a page load forgets: which element each record was on. */
 function loadAgain() {
   replay.cancelQuietPass();
@@ -177,4 +198,4 @@ function passes(doc, items, count) {
   return seen;
 }
 
-module.exports = { livePage, loadAgain, runRecord, passes };
+module.exports = { editRecord, livePage, loadAgain, runRecord, passes };

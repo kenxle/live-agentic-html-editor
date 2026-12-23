@@ -4,10 +4,9 @@
 
 import { KIND, STATE, hasRunFields, isChoice, isHandEdit } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
-import { blockText } from "../../../domain/block-text.ts";
 import { isOutstanding, isReplayable } from "../../../domain/item-status.ts";
 import { EARLIER_REVISION_MESSAGE, applyRun, isReviewerIn, protectedOutcome } from "./apply-run.ts";
-import { splitAt, valueOf, verdictAt } from "./comparison-memory.ts";
+import { splitAt, valueInMarkup, valueOf, verdictAt } from "./comparison-memory.ts";
 import { clearConflict, conflictFor, dropConflict, endDisplaced, flagConflict } from "./conflicts.ts";
 import { clearLost, markLost } from "./lost-state.ts";
 import { writeRegion } from "./page-write.ts";
@@ -87,7 +86,7 @@ function applyAt(item: Item, found: CertainPlace, on: Replaying): Outcome {
 
   if (on.commit?.item === id) {
     endDisplaced(id);
-    const theirs = on.commit.pageSaid ? blockText(on.commit.pageSaid.html) : null;
+    const theirs = on.commit.pageSaid ? valueInMarkup(item, on.commit.pageSaid.html) : null;
     if (theirs !== null) {
       const following = followingTexts(element, (splitPieces(item)?.length ?? 1) - 1);
       if (compare(item, { text: theirs, following }).branch === BRANCH.CONTENT_CHANGED) {
