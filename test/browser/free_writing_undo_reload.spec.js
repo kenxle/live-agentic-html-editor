@@ -20,12 +20,12 @@ read-when: Changing undo after a page reload, or when an undone run still shows 
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -51,19 +51,6 @@ function docHtml() {
   ].join("\n");
 }
 
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
-}
-
 function labelled(output, label) {
   const match = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);
   return match ? match[1] : null;
@@ -81,13 +68,12 @@ test.describe("free writing: undo after a reload reaches the helper", () => {
     fs.writeFileSync(pagePath, docHtml());
     const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir });
     delete env.XDG_STATE_HOME;
-    const port = await freePort();
-    const output = execFileSync(process.execPath, [CLI, "review", pagePath, "--port", String(port)], {
+    const { result: output } = await onFreePort((p) => execFileSync(process.execPath, [CLI, "review", pagePath, "--port", String(p)], {
       cwd: REPO_ROOT,
       env: env,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"]
-    });
+    }));
     world = {
       stateDir: stateDir,
       env: env,

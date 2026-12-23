@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import dgram from "node:dgram";
 import fs from "node:fs";
 import http from "node:http";
+import { createRequire } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -22,16 +23,16 @@ const NO_ANSWER = "the .lahe check got no answer in time; it runs again soon";
 const SOMEONE_ELSE = "another program answers .lahe lookups on this computer, not Lahe's name server";
 const NOT_SENT = "this computer does not send .lahe lookups to Lahe (" + RESOLVER + ")";
 
-function freeUdpPort(): Promise<number> {
-  return new Promise((resolve) => {
-    const socket = dgram.createSocket("udp4");
-    socket.bind(0, "127.0.0.1", () => {
-      const { port } = socket.address();
-      socket.close(() => {
-        resolve(port);
-      });
-    });
-  });
+const load = createRequire(import.meta.url);
+
+async function sharedPort(name: "freePort" | "freeUdpPort"): Promise<number> {
+  const helpers: unknown = load("../../../helpers/free_port.js");
+  assert.ok(typeof helpers === "object" && helpers !== null);
+  const pick: unknown = Reflect.get(helpers, name);
+  assert.ok(typeof pick === "function");
+  const port: unknown = await Reflect.apply(pick, undefined, []);
+  assert.ok(typeof port === "number");
+  return port;
 }
 
 function ask(port: number, name: string): Promise<{ readonly address: string }> {
@@ -117,7 +118,7 @@ function addresses(t: TestContext, installed: Installed | null, more: Partial<Ad
 }
 
 async function names(t: TestContext, lookup: (udp: number) => Lookup, more: Partial<AddressOptions> = {}) {
-  const udp = await freeUdpPort();
+  const udp = await sharedPort("freeUdpPort");
   const lines: string[] = [];
   const made = addresses(
     t,
@@ -137,7 +138,7 @@ test("nothing is checked for an option install did not set up, and the recorded 
     asked += 1;
     return Promise.resolve({ address: "127.0.0.1" });
   };
-  const udp = await freeUdpPort();
+  const udp = await sharedPort("freeUdpPort");
   const none = addresses(t, null, { lookup });
   const off = addresses(t, { port_80: false, port_80_reason: "port 80 is held by httpd (pid 412)", name_server_port: udp }, { lookup });
   await none.start();
@@ -268,22 +269,11 @@ test("addresses print with the pages port until the forward is proved, and again
   await made.start();
   assert.deepEqual(made.report().port_free, { on: true, verified: true, reason: null });
   assert.equal(made.printedPort(), 80);
-  const refused = addresses(t, { port_80: true }, { pagesServers: [pages.server], forwardPort: await freeTcpPort() });
+  const refused = addresses(t, { port_80: true }, { pagesServers: [pages.server], forwardPort: await sharedPort("freePort") });
   await refused.verifyNow();
   assert.equal(refused.report().port_free.reason, NO_PORT_80);
   assert.deepEqual(changes, [true]);
 });
-
-async function freeTcpPort(): Promise<number> {
-  const server = net.createServer();
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  assert.ok(address !== null && typeof address === "object");
-  await new Promise((resolve) => server.close(resolve));
-  return address.port;
-}
 
 test("another server answering on port 80 is not the forward", async (t) => {
   const pages = await pagesServer(t);

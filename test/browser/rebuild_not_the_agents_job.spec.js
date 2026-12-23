@@ -28,12 +28,12 @@ read-when: Changing who rebuilds the page after a source edit, or when a handled
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -50,19 +50,6 @@ function markdownWith(paragraph) {
   return ["# Coming back", "", "## Intro", "", paragraph, "", "## Premise", "", "All those days are gone.", ""].join(
     "\n"
   );
-}
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
 }
 
 function labelled(output, label) {
@@ -83,13 +70,15 @@ test.describe("LAHE rebuilds the page, and a handled claim is checked", () => {
 
     const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir });
     delete env.XDG_STATE_HOME;
-    world = { root: root, stateDir: stateDir, source: source, env: env, port: await freePort() };
-
-    const output = execFileSync(process.execPath, [CLI, "review", source, "--port", String(world.port)], {
-      cwd: REPO_ROOT,
-      env: env,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"]
+    world = { root: root, stateDir: stateDir, source: source, env: env };
+    const { result: output } = await onFreePort((port) => {
+      world.port = port;
+      return execFileSync(process.execPath, [CLI, "review", source, "--port", String(world.port)], {
+        cwd: REPO_ROOT,
+        env: env,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"]
+      });
     });
     world.session = labelled(output, "session");
     world.review = labelled(output, "review");

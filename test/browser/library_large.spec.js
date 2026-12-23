@@ -165,4 +165,63 @@ test.describe("the Library page at 7,200 reviews", () => {
     expect(id).toBeTruthy();
     expect(await input.evaluate((node) => [node === window.__field, node === document.activeElement, node.value, node.selectionStart])).toEqual([true, true, "Typing here", 3]);
   });
+  test("a poll that brings one changed review draws that row, and keeps a half typed name, an open menu and the focus", async ({ page }) => {
+    const list = bigList();
+    const asked = [];
+    let changed = null;
+    let stamp = 1;
+    await page.route(
+      (url) => url.pathname === protocol.route("catalog.list").path,
+      (route) => {
+        const since = new URL(route.request().url()).searchParams.get("since");
+        asked.push(since);
+        const top = { attached: list.attached, notice: list.notice, state_dir: list.state_dir, launch: list.launch };
+        let body = Object.assign({ stamp: "0a1b2c3d." + stamp }, list);
+        if (since !== null) {
+          const sessions = changed ? [Object.assign({}, changed.session, { reviews: [changed.review], gone_reviews: [] })] : [];
+          if (changed) stamp += 1;
+          changed = null;
+          body = Object.assign({ stamp: "0a1b2c3d." + stamp, since, sessions, gone: [] }, top);
+        }
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      }
+    );
+    await openLibrary(page, helper);
+    const rows = page.locator("#lahe-catalog-main li[data-review]");
+    const named = rows.nth(0);
+    await named.locator('[data-act="rename"]').click();
+    const input = page.locator("input.lib-rename-input");
+    await input.fill("Typing here");
+    await input.evaluate((node) => {
+      node.setSelectionRange(3, 3);
+      window.__field = node;
+    });
+    const id = await rows.nth(1).getAttribute("data-review");
+    const session = list.sessions.find((s) => s.reviews.some((r) => r.id === id));
+    const review = session.reviews.find((r) => r.id === id);
+    changed = { session, review: Object.assign({}, review, { total: review.total + 40 }) };
+    await watch(page);
+    await poll(page);
+    const made = await changes(page);
+    expect(asked[asked.length - 1]).toBe("0a1b2c3d.1");
+    expect(made.length).toBeGreaterThan(0);
+    expect(made.filter((c) => c.row !== id && !/lib-rows/.test(c.at))).toEqual([]);
+    await expect(page.locator('li[data-review="' + id + '"]')).toContainText(String(review.total + 40) + " comments");
+    expect(await input.evaluate((node) => [node === window.__field, node === document.activeElement, node.value, node.selectionStart])).toEqual([true, true, "Typing here", 3]);
+
+    await input.press("Escape");
+    const open = rows.filter({ has: page.locator('[data-act="menu"]:enabled') }).first();
+    await open.locator('[data-act="menu"]').click();
+    const focused = await page.evaluate(() => document.activeElement.getAttribute("data-key"));
+    changed = { session, review: Object.assign({}, review, { total: review.total + 41 }) };
+    await poll(page);
+    await expect(page.locator('li[data-review="' + id + '"]')).toContainText(String(review.total + 41) + " comments");
+    await expect(page.locator(".lib-menu-list")).toHaveCount(1);
+    expect(await page.evaluate(() => document.activeElement.getAttribute("data-key"))).toBe(focused);
+
+    await watch(page);
+    await poll(page);
+    expect(await changes(page)).toEqual([]);
+  });
+
 });

@@ -21,7 +21,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
-const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
@@ -30,6 +29,7 @@ const protocol = require("../../src/shared/protocol.js");
 const markdown = require("../../src/service/markdown.js");
 const logModule = require("../../src/service/log.js");
 const projectionModule = require("../../src/service/projection.js");
+const { freePort } = require("../helpers/free_port.js");
 
 // The review.json body for a review, folded from its log the way the helper
 // and lahe status fold it.
@@ -42,19 +42,6 @@ const BIN = path.join(REPO_ROOT, "bin", "lahe.js");
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
 }
 
 function lahe(command, args) {

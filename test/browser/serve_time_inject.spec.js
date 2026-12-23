@@ -30,6 +30,7 @@ const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, pollUntil } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -51,19 +52,6 @@ function docHtml(body, scriptLine) {
     "</html>",
     ""
   ].join("\n");
-}
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
 }
 
 /** Has this port stopped accepting connections? */
@@ -106,14 +94,12 @@ test.describe("a rebuild that drops the line before anyone ever polls still land
 
     const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir });
     delete env.XDG_STATE_HOME;
-    const port = await freePort();
-
-    const output = execFileSync(process.execPath, [CLI, "review", pagePath, "--port", String(port)], {
+    const { result: output } = await onFreePort((p) => execFileSync(process.execPath, [CLI, "review", pagePath, "--port", String(p)], {
       cwd: REPO_ROOT,
       env: env,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"]
-    });
+    }));
 
     const session = labelled(output, "session");
     const review = labelled(output, "review");

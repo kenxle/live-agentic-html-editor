@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
+import { JSON_CONTENT_TYPE } from "../../../../src/contract/headers.ts";
+import { isJsonObject } from "../../../../src/contract/json-object.ts";
+import type { JsonObject } from "../../../../src/contract/json-object.ts";
 import { createCatalogActions } from "../../../../src/server/library/actions.ts";
 import { createCatalogStore, catalogPath } from "../../../../src/server/library/store.ts";
 import { T0, world } from "./action-world.ts";
@@ -41,17 +44,36 @@ function writesTo(t: TestContext): string[] {
   return writes;
 }
 
-test("the list is the reader's, with the state folder and how Launch works, in that order", async (t) => {
+async function listed(actions: ReturnType<typeof actionsOn>, since: string | null): Promise<JsonObject> {
+  const out = await actions.list(T0, since);
+  assert.ok("catalogRaw" in out);
+  assert.equal(out.status, 200);
+  assert.equal(out.catalogRaw.contentType, JSON_CONTENT_TYPE);
+  const value: unknown = JSON.parse(out.catalogRaw.bytes.toString("utf8"));
+  assert.ok(isJsonObject(value));
+  return value;
+}
+
+test("the list is the reader's, with the state folder, how Launch works and a stamp", async (t) => {
   const w = world(t);
-  const out = await actionsOn(w).list(T0);
-  assert.ok("body" in out);
-  assert.equal(JSON.stringify(out.body), JSON.stringify({
+  const { stamp, ...list } = await listed(actionsOn(w), null);
+  assert.equal(typeof stamp, "string");
+  assert.deepEqual(list, {
     attached: null,
     notice: null,
     sessions: [],
     state_dir: w.dir,
     launch: { direct: false, host: "claude" }
-  }));
+  });
+});
+
+test("a page that sends the stamp it holds is answered with the changes since it", async (t) => {
+  const actions = actionsOn(world(t));
+  const first = await listed(actions, null);
+  assert.ok(typeof first["stamp"] === "string");
+  const second = await listed(actions, first["stamp"]);
+  assert.equal(second["since"], first["stamp"]);
+  assert.deepEqual(second["gone"], []);
 });
 
 test("a star and a name go on every review of the row, in one write each", (t) => {

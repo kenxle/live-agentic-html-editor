@@ -21,6 +21,21 @@ test("only a list that was answered marks the Library as seen, at the helper's t
   assert.equal(made.call("health").body["catalog_seen_at"], new Date(NOW).toISOString());
 });
 
+test("the list is asked for with the stamp the page sent, or with none", async (t) => {
+  const asked: (string | null)[] = [];
+  const made = rig(t, {
+    actions: {
+      list: (...[, since]) => {
+        asked.push(since);
+        return Promise.resolve({ status: 200, body: {} });
+      }
+    }
+  });
+  await made.later("catalog.list");
+  await made.later("catalog.list", { query: { since: "0a1b2c3d.4" } });
+  assert.deepEqual(asked, [null, "0a1b2c3d.4"]);
+});
+
 test("health carries no review data", (t) => {
   const made = rig(t);
   made.make("r_secret");

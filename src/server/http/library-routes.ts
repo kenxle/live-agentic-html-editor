@@ -28,9 +28,9 @@ export const catalogAsset: Handler = (request) => {
   return { status: 200, catalogRaw: { contentType: asset.contentType, bytes: asset.bytes } };
 };
 
-export const catalogList: Handler = async (...[, deps]) => {
+export const catalogList: Handler = async (request, deps) => {
   const nowMs = deps.now();
-  const outcome = await deps.catalogActions.list(nowMs);
+  const outcome = await deps.catalogActions.list(nowMs, request.query["since"] ?? null);
   deps.catalog.markSeen(nowMs);
   return outcome;
 };

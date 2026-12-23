@@ -32,11 +32,11 @@ read-when: Changing the documented install path, or when a clean clone cannot ad
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollUntil, pollPage, readEventLog } = require("../helpers");
+const { freePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
@@ -56,19 +56,6 @@ const PAGE = [
 ].join("\n");
 
 const SAID = "This paragraph promises a number and never gives one.";
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
-}
 
 /** Run a command as a user would type it, with only the environment given. */
 function shell(command, env, cwd) {
