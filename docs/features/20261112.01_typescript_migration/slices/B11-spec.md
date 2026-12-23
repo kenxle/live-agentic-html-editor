@@ -78,6 +78,7 @@ Other files changed:
 | --- | --- | --- |
 | `storage/store.ts` | spreads `createUndoneEdits(backing)` | a |
 | `src/layer/index.js` 1748 | `persist` for replay goes through `tolerateStorageQuota` (S9) | a |
+| `review/taken-blocks.ts` (new, 30 lines), `review/page-write.ts` | `writeRegion` keeps where a deleted block was, for T5 | a |
 | `protection/run-snapshot.ts` | `rebuildBlock` puts the edge spaces back (Q5) | e |
 | `protection/page-guard.ts` | reads the caret on `pointerup` too (Q6) | e |
 | `src/layer/index.js` 1409 | owes the scan (section 4) | e |
@@ -219,8 +220,8 @@ Tried in Chromium, Firefox and WebKit: 96 cases, equal in all three except Shift
 ### When the page changes under an edit
 
 - **Q1. Protection puts the edit back** (B5's G11 to G24); editing moves onto the new elements (`rebind`): attributes, listeners, blocks, which words were moved. It is not a commit and not an opening.
-- **Q2. The words kept are the reviewer's.** A change the page makes in the same task as the end does not win: the edit reads what protection last held for a block the page touched. Today the kept words win too, for Escape. Tried with a listener that rewrites and one that replaces the block. Keep both cases.
-- **Q3. If the page takes the block away for good** the edit stays open and is saved with every key; the frame hides. The end commits it, and replay decides where it goes.
+- **Q2. The words kept are the reviewer's, also at the end.** A page listener that rewrites or replaces the block on the very key that ends the edit does not win, because protection runs between two listeners. So today; tried with both. Keep both as cases. A page that changes the block and ends the edit inside one listener of its own can still win; no case was found.
+- **Q3. If the page takes the block away for good** the edit stays open, no key reaches it, and the frame hides (today a 12 px square stands in the window's corner). The end commits what was typed, and replay decides where it goes. Shown.
 - **Q4. While an edit is open the page does not reload itself** (`isEditing`).
 - **Q5. A space at the edge of a new block survives a redraw. New** (D16). `writeBlock` trims it; `rebuildBlock` adds the entry's own edge spaces again as text nodes. No rule of the allowlist changes.
 - **Q6. The caret is also read on `pointerup`. New** (D16), so a redraw just after a click does not send it back one move.
@@ -251,3 +252,89 @@ Tried in Chromium, Firefox and WebKit: 96 cases, equal in all three except Shift
 - **J8. The first copy wins. New** (D21). When the script is run a second time (two tags, or a framework that runs body scripts at each visit), nothing of the second copy is registered or started. Today it replaces every module on `window.LAHE` and then throws: replay stops, and edits no longer come back. Shown.
 - **J9. `watchForCspRefusal`** counts refusals of the helper's address, for the page's status. The chip is sync's.
 - **J10. `teardown`** removes the observer, the hooks and the listeners. It puts a history function back only if it is still Lahe's own; else it leaves it and its own does nothing more. **New,** read only: today it would throw away a hook the page added later.
+
+## 3. Callers
+
+Found by a search over `src/`, `test/` and `scripts/`, then each opened and read. `index.js` stays JavaScript. **No call in it has to change** but the two edits of section 1 (1409, 1748).
+
+| Caller | What it passes | Change |
+| --- | --- | --- |
+| `index.js` 951 | `createEditing({ store: scopedStore, reviewId, page, sync, notes: bool, railTextFocus: () => bool, onFailure })`. **`scopedStore` is a copy of the store's members made once, and its `readItem` answers null for a record of another page.** So a member added to the store is there; and S5 is needed | none |
+| `index.js` 729, 971, 1060, 2066 | `bind({ page })`. The last on every remount, with the new page | none |
+| `index.js` 714, 1055, 2335 | `teardown()`: another window, Present mode, the layer's end. `bind` may follow it | none |
+| `index.js` 743, 2096 | `recoverWithdrawn().length`, once the window holds the review | none |
+| `index.js` 819 | `replyAfterUndo(event.item, event.rev, event.reply && event.reply.status)`, for each accepted answer of the whole review, most of them for records nobody undid | none |
+| `index.js` 845, 986, 1789, 2488 | `isEditing()` | none |
+| `index.js` 987, 1790 | `isInEditState()` | none |
+| `index.js` 1397 | `onChange((item, event) => ...)`: it looks at `event !== "typed"` and `reverts`, then asks the store | none |
+| `index.js` 1658 | `rebind(element)`, from protection's restore. The new blocks come from `protectedBlocks()` during that call only | none |
+| `index.js` 1702 to `conflict-answer.ts` 65 | `editing.retire(id)`, read for `retired` and `reason` | none |
+| `index.js` 1314 to `tab_edits.js` 460, 604 | `onChange((item, event))`; `undo(id)`, read for `reverted` and `reason` | none |
+| `index.js` 2491, 2495 | `state()`, `itemFor(element)`: for specs | none |
+| `index.js` 2051 | `inject.install({ document, window, ensureRoot, rebind, merge, onRemount: fn or null })` | none |
+| `index.js` 2086, 2127, 2283, 2394, 2582 | `watchForCspRefusal({ helperOrigin })`, `remount`, `counters[name]`, `log()`, `last()` | none |
+| `comments.ts` | looks for `.lahe-edit-bar` in the surface root | the class stays |
+| the pill's Edit | sends a real keydown of the chord to the document | O1 |
+
+**What B11 calls:** the rail: nothing. `highlights.surface()`, `addSurfaceStyle("editing", css)`, `ensureStylesheet`, `pageRoom`, `setPageRoom`; `protect.mark`, `release`, `rebindTo`, `snapshot`, `protectedBlocks`; `replay.schedule`; `sync.recordItem(item, options)`, `deleteItem`, `commitOnUnload`, `mayLeave`; `targetOfElement` and, through it, `headingTextFor`. If B9c has renamed the last two of sync, take its names. `placeOf` in `record-place.ts` needs only `root` and `document` of its context; call it with `replaying()`.
+
+**Removed, no reader anywhere** (searched in `src/`, `test/` and the fixtures): on the instance `setReview`, `setPage`, `isNotes`, `flushDraft`, `editBlockAtCaret`, `leaveEditState`, `openAfter`, `openMenu`, `closeMenu`, `setBlockType`, `typeActions`, `historyStep`, `FRAME_CLASS`, `BAR_CLASS`, `HINT_FINISH`; the option `window`; on the module `FORMATTING_MECHANISM`, `FRAME_STYLE`, `BREAK_SHAPE`, `FORMAT_SHAPE`, `TOOL_ATTR`, `MODE`, `FIRST_WORDS` and every number no test reads. The fallback heading walk (4447 to 4453) can never run. `counters.blocksCaptured` has no reader. On `inject`: `REMOUNT_TRIGGERS`, `REMOUNT_ORDER`, `HISTORY_HOOKS`, `MORPH_EVENTS`, `OVERLAY_ROOT_ID`, `replayReason`, `byTrigger`, `rootMissing`, `isInstalled`, `registry`: read only by tests that move, or by nobody.
+
+Read by specs only, so they stay: `state` (with `historyChars`), `sessionElements`, `barInfo`, `lineInfo`, `placeholderInfo`, `buttonNode`, `frameRect`, `frameLabel`, `announcements`, `openEmptyPage`, `setNotes`, `enterEditState`, `elementFor`, `format`, `deleteBlock`, `commit`. `liveText` is the last of `announcements`.
+
+## 4. Cost and limits
+
+### Counted
+
+Chromium, one idle Linux machine, `large-review.html` (10,092 elements), 41 to 61 open records. "Markup" is reads of `innerHTML`; "boxes" is reads of a rectangle. Times are for scale only.
+
+| Operation | Today | Grows with | New |
+| --- | --- | --- | --- |
+| Opening an edit | 20,926 attributes, **one task of 234 ms** (142 to 173 for `editBlock` alone) | the page; records | One page reading, not five (O8). With B5c's kept reading `editBlock` took 40 and 74 ms with the old file. The rest is the search below |
+| Is there a record for this block? | 13.5 ms, twice; then each run record reads the page again | records times page | Remembered elements first; the others inside one reading. 0.2 ms with B5c |
+| **A mouse move over the page with an edit open** | **28,018 attributes, 2,800 markup reads (367,740 characters), 2,803 boxes, each frame. 65 to 112 ms** | the page | About 30 hit tests upward from the pointer, then the block found and the one after it: 3 ms (below) |
+| The same on a press (`writeInGap`) | the same | the page | the same |
+| **An edit open, nothing happening** | each frame 3 boxes, 9 texts looked at, 10 attributes, 1 style, and a forced layout; with 300 new blocks **303 boxes and 303 steps, 18,483 a second** | the edit | Each frame 2 boxes: the first and last framed block. All else only when one moved, or a key, caret move, scroll or resize came |
+| A key, short edit | 4 markup reads, about 100 texts, 4 writes to storage | the unsent queue (the store's) | 1 markup read of the unit's block, the same writes |
+| A key, 300 new blocks | 1,814 text steps, 607 boxes, every block's bytes counted again | the edit | The block's own; sizes are kept for each block |
+| A caret move | 20 attributes, 2 texts | | the same |
+| Enter with 300 new blocks | 605 markup reads, 203,748 characters, **88 ms** | the edit | The two blocks of the split. The record's exact size is measured only when the estimate passes 90% |
+| A commit | 36,896 attributes, 2,906 texts; 17 ms here, then replay and the rail | the page | No scan in the commit's task (below) |
+| The first key of a burst | a copy of every block's markup | the edit | A step keeps the strings of blocks not touched |
+| Undo of a record | 40,328 attributes, 13 ms | the page | one reading; 0.7 ms with B5c |
+| `replaceState` by the page | a remount: 40 to 51 ms in the call and a pass of about 70 | records, page | nothing (J6) |
+| A remount | listeners, store, a pass | records | the same |
+
+**The commit's scan of the page** (`index.js` 1409, `noteStableBlocks(blockTextsIn(doc))`): 2,800 texts, 11 ms, at each event but `typed`. Its purpose: at a later reload, a block the page changed by itself is not painted as the agent's work; so the list must hold the reviewer's own change.
+
+- *Taking the edited block alone* fails, as B9 said: replay may put another element in its place. It also fails when an edit adds a block, because the list is compared by position and all later ones move.
+- *`createPathReader` helps only in part.* It gives a cheap path for each block inside one scan, so a change of words in place could be patched by path. A new or deleted block shifts the paths after it, and the scan is needed anyway. Two rules for that are not worth it. (It came with B9a, not B4.)
+- *So the scan is owed, not dropped* (`owed-scan.ts`). A commit, undo or deletion owes it; it runs once, 250 ms after the last one, in its own task. A reload in between only finds the page's own movers not left out, and the page does not reload that soon after an action. With B5c merged the words come from its kept facts. **B12** may move the call.
+
+**The gap under the pointer.** A throwaway version of the rule: from the pointer go up 6 px at a time and hit-test at the pointer's column and at 20 and 40 px to each side; the first block that is a leaf (the outermost list counts as one) is A; the block after it, B, comes from `leavesAfter(body, after A, 1)`; then today's test on A and B; stop when a block was found straight above and the pointer is not in its gap. Against today's rule on five fixture pages, 7,500 random points, 1,967 in a gap: 5 differences, all at the outer edge of a column or beside a table cell. The builder repeats this and may keep up to that many.
+
+### Large-review cases
+
+Every case of `large_review.spec.js` stays. New: ten mouse moves with an edit open read at most ten markups each; a second with an edit of 300 blocks open and nothing moving reads at most three boxes a frame; ten keys in that edit read ten markups; Enter in it reads at most six; opening an edit reads each attribute at most twice an element; twenty `replaceState` calls make no remount and no pass; a commit's own task reads no leaf text.
+
+### Still over 50 ms
+
+Opening an edit, until B5c merges and perhaps after (74 ms once). A commit with the rail's and replay's part (B6c, B7b, B5c, B12). A 300-block edit writes its whole record at each block change: 900,000 characters with 40 records unsent, most of it the one-list outbox (`LAHE-outbox-is-one-list`).
+
+### Limits
+
+| Limit | On a slow machine that is not broken | Verdict |
+| --- | --- | --- |
+| `DRAFT_IDLE_MS` 300, `DRAFT_MAX_WAIT_MS` 1,500, from 16,384 bytes | the save comes later, never not: each ending saves first. A crash costs at most what was typed since | keep |
+| `TYPING_BURST_IDLE_MS` 1,000 | a late timer makes one undo step longer | keep |
+| 100 steps, 4,000,000 characters | the oldest step goes; no words | keep |
+| 0 ms: the paste flag, the empty page | order only. The paste flag guards against Firefox's second event; replace it by "this event was handled" | the flag goes |
+| one frame: bar, line, frame | later drawing | keep |
+| 120 ms fades | looks | keep |
+| 200 texts looked at beside the frame | a bar in the second-best place | keep |
+| the scan, 250 ms after a commit | later, not lost; a waiting one is run before a reload is saved | new |
+| 50 undone edits | the oldest answer that comes after an undo makes no take-back | new; today a reload forgets all |
+| 400 blocks, 200,000 bytes, 4 MiB | not times | keep |
+| `LOG_LIMIT` 50 remounts | a list for specs | keep |
+
+There is no retry and no poll. Nothing starts over.
