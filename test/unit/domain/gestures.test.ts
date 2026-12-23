@@ -460,7 +460,7 @@ const PANEL_ENTER: readonly HintLine[] = [
     hint: "As you hover over elements, they will be outlined. Click an element to comment on the element. Useful for images and other hard to highlight elements."
   },
   { keys: "Cmd-Shift-E", hint: "Select text and press Cmd-Shift-E to edit it by hand." },
-  { keys: "Cmd-Shift-E (no selection)", hint: "As you hover, editable areas will be outlined. Click an area to hand edit it. Esc to finish." },
+  { keys: "Cmd-Shift-E (no selection)", hint: "Click a block to edit it, or + Write here to add text. Esc to finish." },
   { keys: "Enter", hint: "Send your comment. Shift-Enter for a new line." },
   { keys: "Cmd-Enter or Esc", hint: "Finish your edit." },
   { keys: "Esc", hint: "Esc closes the comment box or cancels picking. Half-written drafts are kept in the chat bar." },
