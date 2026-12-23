@@ -56,6 +56,10 @@ test("between measurements the factor covers each byte typed and each block adde
   assert.ok(measured + grown * RUN_BYTES_FACTOR + RUN_BLOCK_OVERHEAD >= committedBytes(item, sittingWith(more), false));
 });
 
+test("the bar warns from nine tenths", () => {
+  assert.equal(CEILING_WARN_RATIO, 0.9);
+});
+
 test("an edit is as full as the fullest of its three limits", () => {
   const limit = createSizeLimit(() => 0);
   limit.note({ blocks: NEW_BLOCKS_MAX / 2, bytes: 10 });

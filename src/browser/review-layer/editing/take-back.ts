@@ -68,10 +68,14 @@ function restoreAnchor(anchor: Element, item: Item): Element {
   return element;
 }
 
+function showBefore(block: Element, item: Item): void {
+  const before = beforeOf(item);
+  if (before.html !== null && compareVersions(before, versionOfMarkup(block.innerHTML)).changed) fill(block, before);
+}
+
 function restoreTaken({ block, parent, next }: TakenBlock, item: Item): Element {
   parent.insertBefore(block, next?.parentNode === parent ? next : null);
-  const before = beforeOf(item);
-  if (compareVersions(before, versionOfMarkup(block.innerHTML)).changed) fill(block, before);
+  showBefore(block, item);
   return block;
 }
 
@@ -97,11 +101,6 @@ export function createTakeBack(options: {
 }): TakeBack {
   const { reviewId, records, finder, undone, originOf, leaveSession, replay } = options;
 
-  const forget = (id: string): void => {
-    finder.forget(id);
-    forgetTaken(id);
-  };
-
   const spotOf = (item: Item): Spot => {
     if (item.kind === KIND.DELETE) {
       const taken = takenBlock(item.id);
@@ -122,32 +121,49 @@ export function createTakeBack(options: {
     return { region: now.region ?? own.region, context: now.context ?? own.context };
   };
 
+  const putBack = (item: Item, spot: FoundSpot): Element => {
+    const element = restore(spot, item);
+    forgetTaken(item.id);
+    finder.remember(item.id, element);
+    placeCaretAtStart(element);
+    return element;
+  };
+
   const askBack = (item: Item, spot: FoundSpot): string | null => {
     const back = revertOf(item, placeFor(item, spot));
-    if (records.saveNow(back, "reverted", { immediate: "ready" }) === "refused") return null;
+    const kept = records.saveNow(back, "reverted", { immediate: "ready" }, () => {
+      finder.remember(back.id, putBack(item, spot));
+    });
+    if (kept === "refused") return null;
     if (item.state !== STATE.HANDLED) records.drop(item, "undone");
     return back.id;
   };
 
   const dropEdit = (item: Item, spot: FoundSpot): boolean => {
     if (wasCommitted(item)) undone.keepUndone(reviewId, { item, ...placeFor(item, spot) });
-    if (records.drop(item, "undone") === "saved") return true;
-    undone.dropUndone(reviewId, item.id);
-    return false;
+    const kept = records.drop(item, "undone", () => {
+      putBack(item, spot);
+    });
+    if (kept === "refused") undone.dropUndone(reviewId, item.id);
+    return kept === "saved";
   };
 
   return {
     deleteBlock: (block, existing) => {
-      const parent = block.parentNode;
+      const { parentNode: parent, nextSibling: next } = block;
       if (!parent) return null;
       const before = existing ? beforeOf(existing) : versionOfMarkup(block.innerHTML);
       const item = deletedBlock(before, () => originOf(block), existing);
-      if (records.saveNow(item, "deleted", { immediate: "ready" }) === "refused") return null;
-      keepTaken(item.id, { block, parent, next: block.nextSibling });
-      finder.forget(item.id);
-      write("editing.delete", () => {
-        block.remove();
+      const kept = records.saveNow(item, "deleted", { immediate: "ready" }, () => {
+        keepTaken(item.id, { block, parent, next });
+        finder.forget(item.id);
+        write("editing.delete", () => {
+          showBefore(block, item);
+          block.remove();
+        });
+        leaveSession(item.id);
       });
+      if (kept === "refused") return null;
       replay("commit");
       return item;
     },
@@ -165,10 +181,6 @@ export function createTakeBack(options: {
       if (spot.kind === "missing") return { reverted: false, kind, reason: spot.reason };
       const revert = drops ? null : askBack(item, spot);
       if (drops ? !dropEdit(item, spot) : revert === null) return { reverted: false, kind, reason: STORAGE_FULL };
-      const element = restore(spot, item);
-      forget(id);
-      if (revert !== null) finder.remember(revert, element);
-      placeCaretAtStart(element);
       replay("undo");
       return { reverted: true, kind, reason: null, revert };
     },
@@ -178,7 +190,8 @@ export function createTakeBack(options: {
       if (!item) return { retired: false, kind: null, reason: "no record " + id };
       leaveSession(id);
       if (records.drop(item, "undone") === "refused") return { retired: false, kind: item.kind, reason: STORAGE_FULL };
-      forget(id);
+      finder.forget(id);
+      forgetTaken(id);
       replay("undo");
       return { retired: true, kind: item.kind, reason: null };
     },
@@ -191,7 +204,7 @@ export function createTakeBack(options: {
         return null;
       }
       const back = revertOf(was.item, { region: was.region, context: was.context });
-      const element = finder.placeOf(back);
+      const element = finder.placeOf(was.item) ?? finder.placeOf(back);
       if (element) finder.remember(back.id, element);
       if (records.save(back, "reverted", { immediate: "ready" }) === "saved") undone.dropUndone(reviewId, id);
       replay("undo");

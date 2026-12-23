@@ -91,7 +91,7 @@ export function deletedBlock(before: BlockVersion, origin: () => EditOrigin, exi
     const made = { ...origin(), kind: KIND.DELETE, state: STATE.READY, change, before: before.text, before_html: before.html };
     return committed(newItem(made), {}, false);
   }
-  const gone = hasRunFields(existing) ? emptyRunFields() : {};
+  const gone = hasRunFields(existing) && !isRunRecord(existing) ? emptyRunFields() : {};
   const changes = { ...gone, kind: KIND.DELETE, change, after: null, after_html: null, state: STATE.READY };
   return committed(existing, changes, wasCommitted(existing));
 }

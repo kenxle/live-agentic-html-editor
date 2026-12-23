@@ -407,6 +407,24 @@ var LAYER_FILES = [
     why: "comment boxes, the pill, element-pick mode, card notes and the untethered note. Needs record, anchor, store and highlight"
   },
   {
+    path: "src/browser/review-layer/editing/edit-records.ts",
+    owner: "TypeScript B11a",
+    registers: ["editRules"],
+    modules: [
+      "src/browser/review-layer/editing/edit-records.ts",
+      "src/browser/review-layer/editing/edit-session.ts",
+      "src/browser/review-layer/editing/edit-record.ts",
+      "src/browser/review-layer/editing/run-fields.ts",
+      "src/browser/review-layer/editing/moved-words.ts",
+      "src/browser/review-layer/editing/size-limit.ts",
+      "src/browser/review-layer/editing/draft-clock.ts",
+      "src/browser/review-layer/editing/edit-origin.ts",
+      "src/browser/review-layer/editing/record-finder.ts",
+      "src/browser/review-layer/editing/take-back.ts"
+    ],
+    why: "the words and the records of an edit, for editing.js: what is stored, when, where a record is, and taking one back"
+  },
+  {
     path: "src/layer/editing.js",
     owner: "2A",
     why: "per-block edit state into records. Needs selection, anchor, store, overlay"

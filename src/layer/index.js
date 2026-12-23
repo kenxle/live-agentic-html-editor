@@ -1409,7 +1409,7 @@
       if (event !== "typed") ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
       // No sync call here: editing posts through the sync it was handed, on the
       // same act that wrote the record, and posts the delete on the act that
-      // removes one (its unpersist, reached from undo and retire). And NO replay pass here either. The pass
+      // removes one (edit-records.ts, reached from undo and retire). And NO replay pass here either. The pass
       // that follows a commit comes out of protect.release(), once, through the
       // ordinary scheduler; a second one scheduled from this callback would run
       // against the same page for no reason and would hide a regression in the
@@ -1746,7 +1746,16 @@
       // made "Keep mine" a one-shot: the accepted page state it recorded was
       // gone before the pass that needed it (2026-08-14).
       persist: function (item) {
-        store.write(reviewId, item);
+        // Storage is full: the card still says what replay found, the chip says
+        // why it will not last, and nothing goes out that this browser does not
+        // hold. The next pass tries again.
+        var refused = ns.failures.tolerateStorageQuota(function () {
+          store.write(reviewId, item);
+        }, rail.failures.add);
+        if (refused) {
+          rail.upsertCard(item);
+          return;
+        }
         refreshItems();
         rail.upsertCard(item);
         // AND THE HELPER HEARS IT TOO. The lost stamp is the reviewer's answer

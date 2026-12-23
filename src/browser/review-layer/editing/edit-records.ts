@@ -34,9 +34,9 @@ export interface EditRecords {
   current: (id: string) => Item | null;
   open: (item: Item) => Kept;
   save: (item: Item, event: EditEvent, post?: EditPost) => Kept;
-  saveNow: (item: Item, event: EditEvent, post?: EditPost) => Kept;
+  saveNow: (item: Item, event: EditEvent, post: EditPost, onSaved?: () => void) => Kept;
   keep: (item: Item) => Kept;
-  drop: (item: Item, event: Extract<EditEvent, "discarded" | "undone">) => Kept;
+  drop: (item: Item, event: Extract<EditEvent, "discarded" | "undone">, onSaved?: () => void) => Kept;
   waiting: () => readonly string[];
   retry: () => void;
   onChange: (listener: EditListener) => () => void;
@@ -46,6 +46,7 @@ interface Afterwards {
   readonly queue: boolean;
   readonly event: EditEvent | null;
   readonly post: EditPost;
+  readonly onSaved?: (() => void) | undefined;
 }
 interface Waiting {
   readonly item: Item;
@@ -120,6 +121,7 @@ export function createEditRecords(options: {
     if (!isWritten(item)) return false;
     waiting.delete(item.id);
     if (then.queue) queue(item, then.post);
+    then.onSaved?.();
     if (then.event) tell(item, then.event);
     return true;
   };
@@ -159,9 +161,9 @@ export function createEditRecords(options: {
     current,
     open: (item) => holding(item, { queue: true, event: null, post: {} }),
     save: (item, event, post = {}) => holding(item, { queue: true, event, post }),
-    saveNow: (item, event, post = {}) => attempt(item, { queue: true, event, post }),
+    saveNow: (item, event, post, onSaved) => attempt(item, { queue: true, event, post, onSaved }),
     keep: (item) => holding(item, waiting.get(item.id)?.then ?? NOBODY_HEARS),
-    drop: (item, event) => {
+    drop: (item, event, onSaved) => {
       const removed = durably(() => {
         store.remove(reviewId, item.id);
       });
@@ -171,6 +173,7 @@ export function createEditRecords(options: {
       durably(() => {
         sync?.deleteItem(item);
       });
+      onSaved?.();
       tell(item, event);
       return "saved";
     },

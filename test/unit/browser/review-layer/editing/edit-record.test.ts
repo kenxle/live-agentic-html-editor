@@ -168,13 +168,19 @@ test("deleting a block with no record makes a ready one for the deletion", () =>
 });
 
 test("deleting a block that has a record is one more of its revisions, with nothing of the edit left", () => {
-  const run = fixtures.runItem();
-  const item = deletedBlock({ text: run.before, html: run.before_html }, () => assert.fail("the record knows its place"), run);
-  assert.equal(item.id, run.id);
+  const list = fixtures.runItem({ new_blocks: [] });
+  const item = deletedBlock({ text: list.before, html: list.before_html }, () => assert.fail("the record knows its place"), list);
+  assert.equal(item.id, list.id);
   assert.equal(item.rev, 2);
   assert.equal(item.kind, KIND.DELETE);
   assert.equal(item.after, null);
   assert.equal(hasRunFields(item), false);
+});
+
+test("new blocks the page did not show stay in the record of a deleted anchor", () => {
+  const run = fixtures.runItem();
+  const item = deletedBlock({ text: run.before, html: run.before_html }, () => ORIGIN, run);
+  assert.deepEqual(item.new_blocks, run.new_blocks);
 });
 
 test("deleting a block in the middle of its first edit is that record's first revision", () => {
