@@ -421,8 +421,8 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     severity: "blocking",
     persistent: false,
     surface: "cli",
-    message: "Lahe could not do this just now.",
-    remedy: "Try again. If it keeps happening, ask your agent to look at Lahe's log."
+    message: "The request was malformed.",
+    remedy: null
   },
   CLI_PATH_REFUSED: {
     severity: "blocking",

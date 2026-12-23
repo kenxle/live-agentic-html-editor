@@ -500,8 +500,8 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     SEVERITY.BLOCKING,
     false,
     SURFACE.CLI,
-    "Lahe could not do this just now.",
-    "Try again. If it keeps happening, ask your agent to look at Lahe's log."
+    "The request was malformed.",
+    null
   ),
   CLI_PATH_REFUSED: row(
     SEVERITY.BLOCKING,
