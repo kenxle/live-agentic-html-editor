@@ -8,7 +8,7 @@ read-when: Reviewing or merging slice B5b (replay) of the TypeScript migration.
 
 - **Read line by line against the old file:** `apply-record.ts`, `apply-run.ts`, `place-run.ts`, `conflict-answer.ts`, `run-conflict.ts`, `record-place.ts`, `page-write.ts`, `settling.ts`, `replay.ts`, and the compare and split modules. The choices listed under Departures stand.
 - **A whole section is never the guessed place of a new block's paragraph.** The old file had a check for it, dead since `isPageSized` left the anchor engine, and the spec dropped it as dead. Without it the card asks about the section, and Keep mine writes one paragraph over all of it on the page. The test was seen failing: three paragraphs gone after one press. Now the record is lost, as with no guess.
-- **Still open:** Firefox and WebKit, and a pass measured in a browser. A cloud run does both (`B5b-check.md`).
+- **Three browsers and a pass measured in a browser:** `B5b-check.md`. No failure there is clearly from this slice. A pass over an unchanged large page takes 64 ms at 300 comments, which breaks the 50 ms rule. It reads as much as the old code did; a change of its own follows.
 
 ## Outcome
 
