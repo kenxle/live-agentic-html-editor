@@ -1907,3 +1907,41 @@ One Linux machine with 4 cores, Node 24.24.0, Chromium, some runs in Firefox and
 | The signatures | `tsc -b` and ESLint clean |
 
 **Only read, not run:** D16; J10; `S9`'s chip; that an undone edit's answer reaches a reloaded page (from B9's D14); what Turbo Drive does with body scripts (from its documentation, simulated here); real input methods; anything on a Mac. **Not built:** any module of section 1. The rules of `edit-session.ts` and `edit-records.ts` were not tried as code; B10a's, which they follow, were.
+
+## Hand-back
+
+**Size.** 93 statements, 38 modules, 24 deliberate differences. 51 old unit cases: 40 move, 4 stay, 7 dropped. `index.js` changes in two places.
+
+**What someone would notice.**
+
+- Enter in the middle of a title, quote or `pre` no longer loses the second half (D1).
+- Undo works on ordinary rewordings, and on a deletion after a reload (D2, D7).
+- One block keeps one record after a reload (D3).
+- Words survive a full storage, a client-side move, Present mode and a crash (D4 to D6).
+- Pasting into a table cell is plain (D9). Tab, Escape and undo work there (D10, D17).
+- Letters typed after sending a comment go into the open edit (D11).
+- Four texts change (section 7).
+
+**Security, for the owner.** Undo wrote a record's stored markup uncleaned; the spec cleans it (D24). Replay does the same in `page-write.ts` 75, outside this slice: fix it in part a. Both ran code when tried. No check gets weaker.
+
+**Work that grew too fast.** Each mouse move with an edit open read the whole page, 65 to 112 ms; the new rule takes 3 ms. An open edit measured all its blocks on every frame. Each `replaceState` of a page was a remount and a pass of about 70 ms. Opening an edit took 234 ms, and may stay over 50 ms until B5c is in.
+
+**Limits changed.** None of the old ones. New: 50 undone edits kept, and the commit's page scan runs 250 ms later.
+
+**Open questions,** with what I recommend:
+
+1. Fix undo and the split in the old file now, before B11a: **yes**. They delete text from sources today.
+2. Commit first edits left as drafts: yes.
+3. Undo a deletion the agent has made, after a reload: a board row.
+4. Pictures and links in a split's second half: a board row.
+5. Dragging words copies them: a board row.
+6. Remaining colors to tokens: yes, after part c, with pictures.
+7. Clean replay's markup: yes, in part a.
+8. An edit that cannot be saved stays open: yes.
+9. The guard against a second copy of the script: now.
+
+**Cut it in five.** a, words and records (Opus). b, writing on the page (Opus). c, what is drawn (Sonnet). d, the open edit (Opus). e, the page script (Sonnet, at any time). One after another; `editing.js` works after each.
+
+**Proved by running.** Every difference marked "Shown". Undo and reopening fail the same way in v0.3.0, v0.4.0 and main; undo and the `h1` split in three engines. 96 key cases in three engines. The changes marked "Tried", in a patched old file: 42 browser specs, 324 passed, 2 skipped, 1 failed, a known flake that then passed 12 of 12. The gap rule: 5 differences in 7,500 points. The signatures compile and lint.
+
+**Only read.** D16, J10, real input methods, Turbo's own behavior, anything on a Mac. D4, D5, D7, D10, D11, D14 and D17 to D19 were shown as faults, but their cures were not tried. No module was built.
