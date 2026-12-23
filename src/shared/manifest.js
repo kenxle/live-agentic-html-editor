@@ -363,11 +363,6 @@ var NON_BUNDLE_FILES = [
     why: "builds catalog.list from the state dir, and describeReview, which the drain calls too"
   },
   {
-    path: "src/service/catalog_store.js",
-    owner: "Library 1.1",
-    why: "the only reader and writer of catalog.json (stars, row and session names). Never overwrites a corrupt file"
-  },
-  {
     path: "src/service/catalog_launch.js",
     owner: "Library direct launch",
     why: "the helper opening a new Terminal window running the agent's command line for Launch a new agent, with no shell string; the launch folder and the hand-off message the drain and the helper both build from"
@@ -693,6 +688,11 @@ var FORWARDERS = [
     path: "src/service/catalog_requests.js",
     owner: "TypeScript SV5a",
     why: "forwards to the requests and attach modules of src/server/library/"
+  },
+  {
+    path: "src/service/catalog_store.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to src/server/library/store.ts"
   }
 ];
 
