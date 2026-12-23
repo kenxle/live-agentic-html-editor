@@ -33,7 +33,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { test, expect, pollPage, pollUntil, startStaticServer, startService, placeCaret } = require("../helpers");
+const { test, expect, pollPage, pollUntil, startStaticServer, startService, placeCaret, claimReview } = require("../helpers");
 const protocol = require("../../src/shared/protocol.js");
 
 const REVIEW = "probable-place";
@@ -147,12 +147,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
   }
 
   async function claim(page) {
-    if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-      await page.evaluate(() => window.__lahe.handle.sync.takeover());
-      await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-        message: "this window to take over the retained review"
-      });
-    }
+    await claimReview(page);
   }
 
   /** The reviewer's gesture: select the passage, Cmd-Shift-C, type, Cmd-Enter. */
