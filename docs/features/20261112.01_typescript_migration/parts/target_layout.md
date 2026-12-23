@@ -108,8 +108,8 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `replay.js` | `browser/review-layer/review/`: `replay.ts`, `replay-context.ts`, `settling.ts`, `mutation-gate.ts`, `record-compare.ts`, `split-region.ts`, `conflicts.ts`, `conflict-answer.ts`, `apply-record.ts`, `page-check.ts`, `pass-schedule.ts`, `page-clock.ts`, `page-changes.ts`, `split-pieces.ts`, `bindings.ts`, `record-place.ts`, `lost-state.ts`, `probable-place.ts`, `page-write.ts`, `conflict-card.ts`, `card-marks.ts`, `run-view.ts`, `apply-run.ts`, `place-run.ts`, `run-conflict.ts`, `swappable-block.ts`, `leaf-index.ts`, `choice-paint.ts` | B5b |
 | `overlay.js` | `browser/review-layer/rail/overlay.ts` | B6 |
 | `zoom.js` | `browser/review-layer/rail/zoom.ts`, `zoom-rules.ts`, `zoom-picture.ts`, `zoom-css.ts`, `zoom-button.ts`, `zoom-view.ts`, `zoom-report.ts` | B7 |
-| `tab_active.js` | `browser/review-layer/rail/tabs/active.ts` | B7 |
-| `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts` | B7 |
+| `tab_active.js` | `browser/review-layer/rail/tabs/active.ts`, with `active-types.ts`, `active-row.ts`, `choice-row.ts`, `row-parts.ts`, `filed-elsewhere.ts`, `message-box.ts`, `record-memory.ts`, `held-chip.ts`, `active-css.ts` | B7 |
+| `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts`, with `edit-view.ts`, `edit-row.ts`, `edit-wash.ts`, `edit-css.ts` | B7 |
 | `tab_done.js`, the rules | `browser/review-layer/rail/tabs/`: `reply-events.ts`, `reply-fold.ts`, `record-keeper.ts`, `read-marks.ts`, `visits.ts`, `reply-words.ts`, `reply-toasts.ts`, `thread-view.ts`, `proofread.ts`, `continuing.ts`, `record-memory.ts` | B8a |
 | `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts` | B8b |
 | `sync.js` | `browser/review-layer/review/sync.ts` | B9 |
