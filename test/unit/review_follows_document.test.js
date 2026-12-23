@@ -626,7 +626,7 @@ test("R7: with the owning session closed, the rail still carries the review, sho
 
 // --- R14 in the Library: one move list per scan -----------------------------------
 
-test("R14: a Library scan outside the helper reads the registry once and checks each worktree root at most once", async (t) => {
+for (const slow of [false, true]) test("R14: a Library scan outside the helper reads the registry once and checks a worktree root at most once a turn" + (slow ? ", with a turn for every row" : ""), async (t) => {
   const w = await sitesWorld(t);
   const pair = gitPair(w.home);
   const s1 = agentSessions.createStore({ dir: w.state }).create({ name: "Builder" }).id;
@@ -644,11 +644,29 @@ test("R14: a Library scan outside the helper reads the registry once and checks 
   const sitesJson = path.join(w.state, "sites.json");
   const readyJson = path.join(w.state, "ready.json");
   const reads = [];
-  const roots = [];
+  // A scan gives way every few milliseconds, so a slow computer takes more turns
+  // and looks once in each. What must not happen is a look for every review.
+  let turns = 0;
+  let twice = 0;
+  let looked = false;
   const originalRead = fs.readFileSync;
   const originalExists = fs.existsSync;
   fs.readFileSync = function (p) { reads.push(String(p)); return originalRead.apply(fs, arguments); };
-  fs.existsSync = function (p) { roots.push(String(p)); return originalExists.apply(fs, arguments); };
+  fs.existsSync = function (p) {
+    if (String(p) === pair.wt) {
+      if (looked) twice += 1;
+      else {
+        looked = true;
+        turns += 1;
+        setImmediate(() => { looked = false; });
+      }
+    }
+    return originalExists.apply(fs, arguments);
+  };
+  if (slow) {
+    let at = 0;
+    t.mock.method(performance, "now", () => (at += 1000));
+  }
   let list;
   try {
     list = await reader.list(Date.now());
@@ -658,7 +676,8 @@ test("R14: a Library scan outside the helper reads the registry once and checks 
   }
   assert.ok(reads.filter((p) => p === sitesJson).length <= 1, "sites.json read " + reads.filter((p) => p === sitesJson).length + " times");
   assert.equal(reads.filter((p) => p === readyJson).length, 0, "ready.json is not read for the move");
-  assert.ok(roots.filter((p) => p === pair.wt).length <= 1, "the worktree root checked " + roots.filter((p) => p === pair.wt).length + " times");
+  assert.equal(twice, 0, "the worktree root checked again " + twice + " times within a turn");
+  assert.ok(turns >= (slow ? 2 : 1), "the root was looked at in " + turns + " turns");
   const moved = JSON.stringify(list).match(/"moved":true/g) || [];
   assert.equal(moved.length > 0, true, "the rows are moved");
 });
