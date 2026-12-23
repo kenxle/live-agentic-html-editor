@@ -102,7 +102,10 @@ test("a nested folder's review never answers for the outer folder's pages", asyn
 
 test("a page recorded on its own keeps its own review while the folder review takes the rest", async (t) => {
   const w = await site(t, { "index.html": PAGE, "own.html": PAGE });
+  // The newer review takes the rest, and two made in one millisecond would leave it to their ids.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const own = review(w, { target_path: path.join(w.folder, "own.html") });
+  t.mock.timers.tick(1);
   const folder = review(w, { target_path: w.folder });
   assert.equal(reviewIn((await getPage(w, w.name, "/own.html")).text), own.id);
   assert.equal(reviewIn((await getPage(w, w.name, "/index.html")).text), folder.id);
