@@ -443,7 +443,6 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
-  { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
 
   // --- the Library (docs/features/20260922.02_lahe_library).
@@ -451,11 +450,6 @@ var NON_BUNDLE_FILES = [
     path: "src/service/catalog_reader.js",
     owner: "Library 1.1",
     why: "builds catalog.list from the state dir, and describeReview, which the drain calls too"
-  },
-  {
-    path: "src/service/catalog_actions.js",
-    owner: "Library 2.1",
-    why: "what list, open, star and request do after the checks, and the sweep of the Library's own idle sessions: joins the reader, store, queue and site tools"
   },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
@@ -810,6 +804,11 @@ var FORWARDERS = [
     why: "forwards to the Markdown page modules of src/server/rendering/, for the service, the CLI, scripts and tests"
   },
   {
+    path: "src/service/summary.js",
+    owner: "TypeScript SV6",
+    why: "forwards to src/server/menu-bar/summary.ts, with SUMMARY_FILE and LIST_MAX, for the service and tests"
+  },
+  {
     path: "src/service/menubar.js",
     owner: "TypeScript SV2",
     why: "forwards to the three src/server/menu-bar/ modules, for the service, the CLI, the gate script and tests"
@@ -873,6 +872,11 @@ var FORWARDERS = [
     path: "src/service/catalog_store.js",
     owner: "TypeScript SV5a",
     why: "forwards to src/server/library/store.ts"
+  },
+  {
+    path: "src/service/catalog_actions.js",
+    owner: "TypeScript SV6",
+    why: "forwards to src/server/library/actions.ts"
   },
   {
     path: "src/service/catalog_launch.js",

@@ -676,6 +676,7 @@ async function serve(options) {
     pages: catalogSiteTools,
     pidAlive: opts.pidAlive,
     uid: opts.uid,
+    alwaysOn: alwaysOn,
     log: function (line, atMs) { log.helperLog(line, atMs); }
   });
 
@@ -1307,23 +1308,25 @@ async function serve(options) {
   // 15-second timer; any other work on that beat joins the callback below,
   // after the sweep.
   var schedule = typeof opts.schedule === "function" ? opts.schedule : setInterval;
+  // Each step is caught by itself: one that fails must neither stop the ones
+  // after it nor leave the flag up.
+  function step(label, run) {
+    return new Promise(function (resolve) { resolve(run()); }).catch(function (err) {
+      log.helperLog(label + " failed: " + err.message);
+    });
+  }
   var sweepTimer = schedule(function () {
     if (sweeping) return Promise.resolve();
     sweeping = true;
-    return sweepLibrarySessions()
-      .catch(function (err) {
-        log.helperLog("Library sweep failed: " + err.message);
-      })
-      .then(function () { return reviewFiles.tick(dir); })
+    return step("Library sweep", function () { return sweepLibrarySessions(); })
+      .then(function () { return step("held reviews tick", function () { return reviewFiles.tick(dir); }); })
       .then(function () {
         // The menu bar app's rebuild-on-change check rides the same beat. It
         // does nothing off macOS, without the icon installed, or while a
         // rebuild is already running, and only an always-on helper owns an
         // install to keep current.
-        if (!alwaysOn) return;
-        return menubarModule.tick({ stateDir: dir }).catch(function (err) {
-          log.helperLog("menu bar rebuild check failed: " + err.message);
-        });
+        if (!alwaysOn) return undefined;
+        return step("menu bar rebuild check", function () { return menubarModule.tick({ stateDir: dir }); });
       })
       .then(function () {
         sweeping = false;
