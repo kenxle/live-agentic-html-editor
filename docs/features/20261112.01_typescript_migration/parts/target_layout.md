@@ -69,13 +69,14 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `markdown.js` | `server/rendering/markdown.ts`, `markdown-source.ts`, `frontmatter.ts`, `marked-body.ts`, `pandoc-body.ts`, `link-html.ts`, `heading-ids.ts`, `entities.ts`, `doc-style.ts`, `artifact.ts`, `place-beside.ts` | SV3 |
 | `sites.js` | `server/sites/sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts` | SV3 |
 | `site_index.js` | `server/sites/site-index.ts` | SV3 |
-| `replies.js` | `server/store/replies.ts` | SV4 (import cycle, converted together) |
+| `replies.js` | `server/store/replies.ts`, `reply-files.ts` | SV4c (import cycle, converted together) |
 | `projection.js` | `server/store/review-fold.ts` (SV4a), `projection.ts`, `projector.ts`, `review-projection.ts` | SV4 |
 | `page_routes.js` | `server/sites/site-registry.ts`, `page-paths.ts`, `recorded-files.ts`, `gone-worktree.ts`, `moved-page.ts`, `old-origins.ts`, `page-files.ts`, `file-review.ts`, `page-records.ts`, `named-files.ts` (SV4a), `page-routes.ts`, `own-address.ts`, `page-render.ts`, `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` (SV4b) | SV4 |
 | `real_paths.js` | `server/store/real-paths.ts` | SV4a |
 | `review_files.js` | `server/store/review-files.ts` | SV4a |
 | `rebuild.js` | `server/sites/rebuild.ts` | SV4 |
-| `handled_check.js` | `server/store/handled-check.ts` | SV4 |
+| `handled_check.js` | `server/store/handled-check.ts`, `page-reading.ts`, `page-verdict.ts`, `run-verdict.ts` | SV4c |
+| `review_owners.js` | `server/store/review-owners.ts` | SV4c |
 | `catalog_launch.js` | `server/library/launch.ts`, `launch-handoff.ts` | SV5 |
 | `catalog_page.js` | `server/library/page.ts`, `page-style.ts` | SV5 |
 | `catalog_requests.js` | `server/library/requests.ts`, `request-file.ts`, `attach.ts` | SV5 |
@@ -106,13 +107,14 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `protect.js` | `browser/review-layer/protection/`: `protect.ts`, `page-guard.ts`, `morph-frameworks.ts`, `region-key.ts`, `caret-offset.ts`, `block-snapshot.ts`, `run-snapshot.ts` | B5a |
 | `replay.js` | `browser/review-layer/review/`: `replay.ts`, `replay-context.ts`, `settling.ts`, `mutation-gate.ts`, `record-compare.ts`, `split-region.ts`, `conflicts.ts`, `conflict-answer.ts`, `apply-record.ts`, `page-check.ts`, `pass-schedule.ts`, `page-clock.ts`, `page-changes.ts`, `split-pieces.ts`, `bindings.ts`, `record-place.ts`, `lost-state.ts`, `probable-place.ts`, `page-write.ts`, `conflict-card.ts`, `card-marks.ts`, `run-view.ts`, `apply-run.ts`, `place-run.ts`, `run-conflict.ts`, `swappable-block.ts`, `leaf-index.ts`, `choice-paint.ts` | B5b |
 | `overlay.js` | `browser/review-layer/rail/overlay.ts` | B6 |
-| `zoom.js` | `browser/review-layer/rail/zoom.ts` | B7 |
+| `zoom.js` | `browser/review-layer/rail/zoom.ts`, `zoom-rules.ts`, `zoom-picture.ts`, `zoom-css.ts`, `zoom-button.ts`, `zoom-view.ts`, `zoom-report.ts` | B7 |
 | `tab_active.js` | `browser/review-layer/rail/tabs/active.ts` | B7 |
 | `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts` | B7 |
-| `tab_done.js` | `browser/review-layer/rail/tabs/done.ts` | B8 |
+| `tab_done.js`, the rules | `browser/review-layer/rail/tabs/`: `reply-events.ts`, `reply-fold.ts`, `record-keeper.ts`, `read-marks.ts`, `visits.ts`, `reply-words.ts`, `reply-toasts.ts`, `thread-view.ts`, `proofread.ts`, `continuing.ts`, `record-memory.ts` | B8a |
+| `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts` | B8b |
 | `sync.js` | `browser/review-layer/review/sync.ts` | B9 |
 | `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
-| `comments.js`, the rest | `browser/review-layer/review/comments.ts` | B10b |
+| `comments.js`, the rest | `browser/review-layer/review/`: `comments.ts`, `comment-box.ts`, `box-nodes.ts`, `box-size.ts`, `box-fit.ts`, `box-place.ts`, `box-drag.ts`, `box-styles.ts`, `pill-styles.ts`, `note-text.ts`, `card-notes.ts`, `element-pick.ts`, `selection-pill.ts`, `pill-offer.ts`, `page-gestures.ts` | B10b |
 | `editing.js` | `browser/review-layer/editing/editing.ts` | B11 |
 | `inject.js` | `browser/review-layer/boot/inject.ts` | B11 |
 | `index.js` | `browser/review-layer/main.ts` | B12 |

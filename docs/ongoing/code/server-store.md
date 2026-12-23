@@ -132,3 +132,51 @@ The file, and what a command reads from it. `readLiveHolders` and `live` measure
 `lahe add` asks `service.json` whether the server holds a review before it dares to write that review's log, so a review the server has just learned is in the file before the request is answered. A change of origins or of session can be a little late: an old list only makes `add` ask again. The first change in a second is written as soon as the request's code has run, still before its answer, and later ones wait for the second to end. A plain one-second delay would have left the file stale the moment `lahe add` returned.
 
 `stop` writes over no file that names another process.
+
+## `reply-files.ts` and `replies.ts`: an agent's answer
+
+The whole interface for an agent is one JSON line added to a file. So a typing mistake in a shell must never end the server: the line is skipped and the reviewer sees which file and which line.
+
+Files are read in name order, so two computers fold the same files the same way. A line with no newline is somebody still writing. A place in a file is counted in bytes, to the last newline. A character cut in two decodes to something longer than it was, and counting that made the next read start inside the line before and report a good line as malformed. A symlink is not a reply file. A file rewritten to be longer than the last read is still read from the middle.
+
+**An id is the line itself,** so reading a file again adds nothing. The second and later copy of a line in one file has its number in the id. An agent whose answer was held fixes the page and runs the same command again, and that second line is news. A copy is folded only when it is accepted and changes something: it releases a held item, or shows another answer.
+
+**What the log holds is not judged again.** After a restart the files are read from the start. A line whose event is in the log is passed over without being parsed. Judging each old answer read the page once per answer, for nothing, and held the server for seconds.
+
+**A copy read a second time can only release.** A copy that changed nothing leaves no event, so after a restart it looks new. By then another answer may be showing, and folding the copy would bring the older one back. So when the file holds lines the log already knows, a copy counts only if it repeats the answer that holds the item and the page now shows the change. A copy sent before the upgrade is looked at by the same rule.
+
+Two answers to one revision are rivals, not a sequence. The second is judged as the first was, and the later one stands. Both stay in the log. A draft and a card the reviewer closed refuse every answer.
+
+While a page is not drawn, a handled line and those after it in its file wait, and `held` names them so a drain does not hand the items back. Each event is in the log before the next answer is judged. When a write fails, the place in the file does not move, so the next fold reads the lines again and passes over those that landed.
+
+## `page-reading.ts`, `page-verdict.ts`, `run-verdict.ts` and `handled-check.ts`: is the change on the page?
+
+An agent saying it is done and the change being on the page are two facts, and the reviewer asked for the second. When they came apart, the item closed, their words vanished at the next refresh, and the card said the change was made. One person made one edit three times.
+
+Looking for the new words alone is too strict: an agent that carried the meaning in its own words would fail for ever. So an edit is held only when something also says the passage was never touched. Nothing written at all says so for the whole review. The old words, still there as whole blocks and exactly once, say so for one edit, which catches an agent that did one of five. Blocks and not a search in the text, because an agent that kept the old sentence and added one has changed the block. The old words are no evidence when there were none, when the page had them twice as the edit was made, or when the new words contain them.
+
+Every doubt lets the item go. New blocks are the exception and are checked every time, because new text has no old passage to find. A take-back of blocks is proved by an absence. Two clocks are compared, the browser's and the disk's; they are one computer's. When pandoc ran out of time the answer is "cannot tell".
+
+A comment is not checked: there is nothing to look for. A page-check round is the browser's own check at work, and two checks arguing never close an item.
+
+A Markdown page is read as drawn, never as its source, which has no blocks to find a paragraph in: the site's drawing, else the saved copy if it is as new as the source.
+
+**A page is read into words once per version.** The reading is kept with the text it was made from, for 64 files, so forty answers on one page cost one reading. Matching a run looks only at the few blocks after each possible start, which is all the matcher ever reads.
+
+## `review-projection.ts`, `projector.ts` and `projection.ts`: when `review.json` is written
+
+`review-projection.ts` turns a fold into `review.json`: drafts left out, a moved source named where it is now, and the file behind a linked page taken from the server's lookup, never from the page or the record.
+
+Nothing is watched until somebody asks. Reading every review at the start took minutes, and every page said the server was not there. An agent can leave an answer on a review no page has open; the timer, `lahe status` and the menu bar's summary each fold those.
+
+A draft moves the fold and changes nothing an agent reads, so the bytes are compared, not the kinds of event.
+
+**One review never stops the rest.** The timer runs outside any request, so an error there ended the process. A full disk with one answer waiting did that, and did it again after each restart. A look that fails is said once for each message, answers with what the log holds, and is tried again.
+
+`awaitsAnswer` says whether an item at a revision is still unanswered work. It is for the slice that writes wake lines.
+
+`projection.ts` keeps one projector for each state folder in a process, and says which reviews somebody still has open.
+
+## `review-owners.ts`
+
+A monitor asks every few seconds which reviews are its session's. It looks at its own, at those with no owner, at new ones, at those `service.json` says it owns, and at 256 others in turn. No command moves a review between two real sessions, so the turn is for a file changed by hand. A file is read again only when its size, times or inode moved.

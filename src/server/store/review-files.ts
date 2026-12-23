@@ -95,6 +95,12 @@ function parsed(text: string): unknown {
   }
 }
 
+export function metaOnDisk(dir: string, id: string): ReviewMeta | null {
+  const file = metaFileOf(dir, id);
+  const text = file === null ? null : textOf(file);
+  return text === null ? null : parseMeta(id, parsed(text));
+}
+
 function rootKeyOf(root: string): string | null {
   const stat = statOrNull(root);
   return stat !== null && Date.now() - stat.mtimeMs > SETTLE_MS ? String(stat.mtimeMs) + ":" + String(stat.ino) : null;

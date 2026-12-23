@@ -10,7 +10,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { writeArtifact } from "../../../../src/server/rendering/artifact.ts";
 import { install } from "../../../../src/server/rendering/style-install.ts";
-import { createRebuilder, readMeta, renderableOf, waitsFor } from "../../../../src/server/sites/rebuild.ts";
+import { createRebuilder, renderableOf, waitsFor } from "../../../../src/server/sites/rebuild.ts";
 import type { RebuiltReview } from "../../../../src/server/sites/rebuild.ts";
 
 const SESSION = "s_rebuild_unit";
@@ -65,8 +65,6 @@ test("a review with no source at all is not a re-render candidate", () => {
   const dir = path.join(folder("lahe-rebuild-none-"), "state");
   assert.equal(renderableOf(dir, { id: "r", target_path: "/tmp/x.html" }), null);
   assert.equal(renderableOf(dir, { id: "r", source_path: "/tmp/x.txt", target_path: "/tmp/x.html", agent_session_id: SESSION }), null);
-  assert.equal(readMeta(dir, "../up"), null);
-  assert.equal(readMeta(dir, "r_none"), null);
 });
 
 test("V7: adding the style line to a reviewed source re-renders the artifact with the link", (t) => {

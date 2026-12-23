@@ -238,6 +238,13 @@ test.describe("page hotkeys are fenced out of the library's text fields", () => 
       expect(text, "the words landed in " + which).toContain("a spaced sentence");
     }
 
+    // The rewording is sent before the agent answers: an answer that comes while
+    // a comment is still being reworded waits for it.
+    expect((await focusRailField(page, "card-note", item.id)).focused).toBe(true);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const sent = (await itemsIn(page)).find((row) => row.id === item.id);
+    expect(sent.state, "the reworded comment is sent").toBe("ready");
+
     // And the Done tab's follow-up composer, which only exists once an agent has
     // answered. The reply is folded the way the poll loop folds one.
     const folded = await page.evaluate(function (args) {
@@ -261,6 +268,13 @@ test.describe("page hotkeys are fenced out of the library's text fields", () => 
       ]);
     }, { id: item.id, review: REVIEW });
     expect(folded.map((entry) => entry.kind)).toEqual(["folded"]);
+
+    // The card's note still has the focus, and a card with the focus is not moved
+    // to another tab. The answer locks the note, and the browser takes the focus
+    // away at its next frame. Only then does the card go to Done.
+    await expect
+      .poll(() => page.evaluate((id) => window.__h.rail.cardNode(id).parentElement.getAttribute("data-pane"), item.id))
+      .toBe("done");
 
     const followup = await focusRailField(page, "followup", item.id);
     expect(followup.focused, "the follow-up composer takes focus").toBe(true);

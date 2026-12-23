@@ -13,11 +13,12 @@ export interface StallClockOptions {
 export interface StallClock {
   start(): void;
   tick(): void;
+  look(): void;
   stop(): void;
 }
 
 export function createStallClock(options: StallClockOptions): StallClock {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? ((): number => Date.now());
   let last = now();
   let timer: NodeJS.Timeout | null = null;
 
@@ -26,6 +27,10 @@ export function createStallClock(options: StallClockOptions): StallClock {
     const late = at - last - STALL_TICK_MS;
     last = at;
     if (late >= STALL_LATE_MS) options.onStall(late);
+  }
+
+  function look(): void {
+    if (timer !== null && now() - last - STALL_TICK_MS >= STALL_LATE_MS) tick();
   }
 
   function stop(): void {
@@ -40,6 +45,7 @@ export function createStallClock(options: StallClockOptions): StallClock {
       timer = setInterval(tick, STALL_TICK_MS).unref();
     },
     tick,
+    look,
     stop
   };
 }

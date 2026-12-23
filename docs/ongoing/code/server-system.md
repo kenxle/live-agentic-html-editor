@@ -94,3 +94,5 @@ A random token, not the folder's inode: Linux readily gives a new folder the old
 ## `stall-clock.ts`: noticing that the server itself stood still
 
 A 5 second timer that fires 2 seconds or more late means the process could not run: a loaded machine, a stop signal, or a computer that slept. It tells the holders how late it was. A jump of the clock forward looks the same and is treated the same.
+
+Each request looks at the clock too. After a computer sleeps the timer can come up to 5 seconds after it wakes, and a second window that asked in between was given the review of a page that never left.

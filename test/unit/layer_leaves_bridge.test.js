@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, choices, comments, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -52,6 +52,10 @@ const EXPORTS = {
     "runElementsFor", "startPointIn", "swapTag", "writeBlock"
   ],
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
+  comments: [
+    "POPOVER_DELAY_MS", "POPOVER_KEYS", "createComments", "createPillOffer", "createSelectionPill", "elementForPick",
+    "headingTextFor", "offeredSelection", "spotFor", "targetOfElement", "targetOfSelection"
+  ],
   railParts: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
     "CHEVRON_ICON", "COLLAPSED_LINE_MAX", "DOT_WORDS", "END_REVIEW", "EXIT_ICON", "EXIT_ICON_PATH", "FILTER",
@@ -67,8 +71,20 @@ const EXPORTS = {
     "sampleSwipeVelocity", "setTurnTime", "shouldDismissSwipe", "standsBefore", "statusView", "timestampLabel",
     "toastSwipeThreshold", "unfinishedSentence", "waitsOnAgent"
   ],
+  doneWords: [
+    "NEGLECT_MS", "PROOFREAD", "aboutLine", "agentName", "agentText", "agentTurn", "answeredProofread", "clip",
+    "createContinuing", "createReadMarks", "createRecordKeeper", "createRecordMemory", "createReplyToasts",
+    "createVisits", "earlierWords", "foldReply", "foldedRoundCount", "followUpNotice", "forgetPageLife",
+    "keepMineRecord", "lifeOf", "marksAfter", "noticeOf", "proofreadOffer", "readPolledEvent", "reviewerWords",
+    "roundStartsExpanded", "sameRecord", "staleNotice", "threadView", "toastLabel", "toastText", "unreadByTab",
+    "waitingSentence"
+  ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
+  zoom: [
+    "BUTTON_SIZE", "KEY_ZOOM", "MARGIN", "MAX_SCALE", "MIN_SCALE", "PAN_STEP", "buttonSpot", "createZoom", "fitView",
+    "imgQualifies", "percentLabel", "svgQualifies", "wheelFactor", "zoomAbout"
+  ],
   styleSwitch: ["HOUSE_ID", "HOUSE_NAME", "WORDS", "createStyleSwitch", "isHexColour", "isWaiting", "noteWords", "panelView"],
   exporter: [
     "SCOPE", "SLICE_LABEL", "configure", "createExport", "exportRecords", "filenameFor", "recordsFromBody",
@@ -89,7 +105,9 @@ const FORWARDED = {
   railParts: "rail_parts",
   store: "store",
   styleSwitch: "style_switch",
-  exporter: "export"
+  zoom: "zoom",
+  exporter: "export",
+  comments: "comments"
 };
 
 test.after(() => build.stop());
@@ -104,6 +122,10 @@ test("each old path is a plain writable object with exactly the new modules' nam
     assert.equal(old[first], "replaced", name);
     old[first] = kept;
   }
+});
+
+test("the Done tab carries only its maker: the unread rule is the domain's, for the rail and the helper alike", () => {
+  assert.deepEqual(Object.keys(require("../../src/layer/tab_done.js")), ["createDoneTab"]);
 });
 
 test("in a page each name holds the same exports, and export and exporter are one object", async () => {

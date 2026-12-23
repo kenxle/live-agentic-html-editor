@@ -321,9 +321,13 @@ async function serve(options) {
   //   library  library.lahe.localhost: the Library's routes only
   //   page     a registered name, on the pages port only
   //   anything else is a 400, and a page name on the API port is too
+  var stallClock = stallClockModule.createStallClock({ onStall: function (late) { reviews.stalled(late); } });
   function dispatch(listener) {
     return function (req, res) {
-      door.admit(req, res, function () { route(listener, req, res); });
+      door.admit(req, res, function () {
+        stallClock.look();
+        route(listener, req, res);
+      });
     };
   }
 
@@ -1309,7 +1313,6 @@ async function serve(options) {
   // start when requests do (window-holders.ts).
   reviews.loadSessions();
   door.open();
-  var stallClock = stallClockModule.createStallClock({ onStall: function (late) { reviews.stalled(late); } });
   stallClock.start();
   log.helperLog(
     "serving on http://" + host + ":" + boundPort + ", state directory " + dir + ", reviews " + reviewsHeld(reviews.list())

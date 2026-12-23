@@ -55,3 +55,18 @@ test("the started clock ticks by itself every five seconds, and stop ends it", (
   t.mock.timers.tick(STALL_TICK_MS);
   assert.deepEqual(r.late, [35000]);
 });
+
+test("a look between ticks tells a standstill at once, and the next tick does not tell it again", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const r = rig(t);
+  r.clock.start();
+  r.at.ms += STALL_TICK_MS + STALL_LATE_MS - 1;
+  r.clock.look();
+  assert.deepEqual(r.late, []);
+  r.at.ms += 60000;
+  r.clock.look();
+  assert.deepEqual(r.late, [61999]);
+  r.at.ms += STALL_TICK_MS;
+  r.clock.tick();
+  assert.deepEqual(r.late, [61999]);
+});
