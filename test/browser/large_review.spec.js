@@ -597,4 +597,51 @@ test.describe("a large review stays responsive", () => {
     // open item in docs/ongoing/PERFORMANCE.md.
     expect(Math.max(0, ...counts.longTasks), "the longest task in the commit, ms").toBeLessThan(COMMIT_LIMIT_MS);
   });
+
+  test("a commit reads each leaf block's words once and no container's", async ({ page }) => {
+    await page.goto(url(pages, "large-commit-scan"));
+    await booted(page);
+    await openEdit(page, "s11p3");
+    await page.keyboard.type(" Committed words.", { delay: 5 });
+    await page.evaluate(() => {
+      // Count the textContent reads made inside the page scan, and nothing else.
+      const sync = window.LAHE.sync;
+      const scan = sync.blockTextsIn;
+      const property = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      window.__scans = [];
+      sync.blockTextsIn = function (doc) {
+        const read = [];
+        Object.defineProperty(Node.prototype, "textContent", {
+          configurable: true,
+          enumerable: true,
+          set: property.set,
+          get: function () {
+            read.push(this);
+            return property.get.call(this);
+          }
+        });
+        let texts;
+        try {
+          texts = scan(doc);
+        } finally {
+          Object.defineProperty(Node.prototype, "textContent", property);
+        }
+        window.__scans.push({
+          blocks: texts.length,
+          reads: read.length,
+          different: new Set(read).size,
+          containers: read.filter((el) => el.querySelector("p, li, div, section, h1, h2, h3")).length
+        });
+        return texts;
+      };
+    });
+    await commitEdit(page);
+
+    const scans = await page.evaluate(() => window.__scans);
+    expect(scans.length, "a commit reads the page").toBeGreaterThan(0);
+    for (const scan of scans) {
+      expect(scan.blocks, "the leaf blocks of the large page").toBeGreaterThan(2500);
+      expect(scan).toEqual({ blocks: scan.blocks, reads: scan.blocks, different: scan.blocks, containers: 0 });
+    }
+  });
 });
