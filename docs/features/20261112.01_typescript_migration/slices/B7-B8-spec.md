@@ -1720,13 +1720,13 @@ The spec is written as if every recommendation were accepted.
 
 **What someone would notice.**
 - An answer under "Add another message" takes words and caret into the follow-up box. Today the next keys reach the page.
-- A full storage no longer wipes a reply or drops answers.
+- Full storage no longer wipes or drops replies.
 - "Answered an older version" no longer comes back at each load.
 - "4 replies are waiting" goes once one was read.
 - Answers that came while read-only are told after a takeover.
 - **For the owner:** "It is back in front of the agent" becomes "It is on its way to the agent", or "It waits with your other held messages".
 
-**Security.** Nothing needs the owner. Section 10 names four checks to keep.
+**Security.** Nothing needs the owner.
 
 **Work that grew too fast,** at 560 records, trial against today:
 - the known answers of every load: 2,028 ms and 5.6 million characters written, to 8 ms and none;
@@ -1751,4 +1751,4 @@ The spec is written as if every recommendation were accepted.
 
 **For B9:** the poll moves on before its answers are handled, so any error there loses them until a reload.
 
-**Proved by running:** the counts, every fault marked proved, the fix, the rule for an answer against the old one (57,930 comparisons), and that the signatures in this file compile. **Only read:** most other statements, the callers, `sync.js`, and everything about Firefox and WebKit. The new modules were not written, no browser spec was run, and milliseconds are single runs.
+**Proved by running:** the counts, every fault marked proved, the fix, the rule for an answer against the old one (57,930 comparisons), and that the signatures in this file compile. **Only read:** most other statements, the callers, `sync.js`, and everything about Firefox and WebKit. No new module was built, no browser spec run; milliseconds are single runs.
