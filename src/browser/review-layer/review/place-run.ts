@@ -13,6 +13,7 @@ import { nextLeafAfter } from "./leaf-index.ts";
 import { insertBlock, refillBlock, removeBlock, swapBlockTag } from "./page-write.ts";
 import { missingEmphasis } from "./record-compare.ts";
 import type { Replaying } from "./replay-context.ts";
+import { runBelow } from "./run-anchor.ts";
 import { blockTypeName, firstWordsOf, isTakeBack, leafWords, showsEarlierRevision } from "./run-view.ts";
 
 export interface PlacedRun {
@@ -30,6 +31,7 @@ interface Notes {
   elsewhere: string | null;
 }
 
+export const NOTHING_PLACED: PlacedRun = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
 const WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
 const ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
 const LIST_TAGS: ReadonlySet<string> = new Set(["ul", "ol"]);
@@ -82,6 +84,7 @@ function leavesOfEarlierRevisions(item: Item, anchor: Element): ReadonlyMap<numb
 }
 
 function takeOff(item: Item, anchor: Element): number {
+  if (runBelow({ item }, anchor).blocks === 0) return 0;
   const whole = runElementsFor<Node, Element>(item, anchor.ownerDocument, anchor).blocks.filter(({ status }) => status === "whole");
   const gone = whole.flatMap(({ elements }) => elements.slice(0, 1));
   for (const element of gone) removeBlock(element);

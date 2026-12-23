@@ -39,6 +39,8 @@ Its signatures name DOM types, so its unit test lives in the browser test projec
 
 Each function is the live-DOM twin of a string rule in `src/domain/`, and the two must agree: `leafWalk` reads leaves the way `run-match.ts` reads them from a string, `runElementsFor` uses `matchRun`, `runClashFor` uses `runClash`. `blocks_kernel.spec.js` runs both readers over every page under `test/fixtures` and the malformed corpus and requires the same answer.
 
+`leavesAbove` walks the other way, from a block toward the top of the page, and stops after as many blocks with words as it was asked for. Empty blocks are in its answer and are not counted, because the anchor of a split may be left empty. It never lists a parent's children to find the one before.
+
 It loads before the anchor engine, so a caller resolves a record's anchor itself and passes the element in.
 
 A chrome wrapper is the sheet-head shape: an `h2` beside a "Section N" label in one wrapper. A new block after that `h2` goes after the wrapper, not inside it. `body`, `main` and `html` are never wrappers. Leading chrome at a container's start is the marked file title, or a wrapper holding only it (the hero of an empty notes page); a run placed at the start of the container goes after it.

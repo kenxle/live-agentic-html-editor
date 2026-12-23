@@ -4,7 +4,7 @@ read-when: Changing free writing in the layer, blocks, replay or the run fields 
 
 # Free writing
 
-Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.js`, `src/browser/review-layer/editing/`, `blocks.ts`, `apply-run.ts`, `place-run.ts`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.js`, `src/browser/review-layer/editing/`, `blocks.ts`, `apply-run.ts`, `run-anchor.ts`, `place-run.ts`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
 ## Summary
 
@@ -55,7 +55,7 @@ An edit record gains these fields. They are spelled in `src/shared/record.js`; t
 
 The path is `applyRun` in `apply-run.ts` and `placeRun` in `place-run.ts`, both in `src/browser/review-layer/review/`. The picture is the second diagram in `docs/diagrams/replay_branches.md`; the ladder that finds the anchor is `docs/diagrams/finding_the_region.md`.
 
-- The anchor is found by the normal ladder. A container anchor is found by its tag alone and never compared, because after the notes land its text is the whole page.
+- The anchor is found by the normal ladder, and then checked against the run: a block that is one of the run's own is never its anchor (`run-anchor.ts`, and [why](code/browser-review-layer-review.md)). A container anchor is found by its tag alone and never compared, because after the notes land its text is the whole page.
 - The four-way compare runs on the anchor view (`anchor_after_html` in place of the whole sitting), so the run's words are never written into the anchor. An anchor the reviewer left alone is never compared at all.
 - On a conflict on the anchor (branch four), the run stays on the page after the anchor while the card waits. Either answer then places the run. The anchor is written only when the reviewer says so.
 - The run is placed by `blocks.runElementsFor`: walk leaf blocks forward from the insert point, in document order, and decide each new block by the presence table in `replay_branches.md`. The walk stops at the first leaf that matches nothing after a match, or two leaves past the run's length (`RUN_WALK_SLACK`).
@@ -119,6 +119,7 @@ There are two checks, and they do different jobs.
 | What a sitting stores, when, the size estimate, finding and undoing a record | `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | DOM block rules: leaf walk, insert point, host, tag swap, a record's run | `src/browser/review-layer/anchoring/blocks.ts`, `block-build.ts` |
 | Protection of the anchor and run | `protect.ts`, `page-guard.ts`, `run-snapshot.ts` in `src/browser/review-layer/protection/` |
+| Finding a run's anchor | `run-anchor.ts` in `src/browser/review-layer/review/` |
 | Placing a run, the page check's stamp round, the conflict card | `place-run.ts`, `page-check.ts`, `conflict-card.ts` in `src/browser/review-layer/review/` |
 | Empty-container rung, tag tie-breaker | `src/browser/review-layer/anchoring/anchor.ts` |
 | `cleanBlock`, `run_words` | `src/domain/run-blocks.ts` |

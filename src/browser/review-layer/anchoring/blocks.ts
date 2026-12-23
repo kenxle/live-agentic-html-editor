@@ -23,7 +23,9 @@ export interface BlockElement<N extends BlockNode<N>, E extends BlockElement<N, 
   readonly id: string;
   readonly innerHTML: string;
   readonly firstElementChild: E | null;
+  readonly lastElementChild: E | null;
   readonly nextElementSibling: E | null;
+  readonly previousElementSibling: E | null;
   readonly ownerDocument: BlockDocument<N, E>;
   getAttribute(name: string): string | null;
 }
@@ -55,6 +57,11 @@ export interface RunClashElement<E> {
   readonly index: number;
   readonly blocks: number;
   readonly element: E;
+}
+
+export interface LeafAbove<E> {
+  readonly element: E;
+  readonly words: string;
 }
 
 export const CONTAINER_TAGS = ["main", "body"] as const;
@@ -174,6 +181,35 @@ export function leavesAfter<N extends BlockNode<N>, E extends N & BlockElement<N
     next = parent.nextSibling;
   }
   for (const level of levels) takeLeaves<N, E>(elementFrom<N, E>(level), limit, out);
+  return out;
+}
+
+function takeLeavesBack<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(last: E | null, limit: number, out: LeafAbove<E>[]): number {
+  let left = limit;
+  for (let el = last; el !== null && left > 0; el = el.previousElementSibling) {
+    if (isPassedOver<N, E>(el)) continue;
+    if (!isLeaf<N, E>(el)) {
+      left = takeLeavesBack<N, E>(el.lastElementChild, left, out);
+      continue;
+    }
+    const words = wordsOf(el);
+    out.push({ element: el, words });
+    if (words !== "") left -= 1;
+  }
+  return left;
+}
+
+export function leavesAbove<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(
+  root: (E & BlockElement<N, E>) | null,
+  below: E & BlockElement<N, E>,
+  limit: number
+): readonly LeafAbove<E>[] {
+  const out: LeafAbove<E>[] = [];
+  const top: N | null = root;
+  let left = limit;
+  for (let at: N | null = below; at !== null && at !== top; at = at.parentNode) {
+    if (isElement<N, E>(at)) left = takeLeavesBack<N, E>(at.previousElementSibling, left, out);
+  }
   return out;
 }
 
