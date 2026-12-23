@@ -398,7 +398,9 @@ test("D11: an id whose meta.json or log cannot be used is refused, and nothing i
 
   fs.writeFileSync(meta, "{ half");
   fs.writeFileSync(events, "no event at all\n");
+  r.lines.length = 0;
   assert.throws(() => r.start().changes.create({ id: "r1" }), { message: refused });
+  assert.equal(r.lines.filter((line) => line.includes("could not be recovered")).length, 1, "said once");
   assert.equal(fs.readFileSync(meta, "utf8"), "{ half");
 
   fs.unlinkSync(meta);

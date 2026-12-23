@@ -155,7 +155,7 @@ The log, then `meta.json`, then memory, then `service.json`, all in `commit`, so
 
 A retired review is ended first and marked second, so a stop between them is mended by running the command again.
 
-`lahe add` loads the one review it reuses. It used to load them all, and repair whichever were damaged.
+`lahe add` reads only the review it reuses, and `create` does the reading. It used to load them all, and repair whichever were damaged.
 
 `reviews.ts` puts the shelf, the changes, the window holders, the ready file and the page times together. It is what the server and `lahe add` call.
 
