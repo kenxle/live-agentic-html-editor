@@ -28,7 +28,7 @@ const crypto = require("node:crypto");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const { test, expect, pollPage, pollUntil } = require("../helpers");
+const { test, expect, pollPage, pollUntil, claimDecided, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const protocol = require("../../src/shared/protocol.js");
 const auth = require("../../src/service/auth.js");
@@ -205,12 +205,7 @@ for (const kind of KINDS) {
         timeoutMs: 20000
       });
       await page.evaluate(() => window.__lahe.interactionBusy(50));
-      if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-        await page.evaluate(() => window.__lahe.handle.sync.takeover());
-        await pollPage(page, () => window.__lahe.handle.sync.status().readOnly === false, undefined, {
-          message: "this window to hold the review"
-        });
-      }
+      await claimReview(page);
     }
 
     async function commentOn(page, spot, text) {
@@ -315,6 +310,9 @@ for (const kind of KINDS) {
     test("V5: a reply read in a second browser context clears 1 new in the first on its next poll", async ({ page, browser }) => {
       const asked = await commentOn(page, kind.question, QUESTION);
       await railAway(page);
+      // The first ask sets the day-one cutoff. Asked only after the question, it
+      // would leave the question out, and "nothing waits" would prove nothing.
+      expect((await summary()).waiting_on_you.count, "nothing waits before any reply").toBe(0);
       agentReplies({ item: asked.id, rev: asked.rev, status: "question", text: "Which of the two weeks?" });
       await pollPage(page, (id) => !!(window.__lahe.items().find((i) => i.id === id) || {}).reply, asked.id, {
         message: "the first browser to fold the question"
@@ -322,6 +320,8 @@ for (const kind of KINDS) {
       await pollPage(page, () => window.__lahe.rail.tabNewCount("active") === 1, undefined, {
         message: "the first browser to say 1 new"
       });
+      const waiting = await waitingDoc();
+      expect(waiting && waiting.questions, "the question waits until it is read").toBe(1);
 
       const second = await browser.newContext();
       try {
@@ -339,7 +339,60 @@ for (const kind of KINDS) {
           message: "the first browser's 1 new to clear on its next poll",
           timeoutMs: 40000
         });
+        // Two more polls and an empty outbox: a mark posted back would be in the log.
+        const polled = await page.evaluate(() => window.__lahe.handle.sync.status().counters.polls);
+        await pollPage(page, (from) => {
+          const status = window.__lahe.handle.sync.status();
+          return status.counters.polls >= from + 2 && status.queued === 0;
+        }, polled, { message: "two more polls with nothing left to send", timeoutMs: 40000 });
         expect(readMarks().length, "the first browser adopted the mark and posted nothing back").toBe(1);
+      } finally {
+        await second.close();
+      }
+    });
+
+    test("a question first shown by a reload with the rail open on its tab is read, and the helper is told", async ({ page }) => {
+      const asked = await commentOn(page, kind.question, QUESTION);
+      expect((await summary()).waiting_on_you.count, "nothing waits before any reply").toBe(0);
+      await page.evaluate(() => {
+        window.__lahe.rail.collapse(false);
+        window.__lahe.rail.selectTab("done");
+      });
+      agentReplies({ item: asked.id, rev: asked.rev, status: "question", text: "Which of the two weeks?" });
+      await pollPage(page, () => window.__lahe.rail.tabNewCount("active") === 1, undefined, {
+        message: "the question to say 1 new on the tab out of sight"
+      });
+      const waiting = await waitingDoc();
+      expect(waiting && waiting.questions, "the question waits").toBe(1);
+
+      await visit(page, kind.question.page);
+      expect(await newOnActive(page), "the page loads with the question on screen").toBe(0);
+      await pollUntil(async () => (await waitingDoc()) === null, { timeoutMs: 15000, message: "the summary to clear" });
+      expect(readMarks().map((m) => m.item)).toEqual([asked.id]);
+    });
+
+    test("a refused window does not read a question: it stays new there, and the summary still counts it", async ({ page, browser }) => {
+      const asked = await commentOn(page, kind.question, QUESTION);
+      await railAway(page);
+      expect((await summary()).waiting_on_you.count, "nothing waits before any reply").toBe(0);
+      agentReplies({ item: asked.id, rev: asked.rev, status: "question", text: "Which of the two weeks?" });
+      await pollUntil(waitingDoc, { timeoutMs: 15000, message: "the question to show at the summary" });
+
+      const second = await browser.newContext();
+      try {
+        const other = await second.newPage();
+        await other.goto(kind.question.page ? world.origin + kind.question.page : world.open);
+        await pollPage(other, () => !!(window.__lahe && window.__lahe.booted), undefined, { message: "the layer to boot", timeoutMs: 20000 });
+        await claimDecided(other);
+        expect(await other.evaluate(() => window.__lahe.handle.sync.status().readOnly), "the second window is refused").toBe(true);
+        await pollPage(other, (id) => !!(window.__lahe.items().find((i) => i.id === id) || {}).reply, asked.id, {
+          message: "the refused window to hold the question"
+        });
+        await openCard(other, asked.id);
+        expect(await newOnActive(other), "it still says 1 new").toBe(1);
+        const waiting = await waitingDoc();
+        expect(waiting && waiting.questions, "and it still waits").toBe(1);
+        expect(readMarks()).toEqual([]);
       } finally {
         await second.close();
       }

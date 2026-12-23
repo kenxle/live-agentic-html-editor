@@ -707,6 +707,8 @@
     // id -> true for the cards currently wearing the mark on screen, so a paint
     // knows which ones to take it back off. Unseen or fresh, both wear it.
     var markedNow = Object.create(null);
+    // id -> stamp: marks written before the page had a client to post through.
+    var untold = Object.create(null);
     var dropTabWatch = null;
     var dropCollapseWatch = null;
     var dropCardCollapseWatch = null;
@@ -880,15 +882,49 @@
      */
     function postReadMarks(before, after) {
       var client = typeof sync === "function" ? sync() : sync;
-      if (!client || typeof client.markReplySeen !== "function") return 0;
+      if (!client && typeof sync !== "function") return 0;
+      if (client && typeof client.markReplySeen !== "function") return 0;
       var posted = 0;
       itemsNow().forEach(function (item) {
         var id = item[record.FIELD.ID];
         var stamp = after[id];
         if (!stamp || before[id] === stamp) return;
         if (!record.isUnreadReply(item, before[id])) return;
-        if (client.markReplySeen(item)) posted += 1;
+        // A page that loads with its rail open marks that tab read before there
+        // is a client to post through: told by tellReadMarks.
+        if (!client) untold[id] = stamp;
+        else if (client.markReplySeen(item)) posted += 1;
       });
+      return posted;
+    }
+
+    /**
+     * Post the marks written before this window could post. Called once the
+     * claim is answered. A window that was refused cannot tell the helper, so
+     * it takes those marks back: a reply is read here and there, or in neither.
+     *
+     * @returns {number} how many reply.seen events were queued
+     */
+    function tellReadMarks() {
+      var ids = Object.keys(untold);
+      if (!ids.length) return 0;
+      var client = typeof sync === "function" ? sync() : sync;
+      if (!client || typeof client.markReplySeen !== "function") return 0;
+      var refused = isReadOnly();
+      var marks = readSeen();
+      var posted = 0;
+      ids.forEach(function (id) {
+        var stamp = untold[id];
+        var item = itemById(id);
+        if (marks[id] !== stamp || !item || replyStamp(item) !== stamp) return;
+        if (refused) delete marks[id];
+        else if (client.markReplySeen(item)) posted += 1;
+      });
+      untold = Object.create(null);
+      if (refused) {
+        if (typeof store.writeSeenReplies === "function") store.writeSeenReplies(reviewId, marks);
+        paintUnseen();
+      }
       return posted;
     }
 
@@ -1066,9 +1102,15 @@
      * is in front of them, so a badge would be telling them about something they
      * can see. With no tab named, everything answered counts as read.
      *
+     * A READ-ONLY WINDOW MARKS NOTHING. It cannot post, so a mark it wrote would
+     * never reach the helper: the menu bar and the other browsers would go on
+     * counting a reply this one calls read, for good. The same check stands in
+     * markOneSeen and watchingTab.
+     *
      * @param {string} [tab] the tab the reviewer just opened
      */
     function markRepliesSeen(tab) {
+      if (isReadOnly()) return paintUnseen();
       var read = function (item) {
         // A FOLDED CARD IS NOT A CARD ANYONE HAS READ. Its words are off the
         // screen, so arriving on the tab it sits in says nothing about them.
@@ -1091,6 +1133,7 @@
 
     /** Is the reviewer looking at this tab as the reply lands? */
     function watchingTab(tab) {
+      if (isReadOnly()) return false;
       if (typeof rail.currentTab !== "function") return false;
       if (rail.currentTab() !== tab) return false;
       // A collapsed rail is not being looked at, whatever tab it would open on.
@@ -2151,6 +2194,7 @@
 
     /** One reply, read, durably. The same path a tab visit writes through. */
     function markOneSeen(id) {
+      if (isReadOnly()) return false;
       writeSeen(
         seenMarksFor(itemsNow(), readSeen(), function (candidate) {
           return candidate[record.FIELD.ID] === id;
@@ -2688,6 +2732,7 @@
         return unseenByTab(itemsNow(), readSeen(), paneOf);
       },
       markRepliesSeen: markRepliesSeen,
+      tellReadMarks: tellReadMarks,
       // The toast seams, for boot and for a spec: what a load found waiting,
       // the jump a pressed toast makes, and the neglect sweep.
       toastWaiting: toastWaiting,

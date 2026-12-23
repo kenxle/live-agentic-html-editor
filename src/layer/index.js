@@ -2087,6 +2087,11 @@
 
     if (opts.startSync !== false) {
       var started = sync.start();
+      // The Done tab marked an open tab read before sync existed. Now the claim
+      // is answered: the marks are posted, or taken back in a refused window.
+      if (started && typeof started.then === "function" && typeof done.tellReadMarks === "function") {
+        started.then(function () { done.tellReadMarks(); });
+      }
       // A committed edit a crashed page left withdrawn (the reviewer was
       // rewording it) is committed now, once this window holds the review, so
       // a read-only window writes nothing. Then replay puts it back on the page
