@@ -572,8 +572,12 @@ test.describe("1D: comments, gestures, and highlights", () => {
 
       test(`the page renders identically with and without the library at ${width}px, rail ${railState}`, async ({ browser }) => {
         const viewport = { width: width, height: 800 };
-        const bare = await browser.newContext({ viewport: viewport });
-        const withLayer = await browser.newContext({ viewport: viewport });
+        // Collapsing sends a fading copy of the rail across the page for a
+        // moment. With reduced motion there is none, so the picture is of the
+        // page at rest and does not depend on how soon it is taken.
+        const still = { viewport: viewport, reducedMotion: "reduce" };
+        const bare = await browser.newContext(still);
+        const withLayer = await browser.newContext(still);
         const barePage = await bare.newPage();
         const layerPage = await withLayer.newPage();
 
