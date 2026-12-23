@@ -372,11 +372,6 @@ var NON_BUNDLE_FILES = [
     owner: "stable addresses 4.1",
     why: "the Library's side of the site registry: which site a review's document is served from, its address, and how Open names the site and stamps the review"
   },
-  {
-    path: "src/service/catalog_page.js",
-    owner: "Library 1.2 and 2.2",
-    why: "the Library page's HTML template, with the token in its meta tag"
-  },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
   { path: "src/cli/ask_helper.js", owner: "20261222.01 false alarms", why: "how a command asks the running helper: retries, and the reason a try failed in the helper log" },
@@ -693,6 +688,11 @@ var FORWARDERS = [
     path: "src/service/catalog_launch.js",
     owner: "TypeScript SV5a",
     why: "forwards to the launch and launch-handoff modules of src/server/library/"
+  },
+  {
+    path: "src/service/catalog_page.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to src/server/library/page.ts"
   }
 ];
 
