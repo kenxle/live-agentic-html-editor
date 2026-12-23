@@ -65,7 +65,7 @@ it, and that the browser wins on content until the helper acknowledges.
 
 The log is still the truth. What changed is how many lines one wording costs on
 the way there, not what the log means. The projection
-(`src/service/projection.js`, `itemsFrom`) takes the newest record for each item
+(`src/server/store/review-fold.ts`, `itemsFrom`) takes the newest record for each item
 and has no field-level event vocabulary: the record rides whole inside the
 event. A dropped intermediate content event is therefore a record that a later
 record in the same queue already supersedes, and the projection would have
@@ -77,7 +77,7 @@ the browser holds, exactly as before.
 ## Why revision is part of the match
 
 The audit proposed "same item and revision" and this follows it, which is
-narrower than "same item". The reason is in `projection.js` `itemsFrom`: when a
+narrower than "same item". The reason is in `review-fold.ts` `itemsFrom`: when a
 record arrives at `prev.rev + 1` carrying one more thread round than the helper
 holds, the helper writes its own deterministic winner into the archived round
 rather than letting the browser's snapshot erase it. Dropping the event that

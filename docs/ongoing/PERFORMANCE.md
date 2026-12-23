@@ -56,14 +56,14 @@ How the helper keeps to it:
   reviewer's last words as its tab closes. A post's body is read as soon as it
   arrives and waits in memory for its turn, so a stall costs up to 8 MB for each
   waiting post (4 KB for a menu bar post).
-- **Every `meta.json` is read once and kept** (`src/service/review_files.js`).
+- **Every `meta.json` is read once and kept** (`src/server/store/review-files.ts`).
   A write by the helper marks the review. A write by a command that no helper
   shares a process with adds the review's id to `meta-writes.log`, and each ask
   stats that one file. A new review moves the reviews folder's own time. What
   announces nothing, a file changed by hand or a recorded folder that became a
   symlink, is found by looking at 32 reviews on each ask and 200 on the
   15-second timer: about ten minutes to go round 7,300.
-- **Where a recorded path leads is remembered** (`src/service/real_paths.js`),
+- **Where a recorded path leads is remembered** (`src/server/store/real-paths.ts`),
   and only narrows the list. The disk is asked about each path that is left.
 - **A file's site is found through an index** (`src/server/sites/site-index.ts`): one
   lookup for each folder above the file, not a walk over the sites. The rules

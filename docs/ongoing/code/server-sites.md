@@ -98,7 +98,7 @@ The deadline timers never hold the process open.
 
 ## `static-servers.ts`: records of the retired page servers
 
-Before stable addresses, each reviewed folder had a server of its own on a random port, and a record under its session. Nothing starts one any more. The records are still read, because old comments carry those old addresses (`page_routes.aliasesFor`), and the Library shows what an old review was served from. On start, a process a record names is stopped, but only when it proves it is that process: the system reuses pids. A process that does not answer in five seconds is left, with its record open, for the next start.
+Before stable addresses, each reviewed folder had a server of its own on a random port, and a record under its session. Nothing starts one any more. The records are still read, because old comments carry those old addresses (`old-origins.ts`), and the Library shows what an old review was served from. On start, a process a record names is stopped, but only when it proves it is that process: the system reuses pids. A process that does not answer in five seconds is left, with its record open, for the next start.
 
 The walk over the records comes in slices (`recordsInto`), so the server answers `health` while it starts. With a map the caller keeps, a session whose folder has the same modification time and inode as last time costs one `lstat`. Closing a record writes beside and renames, which changes the folder's time, so a kept answer is never stale after it. [PERFORMANCE.md](../PERFORMANCE.md) has what this cost before.
 
@@ -145,3 +145,46 @@ Only a process that can read the state folder can name a folder to serve. The se
 ## `site-index.ts`
 
 A computer holds thousands of sites, and these questions run many times for one request, so none walks the list. The rules (deepest root, the page's own site first) stay with the callers, which apply them to the few sites named. A path is cut from the text as given, not by `path.dirname`, so one that is not normalized gets the answer the comparison would.
+
+## `site-registry.ts`
+
+The server puts its registry here once its pages port is bound, and takes it out on close. Code that maps a page to a file asks here by state folder. A command has none, and reads one off disk, which writes nothing. A state folder is keyed by its real path, kept once it resolves, because this is asked on every request.
+
+## `page-paths.ts`: what a request path names
+
+A site is what one page server used to serve, and paths under it are the paths that server had. Only the origin changed, so every old link and recorded path works. A path is refused for a dot segment as sent, an encoded slash or backslash, a bad escape, or a NUL or backslash after decoding. A mount is served only under its literal prefix, and only while its folder is under home, whatever `sites.json` holds. A check by spelling does not replace one by real path: the callers check the real path too.
+
+## `recorded-files.ts`: what a review recorded
+
+Targets are `target_paths` plus `target_path`; sources are the Markdown ones among `source_path` and `source_paths`. Anything that is not text is left out. A review with sources is served from their folders, any other from its targets. What is worked out from a frozen `meta.json` is kept with it, so a page load resolves no path of a review that cannot match.
+
+## `gone-worktree.ts`: the main copy of a removed worktree's file
+
+When a worktree is removed, a file in it is the same document as the one at the same path in the main checkout. The pair was recorded and checked against git when the site was made. A worktree that only moved is not gone, so git is asked. The checks, in order: the root is not on disk; git agrees; the main checkout's real path is the one recorded, its `.git` is a folder, it is under home and is not home, and it is outside the state folder; the matching root is inside it, outside the state folder and of the site's kind; the copy is a regular file inside that root and outside the state folder. The state-folder check on the main checkout is covered again by the one on the matching root; both stay.
+
+Whether a root is there is asked once per turn of the event loop. The other checks are kept ten seconds, for 512 sites at most. Only a path under a gone root is looked at on disk. Nothing is moved in the stores: the answer is worked out each time.
+
+## `moved-page.ts`: a page that moved
+
+A page is gone when nothing is at its path, or its real path is outside every site that holds the path. It is paired inside its own review only, by an old link left behind that leads to a later page, or by being the one later page of its name. Two of a name pair with neither. The new file must be a regular file, outside the state folder, under a site's own root: a mount does not count. The answer is kept for the turn, because a records read asks again for every record.
+
+## `old-origins.ts`: addresses from before stable addresses
+
+Comments from before stable addresses name `http://127.0.0.1:<port>`. The path is the same, so an old origin is all an alias is. It comes from the server's own records, never from a page. The records are read once in a server's life. Ports were used again, so an old address counts only for a server that served this review's own folders. At most sixteen origins, the newest ports first. `aliasMap` runs on every `review.read`, and a state folder holds thousands of sites, so a site with no old origin costs one look-up and, once built, it asks the disk nothing.
+
+## `page-files.ts`: an address to its file
+
+A file's site is the notes page that is the file, else the folder site with the deepest root above it, else the first site that mounts a folder above it. Taking the first site in the list let a docs site that linked into another folder claim that folder's pages. A linked page's file comes from the server's own mount lookup, never from the page or the record.
+
+## `file-review.ts`: one review per page
+
+A file recorded by a review is that review's. Then the folder review it sits in, then a review that linked to it. Newest is the later of created and served; equal times go to the higher id, because folder order differs between systems. Two reviews on one file after a move are judged by which holds comments, so opening an empty one never takes the page from it. `lahe review`, the Library and the page ask here, so they agree. A link alone never claims a file: the link table is written from page content. An `--only` review answers on no page it did not record, and its Origin check refuses the site's other pages and its link table.
+
+## `page-records.ts`: what a page is shown
+
+This review's committed records, under any address the file had, and committed records from other reviews that answer on this site. Another review's group has a title, an agent's name and a key that means nothing outside the answer: never a review id, a session id or a draft.
+
+## `named-files.ts`: the files a finished page names
+
+It reads the finished page, not the source, because what the browser will ask for is what has to be served, from both renderers and from raw HTML. Links come first, so the ones kept under the limit of 256 are the ones the link writer kept. A stylesheet is read one level deep, and only up to 512 KB. A file is named only when it is a regular file inside its own mount by real path and is no secret path; a linked HTML page brings files from its own folder only.
+
