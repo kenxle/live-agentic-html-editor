@@ -11,6 +11,7 @@ import { isSafeId } from "../../contract/safe-id.ts";
 import { ensureDir, resolveWithin, writeAtomic } from "../store/state-dir.ts";
 
 const LAUNCH_DIR = "launches";
+const NO_REPLY_IN_TIME = "(-1712)";
 
 const SCRIPT_WITH_FOLDER: readonly string[] = [
   "on run argv",
@@ -88,6 +89,11 @@ function opened(host: LaunchHost, folder: string | null): Launched {
   return { ok: true, text: "Launched " + host + " in a new Terminal window." + where };
 }
 
+function unanswered(host: LaunchHost): Launched {
+  const text = "Asked Terminal to open " + host + ", and it has not answered yet. Look for the new window before you launch again.";
+  return { ok: true, text };
+}
+
 function why(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -130,9 +136,15 @@ export function createLauncher(options: LauncherOptions): Launcher {
         resolve(failed(error.message));
       });
       child.on("close", (code) => {
+        const where = folder === null ? " in its default folder" : " in " + folder;
         if (code === 0) {
-          log("catalog launch " + id + ": opened " + host + (folder === null ? " in its default folder" : " in " + folder));
+          log("catalog launch " + id + ": opened " + host + where);
           resolve(opened(host, folder));
+          return;
+        }
+        if (stderr.includes(NO_REPLY_IN_TIME)) {
+          log("catalog launch " + id + ": asked " + host + where + ", and Terminal has not answered");
+          resolve(unanswered(host));
           return;
         }
         const reason = stderr.trim().split("\n")[0] || "osascript exited " + String(code);

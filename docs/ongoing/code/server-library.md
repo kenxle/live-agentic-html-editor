@@ -49,6 +49,8 @@ Its own file, because the CLI writes it and the server writes `catalog.json`. A 
 
 **The hand-off is a new agent's first prompt,** and it tells the agent to run commands. So the session id is checked, and a worktree copy's path and the state folder are quoted for the shell when they need it. The path could hold `$`, `(`, `;` or a space.
 
+**Terminal's silence is not a failure.** Error -1712 means Terminal got the request and did not answer in time. The window may still open, so the row says Terminal was asked, and the request counts as done: the new agent's takeover is then honored.
+
 **Two off switches.** A unit test once opened a real window with a real agent in it. `LAHE_DIRECT_LAUNCH=off` is one. A state folder under the temp folder, which only a test has, is the other.
 
 ## `page.ts` and `page-style.ts`

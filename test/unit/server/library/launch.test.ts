@@ -149,6 +149,15 @@ for (const [label, ending, why] of [
   });
 }
 
+test("a Terminal that did not answer in time is not called a failure", async () => {
+  const w = launcherFor({ code: 1, stderr: "execution error: Terminal got an error: AppleEvent timed out. (-1712)\n" });
+  assert.deepEqual(await w.launcher.launch({ id: ID }, "msg", "/x"), {
+    ok: true,
+    text: "Asked Terminal to open claude, and it has not answered yet. Look for the new window before you launch again."
+  });
+  assert.deepEqual(w.logged, ["catalog launch " + ID + ": asked claude in /x, and Terminal has not answered"]);
+});
+
 test("a start that throws is reported, not thrown", async () => {
   const w = launcherFor(
     {},
