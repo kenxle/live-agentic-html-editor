@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+3b07c932afcc
+ * version 0.4.0+2f39cf7a2ab8
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+3b07c932afcc";
+  g.LAHE.version = "0.4.0+2f39cf7a2ab8";
 })();
 (() => {
   var __create = Object.create;
@@ -7484,15 +7484,14 @@
             entry.moved = parent.moved;
           }
           function entryBlocks(r) {
-            var tag = tagOf4(r.el);
-            var whole = runBlockHtml(r.el);
-            if (whole === null) return [];
-            if (!r.fromAnchor || !r.moved) return [{ tag, html: whole }];
+            var block = runBlockOf(r.el);
+            if (block === null) return [];
+            if (!r.fromAnchor || !r.moved) return [block];
             var raw = String(r.el.textContent || "");
             var f = foldText(raw);
             var moved = r.moved;
-            if (f.text === moved) return [{ tag, html: whole, from_anchor: true }];
-            return [{ tag, html: whole }];
+            if (f.text === moved) return [Object.assign(block, { from_anchor: true })];
+            return [block];
           }
           function liveRange() {
             if (!win || typeof win.getSelection !== "function") return null;
@@ -7654,9 +7653,15 @@
             }
             return out;
           }
-          function runBlockHtml(el) {
-            var cleaned = normalize.cleanBlock(tagOf4(el), inlineMarkup(el));
-            return typeof cleaned.html === "string" ? cleaned.html : null;
+          function runBlockOf(el) {
+            var tag = tagOf4(el);
+            var cleaned = normalize.cleanBlock(tag, inlineMarkup(el));
+            if (typeof cleaned.html === "string") return { tag, html: cleaned.html };
+            if (isEmptyUnit(el)) return null;
+            var words = textNodes(el).map(function(node) {
+              return node.nodeValue.trim();
+            }).filter(Boolean);
+            return { tag: "p", html: normalize.cleanBlock("p", words.map(escapeText2).join("<br>")).html };
           }
           function anchorMarkup() {
             if (session.container) return "";
@@ -8003,6 +8008,9 @@
           function newParagraph() {
             return ensureLine(doc.createElement("p"));
           }
+          function tailTagFor(unit) {
+            return normalize.isWritableBlockTag(tagOf4(unit)) ? tagOf4(unit) : "p";
+          }
           function extractTail(range, unit, tag) {
             var tail = doc.createElement(tag);
             var rest = doc.createRange();
@@ -8041,6 +8049,7 @@
               lastItem: inItem && !unit.nextElementSibling,
               runAllowed: true
             });
+            if (intent === gestures.ENTER.SPLIT && !normalize.isWritableBlockTag(tagOf4(unit)) && atUnitStart(range, unit)) return true;
             var grows = intent === gestures.ENTER.SIBLING || intent === gestures.ENTER.SPLIT || intent === gestures.ENTER.END_LIST;
             if (grows && overCeiling(1, 0)) {
               refuseAtCeiling();
@@ -8083,7 +8092,7 @@
                 insertAfterBlock(block, sib, false);
                 setCaret(sib, 0);
               } else {
-                var tail = extractTail(range, unit, tagOf4(unit));
+                var tail = extractTail(range, unit, tailTagFor(unit));
                 insertAfterBlock(block, tail, isFromAnchor(block));
                 markSplit(block, tail);
                 setCaret(tail, 0);
@@ -8251,7 +8260,7 @@
                 setCaret(p, 0);
                 return;
               }
-              var tail = extractTail(range, unit, tagOf4(unit));
+              var tail = extractTail(range, unit, tailTagFor(unit));
               insertAfterBlock(block, tail, isFromAnchor(block));
               markSplit(block, tail);
               setCaret(tail, 0);
@@ -9905,11 +9914,10 @@
           function elementFor(item) {
             var region = item[record.FIELD.REGION];
             if (!region || !region.ref || !doc) return null;
-            var verdict = anchor.resolve(region.ref, doc, {
+            return replayRef().elementOf(item, doc, {
               placement: item[record.FIELD.PLACEMENT] || null,
               tagAfter: item[record.FIELD.ANCHOR_TAG_AFTER] || null
             });
-            return verdict && verdict.bound ? verdict.element : null;
           }
           function regionFor2(element) {
             var region = record.emptyRegion();
@@ -11500,7 +11508,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+3b07c932afcc";
+        var VERSION = "0.4.0+2f39cf7a2ab8";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -32269,6 +32277,7 @@
     bindElement: () => bindElement,
     boundIds: () => boundIds,
     cancelQuietPass: () => cancelQuietPass,
+    elementOf: () => elementOf,
     isSettling: () => isSettling,
     lastPass: () => lastPass,
     locate: () => locate,
@@ -34279,6 +34288,10 @@
     const bound = bindings.live(id);
     if (bound) return bound;
     const place2 = placeOf(item, on2);
+    return place2.kind === "certain" ? place2.element : null;
+  }
+  function elementOf(item, root, options) {
+    const place2 = placeOf(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
     return place2.kind === "certain" ? place2.element : null;
   }
   function bindElement(id, element) {
