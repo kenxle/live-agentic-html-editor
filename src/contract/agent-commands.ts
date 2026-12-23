@@ -35,7 +35,7 @@ export type WakeKind = (typeof WAKE.KIND)[keyof typeof WAKE.KIND];
 
 const SHELL_SAFE = /^[A-Za-z0-9_@%+=:,./-]+$/;
 
-function shellWord(value: string): string {
+export function shellWord(value: string): string {
   return SHELL_SAFE.test(value) ? value : "'" + value.replace(/'/g, "'\\''") + "'";
 }
 

@@ -241,6 +241,11 @@ decides:
 6. `handled` with `page_shows_change: false` is accepted, the state does not change, `not_on_page`.
 7. Otherwise the agent's move from the table, or a refusal.
 
+An answer can be accepted before the helper hears that the reviewer started rewording. In the page it
+then waits, and touches neither the record nor the card, until the item is no longer a draft
+(`waitingAnswers` in `tab_done.js`). With the old words typed back it is applied. At a new revision it
+is an answer to the older words, and the card says so.
+
 ---
 
 ## The merge rule
@@ -1338,7 +1343,7 @@ refusal logs the name of the check that failed:
 carries `Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; style-src 'self' 'sha256-<hash of the page's one inline style>'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
 (the hash is computed from `PAGE_STYLE` when the module loads, so no `'unsafe-inline'` is needed),
 `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and
-`X-Content-Type-Options: nosniff` (`src/service/catalog_page.js`). The preflight handler never approves a
+`X-Content-Type-Options: nosniff` (`src/server/library/page.ts`). The preflight handler never approves a
 catalog path, whatever origin asks, including one a review registered: it answers `PROTO_CROSS_SITE`
 with no `Access-Control-*` header. The Library page is same-origin and never preflights.
 
@@ -1412,7 +1417,7 @@ root or a URL, and fields a route does not list are never read.
   user. For a moved row (below) it covers the main copy and the plan's root, since the recorded files
   are gone. A gone worktree's read-only copy binds nothing and is not checked.
 - **A moved document** (spec 20261015.01) is a row whose recorded file was in a worktree that is gone,
-  and whose main-checkout copy passes the move rule in `page_routes.js`: git agrees the worktree is
+  and whose main-checkout copy passes the move rule in `src/server/sites/gone-worktree.ts`: git agrees the worktree is
   gone, the main checkout's saved real path still holds, and the copy is under the site's twin root.
   It is kind `static`, openable `yes`, with `moved: true` in the list. Open, Pick this up and Launch
   first give the main copy its address (a new site only inside the twin root) and, when no other review
@@ -1974,8 +1979,10 @@ lahe library answer <request-id> --session <id> --status done|refused --text "..
 - **The queue file** is append-only with three line shapes: the request (`{id, at, action, review,
   session, for}`, ids only, written by the helper), the answer (written by this command), and the
   expiry (`{id, expired_at, reason}`, written by the helper). A pending request expires with reason
-  `attach_changed` when another session attaches, `monitor_dead` when the `for` session is not
-  listening, or `timeout` after `CATALOG.REQUEST_EXPIRY_MS`. The CLI works expiry out on each read
+  `attach_changed` when the attach record is missing or names another session than `for`,
+  `monitor_dead` when the `for` session is closed or not listening (no heartbeat with a live process,
+  however old, and no `lahe` command in ten minutes), or `timeout` after `CATALOG.REQUEST_EXPIRY_MS`.
+  A request `for` `helper`, a launch the server runs itself, expires only by the last. The CLI works expiry out on each read
   and writes no expiry line.
 
 `lahe session name <id> --from-review <review>` names a session after that review's display name, as
@@ -2008,7 +2015,9 @@ and `SUGGESTION_NOT_FOUND`. The page check writes no run sentence: since spec 20
 round is the stamp (`record.PAGE_CHECK_STAMP_NOTE`). `HELPER_CONTRACT_OLDER` is the layer's own version check: sync reads
 health at start, and a helper reporting an older `service_contract` puts the page read-only with
 this chip, before anything is posted. `RUN_EVENT_REFUSED` is kept in browser storage per item
-(`store.markRefused`), so a reload still says "Not sent" until the helper accepts a later event.
+(`store.markRefused`), so a reload still says "Not sent" until the helper accepts a later event. It
+stands for every refusal of an item's event, whatever its code, and the refused event is not posted
+again.
 
 **`CSP_REFUSED` and `HELPER_UNREACHABLE` are two codes on purpose.** They look identical to a `fetch`
 and they need opposite fixes: one is "start the helper", the other is "this page's own policy refuses

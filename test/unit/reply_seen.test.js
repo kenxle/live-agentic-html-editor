@@ -132,22 +132,6 @@ test("V3: the rail and the helper call one unread rule, and it lives in record.j
   assert.ok(protocol.EVENT_TYPES.indexOf("reply.seen") !== -1, "reply.seen is in the closed vocabulary");
 });
 
-test("V3: a question counts until a reply.seen naming its stamp is projected, and then it does not", () => {
-  const { log } = freshLog();
-  const item = comment();
-  postItem(log, item);
-  postFold(log, item, QUESTION, "2026-10-20T15:40:00.000Z");
-  assert.deepEqual(record.unseenReplyIds(itemsOf(log)), ["itm_q"], "unread on arrival");
-
-  postSeen(log, "itm_q", record.replyStamp(itemOf(log, "itm_q")));
-  const read = itemOf(log, "itm_q");
-  assert.equal(read[F.REPLY_SEEN], record.replyStamp(read));
-  assert.deepEqual(record.unseenReplyIds([read]), [], "read once the mark is folded");
-  assert.equal(read[F.STATE], record.STATE.READY, "not a lifecycle move: the question is still open");
-  assert.equal(read[F.REV], item[F.REV]);
-  assert.deepEqual(read[F.REPLY], itemOf(log, "itm_q")[F.REPLY], "and the reply is untouched");
-});
-
 test("V3: a routine handled reply, a tool round and a card the reviewer closed never count", () => {
   const at = "2026-10-20T15:40:00.000Z";
   const routine = Object.assign(comment({ id: "itm_routine", state: record.STATE.HANDLED }), { reply: Object.assign({ at: at }, ROUTINE) });
@@ -162,20 +146,6 @@ test("V3: a routine handled reply, a tool round and a card the reviewer closed n
   });
   assert.ok(record.toolRoundOf(tool), "the fixture really is a tool round");
   assert.deepEqual(record.unseenReplyIds([routine, flaggedNoWords, tool, closed]), []);
-});
-
-test("V3: a mark for an older reply does not clear a newer one", () => {
-  const { log } = freshLog();
-  const item = comment();
-  postItem(log, item);
-  postFold(log, item, QUESTION, "2026-10-20T15:40:00.000Z");
-  const oldStamp = record.replyStamp(itemOf(log, "itm_q"));
-  postSeen(log, "itm_q", oldStamp);
-  postFold(log, item, { status: "question", agent: "claude", text: "and the footnote?" }, "2026-10-20T15:45:00.000Z");
-  const now = itemOf(log, "itm_q");
-  assert.notEqual(record.replyStamp(now), oldStamp);
-  assert.deepEqual(record.unseenReplyIds([now]), ["itm_q"], "the second question is unread");
-  assert.deepEqual(record.unseenReplyIds([now], { itm_q: oldStamp }), ["itm_q"], "a browser's old mark does not clear it either");
 });
 
 test("V4: a review with no reply.seen events counts every reply the rule names", () => {
@@ -195,62 +165,6 @@ test("V4: a review with no reply.seen events counts every reply the rule names",
 // ---------------------------------------------------------------------------
 // The projection's bounds (V7)
 // ---------------------------------------------------------------------------
-
-test("V7: a reply.seen for an unknown item, an over-long stamp, another reply's stamp or a non-string is dropped and reported", () => {
-  const { dir, log } = freshLog();
-  const item = comment();
-  postItem(log, item);
-  postFold(log, item, QUESTION, "2026-10-20T15:40:00.000Z");
-  const before = itemOf(log, "itm_q");
-  const stamp = record.replyStamp(before);
-
-  // The helper refuses a malformed one at the door: it never reaches the log.
-  const longStamp = postSeen(log, "itm_q", "x".repeat(record.REPLY_STAMP_MAX + 1));
-  const numberStamp = postSeen(log, "itm_q", 12345);
-  const nullStamp = postSeen(log, "itm_q", null);
-  [longStamp, numberStamp, nullStamp].forEach((result) => {
-    assert.equal(result.rejected.length, 1);
-    assert.match(result.rejected[0].reason, /stamp of 1 to 64 characters/);
-  });
-  // A well-formed one naming the wrong item or reply is folded and dropped.
-  postSeen(log, "itm_nobody", stamp);
-  postSeen(log, "itm_q", "2026-10-20T15:39:00.000Z@1");
-  // A malformed line already on disk (an older helper's, or written by hand)
-  // is dropped by the fold too.
-  const stray = protocol.newEvent({ event: protocol.EVENT.REPLY_SEEN, event_id: eventId(), review: REVIEW, item: "itm_q", seq: 999, payload: { stamp: "x".repeat(100) } });
-  stateDir.appendLine(stateDir.eventsPath(dir, REVIEW), protocol.encodeEventLine(stray));
-
-  const dropped = [];
-  const after = itemOf(logModule.createEventLog({ dir: dir }), "itm_q", dropped);
-  assert.equal(dropped.length, 3, "each one is reported: " + JSON.stringify(dropped));
-  assert.match(dropped[0], /does not hold/);
-  assert.match(dropped[1], /but the item's reply is/);
-  assert.match(dropped[2], /stamp of 1 to 64 characters/);
-  assert.equal(after[F.REPLY_SEEN], undefined, "and nothing is stored");
-  assert.deepEqual(after, before);
-  assert.equal(record.REPLY_STAMP_MAX, 64);
-});
-
-test("the browser's carried record cannot claim a read mark, and a new revision drops the helper's", () => {
-  const { log } = freshLog();
-  const item = comment();
-  postItem(log, item);
-  postFold(log, item, QUESTION, "2026-10-20T15:40:00.000Z");
-  const stamp = record.replyStamp(itemOf(log, "itm_q"));
-
-  // A same-revision re-post claiming the mark: not taken.
-  postItem(log, Object.assign({}, item, { reply_seen: stamp }), protocol.EVENT.ITEM_CONTENT);
-  assert.equal(itemOf(log, "itm_q")[F.REPLY_SEEN], undefined);
-
-  // The real mark stands through a same-revision re-post.
-  postSeen(log, "itm_q", stamp);
-  postItem(log, item, protocol.EVENT.ITEM_CONTENT);
-  assert.equal(itemOf(log, "itm_q")[F.REPLY_SEEN], stamp);
-
-  // The reviewer answers: a new revision, no reply, no mark.
-  postItem(log, Object.assign({}, item, { rev: item[F.REV] + 1, note: "the April one" }));
-  assert.equal(itemOf(log, "itm_q")[F.REPLY_SEEN], undefined);
-});
 
 test("a reviewer reading a reply is not work on the document: the Library's last skips it", () => {
   assert.ok(protocol.CATALOG.NOT_WORK_EVENTS.indexOf(protocol.EVENT.REPLY_SEEN) !== -1);

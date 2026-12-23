@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { RAIL_TOKENS, RAIL_TOKENS_DARK } from "../../../../../src/browser/review-layer/rail/rail-theme.ts";
 
-const LIBRARY = readFileSync(new URL("../../../../../src/service/catalog_page.js", import.meta.url), "utf8");
+const LIBRARY = readFileSync(new URL("../../../../../src/server/library/page-style.ts", import.meta.url), "utf8");
 
 function valueOf(css: string, token: string): string | null {
   return new RegExp(token + ":(#[0-9a-f]+)").exec(css)?.[1] ?? null;

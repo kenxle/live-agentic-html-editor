@@ -236,7 +236,7 @@ file in another folder is served through a mount, `/.lahe-source/<hash>/`,
 stored on the page's site. A mount serves only the files the site's pages link
 to or show (`docs/ongoing/STATIC_SITE_FOLDER.md`, "Linked documents"). When that folder also has a site of its own, the
 helper renders and checks its files through the site that holds them, never
-through the mount (`page_routes.siteForFile`, spec
+through the mount (`siteForFile` in `src/server/sites/page-files.ts`, spec
 `docs/features/20261017.01_site_for_file_owner/`). Links stay
 source-true on disk; the renderer translates them for the browser at build time.
 A link that leaves the documentation (an external URL, or a protocol-relative

@@ -151,10 +151,11 @@ export function isListening(
   store: ListeningStore,
   id: string,
   nowMs: number = Date.now(),
-  bootedAtMs: number = computerStartedAt()
+  bootedAtMs: number = computerStartedAt(),
+  alive: (pid: unknown) => boolean = pidAlive
 ): boolean {
   const session = openSession(store, id);
   if (session === null) return false;
-  if (monitorAlive(store.readMonitor(id), handoffRev(session), pidAlive, bootedAtMs)) return true;
+  if (monitorAlive(store.readMonitor(id), handoffRev(session), alive, bootedAtMs)) return true;
   return withinMs(store.readActivity(id)?.at ?? null, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS);
 }

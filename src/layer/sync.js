@@ -1557,7 +1557,7 @@
     // during a draft post must not wait for anything (requirement 5).
     var rerun = null;
     var deliveredOnce = false;
-    // True from pagehide/beforeunload until this document is shown again. A post
+    // True from pagehide/beforeunload until this document turns out to stay. A post
     // the browser cancels because the document is going away is NOT the helper
     // being unreachable: the record is already in browser storage and it
     // re-posts on the next load. Calling that abort a failure raised a permanent
@@ -1565,6 +1565,8 @@
     // commit-then-click-a-link, with the helper up the whole time (walkers,
     // 2026-08-14).
     var unloading = false;
+    // True from pagehide: this document is gone, not only about to go.
+    var gone = false;
     var cursor = 0;
     // R36. The mtime this page last saw, the armed-but-not-yet-fired reload, and
     // its debounce timer. A rendered page says which version it is, so one that is
@@ -1955,13 +1957,14 @@
       return event;
     }
 
-    // The helper refused some run events (record.validateRun). Each one is
-    // taken out of the outbox, so it is not re-posted on every flush and
-    // reconnect, and its item carries RUN_EVENT_REFUSED. Only the run codes
-    // are handled here: any other refusal keeps today's behavior.
+    // The helper refused some events. Each one is taken out of the outbox,
+    // whatever the reason: the same event is refused the same way every time, and
+    // one left in the queue was posted again without a pause for as long as the
+    // page was open. Its item carries RUN_EVENT_REFUSED, so the card says that
+    // the agent has not seen it. A refused read mark is dropped without a word:
+    // the reviewer wrote nothing.
     // Returns the refused event ids.
-    var RUN_REFUSAL_CODES = ["RUN_BLOCK_REFUSED", "RUN_OVER_CEILING", "RUN_PLACEMENT_REFUSED", "RUN_TAKEBACK_CARRIES_RUN"];
-    function refuseRunEvents(sent, rejected, accepted) {
+    function refuseEvents(sent, rejected, accepted) {
       var byId = Object.create(null);
       sent.forEach(function (ev) {
         byId[ev.event_id] = ev;
@@ -1978,14 +1981,14 @@
       });
       var ids = [];
       rejected.forEach(function (entry) {
-        if (!entry || RUN_REFUSAL_CODES.indexOf(entry.code) === -1) return;
-        var ev = byId[entry.event_id];
+        var ev = entry ? byId[entry.event_id] : null;
         if (!ev) return;
         ids.push(entry.event_id);
         var itemId = ev[protocol.EVENT_FIELD.ITEM];
+        if (!itemId || ev[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN) return;
         var raised = failures.failure("RUN_EVENT_REFUSED", {
           item: itemId,
-          helper_code: entry.code,
+          helper_code: typeof entry.code === "string" ? entry.code : null,
           reason: typeof entry.reason === "string" ? entry.reason : null
         });
         refusedRuns[itemId] = raised;
@@ -2296,7 +2299,7 @@
         });
         if (result.ok) {
           var accepted = (result.body && result.body.accepted) || [];
-          var refusedIds = refuseRunEvents(events, (result.body && result.body.rejected) || [], accepted);
+          var refusedIds = refuseEvents(events, (result.body && result.body.rejected) || [], accepted);
           // BOTH OF THESE ARE WRITES INTO BROWSER STORAGE, inside a promise
           // chain with no catch of its own. A full storage throwing here is an
           // unhandled rejection raised after `flushing` has already gone back to
@@ -2332,9 +2335,6 @@
           markReachable();
           backoffIndex = 0;
           state = STATE.IDLE;
-          if (typeof (result.body && result.body.seq) === "number" && cursor === 0) {
-            cursor = result.body.seq;
-          }
           recomputeStatus();
           if (accepted.length) {
             try {
@@ -2620,6 +2620,9 @@
           markReachable();
           askOwedRecords();
           var events = (result.body && result.body.events) || [];
+          // ONLY A POLL MOVES THE CURSOR. A post's answer names the last event in
+          // the log too, and taking it skipped every answer that came while this
+          // page was closed whenever a post was answered before the first poll.
           if (typeof (result.body && result.body.seq) === "number") cursor = result.body.seq;
           noteTargetMtime(result.body && result.body.target_mtime);
           noteStampCarriable(result.body && result.body.stamp_carriable);
@@ -2911,7 +2914,8 @@
      * typing into the page is here, and a missed focus event must not leave
      * the page at a slower pace.
      */
-    function onReturnEvent() {
+    function onReturnEvent(event) {
+      if (unloading && !gone && !(event && event.isTrusted === false)) staysOpen();
       if (attention !== ATTENTION.FOCUSED) onAttention(null);
     }
 
@@ -3200,8 +3204,8 @@
         // Navigation and unload both commit immediately, with keepalive. R1
         // names navigation, so a link click cannot be a losing move.
         win.addEventListener("pagehide", commitOnUnload);
-        win.addEventListener("beforeunload", commitOnUnload);
-        win.addEventListener("pageshow", onPageShow);
+        win.addEventListener("beforeunload", mayLeave);
+        win.addEventListener("pageshow", staysOpen);
         win.addEventListener("focus", onAttention);
         win.addEventListener("blur", onAttention);
       }
@@ -3814,13 +3818,22 @@
       return request("window.release", { method: "POST", body: body, keepalive: true });
     }
 
-    function commitOnUnload() {
+    // BEFOREUNLOAD SAYS THE PAGE MAY LEAVE, NOT THAT IT DOES. A mail link, a
+    // download and an empty answer all fire it and the page stays. So the words
+    // go out as if it were leaving, and the review is kept: handing it back here
+    // let a second window take it while this one was still being typed in.
+    function mayLeave() {
       // The flag goes up FIRST. The editing surface commits the open edit before
       // it calls in here, and that commit queues its event on the ordinary
       // debounce; whenever that timer fires, flush() has to already know the
       // document is leaving so the cap and the keepalive header apply to it.
       unloading = true;
-      var flushed = flush({ unload: true });
+      return flush({ unload: true });
+    }
+
+    function commitOnUnload() {
+      gone = true;
+      var flushed = mayLeave();
       // AFTER the flush is started, not before. The reviewer's last keystrokes
       // are the thing that must not be lost; the goodbye is a courtesy to the
       // next window, and a release that beat the flush out the door would hand
@@ -3845,10 +3858,13 @@
       });
     }
 
-    // A page restored from the bfcache, or a beforeunload the reviewer cancelled,
-    // is a live document again: real failures have to be audible from here on.
-    function onPageShow() {
+    // A page restored from the bfcache, or one that stayed after beforeunload, is
+    // a live document again: real failures have to be audible from here on. A
+    // key, a press or a pointer move is what says that it stayed. No clock does:
+    // the next page may be slow to come.
+    function staysOpen() {
       unloading = false;
+      gone = false;
       // The document is alive after all. Anything the unload rules held back
       // (an oversize body) gets an ordinary flush again, with no cap on it.
       if (pendingCount() > 0) scheduleFlush(0);
@@ -3881,8 +3897,8 @@
       }
       if (win && typeof win.removeEventListener === "function") {
         win.removeEventListener("pagehide", commitOnUnload);
-        win.removeEventListener("beforeunload", commitOnUnload);
-        win.removeEventListener("pageshow", onPageShow);
+        win.removeEventListener("beforeunload", mayLeave);
+        win.removeEventListener("pageshow", staysOpen);
         win.removeEventListener("focus", onAttention);
         win.removeEventListener("blur", onAttention);
       }
@@ -3941,6 +3957,7 @@
       flushNow: flushNow,
       drainOutbox: drainOutbox,
       commitOnUnload: commitOnUnload,
+      mayLeave: mayLeave,
       takeover: takeover,
       endReview: endReview,
       // Exposed so a test can drive one beat instead of waiting ten seconds for

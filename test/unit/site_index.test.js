@@ -16,7 +16,6 @@ const path = require("node:path");
 
 const sitesModule = require("../../src/service/sites.js");
 const pageRoutes = require("../../src/service/page_routes.js");
-const siteIndex = require("../../src/service/site_index.js");
 const { tempRoot } = require("../helpers/sites_world.js");
 
 const within = (candidate, base) => candidate === base || candidate.indexOf(base + path.sep) === 0;
@@ -189,25 +188,4 @@ test("the index follows every change to the registry", (t) => {
   same(w.sites, asked.concat([far, reached]), "after the mounts and links");
   const again = sitesModule.createSites({ dir: w.dir, reader: true });
   same(again, asked, "in a reader that has not loaded yet");
-});
-
-/** How many sites a run of lookups reads, by counting reads of `root`. */
-function sitesRead(count) {
-  let reads = 0;
-  const list = [];
-  for (let i = 0; i < count; i += 1) {
-    const site = { mode: "folder", mounts: {}, linked_files: {} };
-    Object.defineProperty(site, "root", { enumerable: true, get() { reads += 1; return "/h/deep/run-" + i + "/output"; } });
-    list.push({ name: "s" + i, site });
-  }
-  const index = siteIndex.createSiteIndex(list);
-  const sites = { list: () => { reads += 1000000; return list; }, index: () => index };
-  reads = 0;
-  for (let i = 0; i < 50; i += 1) pageRoutes.siteForFile(sites, "/h/deep/run-" + i + "/output/report.md");
-  pageRoutes.siteForFile(sites, "/h/elsewhere/x.md");
-  return reads;
-}
-
-test("finding a file's site reads as many sites with 5,000 as with 100", () => {
-  assert.equal(sitesRead(5000), sitesRead(100));
 });

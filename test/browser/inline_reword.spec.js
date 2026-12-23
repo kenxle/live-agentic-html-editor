@@ -372,6 +372,63 @@ test.describe("the note is the input: rewording without a button", () => {
     }
   });
 
+  // An answer sent before the helper heard the first keystroke. It used to take
+  // the comment out from under the reviewer: the half sentence was saved as sent
+  // and marked done, once for each time around a loop that ran until the stack
+  // was full, or the note was locked in the middle of a word.
+  const LATE_ANSWERS = [
+    ["handled", { status: "handled", text: "Done." }],
+    ["a question", { status: "question", text: "Which clients?" }],
+    ["a refusal", { status: "not_handled", reason: "Not in the source." }]
+  ];
+  for (const [name, fields] of LATE_ANSWERS) {
+    test("an answer that lands during a rewording (" + name + ") waits: words, caret and revision stay", async ({ page }) => {
+      const { app, helper, token } = await startBoth();
+      try {
+        await bootedPage(page, app, helper, token);
+        const first = await commentOnSelection(page, "p.lede", FIRST);
+        await pollUntil(() => projectedItems(reviewJson(helper)).find((i) => i.id === first.id) || null, {
+          message: "the ready comment to reach the file the agent reads"
+        });
+
+        // The keystrokes are on their way and have not arrived, as on a slow machine.
+        const held = [];
+        let holding = true;
+        await page.route("**/events", (route) => (holding ? held.push(route) : route.continue()));
+        await editNote(page, first.id);
+        await page.keyboard.type("lead with the number", { delay: 10 });
+        await pollUntil(() => held.length || null, { message: "the first keystrokes to be on their way" });
+
+        fs.appendFileSync(
+          path.join(helper.stateDir, "reviews", REVIEW, "replies-claude.jsonl"),
+          JSON.stringify(Object.assign({ item: first.id, rev: first.rev, agent: "claude" }, fields)) + "\n"
+        );
+        await pollPage(page, () => window.__lahe.handle.sync.repliesSeen().length > 0, undefined, {
+          message: "the answer to reach the page"
+        });
+
+        const during = (await page.evaluate(() => window.__lahe.items()))[0];
+        expect(during.state).toBe("draft");
+        expect(during.rev).toBe(first.rev);
+        await page.keyboard.type(" of clients", { delay: 10 });
+        expect((await noteInfo(page, first.id)).text, "the caret never left the note").toBe("lead with the number of clients");
+
+        holding = false;
+        for (const route of held) await route.continue();
+        await page.keyboard.press("ControlOrMeta+Enter");
+        const back = await pollUntil(
+          () => projectedItems(reviewJson(helper)).find((i) => i.id === first.id && i.rev === first.rev + 1) || null,
+          { message: "the new words to reach the agent's file at the next revision" }
+        );
+        expect(back.note).toBe("lead with the number of clients");
+        expect(back.state).toBe("ready");
+      } finally {
+        await helper.kill9();
+        await app.close();
+      }
+    });
+  }
+
   test("there is no Reword button on a card, and Delete is still there", async ({ page }) => {
     const { app, helper, token } = await startBoth();
     try {

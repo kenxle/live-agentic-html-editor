@@ -107,6 +107,16 @@ test("a live monitor heartbeat keeps it open", async () => {
   assert.deepEqual((await w.actions.sweepLibrarySessions(at)).closed, []);
 });
 
+test("a heartbeat 46 seconds old whose process is alive keeps it open", async () => {
+  const w = world();
+  librarySession(w, "s_lib");
+  const now = T0 + C.LIBRARY_SESSION_IDLE_MS + MINUTE;
+  w.store.writeMonitor("s_lib", { pid: process.pid, handoff_rev: 0, at: new Date(now - 46000).toISOString() });
+  const out = await w.actions.sweepLibrarySessions(now);
+  assert.deepEqual(out.closed, []);
+  assert.equal(w.store.read("s_lib").closed_at, null);
+});
+
 test("once it owns a review it is left alone", async () => {
   const w = world();
   librarySession(w, "s_lib");
