@@ -484,10 +484,18 @@ and how much of a sentence a `kill -9` mid-draft can cost (`protocol.FLUSH`):
 **The unload post uses `fetch(..., {keepalive: true})`, never `sendBeacon`.** `sendBeacon` cannot set
 the custom header D11 requires and cannot set the JSON content type, so the obvious tool either drops
 the header (silently breaking "no exceptions") or watches the post get refused during unload, when
-nobody is watching. Keepalive carries headers at the cost of a body limit of roughly **64KB**
-(`FLUSH.KEEPALIVE_MAX_BYTES`, and `protocol.fitsKeepalive(body)` is the check). An edit too large for
-it is already safe in browser storage and goes to the helper on the next load, so the cap costs
+nobody is watching. Keepalive carries headers at the cost of a limit of **64KB**
+(`FLUSH.KEEPALIVE_MAX_BYTES`) for everything a closing page sends together. The browser refuses the
+request that goes over, so the words of a page may take 60,000 bytes in all (`UNLOAD_MAX_BYTES`) and the
+goodbye always fits. An item that does not fit whole stays queued, and smaller ones behind it go. What
+stays is already safe in browser storage and goes to the helper on the next load, so the cap costs
 latency, never work.
+
+**One post has a size.** At most 200 events and 1 MiB of JSON (`POST_MAX_EVENTS`, `POST_MAX_BYTES`), in
+queue order; the next goes as soon as the last was answered. An event over 8,000,000 bytes
+(`EVENT_MAX_BYTES`) can never be stored: it leaves the queue unposted and its card says that the agent
+has not seen it. The words stay in the record. A post that fails is tried again after 250 ms, 500 ms, 1,
+2, 5, 10 and then every 30 seconds, for ever; the first accepted one starts the waits over.
 
 ### The reply line
 
@@ -1149,7 +1157,7 @@ unauthenticated and so never preflighted, and its `address_known` says whether t
 problem. A failed request beside a healthy `health` proves nothing by itself: a stalled helper looks
 the same. `add` also warns before it happens, whenever a static file registers `"null"` alone.
 
-**When a failed request becomes a message** (`src/layer/sync.js`, "What a failed request means"). Until
+**When a failed request becomes a message** (`review/sync/connection-judge.ts` and `connection.ts`). Until
 one of these holds, the chips, the status line and the dot stay as they were:
 
 | What the page has seen | Chip |
@@ -1157,8 +1165,8 @@ one of these holds, the chips, the status line and the dot stay as they were:
 | `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds), or a 403 the page can read | `SYNC_ORIGIN_NOT_ALLOWED` |
 | Nothing accepted for 10 seconds (`OUTAGE_GRACE_MS`), and the helper is silent or requests go unanswered | `HELPER_UNREACHABLE` |
 | Nothing accepted for 10 seconds, the helper is up, does not say the address is unknown, and turns requests away at once; or a 401 the page can read | `SYNC_UNAUTHORIZED` |
-| Posts answered with an error status the page can read for 10 seconds | `SYNC_NOT_STORED` |
-| A 410: the review was retired. The page posts nothing more and keeps its queue | `PROTO_REVIEW_RETIRED`, at once |
+| Posts answered with an error status the page can read for 10 seconds, or cut off at once for 10 seconds while polls are answered | `SYNC_NOT_STORED` |
+| A post answered with the code `PROTO_REVIEW_RETIRED`, or `review_retired: true` in `health`: the review was retired. The page posts nothing more and keeps its queue | `PROTO_REVIEW_RETIRED`, at once |
 | The browser reports an enforced content policy violation (a policy that only reports is ignored) | `CSP_REFUSED`, at once |
 
 A status the page can read is an answer, so it never reads as `HELPER_UNREACHABLE`; when only polls are
@@ -1172,6 +1180,24 @@ answer sets it back to 30; a takeover and ending a review stay at 30. No request
 a browser would send the token header on to the new address. A poll or a post still waiting 10 seconds after it was sent counts as no answer yet; it goes on
 waiting, and its late answer clears the chip. When the 10 seconds run out just after the page asked
 something, that question gets 5 seconds (`SLOW_ANSWER_MS`) before it counts as silence.
+
+**A timer that fires late judges nothing.** When one is 2 seconds late or more (`LATE_TIMER_MS`), the page
+was frozen or the computer slept, and the answers may be waiting behind it. The open question gets 5
+seconds from then, at most twice in one silence. A hidden page is judged by nothing.
+
+**"Stored" is a claim with a limit.** While work is queued the line stands as it was, for at most 10
+seconds after the oldest work that may go was due (`STORED_GRACE_MS`). Then it says that the work is kept
+in this browser, until the queue is empty. Drafts in their wait and held work are not due. "Kept locally"
+stands only while one of the chips above does, never because another window has the review.
+
+**Losing the review takes three refusals.** A claim refused at a start or on a beat is asked again after
+1.2 seconds, and the third in a row makes the window read-only. A refusal with `deposed` counts at once.
+A claim nobody answered counts for nothing: the window goes on holding, and the next beat goes in its
+turn, or when any request is accepted again. A window that is read-only because the helper is older asks
+`health` again every 10 seconds with focus, and takes the review back once the helper was replaced.
+
+**`beforeunload` is a question.** A mail link and a download fire it and the page stays, so the words go
+out and the review is kept. `pagehide` gives it back. A page back from the browser's cache claims again.
 
 **One of a kind at a time.** A poll, a post, a claim beat, a read-only window's re-ask and a health check
 each wait for the last of their kind. An event is in one post at a time. The one exception: a page being

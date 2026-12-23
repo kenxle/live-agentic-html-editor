@@ -81,7 +81,7 @@ The contract paragraph in review.json, the skill's component table and COMPONENT
 | The tag attribute | `src/shared/protocol.js`, `src/server/sites/served-tag.ts` |
 | Arming, minting, the chip | `src/browser/review-layer/review/choices.ts` |
 | The rung | `src/browser/review-layer/anchoring/anchor.ts` |
-| The hold | `src/layer/sync.js`, `splitForFloor` |
+| The hold | `src/browser/review-layer/review/sync/post-plan.ts` |
 | The paint | `src/browser/review-layer/review/choice-paint.ts` |
 | The cards | `src/layer/tab_active.js`, `tab_done.js`, `overlay.js` |
 | The look and the catalog | `vendor/stclair-doc-style/document.css`, `COMPONENTS.md` |

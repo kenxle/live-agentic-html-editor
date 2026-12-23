@@ -112,7 +112,8 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts` | B7 |
 | `tab_done.js`, the rules | `browser/review-layer/rail/tabs/`: `reply-events.ts`, `reply-fold.ts`, `record-keeper.ts`, `read-marks.ts`, `visits.ts`, `reply-words.ts`, `reply-toasts.ts`, `thread-view.ts`, `proofread.ts`, `continuing.ts`, `record-memory.ts` | B8a |
 | `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts` | B8b |
-| `sync.js` | `browser/review-layer/review/sync.ts` | B9 |
+| `sync.js`, the reload | `browser/review-layer/review/reload/`: `tab-memory.ts`, `block-scan.ts`, `changed-blocks.ts`, `reading-place.ts`, `steady-page.ts`, `rail-marker.ts`, `page-version.ts`, `page-reloader.ts` | B9a |
+| `sync.js`, the rest | `browser/review-layer/review/sync/`: `sync.ts`, `sync-types.ts`, `attention.ts`, `requests.ts`, `item-events.ts`, `refusals.ts`, `claim-answer.ts`, `connection-words.ts`, `post-plan.ts`, `poster.ts`, `connection-judge.ts`, `connection.ts`, `storage-status.ts`, `reply-poll.ts`, `held-records.ts`, `window-hold.ts`, `page-leaving.ts` | B9b, B9c |
 | `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
 | `comments.js`, the rest | `browser/review-layer/review/`: `comments.ts`, `comment-box.ts`, `box-nodes.ts`, `box-size.ts`, `box-fit.ts`, `box-place.ts`, `box-drag.ts`, `box-styles.ts`, `pill-styles.ts`, `note-text.ts`, `card-notes.ts`, `element-pick.ts`, `selection-pill.ts`, `pill-offer.ts`, `page-gestures.ts` | B10b |
 | `editing.js` | `browser/review-layer/editing/editing.ts` | B11 |

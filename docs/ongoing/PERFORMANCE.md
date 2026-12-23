@@ -99,7 +99,7 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
      emit `typed`; `index.js`, `tab_active.js`, `tab_edits.js` and
      `tab_done.js` listen);
    - every page change the observer sees (`replay.noteMutations`);
-   - every poll tick (`sync.js`);
+   - every poll tick (`review/sync/`);
    - mouse movement and hover.
 3. **A loop over cards does not call something that loops over cards.** That is
    work in the square of the review's size. The rail draws its tab counts and
@@ -161,6 +161,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   most twice, twenty runs in place read at most ten blocks each, and twenty lost
   comments on an unchanged page ask for no guess and repaint no card. A new hot
   path gets a case here.
+- **A poll tick with nothing new reads two things.** The count of the queue and
+  whether Hold is on. It copies the queue only when something was written since
+  it last looked, or a wait is over; with Hold on it once copied the whole queue
+  every second. `large_review.spec.js` counts it.
 - **A scan of the page reads leaf blocks only.** `block-scan.ts` walks the
   block tags from the last to the first, so a container is known before its
   words are read. On the large page a reload reads 2,800 texts and 16,240

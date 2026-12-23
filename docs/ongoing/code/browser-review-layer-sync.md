@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/review/`: how the page talks to the server
 
-Source files carry no comments except their `read-when` header. The why, the traps and the history live here. So far this covers `reload/`, reloading a rebuilt page, and `sync/`: a request, the events, the answers and the words. The timers, the posting, the connection judge, the poll and the window are still in `src/layer/sync.js`, which calls these modules through `src/layer/reload_parts.js` and `src/layer/sync_parts.js`.
+Source files carry no comments except their `read-when` header. The why, the traps and the history live here. `reload/` reloads a rebuilt page. `sync/` does the rest, and `sync.ts` puts it together. No module reaches for another's state; each is handed functions.
 
 ## What the page promises
 
@@ -38,6 +38,52 @@ An answer that names none of the events sent stored none of them (`namesAny`), w
 Only a body that says refused is a refusal. A server that is down, or turns the token away, is not another window, and locking a window out on a check that never ran loses work. The words behind a chip are a message the reviewer hands to an agent as it stands, so they name the page, the review and the fix, and never the token.
 
 A beat under a second or over a day is not one a server means, and a timer given one runs without pause.
+
+## `post-plan.ts`
+
+A ready event must not overtake its own draft, so an item waits whole or goes whole. The floor is a deadline and not a delay from the last key, or typing would put a post off for ever. The limit on a post is far under the server's, because a body over it is cut off with no answer that a page can read. A post that failed gives its drafts their old place in time back, unless the item was taken off ready meanwhile: that change waits for nothing.
+
+## `poster.ts`
+
+One post is out at a time, except from a page that is leaving. A flush asked for meanwhile is remembered. The first accepted post also ends a retry that is still armed: left alone, it made leaving a box say "retrying" to a server that was fine. A full storage while an answer is written down keeps the events queued, so they go again with the pause of a failure and not at once.
+
+`untakenSince` is when the first post was sent that nobody has taken, and says whether posting is stuck. `dueSince` is when the oldest work was due, and says how long "Stored" may stand. On a slow server that takes batch after batch the first is young and the second is old, and both are true.
+
+Draining goes on while any event that was queued at its last look has left. Counting the queue is not enough: a person who types while the review ends keeps the count up.
+
+## `connection-judge.ts`, `connection.ts`
+
+One cause at a time, and only from something the server said or a silence that lasted. A chip once said "not registered" from a failed request beside a healthy health check. A stall looks the same. A timer that fires late means that the page slept, not that Lahe did.
+
+A post in trouble is judged apart from a silence, because polls that are answered end every silence and say nothing about the words. Posts that are cut off while polls are answered are not "turned away", since the page's address and token are fine: the work was not stored, and that is what is said.
+
+A page at a stable address cannot read that its review was retired: the origin check refuses it first. Health says it in `review_retired`. An older server sends no such field and nothing changes.
+
+## `storage-status.ts`
+
+One line, about storage only. It once claimed an agent was reading, from a reply hours old. It stands still while a post is out, so it does not flicker; ten seconds is as long as that is honest.
+
+## `reply-poll.ts`, `held-records.ts`
+
+`seq` is a place in the log and not a time. Only a poll moves it. A post's answer names a later place, and starting from there skipped the replies in between. It moves after the answers were handled, so a listener that throws has them again at the next poll. One bad answer must not keep back the ones behind it, so after a throw each is handed over by itself, and after three tries the page moves on.
+
+The first poll goes a second after the start whatever the page's focus. Sent at once it raced the browser's policy event, which comes after the blocked request has failed.
+
+A read of the records resolves only with a good answer. An empty list in place of a failure read as "Lahe holds nothing".
+
+## `window-hold.ts`
+
+Two tabs of one profile meet at the browser's lock. Two profiles meet at the server. Two profiles with no server meet nowhere, and the rail says so. A goodbye, a restart and a slow grant can each make the server refuse a page that is alone, so a refusal has to repeat. Only a person's "Review here" counts at once. Closing the open boxes of someone who is typing is the worst thing this file can do.
+
+A page whose grant was lost asks with the tag it was granted under. The tag is in memory because a duplicated tab copies everything else, the secret too. That is also why the kept secret is read only once the browser's lock is held, for a goodbye as well as for a claim: a duplicated tab that is closed at once must not give away the review of the first.
+
+After an unanswered beat the next one goes when any request is accepted, once. Without that limit a server that answers polls and not claims was asked every second.
+
+A beat can still be out when a takeover is granted. Its answer belongs to the time before, so it decides nothing, but it must still set the next beat, or the server hears nothing more and gives the review away.
+
+## `page-leaving.ts`
+
+`beforeunload` is a question and `pagehide` is the answer. A click on a mail link or a download asks and never leaves. The review was once given back on the question. No clock says that a page stayed, because the next page may be slow to come: a key, a press or a pointer move does. A post sent before the page goes uses `fetch` with keepalive, since `sendBeacon` cannot carry the headers. The browser gives all of them together 64 KB, and refuses the one that goes over, so the words leave room for the goodbye. The beat stops before the goodbye: a beat that lands after it takes the review back for a page that is gone.
 
 ## `attention.ts`
 
