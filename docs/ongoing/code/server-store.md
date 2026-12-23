@@ -36,7 +36,7 @@ The layout, under `$LAHE_STATE_DIR`, else `$XDG_STATE_HOME/lahe`, else `~/.local
 
 ## `finishLastLine`: a half line is ended, not cut
 
-Three files are only ever appended to: the event log, the wake feed and the Library's request queue. A crash or a full disk can leave any of them ending in half a line. `finishLastLine` appends the one newline that keeps the next line from being glued to it. It reads one byte, whatever the file's size. The request queue still has its own copy in `catalog_requests.js`.
+Three files are only ever appended to: the event log, the wake feed and the Library's request queue. A crash or a full disk can leave any of them ending in half a line. `finishLastLine` appends the one newline that keeps the next line from being glued to it. It reads one byte, whatever the file's size.
 
 ## `event-log.ts`: the reviewer's words
 

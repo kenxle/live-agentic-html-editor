@@ -172,6 +172,7 @@ In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 | The menu bar's first summary after a restart | one task of 11 to 18 s, about 30 s in the live helper with its reply folds | `warm()` in slices over about 10 s; the longest stall about 100 ms; a read during it about 35 ms |
 | `review.read`, on every page's poll: the alias map over every site | about 46 ms a call, most of the helper's time live (8.4 s of a 10 s profile) | about 0.5 ms; no file system call once built |
 | The Library's session sweep, every 15 s | about 85 ms reading 624 session files, about 0.6 s more for every review's meta.json while a Library session is open | reads only files that moved |
+| The queue's part of the Library's poll, at 3,000 requests ever and 300 sessions | (Generated data.) About 24,000 file calls and 1.6 MB, growing with every request ever made | about 110 calls and 4 KB with nothing changed; `requests.test.ts` pins that 300 old requests cost what 10 do |
 
 On a generated state folder of 7,300 reviews, 4,500 sites and 640 sessions, on
 a Mac at a load average of 50 to 75. CPU is the main thread's. "Calls" are

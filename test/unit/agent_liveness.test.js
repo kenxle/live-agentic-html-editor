@@ -348,33 +348,6 @@ test("the unanswered count is computed once per log position, not once per poll"
 // One line, in a reviewer's words, that ages on its own clock
 // ---------------------------------------------------------------------------
 
-test("the rail's words are the protocol's, not a second hand-copied spelling", () => {
-  // They used to be declared again in the layer from string literals. Rename a
-  // state on the helper and the rail quietly stopped recognising it, which looks
-  // exactly like a healthy rail with nothing to say.
-  assert.equal(overlay.AGENT_TEXT, LIVENESS.TEXT, "one object, not two copies");
-  [STATE.WORKING, STATE.WAITING, STATE.NO_AGENT].forEach((state) => {
-    assert.equal(typeof LIVENESS.TEXT[state], "string", state + " has words");
-    assert.match(LIVENESS.TEXT[state], /\{age\}/, state + " carries an elapsed time");
-  });
-  assert.equal(LIVENESS.TEXT[STATE.NONE], undefined, "the quiet state has no wait to report");
-  assert.equal(typeof LIVENESS.CONNECTION.connected, "string");
-  assert.equal(typeof LIVENESS.CONNECTION.absent, "string");
-
-  // NONE OF THE REVIEWER-FACING WORDS IS ABOUT OUR PLUMBING. A monitor, a
-  // heartbeat and a wake feed are all things the reviewer cannot act on, and
-  // naming them asks them to care about how we are built.
-  const words = []
-    .concat(Object.keys(LIVENESS.TEXT).map((state) => LIVENESS.TEXT[state]))
-    .concat(Object.keys(LIVENESS.CONNECTION).map((key) => LIVENESS.CONNECTION[key]))
-    .concat(Object.keys(LIVENESS.DETAIL).map((key) => LIVENESS.DETAIL[key]))
-    .join(" ")
-    .toLowerCase();
-  ["monitor", "heartbeat", "wake", "watching", "unattended", "checked in", "liveness"].forEach((jargon) => {
-    assert.equal(words.includes(jargon), false, "nothing the reviewer reads says " + JSON.stringify(jargon));
-  });
-});
-
 test("the quiet indicator answers one question: is the chain intact", () => {
   // The two moments a reviewer actually looks at this: when they start, and when
   // they come back from a break. Both are "will my comments reach the agent?".

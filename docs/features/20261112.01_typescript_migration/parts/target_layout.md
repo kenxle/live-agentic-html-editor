@@ -76,9 +76,9 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `review_files.js` | `server/store/review-files.ts` | SV4a |
 | `rebuild.js` | `server/sites/rebuild.ts` | SV4 |
 | `handled_check.js` | `server/store/handled-check.ts` | SV4 |
-| `catalog_launch.js` | `server/library/launch.ts` | SV5 |
-| `catalog_page.js` | `server/library/page.ts` | SV5 |
-| `catalog_requests.js` | `server/library/requests.ts` | SV5 |
+| `catalog_launch.js` | `server/library/launch.ts`, `launch-handoff.ts` | SV5 |
+| `catalog_page.js` | `server/library/page.ts`, `page-style.ts` | SV5 |
+| `catalog_requests.js` | `server/library/requests.ts`, `request-file.ts`, `attach.ts` | SV5 |
 | `catalog_store.js` | `server/library/store.ts` | SV5 |
 | `catalog_sites.js` | `server/library/sites.ts` | SV5 |
 | `routes.js` | `server/http/routes.ts` | SV5 |

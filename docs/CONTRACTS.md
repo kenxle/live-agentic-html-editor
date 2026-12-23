@@ -1338,7 +1338,7 @@ refusal logs the name of the check that failed:
 carries `Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; style-src 'self' 'sha256-<hash of the page's one inline style>'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
 (the hash is computed from `PAGE_STYLE` when the module loads, so no `'unsafe-inline'` is needed),
 `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and
-`X-Content-Type-Options: nosniff` (`src/service/catalog_page.js`). The preflight handler never approves a
+`X-Content-Type-Options: nosniff` (`src/server/library/page.ts`). The preflight handler never approves a
 catalog path, whatever origin asks, including one a review registered: it answers `PROTO_CROSS_SITE`
 with no `Access-Control-*` header. The Library page is same-origin and never preflights.
 
@@ -1974,8 +1974,10 @@ lahe library answer <request-id> --session <id> --status done|refused --text "..
 - **The queue file** is append-only with three line shapes: the request (`{id, at, action, review,
   session, for}`, ids only, written by the helper), the answer (written by this command), and the
   expiry (`{id, expired_at, reason}`, written by the helper). A pending request expires with reason
-  `attach_changed` when another session attaches, `monitor_dead` when the `for` session is not
-  listening, or `timeout` after `CATALOG.REQUEST_EXPIRY_MS`. The CLI works expiry out on each read
+  `attach_changed` when the attach record is missing or names another session than `for`,
+  `monitor_dead` when the `for` session is closed or not listening (no heartbeat with a live process,
+  however old, and no `lahe` command in ten minutes), or `timeout` after `CATALOG.REQUEST_EXPIRY_MS`.
+  A request `for` `helper`, a launch the server runs itself, expires only by the last. The CLI works expiry out on each read
   and writes no expiry line.
 
 `lahe session name <id> --from-review <review>` names a session after that review's display name, as

@@ -261,6 +261,30 @@ var LAYER_FILES = [
     why: "the document style switch: style-switch.ts puts the page's preview together, style-panel.ts holds the dropdown's words and rows, style-request.ts the note to the agent; needs contract/style-rules, contract/markers and domain/item-status"
   },
   {
+    path: "src/browser/review-layer/rail/rail-names.ts",
+    owner: "TypeScript B6a",
+    registers: ["railParts"],
+    modules: [
+      "src/browser/review-layer/rail/rail-names.ts",
+      "src/browser/review-layer/rail/rail-theme.ts",
+      "src/browser/review-layer/rail/icons.ts",
+      "src/browser/review-layer/rail/head-words.ts",
+      "src/browser/review-layer/rail/end-review-words.ts",
+      "src/browser/review-layer/rail/agent-answer.ts",
+      "src/browser/review-layer/rail/status-words.ts",
+      "src/browser/review-layer/rail/card-wait.ts",
+      "src/browser/review-layer/rail/card-words.ts",
+      "src/browser/review-layer/rail/run-summary.ts",
+      "src/browser/review-layer/rail/choice-answer.ts",
+      "src/browser/review-layer/rail/time-words.ts",
+      "src/browser/review-layer/rail/card-place.ts",
+      "src/browser/review-layer/rail/turn.ts",
+      "src/browser/review-layer/rail/rail-width.ts",
+      "src/browser/review-layer/rail/toast-swipe.ts"
+    ],
+    why: "the rail's words, rules and styles, in sixteen modules registered as one name for overlay.js and zoom.js; B6c moves them under overlay. Needs record, normalize, protocol and gestures"
+  },
+  {
     path: "src/layer/overlay.js",
     owner: "1B",
     why: "the rail chrome only: tab shell, status line, failure chips, card API. Tab contents live elsewhere"
@@ -376,21 +400,6 @@ var NON_BUNDLE_FILES = [
     why: "builds catalog.list from the state dir, and describeReview, which the drain calls too"
   },
   {
-    path: "src/service/catalog_store.js",
-    owner: "Library 1.1",
-    why: "the only reader and writer of catalog.json (stars, row and session names). Never overwrites a corrupt file"
-  },
-  {
-    path: "src/service/catalog_requests.js",
-    owner: "Library 1.4",
-    why: "the helper-written request queue, catalog-requests.jsonl: append, answer, expire, pending"
-  },
-  {
-    path: "src/service/catalog_launch.js",
-    owner: "Library direct launch",
-    why: "the helper opening a new Terminal window running the agent's command line for Launch a new agent, with no shell string; the launch folder and the hand-off message the drain and the helper both build from"
-  },
-  {
     path: "src/service/catalog_actions.js",
     owner: "Library 2.1",
     why: "what list, open, star and request do after the checks, and the sweep of the Library's own idle sessions: joins the reader, store, queue and site tools"
@@ -399,11 +408,6 @@ var NON_BUNDLE_FILES = [
     path: "src/service/catalog_sites.js",
     owner: "stable addresses 4.1",
     why: "the Library's side of the site registry: which site a review's document is served from, its address, and how Open names the site and stamps the review"
-  },
-  {
-    path: "src/service/catalog_page.js",
-    owner: "Library 1.2 and 2.2",
-    why: "the Library page's HTML template, with the token in its meta tag"
   },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
@@ -521,6 +525,11 @@ var FORWARDERS = [
     path: "src/layer/highlight.js",
     owner: "TypeScript B4",
     why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/rail_parts.js",
+    owner: "TypeScript B6a",
+    why: "forwards to the sixteen registered modules of rail/, for overlay.js and zoom.js in Node; goes in B6c"
   },
   {
     path: "src/layer/conflict_toast.js",
@@ -716,6 +725,26 @@ var FORWARDERS = [
     path: "src/service/review_files.js",
     owner: "TypeScript SV4",
     why: "forwards to src/server/store/review-files.ts, for the service and tests"
+  },
+  {
+    path: "src/service/catalog_requests.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to the requests and attach modules of src/server/library/"
+  },
+  {
+    path: "src/service/catalog_store.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to src/server/library/store.ts"
+  },
+  {
+    path: "src/service/catalog_launch.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to the launch and launch-handoff modules of src/server/library/"
+  },
+  {
+    path: "src/service/catalog_page.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to src/server/library/page.ts"
   }
 ];
 
