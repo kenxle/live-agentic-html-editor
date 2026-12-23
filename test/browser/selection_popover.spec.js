@@ -32,7 +32,7 @@ const { pollPage, pollUntil } = require("../helpers/poll");
 const { pixelDiff, expectSamePixels, describeDiff } = require("../helpers/pixels");
 const { startService, readEventLog, SERVICE_ENTRY } = require("../helpers");
 const { startAppServer } = require("../fixtures/app/server");
-const { layerBundle } = require("./support/bundles");
+const { addLayer, railLeftEdge } = require("./support/comment_page");
 
 const FIXTURE = "css-reset.html";
 
@@ -40,7 +40,7 @@ const FIXTURE = "css-reset.html";
 // buttons reach one each and a harness with only half of that would let the Edit
 // button pass by doing nothing.
 async function bootLayer(page, options = {}) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await addLayer(page);
   await page.evaluate(function (opts) {
     var LAHE = window.LAHE;
     var pageRec = LAHE.record.pageFrom({
@@ -53,12 +53,12 @@ async function bootLayer(page, options = {}) {
     comments.bind();
     var editing = LAHE.editing.createEditing({ reviewId: opts.reviewId, page: pageRec });
     editing.bind();
-    var tab = LAHE.tabActive.createActiveTab({ comments: comments });
-    tab.mount();
+    var made = window.__commentTab(comments, opts.reviewId);
     window.__lahe = {
       comments: comments,
       editing: editing,
-      tab: tab,
+      tab: made.tab,
+      rail: made.rail,
       page: pageRec,
       reviewId: opts.reviewId
     };
@@ -374,9 +374,7 @@ test.describe("the selection popover", () => {
       // it: D8 allows the rail as a visible addition and allows nothing else.
       // With no selection there is no pill, so every pixel of the page itself
       // must match.
-      const railLeft = await layerPage.evaluate(function () {
-        return Math.floor(window.__lahe.tab.bounds().left);
-      });
+      const railLeft = Math.floor(await railLeftEdge(layerPage));
       expect(railLeft).toBeGreaterThan(0);
       expect(railLeft).toBeLessThan(viewport.width);
 

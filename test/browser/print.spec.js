@@ -27,12 +27,12 @@ const fs = require("node:fs");
 const { test, expect } = require("../helpers");
 const { startStaticServer } = require("../helpers/servers");
 const { pixelDiff, expectSamePixels, expectDifferentPixels, describeDiff } = require("../helpers/pixels");
-const { layerBundle } = require("./support/bundles");
+const { addLayer, railLeftEdge } = require("./support/comment_page");
 
 const FIXTURE = "css-reset.html";
 
 async function bootLayer(page, options = {}) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await addLayer(page);
   await page.evaluate(
     function (opts) {
       var LAHE = window.LAHE;
@@ -44,9 +44,8 @@ async function bootLayer(page, options = {}) {
       });
       var comments = LAHE.comments.createComments({ reviewId: opts.reviewId, page: page });
       comments.bind();
-      var tab = LAHE.tabActive.createActiveTab({ comments: comments });
-      tab.mount();
-      window.__lahe = { comments: comments, tab: tab, page: page, reviewId: opts.reviewId };
+      var made = window.__commentTab(comments, opts.reviewId);
+      window.__lahe = { comments: comments, tab: made.tab, rail: made.rail, page: page, reviewId: opts.reviewId };
     },
     { reviewId: options.reviewId || "rev_print" }
   );
@@ -137,7 +136,7 @@ test.describe("print: a reviewed page prints as the document, not the document p
         var host = document.getElementById(window.LAHE.highlight.SURFACE_ID);
         return {
           display: host && window.getComputedStyle(host).display,
-          railWidth: window.__lahe.tab.bounds().width,
+          railWidth: window.__lahe.rail.geometry().rail.right - window.__lahe.rail.geometry().rail.left,
           painted: painted,
           boxesOpen: window.__lahe.comments.openBoxes().length
         };
@@ -164,10 +163,7 @@ test.describe("print: a reviewed page prints as the document, not the document p
           height: r.height
         };
       });
-      // Not tab.bounds(): it pads a zero rect out by the rail's box-shadow
-      // reach on purpose (see tab_active.js), so it is not zero even when the
-      // rail underneath renders nothing. The host's own rect is the honest
-      // reading of "this element has no box at all".
+      // The host's own rect is the honest reading of "this element has no box at all".
       expect(inPrint.display, "the surface is display:none under print").toBe("none");
       expect(inPrint.width, "the host itself has no box under print").toBe(0);
       expect(inPrint.height).toBe(0);
@@ -205,9 +201,7 @@ test.describe("print: a reviewed page prints as the document, not the document p
       // Clipped to everything left of the rail, the same defensive crop
       // ranked test 18 uses, so nothing the rail itself draws can land in
       // either screenshot and be mistaken for the highlight's effect.
-      const railLeft = await layerPage.evaluate(function () {
-        return Math.floor(window.__lahe.tab.bounds().left);
-      });
+      const railLeft = Math.floor(await railLeftEdge(layerPage));
       const clip = { x: 0, y: 0, width: railLeft, height: viewport.height };
 
       const screenBare = await barePage.screenshot({ clip: clip });

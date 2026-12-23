@@ -31,14 +31,14 @@ const fs = require("node:fs");
 const { test, expect } = require("../helpers");
 const { startStaticServer } = require("../helpers/servers");
 const { pixelDiff, expectSamePixels, describeDiff } = require("../helpers/pixels");
-const { layerBundle } = require("./support/bundles");
+const { addLayer, railLeftEdge, shortcutsText } = require("./support/comment_page");
 
 const FIXTURE = "css-reset.html";
 
 // Boots the comment surface on a page that has none. Returns nothing; every
 // assertion reads the page back afterwards.
 async function bootLayer(page, options = {}) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await addLayer(page);
   await page.evaluate(function (opts) {
     var LAHE = window.LAHE;
     var page = LAHE.record.pageFrom({
@@ -49,9 +49,8 @@ async function bootLayer(page, options = {}) {
     });
     var comments = LAHE.comments.createComments({ reviewId: opts.reviewId, page: page });
     comments.bind();
-    var tab = LAHE.tabActive.createActiveTab({ comments: comments });
-    tab.mount();
-    window.__lahe = { comments: comments, tab: tab, page: page, reviewId: opts.reviewId };
+    var made = window.__commentTab(comments, opts.reviewId);
+    window.__lahe = { comments: comments, tab: made.tab, rail: made.rail, page: page, reviewId: opts.reviewId };
   }, { reviewId: options.reviewId || "rev_1d" });
 }
 
@@ -548,19 +547,17 @@ test.describe("1D: comments, gestures, and highlights", () => {
     await page.goto(server.urlFor(FIXTURE));
     await bootLayer(page);
 
-    const shown = await page.evaluate(function () {
-      return window.__lahe.tab.hintText();
-    });
+    const shown = await shortcutsText(page);
     const expected = await page.evaluate(function () {
-      return window.LAHE.gestures.hintLines();
+      return window.LAHE.gestures.panelLines();
     });
     expect(expected.length).toBeGreaterThan(0);
     expected.forEach(function (line) {
       expect(shown).toContain(line.keys);
       expect(shown).toContain(line.hint);
     });
-    // Ken's copy, exactly.
-    expect(shown).toContain("Enter when done with this comment. Shift-Enter for a new line.");
+    // Ken's copy, exactly, as the shortcuts panel words it.
+    expect(shown).toContain("Send your comment. Shift-Enter for a new line.");
   });
 
   // ---------------------------------------------------------------------------
@@ -593,7 +590,7 @@ test.describe("1D: comments, gestures, and highlights", () => {
           await layerPage.keyboard.press("ControlOrMeta+Enter");
           await layerPage.evaluate(function (isCollapsed) {
             window.__lahe.comments.closeAll();
-            window.__lahe.tab.collapse(isCollapsed);
+            window.__lahe.rail.collapse(isCollapsed);
           }, collapsed);
 
           // --- the positive control, in this same test ------------------------
@@ -610,7 +607,7 @@ test.describe("1D: comments, gestures, and highlights", () => {
             // own API says the rail occupies real space.
             var host = document.getElementById(window.LAHE.highlight.SURFACE_ID);
             return {
-              rail: !!host && window.__lahe.tab.bounds().width > 0,
+              rail: !!host && !!(window.__lahe.rail.geometry().rail || window.__lahe.rail.geometry().pill),
               painted: painted,
               records: window.LAHE.store.shared.read(window.__lahe.reviewId).length
             };
@@ -663,9 +660,7 @@ test.describe("1D: comments, gestures, and highlights", () => {
           // Clipped to everything left of the rail, with the commented
           // paragraph masked, because D8 allows exactly two visible additions:
           // painted highlights and the fixed rail.
-          const railLeft = await layerPage.evaluate(function () {
-            return Math.floor(window.__lahe.tab.bounds().left);
-          });
+          const railLeft = Math.floor(await railLeftEdge(layerPage));
           expect(railLeft).toBeGreaterThan(0);
           expect(railLeft).toBeLessThan(width);
 
