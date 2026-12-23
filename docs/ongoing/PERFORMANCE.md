@@ -191,7 +191,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   answers the page already holds write nothing at all, one answer draws one
   card, and a commit draws no Done card. Fifty edits put back onto a rebuilt page read each text at
   most once, and its own few again, twenty runs in place read at most ten blocks
-  each, and twenty lost comments on an unchanged page ask for no guess and repaint no card. With 300
+  each, twenty splits after one letter are found again with at most sixty markup
+  reads each and thirty once found, and twenty lost comments on an unchanged page ask for no guess and repaint no card. With 300
   open records, a pass where nothing changed, or only classes and styles did,
   reads no element, searches no text and writes nothing on the rail. One changed
   paragraph with no record: at most eight elements and no search of the page. A

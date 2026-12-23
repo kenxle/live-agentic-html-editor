@@ -1090,6 +1090,57 @@ test.describe("a large review stays responsive", () => {
     expect(counted.blocks, "blocks whose markup the pass read").toBeLessThanOrEqual(20 * 10);
   });
 
+  // The head is a letter that stands in nearly every sentence of the page, so
+  // finding these again must lean on what stands beside the tail.
+  test("twenty splits after one letter are found again from a few blocks each, and read less once found", async ({ page }) => {
+    await preparePass(page, "large-splits");
+    const counted = await page.evaluate(() => {
+      const { record } = window.LAHE;
+      const items = Array.from({ length: 20 }, (unused, i) => {
+        const id = "s" + (5 + i * 10) + "p1";
+        const element = document.getElementById(id);
+        const blocks = [{ tag: "p", html: element.textContent, from_anchor: true }];
+        const built = record.buildRunAfter("a", blocks);
+        const item = window.__passItem(id, {
+          after: built.after,
+          after_html: built.after_html,
+          new_blocks: blocks,
+          anchor_after_html: "a",
+          anchor_tag_after: null,
+          placement: "after_anchor"
+        });
+        item.region.ref.stamp = null;
+        element.removeAttribute("data-lahe-id");
+        element.insertAdjacentHTML("afterend", "<p>" + blocks[0].html + "</p>");
+        element.textContent = "a";
+        return item;
+      });
+      const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      let reads = 0;
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          reads += 1;
+          return markup.get.call(this);
+        }
+      });
+      const pass = () => {
+        reads = 0;
+        const summary = window.__passOver(items);
+        return { reads, wrote: summary.wrote, applied: summary.results.filter((r) => r.branch === "already_applied").length };
+      };
+      const first = pass();
+      document.getElementById("s2p2").textContent = "The page changed a paragraph far from any of them.";
+      const second = pass();
+      Object.defineProperty(Element.prototype, "innerHTML", markup);
+      return { first, second };
+    });
+    expect(counted.first).toMatchObject({ wrote: 0, applied: 20 });
+    expect(counted.second).toMatchObject({ wrote: 0, applied: 20 });
+    expect(counted.first.reads, "markup read to find them").toBeLessThanOrEqual(20 * 60);
+    expect(counted.second.reads, "markup read once they are found").toBeLessThanOrEqual(20 * 30);
+  });
+
   test("twenty lost comments on an unchanged page ask for no guess and repaint no card", async ({ page }) => {
     await page.goto(url(pages, "large-lost"));
     await booted(page);
