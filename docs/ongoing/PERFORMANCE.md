@@ -102,12 +102,17 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    - every poll tick (`sync.js`);
    - mouse movement and hover.
 3. **A loop over cards does not call something that loops over cards.** That is
-   work in the square of the review's size. The rail draws its tab counts and
-   its Hold chrome (every Send button) once per refresh, through
-   `rail.batchCards`; a refresh that touches every card runs inside it.
+   work in the square of the review's size. Put any loop over cards inside
+   `rail.batchCards`: the tab counts, the pill, Hold and the Send buttons are
+   then drawn once, at its end (`rail-refresh.ts`). The rail keeps its cards in
+   a sorted list and its counts as running totals (`card-list.ts`,
+   `pane-order.ts`), so neither is worked out by looking at every card.
 4. **Do not write the DOM when nothing changed.** A write the browser has to
-   restyle costs the same whether or not the value moved. Compare first
-   (`setTextIfChanged`, `paintSendButton`). A tab that refreshes draws only the
+   restyle costs the same whether or not the value moved. On the rail, write
+   through `rail/elements.ts` (`setText`, `setAttribute`), which compares first.
+   To show something new on a card, add it to `CardView` (`card-view.ts`): a
+   card whose view is the same is not touched, and one that is not in the view
+   is never drawn again. A tab that refreshes draws only the
    cards whose record changed: the Done tab remembers the record each card shows
    (`rail/tabs/record-memory.ts`). That memory compares top-level fields, so
    never change a nested object of a record in place.
@@ -136,7 +141,16 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 11. **Replay rests after a page-change pass,** four times the pass's length and at
     most two seconds, so a page that never stops changing leaves the reviewer at
     least four fifths of the time.
-12. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
+12. **An answer about the agent looks only at cards that wait on one.** It comes
+    with the poll, for as long as the review is open. `followsTheAgent` in
+    `card-facts.ts` says which cards those are.
+13. **Ask storage once, not once a card.** While Hold is on, a refresh reads the
+    queue once for all its cards (`held-queue.ts`). Folding a whole tab writes
+    the rail's settings once, and reads the records once.
+14. **Measure nodes together.** Reading a size after a write makes the browser
+    lay the rail out again. Passages are measured in one frame, all reads before
+    any write (`quote-more.ts`).
+15. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
     regular expression, a parsed record: make it once and reuse it, not per
     card.
 
@@ -161,6 +175,13 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   most twice, twenty runs in place read at most ten blocks each, and twenty lost
   comments on an unchanged page ask for no guess and repaint no card. A new hot
   path gets a case here.
+- **The rail's own cases in the same file** count every write to the rail and
+  every search in it. Naming all 362 cards again with nothing changed writes
+  nothing and searches nothing. A changed answer about the agent writes to no
+  done card. With Hold on, a refresh of every card reads the queue once. Folding
+  the Done tab writes storage once. A key searches for the Send buttons not
+  once. If one of these fails after your change, look for a loop over the cards
+  outside `batchCards`, or a write that does not go through `elements.ts`.
 - **A scan of the page reads leaf blocks only.** `block-scan.ts` walks the
   block tags from the last to the first, so a container is known before its
   words are read. On the large page a reload reads 2,800 texts and 16,240
@@ -210,6 +231,18 @@ still draws after an answer or a commit.
 | One answer arrives | 53,680 page writes, 431 ms | 7,517 page writes, 49 ms |
 | A follow-up sent | 55,856 page writes, 489 ms | 9,735 page writes, 178 ms |
 | Committing an edit | 50,644 page writes, 587 ms | 4,575 page writes, 312 ms |
+
+The rail, on the 362 records of the large-review page. Work counted in one
+Chromium run on a Linux machine, December 2026; "reads" are attributes read.
+
+| Path | Before | After |
+| --- | --- | --- |
+| Every card named again, nothing changed | 56,294 reads, 11,388 page writes, 66 ms | 24 reads, no write, 4 ms |
+| The answer about the agent changes | 735 page writes | 6 |
+| Every card named again with Hold on, 41 queued | the queue read 85 times, 46 ms | read once, 11 ms |
+| Folding the whole Done tab | 320 storage writes, 85 ms | 1, 14 ms |
+| Ten keys in a comment box | 37,360 reads, 1,020 page writes | 930 reads, 61 page writes |
+| A comment made and sent | 31,531 reads, 6,092 page writes, 142 ms | 11,029 reads, 787 page writes, 109 ms |
 
 In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 
@@ -287,8 +320,9 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   noticed; until then its page may load without its review.
 
 - **A commit** is still over 50 ms, though it no longer draws a Done card. What
-  is left is replay, the reading of the page's blocks in `index.js`, and the
-  Active tab.
+  is left is replay, the reading of the page's blocks in `index.js`, and what
+  the Active tab puts in its own cards. The rail's share is small now: a card
+  whose record did not change is compared and not written.
 - **A follow-up** is over 50 ms: finding the passage again, and the Active tab.
 - **The load** (about 0.7 s): the boot draws every card and finds every open
   record once. The answers that come after it no longer cost a task of their own.
@@ -298,9 +332,11 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
 
 - **Opening a comment** costs one `mint`, about 75 ms on 10,000 elements,
   because it looks at every element to see that the words are there once.
-- **The rail on a comment event.** Every event but `typed` repaints every card
-  of the Active tab, twice for a Send. Opening a box and Send were about 270
-  and 230 ms with 301 open comments, about half of it the rail.
+- **The Active tab on a comment event.** Every event but `typed` names every
+  card of the Active tab again, twice for a Send. Opening a box and Send were
+  about 270 and 230 ms with 301 open comments, about half of it the rail. The
+  rail now compares those cards and writes none that did not change. That size
+  has not been measured again; naming only the changed card is the tab's to do.
 
 ## History
 

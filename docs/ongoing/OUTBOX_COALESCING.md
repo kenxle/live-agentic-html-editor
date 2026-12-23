@@ -162,7 +162,7 @@ retry would repeat a whole parse exactly when the machine is busiest.
 
 **Records are copied one level on the way in and on the way out.** `replay.js`
 writes a region stamp straight onto an item it got from the store and only then
-persists it (`rail/tabs/reply-fold.ts` builds a new record instead), and `overlay.js` writes a card's state onto its
+persists it (`rail/tabs/reply-fold.ts` builds a new record instead), and the rail (`rail/card-list.ts`) keeps a card's state on its
 copy and never persists it at all. Without the copy both would reach the
 held list with no write behind them. Queued events are copied two levels for the
 same reason: `sync.js` builds the event around the record the surface is holding,
