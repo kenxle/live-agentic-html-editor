@@ -146,7 +146,7 @@ test.describe("failure chips", () => {
 
   // The whole list used to be rebuilt on any change, so a "Copied" answer on
   // one chip was taken back when another chip came or went.
-  test("a chip that did not change keeps what the reviewer did to it", async ({ page, browserName }) => {
+  test("a chip that did not change keeps what the reviewer did to it", async ({ page }) => {
     await page.goto(railUrl(pages));
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {
@@ -157,9 +157,8 @@ test.describe("failure chips", () => {
     });
     const read = () => page.evaluate(() => window.__laheRail.chipControls());
     const at = (await read())[0].details.rect;
-    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-    await page.keyboard.press(browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab");
-    await page.keyboard.press("Enter");
+    // The copy button stands right above Details.
+    await page.mouse.click(at.x + 20, at.y - 14);
     await expect.poll(async () => (await read())[0].buttons).toEqual(["Copied"]);
 
     await page.evaluate(() => window.__laheRail.addChip("COPY_FAILED", "another chip"));
