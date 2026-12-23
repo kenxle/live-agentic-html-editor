@@ -158,7 +158,7 @@ The new code never calls the rail. It takes callbacks, as today, and `index.js` 
 - **Y54. One chip at a time.** A new one replaces the old. The same one again is dropped.
 - **Y55. "Isn't answering"** needs 10 s with nothing accepted, and a silent server: a request unanswered, or health unanswered. When the 10 s run out just after a question was sent, that question gets 5 s. A page with no question out asks health first.
 - **Y56. A timer that fires 2 s or more late judges nothing.** The page was frozen or the computer slept, and the answers may be waiting behind it. It gives the open question 5 s from now. This happens at most twice in a gap. **New (D20).**
-- **Y57. "Doesn't know this page's address"** needs the server to say so, `address_known: false`, twice, 5 s apart. It is never worked out from failures. **New (D10):** a server too old to say gets no such chip.
+- **Y57. "Doesn't know this page's address"** needs the server to say so, `address_known: false`, twice, 5 s apart, or a 403 that the page can read. It is never worked out from failures. **New (D10):** a server too old to say gets no such chip.
 - **Y58. "Turning this page's work away"** needs 10 s with nothing accepted, health up before and after a request that failed at once, and an address that is not refused. Or a 401 the page can read. The new words claim no more than that (D11).
 - **Y59. A readable error status is an answer.** It never says "isn't answering". When posts have been refused so for 10 s: `SYNC_NOT_STORED`. A 410: `PROTO_REVIEW_RETIRED`, at once. When only polls fail so, nothing is said. **New (D5, D6).**
 - **Y60. Posts stuck while polls are answered** is a failure too: after 10 s the chip stands until a post is accepted. Held work and a read-only window are never stuck.
@@ -292,7 +292,7 @@ Counted on today's code. The page is `large-review.html`: 10,092 elements, 2,800
 | A reload | the same scan twice, then up to five times on the new page | the page, seven times | once, then up to five |
 | A reload where every block moved | 99 ms in one task | **the square of the moved blocks** | sets, and one count of siblings per parent |
 
-**The scan, tried.** Walking the blocks from the last to the first shows a container before its words are read: the last block accepted is inside it. So only leaf blocks' words are read, and live regions are found by one query instead of a climb from each block. A throwaway version gave the same blocks and the same words as today's on both fixture pages and on 400 random trees with live regions, hidden parts and empty blocks. Three quarters of what is left is the check for Lahe's own elements, three reads a block.
+**The scan, tried.** Walking the blocks from the last to the first shows a container before its words are read: the last block accepted is inside it. So only leaf blocks' words are read, and live regions are found by one query instead of a climb from each block. A throwaway version gave the same blocks and the same words as today's on both fixture pages and on 400 random trees with live regions, hidden parts and empty blocks. The attribute reads that are left are all the check for Lahe's own elements.
 
 **What still grows with the page:** one scan per commit and per reload. The commit's reading tells the reviewer's own change from the page's. Taking it for the edited block alone fails when replay replaces the block's element. It is one scan of about 8 ms, in the commit's task. Carried to B11 and B12 with the commit's other costs.
 
@@ -340,7 +340,7 @@ Counted on today's code. The page is `large-review.html`: 10,092 elements, 2,800
 | 9 | "This review is open in another window" | a reload or new address whose old page's goodbye is late or lost: a full 64 KB (**proved**), a slow server, a restart | **yes** | D15, D24. Still possible for up to 390 s when the goodbye was truly lost and the address is new. The server decides that |
 | 10 | the same | Review here pressed in a window that holds the review, with no answer (**proved** up to the answer; the chip read in `index.js`) | **yes** | nothing (D18) |
 | 11 | the same | two beats unanswered, then one refusal (**proved**) | **yes** | three real refusals (D15) |
-| 12 | the same | a reload whose lock came free after 5 s | **yes** | right for the moment, gone within 10 s (D16) |
+| 12 | the same | a reload whose lock came free after 5 s | **yes** | true until the old page is gone, then over within 10 s (D16). Read, not run |
 | 13 | "The local helper is an older version than this page" | the old server was replaced since (**proved**, a minute later) | no | goes by itself (D19) |
 | 14 | "This page's security settings block Lahe" | a policy that only reports (**proved**) | no | nothing (D4) |
 | 15 | "Stored" | words queued and never taken: one the server rejects (**proved**), over 64 KB after a click on a mail link (**proved**), or a slow post | **yes**, up to 10 s, then the chip | at most 10 s (D21) |
@@ -367,7 +367,7 @@ The rules are D11 and D12 of the original architecture: the server checks every 
 
 **Which address is spoken to.** The script tag's `data-lahe-helper`, else `127.0.0.1:7817`. Nothing an answer says changes it.
 
-**What an answer may do to the page.** Reload the same address. Put text on the rail, which draws it as text. Give records to `store.adopt`, which checks each one. It never gives an address to go to, markup to insert or code to run. Every answer is `unknown` until one of the four parsers has read it. Ids from an answer are keys of a `Map`, never of an object.
+**What an answer may do to the page.** Reload the same address. Put text on the rail, which draws it as text. Give records to `store.adopt`, which checks each one. It never gives an address to go to, markup to insert or code to run. Every answer is `unknown` until its parser has read it. Ids from an answer are keys of a `Map`, never of an object.
 
 **What page text goes out.** The record: the reviewer's words, the passage they are about and the text around it, the page's path and title. Not the page. The query and fragment of the address are left out of polls and records. The full address goes only into a message behind Details, which a person copies.
 
@@ -1308,9 +1308,9 @@ Each has a test that fails on the old behavior first.
 | D25 | The marks of one answer are one write (Y17) | No | one by one |
 | **B9c** | | | |
 | D8 | Posts of at most 200 events and 1 MiB; one event over 8 MB is refused here (Y13, Y14) | **By an agent,** seldom: a backlog can wake it once per batch | one body, and Y14 alone |
-| D12 | `beforeunload` gives nothing back, and a page that stayed goes on (Y27, Y31). **Security: a page that is open keeps its review** | **By the reviewer:** the review stays theirs after a click on a mail link | none is good: two windows write |
+| D12 | `beforeunload` gives nothing back, and a page that stayed goes on (Y27, Y31). **Security: a page that is open keeps its review** | **By the reviewer:** the review stays theirs after a click on a mail link | no good way: two windows write |
 | D13 | A page back from the browser's cache claims again (Y32) | No | |
-| D14 | Only a poll moves `seq` (Y72) | **By the reviewer:** a reply that was missing | none is good |
+| D14 | Only a poll moves `seq` (Y72) | **By the reviewer:** a reply that was missing | no good way |
 | D15 | Three real refusals, at a start too (Y39, Y44) | A true second window learns it 2.4 s later | one at a start; keep Y44 |
 | D16 | A window refused by the lock asks the lock, then uses the kept secret (Y49). **Security** | **By the reviewer:** read-only for 10 s, not for up to 390 | claim without the secret |
 | D17 | Losing the review does not touch the status (Y48, Y64) | **By the reviewer:** no "Lahe is down" | |
@@ -1434,7 +1434,7 @@ Each step is test first and committed when its tests pass. Each part ends with i
 1. `post-plan`, then `poster`.
 2. `connection-judge`, `connection`, `storage-status`.
 3. `reply-poll`, `held-records`.
-4. `claim` answers are there: `window-hold`, then `page-leaving`.
+4. `window-hold`, then `page-leaving`.
 5. `sync.ts`, the two caller edits, the forwarder. The bridges of a and b go.
 6. The comparison, the browser specs.
 
@@ -1459,7 +1459,7 @@ Each step is test first and committed when its tests pass. Each part ends with i
 
 | Board row | This slice |
 | --- | --- |
-| `LAHE-early-rebuild-no-reload` | settles it (D1). Rendered Markdown pages were settled before, by their version tag |
+| `LAHE-early-rebuild-no-reload` | settles it (D1). Rendered Markdown pages were settled before, by their version tag. The rule was reasoned out and not tried |
 | `LAHE-report-only-policy-reads-as-blocked` | settles it (D4) |
 | `LAHE-window-goodbye-firefox-flake` | removes the likely cause: the next window's claim can overtake the goodbye, and one refusal was final (D15). Run `window_goodbye` 121 and `quiet_tab_polling` 276 twenty times in Firefox before closing it |
 | `LAHE-reload-claim-chip-flake` | the same cause, very likely. The same twenty runs of `reload_claim` 159 |
@@ -1499,7 +1499,7 @@ One Linux machine, 4 cores, Node 24.24, Chromium. The scripts are outside the re
 | Run | Result |
 | --- | --- |
 | The 24 unit files that name `sync.js`, unchanged | 302 passed, 0 failed |
-| 27 probes of today's client on a mocked clock, with the rig of `page_messages.test.js` | the numbers and the "proved" marks above |
+| 31 probes of today's client on a mocked clock, with the rig of `page_messages.test.js` | the numbers and the "proved" marks above |
 | A click on each of five links, a real server, 14 s, then a second profile | mail, download, 204: `beforeunload` only, one goodbye, no claim after it, **the second window granted while the first still writes**. A link with `download`: no `beforeunload`. Away and back: a new load, which claimed |
 | Two keepalive posts of 65,500 and 130 bytes | the second refused by the browser |
 | A redirect with our header | sent on with `follow`; nothing sent with `error` |
