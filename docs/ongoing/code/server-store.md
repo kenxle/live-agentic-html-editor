@@ -96,6 +96,12 @@ The compaction script slices one item out of a fold to prove a draft can be drop
 
 A page load has to find the one review that answers on it among thousands. Every `meta.json` is read once and kept, while a server holds the state folder. The one writer says when it wrote; a command in another process adds a line to `meta-writes.log` after the file is in place, and a line still being written waits. What announces nothing is a file changed by hand, and a recorded folder that became a link. Those are found by looking at a few reviews in turn: 32 on each ask, once per turn of the event loop, and 200 more on each tick of the server's timer. A folder list younger than two seconds is read again, because a coarse folder clock can stamp a second new entry with the time of the look before it.
 
+What cannot be read just now is not taken for gone. A folder that would not list leaves the held reviews as they were and is listed again. A `meta.json` that would not stat or read keeps what was held, and is tried again at the next ask. `cannotTell()` says when either is so, and the sweep of idle sessions closes nothing then: it cannot know who owns what. A damaged `meta.json` is different: it was read, and it names nobody.
+
+## `found-file.ts`
+
+A small JSON file of the state folder is read, not there, damaged, or not readable just now. The last is what a program started at login gets when its few file handles run out. Taking it for "not there" once wrote the menu bar's cutoff new and dropped every waiting reply, so the four are four states and a caller has to answer each.
+
 A `meta.json` that could not be opened just now is not remembered as empty. The next look opens it again, though its time and size are the same.
 
 The object handed out is frozen. That also says that what is worked out from it can be kept (`recorded-files.ts`, `placesOf`).
@@ -205,7 +211,7 @@ A draft moves the fold and changes nothing an agent reads, so the bytes are comp
 
 `awaitsAnswer` reads the items once and then says of any item and revision whether it is still unanswered work. A post can repeat many events, and a read for each held the server up.
 
-`projection.ts` keeps one projector for each state folder in a process, and says which reviews somebody still has open.
+`projection.ts` keeps one projector for each state folder in a process, and says which reviews somebody still has open. When that cannot be told, the review stays on the timer: the timer has no caller to catch a throw, so one would end the server.
 
 ## `review-owners.ts`
 

@@ -30,8 +30,12 @@ var reviewsModule = require("../service/reviews.js");
 // decides whether another try may start. A try that has started always gets its
 // full time: cutting the last one short on a busy machine drops an answer that
 // was on its way, and logs a timeout in place of the real reason.
-var TRY_MS = 4000;
-var TOTAL_MS = 12000;
+//
+// A helper that says it is starting does answer, so a command that needs it
+// waits longer for that: reading every review takes a slow machine a minute.
+//
+// The one place these are set: read at each ask, so a test can shorten them.
+var LIMITS = { tryMs: 4000, totalMs: 12000, startingMs: 120000 };
 var FIRST_PAUSE_MS = 250;
 var MAX_PAUSE_MS = 2000;
 // The helper looks on disk for a review it does not hold at most once per
@@ -41,6 +45,7 @@ var UNKNOWN_REVIEW_PAUSE_MS = reviewsModule.RESCAN_INTERVAL_MS + 100;
 /** Nothing is listening on the port, so there is no helper there at all. */
 var NOBODY_LISTENING = "ECONNREFUSED";
 var TIMED_OUT = "TIMEOUT";
+var STILL_STARTING = "it is still starting";
 
 /** Which command this is, for the helper log. Never its arguments: they hold paths. */
 function caller(session) {
@@ -111,41 +116,46 @@ function reasonFor(answer) {
  * Ask the helper, and ask again until it answers or the time is up.
  *
  * A 4xx is the helper's answer, so it is not asked again. The one exception is
- * an unknown review, which the helper may find on disk at its next look.
+ * an unknown review, which the helper may find on disk at its next look. With
+ * `anyAnswer` every status is the answer, a 404 and a 5xx too: for a command that
+ * did not just write the review, and for one that may be asking a program that is
+ * not a helper at all.
  *
  * @param {{dir: string, port: number, route: string, query?: string,
  *          headers?: object, body?: object, about: string, session?: string,
- *          totalMs?: number}} spec
+ *          totalMs?: number, anyAnswer?: boolean}} spec
  *   `about` says what was asked, for the helper log. No token goes in it.
- * @returns {Promise<{ok: boolean, body: object|null, gone: boolean,
+ * @returns {Promise<{ok: boolean, status: number|null, body: object|null, gone: boolean,
  *   refusal: string|null, unanswered: boolean, why: string|null}>}
+ *   `status`: of the last answer, null when the last try got none.
  *   `gone`: nothing is listening on the port. `refusal`: the helper said no, and
  *   why. `unanswered`: no try got an answer to go by. `why`: the tries, for a
  *   sentence.
  */
 async function ask(spec) {
-  var deadline = Date.now() + (spec.totalMs || TOTAL_MS);
+  var deadline = Date.now() + (spec.totalMs || LIMITS.totalMs);
   var reasons = [];
   for (;;) {
     var began = Date.now();
-    var answer = await askOnce(spec, TRY_MS);
+    var answer = await askOnce(spec, LIMITS.tryMs);
     var label = caller(spec.session) + " asked the helper for " + spec.about + ": ";
     if (answer.status === 200) {
       if (reasons.length) note(spec.dir, label + "answered on try " + (reasons.length + 1));
-      return { ok: true, body: answer.body, gone: false, refusal: null, unanswered: false, why: null };
+      return { ok: true, status: 200, body: answer.body, gone: false, refusal: null, unanswered: false, why: null };
     }
     var gone = answer.error === NOBODY_LISTENING;
     reasons.push(reasonFor(answer));
     if (!gone) note(spec.dir, label + "try " + reasons.length + " failed after " + (Date.now() - began) + " ms: " + reasonFor(answer));
 
-    var unknownReview = errorOf(answer).code === "PROTO_UNKNOWN_REVIEW";
-    var refused = answer.status !== undefined && answer.status < 500 && !unknownReview;
+    var unknownReview = !spec.anyAnswer && errorOf(answer).code === "PROTO_UNKNOWN_REVIEW";
+    var refused = answer.status !== undefined && (answer.status < 500 || spec.anyAnswer === true) && !unknownReview;
     var pause = unknownReview
       ? UNKNOWN_REVIEW_PAUSE_MS
       : Math.min(MAX_PAUSE_MS, FIRST_PAUSE_MS * Math.pow(2, reasons.length - 1));
     if (gone || refused || Date.now() + pause >= deadline) {
       return {
         ok: false,
+        status: answer.status === undefined ? null : answer.status,
         body: answer.body || null,
         gone: gone,
         refusal: refused ? errorOf(answer).detail || reasonFor(answer) : null,
@@ -162,12 +172,17 @@ async function ask(spec) {
  * a "no": only a port nobody listens on, or a server that answers and is not a
  * helper, is.
  *
+ * @param {{totalMs?: number, startingMs?: number, anyAnswer?: boolean}} [options]
+ *   `startingMs` is how long to wait while it answers that it is starting
+ *   (default: `totalMs`). `anyAnswer` as `ask` takes it
  * @returns {Promise<{live: object|null, silent: string|null}>} `live` is its
  *   /health. `silent` is set when something is there and never answered.
  */
 async function findHelper(dir, port, options) {
-  var totalMs = (options && options.totalMs) || TOTAL_MS;
+  var totalMs = (options && options.totalMs) || LIMITS.totalMs;
+  var startingMs = (options && options.startingMs) || 0;
   var deadline = Date.now() + totalMs;
+  var startingEnds = Date.now() + Math.max(totalMs, startingMs);
   var asked;
   for (;;) {
     asked = await ask({
@@ -175,12 +190,14 @@ async function findHelper(dir, port, options) {
       port: port,
       route: "health",
       about: "health",
+      anyAnswer: !!(options && options.anyAnswer),
       totalMs: Math.max(1, deadline - Date.now())
     });
     // A helper that is still reading its reviews has not written service.json,
     // which every caller reads next.
     if (!asked.ok || !asked.body || asked.body.starting !== true) break;
-    if (Date.now() + FIRST_PAUSE_MS >= deadline) return { live: null, silent: "it is still starting" };
+    if (Date.now() + FIRST_PAUSE_MS >= startingEnds) return { live: null, silent: STILL_STARTING };
+    if (startingMs) deadline = Date.now() + totalMs;
     await new Promise(function (resolve) { setTimeout(resolve, FIRST_PAUSE_MS); });
   }
   return {
@@ -189,11 +206,78 @@ async function findHelper(dir, port, options) {
   };
 }
 
+/** "the helper on ... is there and did not answer (...)": true of a busy one, and of one that is stuck. */
+function silence(port, why) {
+  var at = "the helper on " + protocol.DEFAULT_HOST + ":" + port;
+  return why === STILL_STARTING ? at + " is still starting" : at + " is there and did not answer (" + why + ")";
+}
+
+/**
+ * What ends a command that needs a helper which gives no answer. It is never
+ * stopped, nothing is started or written beside it, and `silent` lets a caller
+ * tell this from any other failure.
+ */
+function silentError(port, why) {
+  return Object.assign(new Error(silence(port, why) + ". It was left running, so run the same command again"), { silent: why });
+}
+
+/** The helper a command is about to use: its /health, or null when there is none. Throws silentError. */
+async function findAnswering(dir, port) {
+  var found = await findHelper(dir, port, { startingMs: LIMITS.startingMs, anyAnswer: true });
+  if (found.silent) throw silentError(port, found.silent);
+  return found.live;
+}
+
+/** Why a fetch got no answer, or null when that is not what went wrong. */
+function noAnswer(error) {
+  if (error && error.name === "TimeoutError") return TIMED_OUT;
+  var code = error && error.cause && error.cause.code;
+  return typeof code === "string" && code !== NOBODY_LISTENING ? code : null;
+}
+
+/**
+ * Many reads by one command, with one allowance for all of them. A helper that
+ * is slow and answers is asked for every read. Once `totalMs` went by without an
+ * answer, counted over the whole command, `silent` says why and nothing more is
+ * asked: hundreds of reviews must not each wait it out.
+ */
+function createPatience() {
+  var left = LIMITS.totalMs;
+  var patience = {
+    silent: null,
+    /**
+     * @param {function(AbortSignal): Promise} read one try. It must be a read that may be done twice.
+     * @returns {Promise<*>} its answer, or null when the allowance ran out
+     */
+    ask: async function (read) {
+      for (var pause = FIRST_PAUSE_MS; ; pause = Math.min(MAX_PAUSE_MS, pause * 2)) {
+        var began = Date.now();
+        try {
+          return await read(AbortSignal.timeout(LIMITS.tryMs));
+        } catch (error) {
+          var why = noAnswer(error);
+          if (why === null) throw error;
+          left -= Date.now() - began + pause;
+          if (left <= 0) {
+            patience.silent = why;
+            return null;
+          }
+        }
+        await new Promise(function (resolve) { setTimeout(resolve, pause); });
+      }
+    }
+  };
+  return patience;
+}
+
 module.exports = {
-  TRY_MS: TRY_MS,
-  TOTAL_MS: TOTAL_MS,
+  LIMITS: LIMITS,
   caller: caller,
   note: note,
   ask: ask,
-  findHelper: findHelper
+  findHelper: findHelper,
+  findAnswering: findAnswering,
+  silence: silence,
+  silentError: silentError,
+  createPatience: createPatience
 };

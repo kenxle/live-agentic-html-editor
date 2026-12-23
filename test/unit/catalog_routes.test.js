@@ -50,6 +50,14 @@ function beat(store, id, nowMs, primary) {
   store.writeMonitor(id, { pid: process.pid, handoff_rev: rev, at: new Date(nowMs).toISOString(), primary });
 }
 
+// Past any system's highest process number: a monitor that has ended.
+const GONE_PID = 2147483646;
+
+function endedBeat(store, id, nowMs, primary) {
+  const rev = agentSessions.handoffRev(store.read(id));
+  store.writeMonitor(id, { pid: GONE_PID, handoff_rev: rev, at: new Date(nowMs).toISOString(), primary });
+}
+
 /**
  * The world most tests share:
  *
@@ -576,7 +584,7 @@ test("CL2: an agent whose monitor exited to work a batch still counts as watchin
   const w = await world(t);
   // The monitor beat long ago and exited on work; the agent ran a lahe
   // command just now, which is what the queue counts as listening too.
-  beat(w.store, "s_doc", T0 - 10 * protocol.MONITOR.HEARTBEAT_FRESH_MS, "s_doc");
+  endedBeat(w.store, "s_doc", T0 - 10 * protocol.MONITOR.HEARTBEAT_FRESH_MS, "s_doc");
   stateDir.writeAtomic(stateDir.activityPath(w.dir, "s_doc"), JSON.stringify({ [protocol.MONITOR.ACTIVITY_FIELD.AT]: new Date(T0).toISOString() }) + "\n");
   const res = await api(w, "catalog.open", { review: "r_page", handoff: true });
   assert.equal(res.status, 409, res.text);
@@ -585,12 +593,25 @@ test("CL2: an agent whose monitor exited to work a batch still counts as watchin
   assert.deepEqual(listed.json.sessions.find((s) => s.id === "s_doc").watching, { session: "s_doc", name: "doc session", state: "working", last_active: new Date(T0).toISOString() });
 });
 
-test("phase 8: an agent that ran a lahe command more than WORKING_MS ago, with no live monitor, does not block Open or Pick this up", async (t) => {
+test("a slow agent whose monitor is still running is listening, and a hand-over asks first", async (t) => {
+  const w = await world(t);
+  // A busy machine: the monitor's loop is late. Kept short, so that the beat
+  // is after the computer's start even on a machine that has just booted.
+  const at = T0 - 2 * protocol.MONITOR.HEARTBEAT_FRESH_MS;
+  beat(w.store, "s_doc", at, "s_doc");
+  const res = await api(w, "catalog.open", { review: "r_page", handoff: true });
+  assert.equal(res.status, 409, res.text);
+  assert.equal(res.json.error.code, "PROTO_CONFIRM_NEEDED");
+  const listed = await api(w, "catalog.list");
+  assert.equal(listed.json.sessions.find((s) => s.id === "s_doc").watching.state, "listening");
+});
+
+test("phase 8: an agent that ran a lahe command more than RECENT_COMMAND_MS ago, with no live monitor, does not block Open or Pick this up", async (t) => {
   const w = await world(t);
   // Ken's report: the card said "watched by" an agent that had no monitor and
-  // had last run a lahe command about ten minutes earlier.
-  const commandAt = T0 - 10 * MINUTE;
-  beat(w.store, "s_doc", commandAt, "s_doc");
+  // had last run a lahe command more than ten minutes earlier.
+  const commandAt = T0 - 11 * MINUTE;
+  endedBeat(w.store, "s_doc", commandAt, "s_doc");
   stateDir.writeAtomic(stateDir.activityPath(w.dir, "s_doc"), JSON.stringify({ [protocol.MONITOR.ACTIVITY_FIELD.AT]: new Date(commandAt).toISOString() }) + "\n");
   const listed = await api(w, "catalog.list");
   const doc = listed.json.sessions.find((s) => s.id === "s_doc");
@@ -603,8 +624,8 @@ test("phase 8: an agent that ran a lahe command more than WORKING_MS ago, with n
 
 test("phase 8: Open on a session whose agent is away hands over without a confirm step", async (t) => {
   const w = await world(t);
-  const commandAt = T0 - protocol.CATALOG.WORKING_MS - 1;
-  beat(w.store, "s_doc", commandAt, "s_doc");
+  const commandAt = T0 - protocol.AGENT_LIVENESS.RECENT_COMMAND_MS - 1;
+  endedBeat(w.store, "s_doc", commandAt, "s_doc");
   stateDir.writeAtomic(stateDir.activityPath(w.dir, "s_doc"), JSON.stringify({ [protocol.MONITOR.ACTIVITY_FIELD.AT]: new Date(commandAt).toISOString() }) + "\n");
   const res = await api(w, "catalog.open", { review: "r_page", handoff: true });
   assert.equal(res.status, 200, res.text);
@@ -702,7 +723,8 @@ test("walk: right after the agent answers a pick-up, its session card still name
   // agent's own session active.
   const later = T0 + 10 * protocol.MONITOR.HEARTBEAT_FRESH_MS;
   w.clock.now = later;
-  beat(w.store, "s_doc", T0, "s_agent");
+  endedBeat(w.store, "s_doc", T0, "s_agent");
+  endedBeat(w.store, "s_agent", T0);
   stateDir.writeAtomic(stateDir.activityPath(w.dir, "s_agent"), JSON.stringify({ [protocol.MONITOR.ACTIVITY_FIELD.AT]: new Date(later).toISOString() }) + "\n");
   const listed = await api(w, "catalog.list");
   assert.deepEqual(listed.json.sessions.find((x) => x.id === "s_doc").watching, { session: "s_agent", name: "library agent", state: "working", last_active: new Date(later).toISOString() });

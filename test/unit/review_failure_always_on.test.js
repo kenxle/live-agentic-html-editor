@@ -16,7 +16,7 @@ const { spawn, execFile } = require("node:child_process");
 
 const service = require("../../src/service/index.js");
 const { tempRoot, writeFile } = require("../helpers/sites_world.js");
-const { freePort } = require("../helpers/free_port.js");
+const { freePort, ownHelper } = require("../helpers/free_port.js");
 const { pollUntil } = require("../helpers/poll.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 
@@ -33,7 +33,7 @@ async function helperAndFailingReview(t, extraArgs) {
     detached: true, stdio: "ignore", env
   });
   child.unref();
-  await pollUntil(() => service.probeHealth("127.0.0.1", port), { timeoutMs: 15000, message: "the helper to answer" });
+  await pollUntil(() => ownHelper(dir, port), { timeoutMs: 15000, message: "the helper to answer" });
   // A page inside the state folder: the review is made, then site.bind
   // refuses the root, so the command fails on a session it just created.
   const page = writeFile(dir, "inside/page.html", "<!doctype html><p>x</p>");

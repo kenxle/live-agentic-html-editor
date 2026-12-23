@@ -24,6 +24,9 @@ const fixture = require("../fixtures/catalog_state.js");
 
 const LIST_FIXTURE = path.join(__dirname, "..", "fixtures", "catalog_list.json");
 const MINUTE = 60 * 1000;
+// The process number of a monitor that has ended.
+const GONE_PID = 515151;
+const goneProcess = () => false;
 
 // What 1.4's request queue hands the reader for the fixture, in its own shape
 // (by_name already filled): one request in each state, plus an answer older
@@ -85,9 +88,32 @@ function pagesFor(installed) {
   });
 }
 
+/** A queue that hands out made-up requests in the shape the real one answers. */
+function smallQueue(readAttached, requests) {
+  return {
+    readAttached,
+    requestsAt: (nowMs) => (reviewId) => {
+      const r = requests[reviewId];
+      if (!r || (r.answered_at && nowMs - Date.parse(r.answered_at) >= protocol.CATALOG.ANSWER_SHOWN_MS)) return null;
+      return {
+        id: r.id, action: r.action, at: r.at, state: r.state, by_name: r.by_name || null,
+        text: r.text || null, answered_at: r.answered_at || null, reason: r.reason || null
+      };
+    }
+  };
+}
+
+/** s_old3's monitor has ended: its heartbeat names a process that is gone. */
+function endOld3Monitor(installed) {
+  const file = path.join(installed.dir, "agent-sessions", "s_old3", "monitor.json");
+  const beat = JSON.parse(fs.readFileSync(file, "utf8"));
+  fs.writeFileSync(file, JSON.stringify(Object.assign(beat, { pid: GONE_PID })));
+}
+
 function setup(overrides) {
   const installed = fixture.install();
   nameBetaSpecs(installed);
+  endOld3Monitor(installed);
   const reads = [];
   const requests = fixtureRequests(installed.nowMs);
   const options = Object.assign(
@@ -98,10 +124,12 @@ function setup(overrides) {
         reads.push(file);
         return fs.readFileSync(file, encoding);
       },
-      pidAlive: () => true,
+      pidAlive: (pid) => pid !== GONE_PID,
       pages: pagesFor(installed),
-      attachment: () => ({ session: "s_index", name: "document index", at: new Date(installed.nowMs - 5 * MINUTE).toISOString(), watching: true }),
-      requestFor: (reviewId) => requests[reviewId] || null
+      queue: smallQueue(
+        () => ({ session: "s_index", name: "document index", at: new Date(installed.nowMs - 5 * MINUTE).toISOString(), watching: true, closed: false }),
+        requests
+      )
     },
     overrides || {}
   );
@@ -472,7 +500,7 @@ test("a worktree candidate owned by another user is null, and the row is missing
 
 // --- watching and attached ------------------------------------------------------
 
-test("watching names the primary session from a fresh heartbeat, and is null for a stale one", async () => {
+test("watching names the primary session from a live heartbeat, and is null for one whose process is gone", async () => {
   const { reader, installed } = setup();
   const list = await reader.list(installed.nowMs);
   assert.deepEqual(session(list, "s_coach").watching, { session: "s_coach", name: "coach activity", state: "listening", last_active: new Date(installed.nowMs - 10 * 1000).toISOString() });
@@ -481,13 +509,14 @@ test("watching names the primary session from a fresh heartbeat, and is null for
   assert.equal(session(list, "s_dev").watching, null);
 });
 
-test("watching turns stale exactly at HEARTBEAT_FRESH_MS", async () => {
-  const { reader, installed } = setup();
-  const beatAt = installed.nowMs - 10 * 1000;
-  const inside = await reader.list(beatAt + protocol.MONITOR.HEARTBEAT_FRESH_MS);
-  assert.notEqual(session(inside, "s_coach").watching, null);
-  const at = await reader.list(beatAt + protocol.MONITOR.HEARTBEAT_FRESH_MS + 1);
-  assert.equal(session(at, "s_coach").watching, null);
+test("watching holds an old heartbeat while its process is alive, and not once it is gone", async () => {
+  const beatAt = (installed) => installed.nowMs - 10 * 1000;
+  const live = setup();
+  const later = await live.reader.list(beatAt(live.installed) + 2 * protocol.MONITOR.HEARTBEAT_FRESH_MS);
+  assert.equal(session(later, "s_coach").watching.state, "listening");
+  const gone = setup({ pidAlive: goneProcess });
+  const after = await gone.reader.list(beatAt(gone.installed) + 1);
+  assert.equal(session(after, "s_coach").watching, null);
 });
 
 test("attached names the attached session and whether its monitor is live", async () => {
@@ -502,7 +531,7 @@ function queueReader(installed) {
   const queue = catalogRequests.createQueue({ dir: installed.dir, pidAlive: () => true, log: () => {} });
   return catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
 }
 
 test("attached: the later of two attaches wins", async () => {
@@ -546,16 +575,7 @@ test("request carries the latest request on the review with the agent's name", a
   assert.equal(row(list, "r_other").request, null);
 });
 
-test("an answer stays on its row until ANSWER_SHOWN_MS, and not at it", async () => {
-  const answeredAt = "2026-09-28T15:00:00.000Z";
-  const request = { id: "cq_a", action: "pickup", at: "2026-09-28T14:59:00.000Z", state: "done", by_name: "document index", text: "ok", answered_at: answeredAt };
-  const { reader } = setup({ requestFor: (id) => (id === "r_brief" ? request : null) });
-  const limit = Date.parse(answeredAt) + protocol.CATALOG.ANSWER_SHOWN_MS;
-  assert.notEqual(row(await reader.list(limit - 1), "r_brief").request, null);
-  assert.equal(row(await reader.list(limit), "r_brief").request, null);
-});
-
-test("wired to 1.4's real queue: attached comes from readAttached and each row's request from requestFor", async () => {
+test("wired to 1.4's real queue: attached comes from readAttached and each row's request from requestsAt", async () => {
   const catalogRequests = require("../../src/service/catalog_requests.js");
   const installed = fixture.install();
   const now = installed.nowMs;
@@ -567,13 +587,7 @@ test("wired to 1.4's real queue: attached comes from readAttached and each row's
   const waiting = queue.append({ action: "pickup", review: "r_brief", session: "s_coach", for: "s_index" }, now - 2 * MINUTE);
   const done = queue.append({ action: "launch", review: "r_spec", session: "s_coach", for: "s_index" }, now - 4 * MINUTE);
   assert.equal(queue.answer({ id: done.request.id, by: "s_index", status: "done", text: "Launched claude" }, now - 3 * MINUTE).ok, true);
-  const reader = catalogReader.createReader({
-    dir: installed.dir,
-    home: installed.home,
-    pidAlive: () => true,
-    attachment: queue.readAttached,
-    requestFor: queue.requestFor
-  });
+  const reader = catalogReader.createReader({ dir: installed.dir, home: installed.home, pidAlive: () => true, queue });
   const list = await reader.list(now);
   assert.deepEqual(list.attached, { session: "s_index", name: "document index", watching: true, closed: false });
   assert.deepEqual(row(list, "r_brief").request, {
@@ -611,7 +625,7 @@ test("one list call reads catalog-requests.jsonl once, not once per row, and eve
   // Wired exactly as src/service/index.js wires the helper's reader.
   const reader = catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
   queueReads = 0;
   const list = await reader.list(now);
   assert.ok(rows(list).length > 2, "the fixture has many rows");
@@ -629,10 +643,7 @@ test("attached.watching is the queue's own answer when the attach carries one, s
   catalogRequests.writeAttach(installed.dir, "s_index", installed.nowMs - 5 * MINUTE);
   const queue = catalogRequests.createQueue({ dir: installed.dir, pidAlive: () => true, log: () => {} });
   assert.equal(queue.readAttached(installed.nowMs).watching, false);
-  const reader = catalogReader.createReader({
-    dir: installed.dir, home: installed.home, pidAlive: () => true,
-    attachment: queue.readAttached, requestFor: queue.requestFor
-  });
+  const reader = catalogReader.createReader({ dir: installed.dir, home: installed.home, pidAlive: () => true, queue });
   assert.deepEqual((await reader.list(installed.nowMs)).attached, { session: "s_index", name: "document index", watching: false, closed: true });
 });
 
@@ -759,7 +770,7 @@ test("an expired request's reason reaches the list, so the page can word attach_
   catalogRequests.writeAttach(installed.dir, "s_coach", now - MINUTE);
   const reader = catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
   const list = await reader.list(now);
   assert.equal(row(list, "r_brief").request.state, "expired");
   assert.equal(row(list, "r_brief").request.reason, "attach_changed");
@@ -779,19 +790,19 @@ test("phase 8: a live monitor is listening, and nothing is away", async () => {
   assert.equal(s.away, null);
 });
 
-test("phase 8: a stale monitor plus a lahe command inside WORKING_MS is working, with that command's time", async () => {
-  const { reader, installed } = setup();
-  const later = installed.nowMs + 10 * protocol.MONITOR.HEARTBEAT_FRESH_MS;
-  stampActivity(installed, "s_coach", later - protocol.CATALOG.WORKING_MS);
+test("phase 8: an ended monitor plus a lahe command inside RECENT_COMMAND_MS is working, with that command's time", async () => {
+  const { reader, installed } = setup({ pidAlive: goneProcess });
+  const later = installed.nowMs + 30 * MINUTE;
+  stampActivity(installed, "s_coach", later - protocol.AGENT_LIVENESS.RECENT_COMMAND_MS);
   const s = session(await reader.list(later), "s_coach");
-  assert.deepEqual(s.watching, { session: "s_coach", name: "coach activity", state: "working", last_active: new Date(later - protocol.CATALOG.WORKING_MS).toISOString() });
+  assert.deepEqual(s.watching, { session: "s_coach", name: "coach activity", state: "working", last_active: new Date(later - protocol.AGENT_LIVENESS.RECENT_COMMAND_MS).toISOString() });
   assert.equal(s.away, null);
 });
 
-test("phase 8: a lahe command older than WORKING_MS is not watching: the agent is away, with its last active time", async () => {
-  const { reader, installed } = setup();
-  const later = installed.nowMs + 10 * protocol.MONITOR.HEARTBEAT_FRESH_MS;
-  const commandAt = later - protocol.CATALOG.WORKING_MS - 1;
+test("phase 8: a lahe command older than RECENT_COMMAND_MS is not watching: the agent is away, with its last active time", async () => {
+  const { reader, installed } = setup({ pidAlive: goneProcess });
+  const later = installed.nowMs + 30 * MINUTE;
+  const commandAt = later - protocol.AGENT_LIVENESS.RECENT_COMMAND_MS - 1;
   stampActivity(installed, "s_coach", commandAt);
   const s = session(await reader.list(later), "s_coach");
   assert.equal(s.watching, null);
@@ -799,7 +810,7 @@ test("phase 8: a lahe command older than WORKING_MS is not watching: the agent i
   assert.equal(reader.describeReview("r_brief", later).watching, null, "Open reads the same answer");
 });
 
-test("phase 8: a stale heartbeat and no command is away since the heartbeat; no record at all is no agent", async () => {
+test("phase 8: an ended monitor's heartbeat and no command is away since the heartbeat; no record at all is no agent", async () => {
   const { reader, installed } = setup();
   const list = await reader.list(installed.nowMs);
   assert.equal(session(list, "s_old3").watching, null);
@@ -809,18 +820,18 @@ test("phase 8: a stale heartbeat and no command is away since the heartbeat; no 
 });
 
 test("phase 8: a session watched from another session's monitor takes that agent's state", async () => {
-  const { reader, installed, options } = setup();
-  // s_ops's heartbeat names s_index. Both go stale; s_index's agent ran a
+  const { reader, installed, options } = setup({ pidAlive: goneProcess });
+  // s_ops's heartbeat names s_index. Both monitors have ended; s_index's agent ran a
   // command a minute ago, so it is working, and s_ops says so.
-  const later = installed.nowMs + 10 * protocol.MONITOR.HEARTBEAT_FRESH_MS;
+  const later = installed.nowMs + 30 * MINUTE;
   stampActivity(installed, "s_index", later - MINUTE);
   const s = session(await reader.list(later), "s_ops");
   assert.deepEqual(s.watching, { session: "s_index", name: "document index", state: "working", last_active: new Date(later - MINUTE).toISOString() });
-  stampActivity(installed, "s_index", later - 5 * MINUTE);
+  stampActivity(installed, "s_index", later - 11 * MINUTE);
   // A fresh reader, so the rewritten stamp is read rather than cached.
   const away = session(await catalogReader.createReader(options).list(later), "s_ops");
   assert.equal(away.watching, null);
-  assert.deepEqual(away.away, { session: "s_index", name: "document index", last_active: new Date(later - 5 * MINUTE).toISOString() });
+  assert.deepEqual(away.away, { session: "s_index", name: "document index", last_active: new Date(later - 11 * MINUTE).toISOString() });
 });
 
 // --- `last` is the newest work event's own time, never a file's mtime ----------

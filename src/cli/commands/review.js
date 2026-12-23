@@ -15,7 +15,6 @@ var sessions = require("../../service/agent_sessions.js");
 var markdown = require("../../service/markdown.js");
 var markdownLinks = require("../../service/markdown_links.js");
 var sitesModule = require("../../service/sites.js");
-var service = require("../../service/index.js");
 var askHelper = require("../ask_helper.js");
 var add = require("./add.js");
 var pageRoutes = require("../../service/page_routes.js");
@@ -197,28 +196,41 @@ async function runRetire(argv) {
   var ready = null;
   try { ready = JSON.parse(fs.readFileSync(stateDir.readyPath(dir), "utf8")); } catch (err) { ready = null; }
   var helperPort = Number.isInteger(port) && port > 0 ? port : ready && typeof ready.port === "number" ? ready.port : protocol.DEFAULT_PORT;
-  if (!secret || !(await service.probeHealth(protocol.DEFAULT_HOST, helperPort))) {
+  var asked = null;
+  try {
+    if (secret && (await askHelper.findAnswering(dir, helperPort))) {
+      var headers = {};
+      headers[protocol.HEADER.CLI_SECRET] = secret;
+      // Asked again when a try gets no answer: retiring a review twice gives
+      // the first retirement's time.
+      asked = await askHelper.ask({
+        dir: dir,
+        port: helperPort,
+        route: "review.retire",
+        about: "review.retire, review " + reviewId,
+        headers: headers,
+        body: { review: reviewId, session: sessionId },
+        session: sessionId,
+        anyAnswer: true
+      });
+      if (asked.unanswered) throw askHelper.silentError(helperPort, asked.why);
+    }
+  } catch (err) {
+    process.stderr.write("lahe review retire: " + err.message + "\n");
+    return protocol.CLI_EXIT.HELPER_UNREACHABLE;
+  }
+  if (!asked || asked.gone) {
     process.stderr.write("lahe review retire: no helper is running for " + dir + "; start one with lahe serve\n");
     return protocol.CLI_EXIT.HELPER_UNREACHABLE;
   }
-  var headers = {};
-  headers[protocol.HEADER.CLIENT] = protocol.CLIENT_CLI;
-  headers[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
-  headers[protocol.HEADER.CLI_SECRET] = secret;
-  var res = await fetch("http://" + protocol.DEFAULT_HOST + ":" + helperPort + protocol.route("review.retire").path, {
-    method: "POST",
-    headers: headers,
-    body: JSON.stringify({ review: reviewId, session: sessionId })
-  });
-  var answer = null;
-  try { answer = await res.json(); } catch (err) { answer = null; }
-  if (res.status !== 200) {
+  var answer = asked.body;
+  if (!asked.ok) {
     var code = answer && answer.error ? answer.error.code : null;
     var why = code === "PROTO_NOT_OWNER"
       ? "review " + reviewId + " belongs to another agent session, so this session cannot retire it. Ask your human."
       : code === "PROTO_UNKNOWN_REVIEW"
         ? "there is no review " + reviewId
-        : "the helper refused (status " + res.status + ")";
+        : "the helper refused (status " + asked.status + ")";
     process.stderr.write("lahe review retire: " + why + "\n");
     return 1;
   }
@@ -462,7 +474,7 @@ async function run(argv, mode) {
  */
 async function pagesPortTaken(dir, port) {
   var helperPort = typeof port === "number" ? port : protocol.DEFAULT_PORT;
-  var found = await askHelper.findHelper(dir, helperPort, { totalMs: askHelper.TRY_MS });
+  var found = await askHelper.findHelper(dir, helperPort, { totalMs: askHelper.LIMITS.tryMs });
   if (found.live || found.silent) return null;
   var fromEnv = process.env[protocol.PAGES.PORT_ENV];
   var pagesPort = fromEnv !== undefined && fromEnv !== "" ? Number(fromEnv) : protocol.PAGES.PORT;

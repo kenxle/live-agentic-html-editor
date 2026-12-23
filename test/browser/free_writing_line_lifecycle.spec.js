@@ -23,7 +23,7 @@ read-when: Changing when the Write here line shows or goes, or when it floats on
 const path = require("node:path");
 const fs = require("node:fs");
 
-const { test, expect, pollPage } = require("../helpers");
+const { test, expect, pollPage, startStaticServer } = require("../helpers");
 const world_ = require("./support/lahe_world");
 const fw = require("./support/free_writing_page");
 const agent = require("./support/scripted_agent");
@@ -441,4 +441,80 @@ test.describe("\"+ Write here\" never outlives its edit", () => {
       await shot(page, "notes-after-rebuild-" + scheme);
     });
   }
+});
+
+// The frame and the line follow the page by one look a frame at the blocks they
+// are drawn round. A page moves with no scroll, resize or key of the reviewer's:
+// a picture loads, a section opens.
+test.describe("what is drawn follows a page that moves by itself", () => {
+  let server;
+
+  test.beforeAll(async () => {
+    server = await startStaticServer({ root: fw.REPO_ROOT, label: "fw-follow" });
+  });
+
+  test.afterAll(async () => {
+    await server.close();
+  });
+
+  const gapUnderBlock = (page, selector) =>
+    page.evaluate((sel) => {
+      const block = document.querySelector(sel).getBoundingClientRect();
+      return Math.round(window.__lahe.handle.editing.frameRect().y + 6 - block.top);
+    }, selector);
+
+  test("the frame follows its block when a picture above it loads", async ({ page }) => {
+    await fw.openFixture(page, server, "blog.html");
+    await page.evaluate(() => {
+      const picture = document.createElement("img");
+      picture.id = "late";
+      picture.alt = "";
+      picture.style.display = "block";
+      document.getElementById("post").prepend(picture);
+    });
+    await fw.openEdit(page, "#p2");
+    await frames(page);
+    const before = await page.evaluate(() => window.__lahe.handle.editing.frameRect().y);
+    await page.evaluate(() => {
+      document.getElementById("late").src =
+        "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="120"/>');
+    });
+    await pollPage(page, (was) => window.__lahe.handle.editing.frameRect().y >= was + 100, before, {
+      message: "the frame to move down with the block"
+    });
+    await frames(page);
+    expect(await gapUnderBlock(page, "#p2"), "the frame is round its block again").toBe(0);
+  });
+
+  test("the line follows its block when a section above it opens", async ({ page }) => {
+    await fw.openFixture(page, server, "blog.html");
+    await page.evaluate(() => {
+      const section = document.createElement("details");
+      section.id = "late";
+      section.innerHTML = '<summary>More</summary><div style="height:4px"></div>';
+      document.getElementById("post").prepend(section);
+    });
+    await fw.openEdit(page, "#title");
+    const at = await page.evaluate(() => {
+      const block = document.getElementById("p2").getBoundingClientRect();
+      const next = document.getElementById("list").getBoundingClientRect();
+      return { x: block.left + 200, y: Math.round((block.bottom + next.top) / 2) };
+    });
+    await page.mouse.move(at.x, at.y);
+    await pollPage(page, () => !!window.__lahe.handle.editing.lineInfo(), undefined, { message: "the line in the gap" });
+    const before = await page.evaluate(() => window.__lahe.handle.editing.lineInfo().rect.y);
+    await page.evaluate(() => {
+      document.getElementById("late").open = true;
+    });
+    await pollPage(
+      page,
+      (was) => {
+        const line = window.__lahe.handle.editing.lineInfo();
+        return !!line && line.rect.y >= was + 3;
+      },
+      before,
+      { message: "the line to move down with its block" }
+    );
+    await expectLineHonest(page, "after the section opened");
+  });
 });

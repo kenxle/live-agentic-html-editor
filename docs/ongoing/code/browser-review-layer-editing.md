@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/editing/`: the review layer's editing code
 
-This folder holds the review layer's editing code: what an edit stores, when, and how it is taken back. The page side, meaning the listeners, Enter, the bar and the frame, is still `src/layer/editing.js`, which calls these modules as `LAHE.editRules`. It moves here in the later parts of slice B11 of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
+This folder holds the review layer's editing code: what an edit stores, when, and how it is taken back; what each key means; and every write to the open blocks. The listeners, the bar and the frame are still `src/layer/editing.js`, which calls these modules as `LAHE.editRules`. It moves here in the later parts of slice B11 of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -75,6 +75,8 @@ A long edit's key is saved on a pause, 1.5 seconds late at most. A crash can cos
 
 A whole record is up to 4 MB, so it is not measured at each key. Each byte typed is counted eight times, since the words are in the record up to six times and some are escaped. An estimate over a limit is checked against the real size before anything is refused.
 
+The first block counts too (`anchorBytes`). It was once left out, and a new limit was made at every block change to make up for it, which measured the whole record at each Enter. Now a new limit is made only from nine tenths on, so that what a deletion frees counts at once.
+
 ## `record-finder.ts`: which record, and where
 
 An edit's reference holds the words from before the edit. The page now shows the words after it. Searching for the first alone found nothing, and undo refused nearly every rewording since at least v0.3.0. The undo specs passed because their edits left the old text whole. So a record is searched for as replay does it, by every text it is known by, and an edit with new blocks by its anchor's words alone.
@@ -90,3 +92,79 @@ Undo asks nobody. What it leaves depends on whether the agent has acted: if not,
 Markup from a record is cleaned before it goes into the page. A record can come from the helper or another address, and its markup once ran code.
 
 Undoing a deletion shows the block with the words from before its record, not with what was typed into it before Delete: no record holds those any more.
+
+## `key-rules.ts`, `block-writes.ts`, `block-types.ts`: writing on the page
+
+The browsers do not agree on what Enter makes. In a bare paragraph Chromium and WebKit write a nested block and Firefox a `br`; for Shift-Enter WebKit writes the block. So which break the agent was told of once depended on the reviewer's browser. Lahe cancels the key at `beforeinput` and writes the blocks itself, and then has to do the same for each delete across an edge, by letter, by word or to the line's edge. Within one block the browser is right and is left alone.
+
+`decideInput` is one table over the event's `inputType` and a few facts. Its order matters: an input method first, because a composition cannot be canceled; then whatever reaches outside the edit, which is refused; then history, Enter, deletes, plain text, formats and typing. Any other `insert...` an engine offers (a list, a rule, a link) is refused, or it would write markup no record can hold.
+
+*What reaches outside* is asked of the selection and of the event's target range. Firefox names a selection of whole blocks by their place in the host, or by the blank text beside them. That is outside every block, so Cmd-A and then a letter once did nothing there. `editing.js` asks what such a target covers, and Lahe then writes the change itself: left to Firefox, the block would go with its words.
+
+*A canceled `beforeinput` sends no `input` event.* So nothing tells protection or the record of a write of ours, and `editing.js` does it after each one. Without the first, protection takes the new block for a redraw and puts the old words back.
+
+*A `br` at the end of a block needs a second one* or the new line has no height. It is cleaned away. An empty block gets one for the same reason.
+
+*A block that cannot be written as a new one* (`h1`, a quote, `pre`) is split into itself and a paragraph. A new block can only follow the anchor, so Enter at the start of a title does nothing.
+
+*The space at a split goes*, from both halves, as in every editor. In a table cell it stays, as it always has.
+
+*Paste and drop take `text/plain` and never ask for the rest.* A table cell once took the browser's rich paste, with headings, links and pictures that loaded from their address.
+
+*An input method.* A key it uses is its own: Escape closes its list and Enter takes a word (`isInputMethodKey`). WebKit sends the end of the word before that key's `keydown`, which then says only code 229. A composition that starts outside the edit is put back at its end.
+
+## `step-history.ts`: the edit's own undo
+
+Lahe writes blocks itself, so the browser's undo no longer matches the page. A step is the state before a change: the markup and tag of each block, and the caret. A burst of typing is one step, and so are a word from an input method, a paste, a block change, and bold or italic. A Markdown shortcut is two, so one undo gives the typed characters back.
+
+Most blocks are the same in every step, and share one string. Characters are counted once for each string, however many steps hold it. Putting a step back leaves the blocks alone that already say what it says.
+
+The caret is a character offset, so after a redo of Shift-Enter, or of Enter in a table cell, it stands at the end of the line above and not on the new one. Protection's caret has the same limit.
+
+## `open-blocks.ts`, `edit-caret.ts`, `block-reading.ts`: which block, and reading it
+
+A *unit* is a line the caret can be on: a block, or one item of a list. Units are worked out for one block when asked, and the block of a node by walking up from it, so a key in an edit of 300 blocks costs what it costs in one of three.
+
+Whoever writes to a block touches it. `block-reading.ts` keeps each block's markup, stored form and size, and reads again only what was touched. Forgetting to touch a block after a write leaves old words in the record: every write here does it, and for the browser's own changes `editing.js` touches what the selection spans, or everything when the selection does not say. A page change the edit did not make is not read; protection answers for it.
+
+`takeOutEmpty` asks the record's own rule whether a new block has words, so a block that is in the record is never taken off the page.
+
+## `format-words.ts`: bold and italic
+
+`execCommand` stays for bold and italic, though it is deprecated: splitting a selection that begins inside a tag is what it is good at. `styleWithCSS` is off, so that it writes tags.
+
+What it writes for "not bold" is not kept. HTML has no tag for it, each browser writes a style attribute (Firefox writes nothing for italic), and cleaning dropped it, so the change was no change. Lahe asks first which way the button goes, off what the words look like. A style the engine added becomes `<not-bold>` or `<not-italic>`; one that was there before is the page's and stays. If the words still look bold and there was nothing to convert, the page's style sheet does it, and the selection is wrapped.
+
+Bold on a whole passage marked not bold takes the mark off, so bold, not bold, bold leaves no change. On half of one, the engine puts the emphasis inside the mark, which reads right both ways.
+
+WebKit sends `beforeinput` and `input` for a command a script runs. `editing.js` ignores those while its own command runs, or one press would be two steps.
+
+An editable block has spelling correction and the like turned off: the platform must not change a word and have it recorded as the reviewer's. The attributes the page had are put back at the end.
+
+## What is drawn: `edit-frame.ts`, `bar-place.ts`, `page-room.ts`
+
+Nothing is drawn on the page. The frame, the bar, the menu, "+ Write here", the placeholder and the screen reader line are in the closed surface. The page gets the editing attributes and one style rule for room.
+
+The bar once stood over whatever was above the frame, which is the sentence a writer reads back while continuing it. It stands in the page's own gap above the frame, pinned by its bottom edge so that a height read as zero on the first frame cannot make it jump, or below. Below, when there is space, it leaves the first line of it to "+ Write here". It never covers the caret's line: a frame that runs past the window pins the bar to the window's bottom, which is where the line goes after Enter.
+
+While an edit is open the page has blank room below it, 45% of the window, or the last line could not be scrolled above the bar. The room is a style rule and not a node, or replay would see a page change. After the edit it shrinks to what the scroll place still needs, or the page would jump under a writer at its end.
+
+**One look a frame.** `edit-frame.ts` reads the box of the first and last framed block once a frame, and the surface host's inline style, where the rail says how wide it is. It places everything again when one of them changed, or when `changed()` was called: a key, a caret move, a write, a scroll, a resize. A picture that loads or a section that opens above the block moves it, so no event is needed for those. A scroll that reveals the caret waits for that placing, so the change is laid out and the bar is measured with the words it now has. The blocks between the first and the last are measured only when the list or the ends' sides change, or when they do not stand one under the other.
+
+A block the page took away for good hides the frame and leaves the edit open; the end commits what was typed.
+
+## `gap-finder.ts`, `write-here-line.ts`: "+ Write here"
+
+A hover asks what is under the pointer and never reads the page. It once read every block on each mouse move: 2,800 markups a frame on a large page. From the pointer it looks upward, 6 px at a time, at the pointer's column and at 20 and 40 px to each side. The first block that is a leaf (the outermost list counts as one) is the block above; `leavesAfter` gives the one after it; the pointer is in their gap or it is not. It stops at a block straight above, unless the pointer is only in that block's top edge, which is the slack of the gap before it.
+
+It differs from a walk of every block in places a hit test cannot see: beside the outer edge of a column or a table cell, and when the block above the gap is scrolled off the top of the window. There no line is offered. A pointer far out in a margin looks all the way to the top of the window, a few hundred hit tests, about 10 ms on 10,000 elements.
+
+A press in the gap that misses the line starts writing all the same: a near miss once ended the edit and the typing went nowhere. The line is fixed to the window, so while it shows it looks each frame whether its block moved.
+
+## `edit-bar.ts`, `type-menu.ts`, `writing-aids.ts`, `edit-styles.ts`
+
+A press on the bar is canceled, so the caret stays in the block and bold applies to it. Where focus does move to the menu button, the caret is kept first (`keepCaret`) and given back (`backToText`). The bar is shown as one `BarState`, so no control keeps what an earlier edit left on it.
+
+The placeholder is drawn over an empty new block. The screen reader line is cleared before it is set, so the same words twice are heard twice.
+
+The page picks light or dark, not the system: the surface host carries the page's scheme. A dark system over a light page once put a black bar on a white document. Only the accent is a token so far.

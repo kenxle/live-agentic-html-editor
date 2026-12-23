@@ -95,7 +95,7 @@ A static page never refreshes itself, so the poll brings the file's time. The fi
 
 A reload for a first time must never become a loop. A tab does not reload twice for one version, so a clock that runs ahead costs one reload. A file that is written again each time it is asked for has a new time at every load, so after three such reloads in a row the first time is believed. The note is written before the reload is promised: a tab that cannot remember does not reload for a first time at all. A page that names its version and comes back with the same one starts from the first time heard instead.
 
-A build writes its file several times, so 1.5 seconds are one change. A reload is never made in the middle of work: a busy reviewer, or a busy check that throws, puts it off to a later poll. A page that its own dev server already repainted gets one more reload, which costs nothing, because replay makes a reload safe.
+A build writes its file several times, so 1.5 seconds are one change. A reload is never made in the middle of work: a busy reviewer, or a busy check that throws, puts it off to a later poll. It asks twice: before the rail says that the page reloads, and again a quarter of a second later, right before it leaves. Without the second question the words of a reader who began to type in that quarter second were cut off. A reload that was announced and put off has the rail say its usual line again, since the status line speaks only when it changes. A page that its own dev server already repainted gets one more reload, which costs nothing, because replay makes a reload safe.
 
 ## `never-queued.ts`: a change that a full storage kept back
 

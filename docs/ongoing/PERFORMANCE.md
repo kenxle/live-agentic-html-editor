@@ -38,9 +38,10 @@ Work on a request or a timer never grows with the number of reviews, sessions
 or sites; a page polls several times a second, and the sites table alone held
 4,554 names. Work over every review or every session never runs as one task. It is a queue
 worked off in slices with a time budget, yielding between slices so requests
-are answered in between. The menu bar's summary (`src/service/summary.js`) is
-the model: `warm()` looks at every review once from helper start, about 30 ms
-at a time, and each `read()` finishes what is left under the same budget.
+are answered in between. The menu bar's summary
+(`src/server/menu-bar/summary.ts`) is the model: `warm()` looks at every review
+once from helper start, about 30 ms at a time, each `read()` does at most
+30 ms of what is left, and the rest goes on between other work.
 
 How the helper keeps to it:
 
@@ -63,15 +64,21 @@ How the helper keeps to it:
   announces nothing, a file changed by hand or a recorded folder that became a
   symlink, is found by looking at 32 reviews on each ask and 200 on the
   15-second timer: about ten minutes to go round 7,300.
+- **A step of the 15-second beat costs only itself when it fails.** The Library's
+  sweep, the look at 200 reviews and the icon's rebuild check run one after the
+  other, each caught by itself with one log line for each reason, and the next
+  beat runs all of them (`beat_steps.test.js`).
 - **Where a recorded path leads is remembered** (`src/server/store/real-paths.ts`),
   and only narrows the list. The disk is asked about each path that is left.
 - **A file's site is found through an index** (`src/server/sites/site-index.ts`): one
   lookup for each folder above the file, not a walk over the sites. The rules
   for which site wins did not change.
-- **The Library's list is built in slices from what moved**
-  (`src/service/catalog_reader.js`). A review's placed row is kept until
-  something it was made from changes. Several asks during one build share the
-  next one.
+- **The Library's list is built in turns of 20 ms from what moved**
+  (`src/server/library/placed-reviews.ts`). A review is placed again when the
+  server wrote its log, its `meta.json` is new, a site over its document
+  changed, or a look finds it changed. A look is at the 200 reviews a person
+  sees first and 200 others in turn. Several asks during one build share the
+  next one. `test/unit/server/library/placed-reviews.test.ts` counts it.
 - **A page is read into words once for all the answers on it**
   (`src/server/store/handled-check.ts`), and an answer already in the log is not
   judged again after a restart. On 10,000 paragraphs and 300 records, 40
@@ -100,7 +107,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
      and `rail/tabs/done.ts` listen);
    - every page change the observer sees (`replay.noteMutations`);
    - every poll tick (`review/sync/`);
-   - mouse movement and hover.
+   - mouse movement and hover. A hover asks what is under the pointer
+     (`elementFromPoint`), never the page (`editing/gap-finder.ts`).
 3. **A loop over cards does not call something that loops over cards.** That is
    work in the square of the review's size. Put any loop over cards inside
    `rail.batchCards`: the tab counts, the pill, Hold and the Send buttons are
@@ -128,7 +136,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    (`mutation-gate.ts`).
 7. **A key reads the block it was typed in.** An open edit can hold hundreds of
    blocks. Protection reads only the ones the browser's own list of changes
-   names (`page-guard.ts`).
+   names (`page-guard.ts`), and the editor only the ones something touched
+   (`open-blocks.ts`, `block-reading.ts`). Enter reads the two blocks of the
+   split. The frame measures its first and last block and the caret's, and all
+   of them only when the list of blocks changed.
 8. **A run reads its own blocks and two more.** Finding a reviewer's new blocks
    starts at their anchor and stops there, never at the end of the page
    (`leavesAfter`).
@@ -190,7 +201,9 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   nothing changed reads storage at most ten times, at 100 records and at 300: each
   open record once read it for itself (350 and 950 reads). A key in an edit and
   one in a comment box read no whole list, and a sent comment reads none either.
-  A new hot path gets a case here.
+  With an edit open, each of ten mouse moves reads at most ten markups, and an
+  edit of 300 blocks where nothing moves reads at most three boxes a frame and
+  asks for no style. A new hot path gets a case here.
 - **The rail's own cases in the same file** count every write to the rail and
   every search in it. Naming all 362 cards again with nothing changed writes
   nothing and searches nothing. A changed answer about the agent writes to no
@@ -286,8 +299,20 @@ In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 | --- | --- | --- |
 | The menu bar's first summary after a restart | one task of 11 to 18 s, about 30 s in the live helper with its reply folds | `warm()` in slices over about 10 s; the longest stall about 100 ms; a read during it about 35 ms |
 | `review.read`, on every page's poll: the alias map over every site | about 46 ms a call, most of the helper's time live (8.4 s of a 10 s profile) | about 0.5 ms; no file system call once built |
-| The Library's session sweep, every 15 s | about 85 ms reading 624 session files, about 0.6 s more for every review's meta.json while a Library session is open | reads only files that moved |
+| The Library's session sweep, every 15 s | about 85 ms reading 624 session files, about 0.6 s more for every review's meta.json while a Library session is open | reads only files that moved, and looks at a session that is not the Library's once: one call a tick for 640 such sessions, where it was 641 (`idle-sessions.test.ts`) |
+| A star or a name on a row of 31 reviews | (Generated data.) 31 writes of `catalog.json`, 341 file calls | 1 write, 11 calls |
 | The queue's part of the Library's poll, at 3,000 requests ever and 300 sessions | (Generated data.) About 24,000 file calls and 1.6 MB, growing with every request ever made | about 110 calls and 4 KB with nothing changed; `requests.test.ts` pins that 300 old requests cost what 10 do |
+
+The menu bar's summary, on made-up state folders of 200 and 5,000 reviews of
+one comment each, one in twelve with a question waiting, on Linux, December
+2026. "Calls" are synchronous file system calls in one poll.
+
+| Poll | Before, 200 | After, 200 | Before, 5,000 | After, 5,000 |
+| --- | --- | --- | --- | --- |
+| Nothing changed | 151 | 151 | 3,751 | 3,751 |
+| A beat | 252 | 252 | 5,867 | 5,827 |
+| One review written to | 208 | 186 | 3,883 | 3,786; 41 ms of work in one turn before, 26 ms after |
+| The whole first look, all polls together | 8,435 | 8,835 | 201,710 | 211,710, newest log first, in 30 ms pieces |
 
 On a generated state folder of 7,300 reviews, 4,500 sites and 640 sessions, on
 a Mac at a load average of 50 to 75. CPU is the main thread's. "Calls" are
@@ -306,6 +331,18 @@ list each ran as one task before.
 | The Library's list, every 15 s while it is open | the same again | 1.1 to 1.2 s CPU, about 62,000 calls, longest turn 52 to 62 ms |
 | Open in the Library, with its list just built | 39 s CPU, 305,202 calls, 134 s to answer | 66 ms, 383 calls |
 | Idle for 31 s after a plain `lahe status` | 7.0 s CPU, 483,086 calls, longest turn 1.27 s | 0.16 s CPU, 3,575 calls, the same as before the status |
+
+The Library's reader, old against new, on made-up state folders (6 items a
+review, one Linux machine, December 2026). "Calls" are synchronous file system
+calls for one list with nothing changed, every page under one site; with no
+page vouched for, the new reader's are 1,382, 5,042 and 5,312.
+
+| Reviews | Old | New |
+| --- | --- | --- |
+| 100 | 862 | 606 |
+| 1,000 | 5,902 | 1,866 |
+| 7,300 | 42,262 | 2,120 |
+| 7,300, after one new site | 115,262 | 2,139 |
 
 ## The monitor's poll
 
@@ -334,9 +371,8 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   page, took about 0.4 s with pandoc inside it. pandoc now runs beside the
   helper; the rest of that fold has not been measured again.
 
-- **An open Library page** still costs about 1.1 s of CPU every 15 s, in slices:
-  about eight calls a review to see that nothing moved. The whole answer, 6 MB
-  at 7,300 reviews, is sent each time.
+- **An open Library page** is still sent the whole answer, 6 MB at 7,300
+  reviews, every 15 s. Sending only what changed is slice SV6d.
 - **A plain `lahe status`** asks the helper about every review, one after
   another. It took 5 to 8 minutes on 7,300, nearly all of it waiting: about 13 s
   of CPU in the command and 7 s in the helper. Asking about several at once, or

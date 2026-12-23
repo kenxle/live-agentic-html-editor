@@ -12,7 +12,6 @@ test("the Library's constants are exactly these", () => {
   assert.deepEqual(CATALOG, {
     REQUEST_EXPIRY_MS: 1800000,
     LIBRARY_SEEN_MS: 120000,
-    WORKING_MS: 120000,
     LIBRARY_SESSION_IDLE_MS: 1800000,
     CREATED_BY_LIBRARY: "library",
     QUEUE_CAP: 5,

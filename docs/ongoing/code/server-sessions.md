@@ -66,7 +66,7 @@ Everything is read off the computer, not taken from what an agent says.
 
 **Except across a restart of the computer.** A heartbeat written before the computer last started is nobody's. Its process number may belong to any program now, and reading it as a live monitor would refuse a takeover for as long as that program runs. The hook, the takeover question and the rail share this one rule. A number reused without a restart still reads as alive until that process ends. The cost is a dead monitor's process number given to another program, which reads this way until that program ends.
 
-The Library's queue and its sweep of idle sessions use `monitorAlive` and `isListening` too. The Library's presence on a session card, and the guard against a second monitor, still use 45 seconds. The card's is SV6's to change.
+The Library's queue, its sweep of idle sessions and its presence on a session card use `monitorAlive` too, so a slow agent's card never says "not listening" and its session never moves with no question. The guard against a second monitor still uses 45 seconds.
 
 A killed monitor's heartbeat used to read as alive for 45 seconds, hence the look for its process.
 

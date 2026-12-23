@@ -7,7 +7,8 @@ import { test } from "node:test";
 
 import { openedEdit } from "../../../../../src/browser/review-layer/editing/edit-record.ts";
 import type { RecordFinder } from "../../../../../src/browser/review-layer/editing/record-finder.ts";
-import { UNDO_ALREADY_TAKEN_BACK, createTakeBack } from "../../../../../src/browser/review-layer/editing/take-back.ts";
+import { UNDO_ALREADY_TAKEN_BACK } from "../../../../../src/browser/review-layer/editing/edit-words.ts";
+import { createTakeBack } from "../../../../../src/browser/review-layer/editing/take-back.ts";
 import type { TakeBack } from "../../../../../src/browser/review-layer/editing/take-back.ts";
 import { keepTaken, takenBlock } from "../../../../../src/browser/review-layer/review/taken-blocks.ts";
 import { KIND, STATE } from "../../../../../src/contract/record.ts";

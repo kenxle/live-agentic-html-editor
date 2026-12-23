@@ -21,7 +21,7 @@ The old path, `src/shared/script_line.js`, is a one-line forwarder until the mig
 
 `EXISTING_TAG` finds a tag by the `data-lahe-review` attribute, which only Lahe writes. The pattern uses a negated class (`[^>]*`) for the attribute list, which spans the newlines in the pinned multi-line form. That only works while no attribute value holds a `>`: `test/unit/protocol_wire.test.js` pins that the fallback `onerror` attribute has none.
 
-`catalog_reader.js` builds a global copy of the pattern from its `source` to scan every tag in a file. Everyone else calls `exec` on it, which finds the first tag.
+`server/library/document-checks.ts` builds a global copy of the pattern from its `source` to scan every tag in a file. Everyone else calls `exec` on it, which finds the first tag.
 
 ### Where a new line goes
 

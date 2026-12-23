@@ -33,6 +33,7 @@ const OPEN_COMMENTS = 40;
 const TYPED = "abcdefghij";
 const RUN_BLOCKS = 90;
 const TYPED_RUN_BLOCKS = 40;
+const LONG_RUN_BLOCKS = 300;
 // A pass is measured over 300 open records: 250 comments and 50 edits.
 const PASS_RECORDS = 300;
 const PASS_EDITS = 50;
@@ -756,7 +757,7 @@ test.describe("a large review stays responsive", () => {
     expect(seen.writes.filter((key) => key.indexOf("lahe.item.v2:") === 0).length).toBeGreaterThanOrEqual(TYPED.length);
   });
 
-  test("a long free-written run is measured at a block change, not at a keystroke, and never one character at a time", async ({ page }) => {
+  test("a long free-written run is not measured whole at a block change or a keystroke, nor read one character at a time", async ({ page }) => {
     await seedLargeReview(page, "large-run", pages);
     await openEdit(page, "s13p2");
     await page.keyboard.press("Enter");
@@ -767,40 +768,31 @@ test.describe("a large review stays responsive", () => {
       window.__runCounts = counts;
       const record = window.LAHE.record;
       const recordBytes = record.recordBytes;
-      let longest = 0;
       record.recordBytes = function (item) {
         counts.records += 1;
-        const bytes = recordBytes(item);
-        longest = Math.max(longest, bytes);
-        window.__runBytes = longest;
-        return bytes;
+        return recordBytes(item);
       };
       const codePointAt = String.prototype.codePointAt;
       String.prototype.codePointAt = function (at) {
         counts.characters += 1;
         return codePointAt.call(this, at);
       };
-      return document.querySelectorAll("#s13p2 ~ p").length;
+      const item = window.__lahe.handle.store.readItem("large-run", window.__lahe.editState().itemId);
+      return { blocks: document.querySelectorAll("#s13p2 ~ p").length, bytes: recordBytes(item), characters: counts.characters };
     });
-    expect(size, "the pasted run is on the page").toBeGreaterThanOrEqual(RUN_BLOCKS);
-
-    await page.keyboard.press("Enter");
-    const change = await page.evaluate(() => ({ ...window.__runCounts, bytes: window.__runBytes }));
-    expect(change.records, "a block change measures the record").toBeGreaterThan(0);
-    expect(change.bytes, "the record is a long one").toBeGreaterThan(RUN_BLOCKS * paragraph.length);
+    expect(size.blocks, "the pasted run is on the page").toBeGreaterThanOrEqual(RUN_BLOCKS);
+    expect(size.bytes, "the record is a long one").toBeGreaterThan(RUN_BLOCKS * paragraph.length);
     // A string made for each character is what turned this measurement from a
     // few milliseconds into a freeze on a long run.
-    expect(change.characters, "characters read as strings of their own").toBeLessThan(paragraph.length);
+    expect(size.characters, "characters read as strings of their own").toBeLessThan(paragraph.length);
 
-    await page.evaluate(() => {
-      window.__runCounts.records = 0;
-    });
+    await page.keyboard.press("Enter");
     await page.keyboard.type(TYPED, { delay: 10 });
     await pollPage(page, (want) => document.getElementById("doc").textContent.includes(want), TYPED, {
       message: "every typed character on the page"
     });
     const typing = await page.evaluate(() => window.__runCounts);
-    expect(typing.records, "whole-record measurements for " + TYPED.length + " keystrokes").toBe(0);
+    expect(typing.records, "whole-record measurements for Enter and " + TYPED.length + " keystrokes").toBe(0);
     expect(typing.characters, "characters read as strings of their own").toBeLessThan(paragraph.length);
   });
 
@@ -837,6 +829,167 @@ test.describe("a large review stays responsive", () => {
       return { typed: typedIn.textContent.includes(want), blocks: read.size, own: read.has(typedIn) };
     }, TYPED);
     expect(seen, "the blocks whose markup " + TYPED.length + " keys read").toEqual({ typed: true, blocks: 1, own: true });
+  });
+
+  // An open edit of LONG_RUN_BLOCKS new blocks, with what is asked of them
+  // counted. The first and the last are measured to place the frame, and the
+  // caret's own block to place the bar, so boxes and styles count the others.
+  async function openLongRun(page, review) {
+    await page.goto(url(pages, review));
+    await booted(page);
+    await openEdit(page, "s13p2");
+    await page.keyboard.press("Enter");
+    await fw.pasteText(page, Array.from({ length: LONG_RUN_BLOCKS }, (unused, i) => "New paragraph " + i + ".").join("\n\n"));
+    await page.keyboard.type("x", { delay: 10 });
+    const made = await page.evaluate(() => {
+      const seen = { markups: 0, boxes: 0, styles: 0, written: new Set() };
+      window.__longRun = seen;
+      const run = () => window.__lahe.handle.editing.sessionElements().slice(1);
+      const caretBlock = () => run().find((block) => block.contains(window.getSelection().focusNode));
+      const isRun = (el) => run().includes(el);
+      const isOther = (el) => run().slice(1, -1).includes(el) && el !== caretBlock();
+      const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          if (isRun(this)) seen.markups += 1;
+          return markup.get.call(this);
+        }
+      });
+      const box = Element.prototype.getBoundingClientRect;
+      Element.prototype.getBoundingClientRect = function () {
+        if (isOther(this)) seen.boxes += 1;
+        return box.call(this);
+      };
+      const style = window.getComputedStyle;
+      window.getComputedStyle = function (el, pseudo) {
+        if (isOther(el)) seen.styles += 1;
+        return style.call(window, el, pseudo);
+      };
+      new MutationObserver((changes) => {
+        for (const { target } of changes) {
+          const block = run().find((each) => each.contains(target));
+          if (block) seen.written.add(block);
+        }
+      }).observe(document.body, { childList: true, characterData: true, subtree: true });
+      return run().length;
+    });
+    expect(made, "the pasted blocks on the page").toBe(LONG_RUN_BLOCKS);
+  }
+
+  function longRunCounts(page) {
+    return page.evaluate(async (frames) => {
+      await new Function("return (" + frames + ")()")();
+      const { markups, boxes, styles, written } = window.__longRun;
+      return { markups, boxes, styles, written: written.size };
+    }, twoFrames.toString());
+  }
+
+  test("ten keys in an edit of 300 blocks read ten markups, write one block, and ask for no style or box of a block between", async ({ page }) => {
+    await openLongRun(page, "long-run-keys");
+    await page.evaluate(() => {
+      const blocks = window.__lahe.handle.editing.sessionElements();
+      window.getSelection().collapse(blocks[150].firstChild, 3);
+    });
+    await page.keyboard.type("y", { delay: 10 });
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    await page.evaluate(() => {
+      Object.assign(window.__longRun, { markups: 0, boxes: 0, styles: 0 });
+      window.__longRun.written.clear();
+    });
+    await page.keyboard.type(TYPED, { delay: 10 });
+    expect(await longRunCounts(page)).toEqual({ markups: TYPED.length, boxes: 0, styles: 0, written: 1 });
+  });
+
+  test("Enter in an edit of 300 blocks reads at most six markups", async ({ page }) => {
+    await openLongRun(page, "long-run-enter");
+    await page.evaluate(() => {
+      window.getSelection().collapse(window.__lahe.handle.editing.sessionElements()[150].firstChild, 3);
+    });
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    await page.evaluate(() => {
+      window.__longRun.markups = 0;
+    });
+    await page.keyboard.press("Enter");
+    const { markups } = await longRunCounts(page);
+    expect(markups).toBeGreaterThan(0);
+    expect(markups).toBeLessThanOrEqual(6);
+    expect(await page.evaluate(() => window.__lahe.editState().runTags.length)).toBe(LONG_RUN_BLOCKS + 1);
+  });
+
+  test("ten mouse moves with an edit open read at most ten markups each", async ({ page }) => {
+    await page.goto(url(pages, "large-hover"));
+    await booted(page);
+    await openEdit(page, "s13p2");
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    const points = await page.evaluate(() => {
+      const gaps = Array.from(document.querySelectorAll("#doc p, #doc li, #doc h2, #doc h3"))
+        .map((block) => block.getBoundingClientRect())
+        .filter((box) => box.height > 0 && box.bottom > 40 && box.bottom < window.innerHeight - 40)
+        .slice(0, 8)
+        .map((box) => ({ x: box.left + 40, y: box.bottom + 2 }));
+      const column = document.querySelector("#s13p2").getBoundingClientRect();
+      return [...gaps, { x: Math.max(2, column.left - 20), y: 300 }, { x: column.left + 60, y: column.top + 4 }];
+    });
+    expect(points.length, "places to point at").toBe(10);
+    await page.evaluate(() => {
+      window.__hover = { markups: 0 };
+      const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          window.__hover.markups += 1;
+          return markup.get.call(this);
+        }
+      });
+    });
+    const read = [];
+    let shown = 0;
+    for (const point of points) {
+      await page.evaluate(() => (window.__hover.markups = 0));
+      await page.mouse.move(point.x, point.y);
+      await page.evaluate(`(${twoFrames.toString()})()`);
+      read.push(await page.evaluate(() => window.__hover.markups));
+      if (await page.evaluate(() => window.__lahe.handle.editing.lineInfo() !== null)) shown += 1;
+    }
+    expect(shown, "moves that drew the line").toBeGreaterThan(0);
+    expect(Math.max(...read), "markups read by one move, of " + read.join(" ")).toBeLessThanOrEqual(10);
+  });
+
+  test("an edit of 300 blocks where nothing moves reads at most three boxes a frame", async ({ page }) => {
+    await openLongRun(page, "long-run-idle");
+    await pollPage(page, () => window.LAHE.replay.quietPassPending() === false, undefined, {
+      message: "the quiet pass after the paste"
+    });
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    const seen = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const counts = { boxes: 0, styles: 0, frames: 0 };
+          for (const prototype of [Element.prototype, Range.prototype]) {
+            for (const name of ["getBoundingClientRect", "getClientRects"]) {
+              const real = prototype[name];
+              prototype[name] = function () {
+                counts.boxes += 1;
+                return real.call(this);
+              };
+            }
+          }
+          const style = window.getComputedStyle;
+          window.getComputedStyle = function (el, pseudo) {
+            counts.styles += 1;
+            return style.call(window, el, pseudo);
+          };
+          const next = () => {
+            counts.frames += 1;
+            if (counts.frames < 60) requestAnimationFrame(next);
+            else resolve(counts);
+          };
+          requestAnimationFrame(next);
+        })
+    );
+    expect(seen.boxes, "boxes read in " + seen.frames + " frames").toBeLessThanOrEqual(seen.frames * 3);
+    expect(seen.styles, "styles asked for while nothing happens").toBe(0);
   });
 
   // Records for a pass, made in the page from its own paragraphs. The pass runs

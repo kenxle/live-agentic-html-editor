@@ -64,7 +64,7 @@ var catalogLaunch = require("../../service/catalog_launch.js");
 var catalogSitesModule = require("../../service/catalog_sites.js");
 var sitesModule = require("../../service/sites.js");
 var markdownModule = require("../../service/markdown.js");
-var service = require("../../service/index.js");
+var askHelper = require("../ask_helper.js");
 var loginItemModule = require("../../service/login_item.js");
 var menubar = require("../../service/menubar.js");
 
@@ -237,9 +237,11 @@ function ago(iso, nowMs) {
  *
  * UNKNOWN is a real answer and is said as one: with no helper running, nobody
  * recorded whether a page ever connected, and printing a confident "never" from
- * an absence would be an invention.
+ * an absence would be an invention. A helper that is there and did not answer is
+ * tracking it, so that is said instead.
  */
-function livenessLine(liveness, nowMs) {
+function livenessLine(liveness, nowMs, helperSilent) {
+  if (!liveness.helper_up && helperSilent) return "page last seen unknown (the helper did not answer just now)";
   if (!liveness.helper_up) return "page last seen unknown (no helper is running, so nothing is tracking it)";
   if (!liveness.page_last_seen_at) {
     return "no page has connected yet (check the link you opened, and that this page's origin is registered)";
@@ -426,9 +428,11 @@ async function menubarLines(dir, options) {
  * The pages lines at the top of the human status (V37): the port, the ending
  * the addresses print with and why, and whether they print without the port
  * and why. With no helper running, a pages port another program holds is
- * named, because a helper started now would not come up.
+ * named, because a helper started now would not come up. A helper that did not
+ * answer (`helperSilent`) holds that port itself, so nothing is said of it.
  */
-async function pagesLines(ready, helperRunning) {
+async function pagesLines(ready, helperRunning, helperSilent) {
+  if (helperSilent) return ["pages     the helper did not answer just now, so where it serves pages is not known. Run this again", ""];
   var pages = ready && ready.pages ? ready.pages : null;
   if (helperRunning && pages && Number.isInteger(pages.port)) {
     var forward = pages.port_free || {};
@@ -837,15 +841,21 @@ function isolatedReview(dir, reviewId) {
 }
 
 /** `once`: this is one of every review on the machine, so the helper is not to start watching it. */
-async function readThroughHelper(fetchImpl, origin, reviewId, credentials, once) {
+async function readThroughHelper(fetchImpl, origin, reviewId, credentials, once, signal) {
   var target = origin + protocol.route("review.read").path + "?review=" + encodeURIComponent(reviewId) + (once ? "&once=1" : "");
   var headers = {};
   headers[protocol.HEADER.CLIENT] = protocol.CLIENT_CLI;
   headers[protocol.HEADER.TOKEN] = credentials.token || "";
   if (credentials.origin) headers[protocol.HEADER.ORIGIN] = credentials.origin;
-  var response = await fetchImpl(target, { method: "GET", headers: headers });
+  var response = await fetchImpl(target, { method: "GET", headers: headers, signal: signal });
   if (!response.ok) return { ok: false, status: response.status };
   return { ok: true, projection: await response.json() };
+}
+
+/** What a read says, on stderr, when the helper is there and did not answer. */
+function silentLine(port, why) {
+  return askHelper.silence(port, why) + ", so this was read from the disk. " +
+    "A reply it has not taken in yet can still be listed as waiting.";
 }
 
 /**
@@ -1067,6 +1077,8 @@ function catalogLines(entries, dir) {
  *   `markEndedDelivered` is internal too, and also only `lahe monitor` sets it:
  *   it makes this run read and write the ended-review ledger as the monitor
  *   (see readEndedLedger) rather than as the agent's drain.
+ *   `patience` and `onSilent` are the monitor's too: one allowance for a whole
+ *   look (ask_helper.createPatience), and who is told that the helper is silent.
  * @returns {Promise<number>} the exit code, from protocol.CLI_EXIT
  */
 async function run(argv, options) {
@@ -1276,6 +1288,25 @@ async function run(argv, options) {
     return EXIT.OK;
   }
 
+  var patience = opts.patience || askHelper.createPatience();
+  var toldSilent = false;
+  function tellSilent() {
+    if (toldSilent || !patience.silent) return;
+    toldSilent = true;
+    var line = silentLine(ready.port, patience.silent);
+    if (opts.onSilent) opts.onSilent(line);
+    else err("lahe status: " + line + "\n");
+  }
+  // Asked first, for the lines about the helper itself: when it is silent, no
+  // review is asked about either.
+  var helperRunning = false;
+  if (!args.json && helperOrigin) {
+    var foundHelper = await askHelper.findHelper(dir, ready.port, { anyAnswer: true });
+    helperRunning = !!foundHelper.live;
+    patience.silent = foundHelper.silent;
+    tellSilent();
+  }
+
   var lines = [];
   var jsonItems = [];
   var siteTools = null;
@@ -1304,15 +1335,19 @@ async function run(argv, options) {
     var draftCount = 0;
     var helperUp = false;
 
-    if (helperOrigin && held) {
+    if (helperOrigin && held && !patience.silent) {
       try {
-        var answer = await readThroughHelper(fetchImpl, helperOrigin, id, {
+        var credentials = {
           token: held.token,
           // A command-line process has no origin of its own, so it presents one
           // this review registered, exactly as `wait` does.
           origin: Array.isArray(held.origins) && held.origins.length ? held.origins[0] : null
-        }, !args.session && !args.review);
-        if (answer.ok) {
+        };
+        var answer = await patience.ask(function (signal) {
+          return readThroughHelper(fetchImpl, helperOrigin, id, credentials, !args.session && !args.review, signal);
+        });
+        tellSilent();
+        if (answer && answer.ok) {
           projection = answer.projection;
           pageLastSeen = projection && projection.page_last_seen_at ? projection.page_last_seen_at : null;
           lastHeal = projection && projection.last_heal_at ? projection.last_heal_at : null;
@@ -1444,7 +1479,7 @@ async function run(argv, options) {
       // is visible to somebody.
       lines.push("  drafts    " + draftCount + " (the reviewer is still writing these; they are not yours yet)");
     }
-    lines.push("  live      " + livenessLine(liveness, nowMs));
+    lines.push("  live      " + livenessLine(liveness, nowMs, !!patience.silent));
     lines.push(
       "            " +
         (liveness.last_item_at ? "last comment " + ago(liveness.last_item_at, nowMs) : "no comments yet")
@@ -1651,9 +1686,8 @@ async function run(argv, options) {
     return EXIT.OK;
   }
 
-  var helperRunning = !!helperOrigin && !!(await service.probeHealth(protocol.DEFAULT_HOST, ready.port));
   out(
-    (await pagesLines(ready, helperRunning))
+    (await pagesLines(ready, helperRunning, !!patience.silent))
       .concat(installLines(dir, ready, helperRunning), await menubarLines(dir, opts), lines, catalogLines(catalogPending, dir))
       .join("\n") + "\n"
   );

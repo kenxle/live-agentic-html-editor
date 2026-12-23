@@ -43,7 +43,7 @@ export interface LibraryRaw {
 
 export interface Failed {
   readonly status: number;
-  readonly error: { readonly code: FailureCode | "SUMMARY_VERSION"; readonly detail: string };
+  readonly error: { readonly code: FailureCode | "SUMMARY_VERSION"; readonly detail: string | null };
 }
 
 export type Outcome = Answered | Raw | LibraryRaw | Failed;

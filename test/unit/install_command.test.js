@@ -27,7 +27,7 @@ const loginItem = require("../../src/service/login_item.js");
 const installCommand = require("../../src/cli/commands/install.js");
 const menubar = require("../../src/service/menubar.js");
 const { fakeMac, writeMenubarSources } = require("../helpers/fake_mac.js");
-const { freePort } = require("../helpers/free_port.js");
+const { freePort, ownHelper } = require("../helpers/free_port.js");
 const dgram = require("node:dgram");
 const net = require("node:net");
 
@@ -224,7 +224,7 @@ test("install replaces a helper the CLI started on demand, so the login item can
   const w = await world(t);
   const port = await freePort();
   w.spawned.spawn([BIN, "serve", "--port", String(port), "--state-dir", w.dir], w.helperEnv);
-  await pollUntil(() => service.probeHealth(protocol.DEFAULT_HOST, port), { timeoutMs: 10000, message: "the plain helper" });
+  await pollUntil(() => ownHelper(w.dir, port), { timeoutMs: 10000, message: "the plain helper" });
   const d = deps(w, { runner: fakeManager(w, port).runner });
   assert.equal(await installCommand.run(["--state-dir", w.dir, "--port", String(port)], d), 0, d.err());
   assert.equal((await service.probeHealth(protocol.DEFAULT_HOST, port)).always_on, true);

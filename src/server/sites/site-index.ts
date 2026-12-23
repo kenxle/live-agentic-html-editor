@@ -11,6 +11,7 @@ export interface IndexedSite extends NamedSite {
 
 export interface SiteIndex {
   readonly size: number;
+  all(): readonly IndexedSite[];
   withRoot(root: string): IndexedSite[];
   containing(file: string): IndexedSite[];
   mounting(file: string): IndexedSite | null;
@@ -74,6 +75,7 @@ export function createSiteIndex(list: readonly NamedSite[]): SiteIndex {
 
   return {
     size: list.length,
+    all: () => list.map(({ name, site }, at) => ({ at, name, site })),
     withRoot: (root) => [...(roots.get(root) ?? [])],
     containing: (file) => gather(roots, file),
     mounting: (file) => gather(mounted, file)[0] ?? null,
