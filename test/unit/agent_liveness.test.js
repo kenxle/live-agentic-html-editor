@@ -5,14 +5,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { routeRow } = require("../helpers/contract_doc.js");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
 
 const protocol = require("../../src/shared/protocol.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
-const routes = require("../../src/service/routes.js");
-const record = require("../../src/shared/record.js");
 const overlay = require("../../src/layer/overlay.js");
 
 const NOW = Date.parse("2026-08-18T12:00:00.000Z");
