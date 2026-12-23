@@ -96,7 +96,7 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    record, or reads the text of the whole page.
 2. **Know which paths are hot.** These run constantly:
    - every keystroke in an edit or a comment box (`editing` and `comments`
-     emit `typed`; `index.js`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
+     emit `typed`; `after-save.ts`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
      and `rail/tabs/done.ts` listen);
    - every page change the observer sees (`replay.noteMutations`);
    - every poll tick (`review/sync/`);
@@ -186,8 +186,11 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   paragraph with no record: at most eight elements and no search of the page. A
   record's own paragraph written anew, or a new comment: one text searched, at
   most sixteen elements. Twenty `replaceState` calls by the page make no remount
-  and no pass, and a commit's own task reads no leaf text. A new hot path gets a
-  case here.
+  and no pass, and a commit's own task reads no leaf text. A pass where
+  nothing changed reads storage at most ten times, at 100 records and at 300: each
+  open record once read it for itself (350 and 950 reads). A key in an edit and
+  one in a comment box read no whole list, and a sent comment reads none either.
+  A new hot path gets a case here.
 - **The rail's own cases in the same file** count every write to the rail and
   every search in it. Naming all 362 cards again with nothing changed writes
   nothing and searches nothing. A changed answer about the agent writes to no
@@ -359,7 +362,7 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   noticed; until then its page may load without its review.
 
 - **A commit** is still over 50 ms, though it no longer draws a Done card. What
-  is left is replay and the reading of the page's blocks in `index.js`.
+  is left is replay and the reading of the page's blocks (`owed-scan.ts`).
   The rail's share is small now: a card
   whose record did not change is compared and not written.
 - **A follow-up** is over 50 ms: mostly finding the passage again.
