@@ -66,6 +66,7 @@ var catalogStore = require("./catalog_store.js");
 var reviewFiles = require("./review_files.js");
 var scriptLine = require("../shared/script_line.js");
 var foundFile = require("../server/store/found-file.ts");
+var menuTextModule = require("../server/menu-bar/menu-text.ts");
 
 var CATALOG = protocol.CATALOG;
 var PRESENCE = protocol.AGENT_LIVENESS.PRESENCE;
@@ -1988,34 +1989,6 @@ function createReader(options) {
   };
 }
 
-// What the menu bar shows of a title and a path. Page-derived text, so it
-// loses every control character (C0 and C1), every Unicode format character
-// (the bidirectional overrides among them, which can make one name read as
-// another), the line and paragraph separators (which break a menu row), and
-// every lone surrogate half (which JSON carries as a bare \ud800 escape that
-// the Mac app's decoder refuses, failing the whole answer). With the u flag,
-// \p{Cs} matches only a lone half, never a real pair. It is cut by
-// characters rather than UTF-16 units.
-var MENU_TITLE_MAX = 120;
-var MENU_PATH_HINT_MAX = 200;
-var MENU_UNSAFE_CHARS = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu;
-
-/**
- * Page-derived text made safe to set as a menu title.
- *
- * @param {*} value
- * @param {number} max the most characters kept
- * @returns {string|null} null for anything that is not a string with something left in it
- */
-function menuText(value, max) {
-  if (typeof value !== "string") return null;
-  var clean = value.replace(MENU_UNSAFE_CHARS, "");
-  // Never more characters than UTF-16 units, so only a long one is split.
-  if (clean.length > max) clean = Array.from(clean).slice(0, max).join("");
-  clean = clean.trim();
-  return clean || null;
-}
-
 /**
  * The reader's two inputs from the request queue (Library 1.4), spelled once so
  * the helper and the tests wire them the same way.
@@ -2033,7 +2006,7 @@ function queueInputs(queue) {
 module.exports = {
   createReader: createReader,
   queueInputs: queueInputs,
-  MENU_TITLE_MAX: MENU_TITLE_MAX,
-  MENU_PATH_HINT_MAX: MENU_PATH_HINT_MAX,
-  menuText: menuText
+  MENU_TITLE_MAX: menuTextModule.MENU_TITLE_MAX,
+  MENU_PATH_HINT_MAX: menuTextModule.MENU_PATH_HINT_MAX,
+  menuText: menuTextModule.menuText
 };

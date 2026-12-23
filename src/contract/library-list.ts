@@ -10,7 +10,7 @@ export type FoldKind = "folder" | "document";
 export type HandOver = "pickup" | "launch";
 export type RequestState = "waiting" | "done" | "refused" | "expired";
 export type ExpiryReason = "attach_changed" | "monitor_dead" | "timeout";
-export type NotAsked = "no_agent" | "queue_full" | "request_pending";
+export type NotAsked = "no_agent" | "queue_full" | "request_pending" | "not_written";
 type Presence = (typeof AGENT_LIVENESS.PRESENCE)[keyof typeof AGENT_LIVENESS.PRESENCE];
 
 export interface ListedRequest {
