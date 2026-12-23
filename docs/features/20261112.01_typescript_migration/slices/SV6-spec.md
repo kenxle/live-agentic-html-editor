@@ -390,3 +390,1547 @@ Each part adds `server_forwarders_sv6a.test.js`, `_sv6b` or `_sv6c`, a copy of `
 | Closing an idle session | `session.json`; the wake feed; `stop-when-quiet.json` | Closed with no wake line: the monitor sees `closed_at` itself. No ask: the server stays up, as today |
 
 Files made by hand or by an older build: G4.
+
+## 3. Callers
+
+Every use of every export in `src`, `scripts` and `docs`, found by search and read. All go through the forwarders. **Edit** marks a call that changes. The TypeScript calls were compiled against section 4 with these arguments.
+
+| Caller | Call | Arguments |
+| --- | --- | --- |
+| **The reader** | | |
+| `index.js:630` | `createReader(Object.assign({ dir, pidAlive: opts.pidAlive, pages: catalogSiteTools }, queueInputs(catalogQueue)))` | `opts.pidAlive` is `undefined` but in tests. **Edit:** `createReader({ dir, pidAlive, pages, queue: catalogQueue })` |
+| `index.js:270` | none today | **Edit:** `if (catalogReaderInstance) catalogReaderInstance.touched(reviewId)`. The log is made before the reader, so the variable moves up, as `summary` did |
+| `status.js:905` | `createReader({ dir, pages: sitePages(dir, readyOf(dir)).tools })`, then `describeReview(request.review, nowMs)` | reads `kind`, `origin`, `display_name`, `path`, `candidate`; hands the whole to `launchRoot` and `handoffFor` |
+| `session.js:618` | `createReader({ dir }).describeReview(args.fromReview, opts.now)` | the review is what was typed: any text, so an unsafe id is `null`. `opts.now` may be `undefined`. Reads `session`, `display_name` |
+| `library.js:391` | `createReader({ dir }).describeReview(request.review, nowMs)` | reads `kind`, `path`, `verified_path`, `review`, `candidate` |
+| `catalog_actions.js:128, 291`, then `action-parts` and `open.ts` | `describeReview(id, nowMs)`; `list(nowMs)` | the id is checked, or comes from `holderOf` |
+| `summary.js`, then SV6c | `reviewIds()`, `reviewPart(id, { since })`, `foldParts(parts)`, `sessionIds()`, `sessionAt(id, nowMs)`, `sessionKey(id)` | **Edit** in SV6a: `reviewPart(id)` has no second argument and no `unread` |
+| `docs/features/20261012.01_menu_bar_app/scripts/time_catalog.js` | `createReader({ dir })` | history; left |
+| **The actions** | | |
+| `index.js:635` | `createCatalogActions({ dir, reader, queue, store, sessions, pages, pidAlive, uid: opts.uid, log })` | **Edit:** `alwaysOn: alwaysOn` |
+| `routes.js:867-881`, `http/library-routes.ts` **[SV5b3]** | `list(deps.now())`; `open`, `star`, `rename`, `request` with `(request.body, deps.now())` | today `request.body \|\| {}`. The parsers take anything, so the builder hands on `request.body` as it is. **Edit** in SV6d: `list(deps.now(), request.query["since"] ?? null)` |
+| `routes.js:992`, `summaryOpen` **[SV5b3]** | `open({ review, handoff: false }, deps.now())` | turns `PROTO_NOT_OPENABLE` into `url: null`, and hands on any other refusal |
+| `index.js:1261` | `sweepLibrarySessions(atMs)` | a number, or the server's clock |
+| **The summary** | | |
+| `index.js:650` | `createSummary({ log, foldReplies, dir, reader, reviews, now, version, startedAt, alwaysOn, libraryUrl })` | `foldReplies(id)` is `projection.foldOnce(deps, id)` |
+| `index.js:271, 1254, 1401` | `touched(reviewId)`, `warm()`, `stop()` | |
+| `routes.js:978`, `summaryRead` **[SV5b3]** | `read()` | synchronous, and stays so |
+| **Changed by this slice, called elsewhere** | | |
+| `LibrarySites.holderOf` | only the actions | **Edit** (D11) |
+| `CatalogStore.setStar`, `setName` | only the actions, and tests | **Edit** (D10). `lahe session name` calls the session store's `setName`, another function |
+| `RequestQueue.requestFor` | only tests | dropped |
+| `CATALOG.WORKING_MS` | `liveness.ts` only | dropped with D6 |
+
+**Who else reads the files.** `catalog.json`: only `library/store.ts`. `summary.json`: only the summary. `monitor.json` and `activity.json`: `liveness.ts`'s callers, `codex_monitor.js:92` and `monitor.js:230` with 45 seconds of their own (CLI slice). `stop-when-quiet.json`: `self-stop.ts` reads it; `session.js:212` writes it with a copy of `stop-ask.ts`, which the CLI slice drops.
+
+**Correction to the brief.** There is no `src/domain/liveness.ts`. The shared rule is `isListening` and `monitorAlive` in `src/server/sessions/liveness.ts`. The queue uses it since SV5a. The rail uses `livenessFrom` there. `presence`, in the same file, is the one that still counts 45 seconds.
+
+## 4. Module design
+
+SV1's to SV5b's rules hold. `fs` is a default import, called through the object. What comes off the disk or the wire is `unknown` until parsed. Stored and sent keys keep their snake_case.
+
+Everything below compiled together under the repo's strict settings, with SV5b3's `route-types.ts` as a stub, and passes ESLint. Where a function has no body here, the builder writes it.
+
+Six choices carry the design:
+
+- **`Found<T>` has four states,** so "cannot tell" cannot be read as "none" by leaving out a check. `reviewIds()` and `sessionIds()` answer `null` for it.
+- **The reader is handed to the actions and to the summary.** Both compile against `listed-parts.ts`, which today's JavaScript reader already fits. That is what lets SV6a, SV6b and SV6c be built at the same time.
+- **A generator reads one review** (`reading`, `counting`): it gives way after each piece of a long log. The list runs it with turns in between; the summary runs it until its 30 ms are over. Same code, same answer.
+- **A row that did not change is the same object.** So what is sent to the page is found by comparing objects, not texts.
+- **`describeReview` never trusts what is kept.** It places its own review and the others of its session again (K7).
+- **One reader in the server.** The summary's first look fills the list's rows, and the other way round.
+
+How `placed-reviews.ts` finds what a new site touches: it keeps, for each site name, the text of the fields that decide a plan (`root`, `mode`, `entry`, `mounts`, `main_checkout`, `worktree_root`), and compares when `sites.index()` is another object. Entries are changed in place, so comparing the entries themselves finds nothing. Then it takes the reviews whose document is under a changed root, by the paths it holds.
+
+`look(near)` yields when its turn is used up. Its result is the whole map of placed reviews.
+
+In `open.ts` the turn of O8 is `await new Promise((resolve) => { setImmediate(resolve); })`. After each, nothing read before is used again but the description, whose files the next step checks itself.
+
+#### `src/server/library/sites.ts`, `store.ts`, `src/server/store/review-files.ts`: what changes
+
+```ts
+// sites.ts, SV6b
+export type FoundHolder =
+  | { readonly known: true; readonly review: string | null }
+  | { readonly known: false; readonly why: string };
+// in LibrarySites: holderOf(file: string): FoundHolder;
+
+// store.ts, SV6b
+// in CatalogStore, in place of setStar and setName:
+//   setStars(reviewIds: readonly string[], starred: boolean, at: string): CatalogRead;
+//   setNames(reviewIds: readonly string[], name: string): NameWritten;
+
+// review-files.ts, SV6a
+export function reviewIds(dir: string): readonly string[] | null;
+export function cannotTell(dir: string): boolean;
+```
+
+`owners` for the sweep is `() => (cannotTell(dir) ? null : new Set(read(dir).map(…agent_session_id…)))`. Until SV6a is merged, SV6b uses `isHeld(dir)`, `read(dir)` and today's `createReviewOwners` for a process that holds nothing, as `catalog_actions.js:597-612` does.
+
+### SV6-0
+
+#### `src/server/store/found-file.ts`
+
+```ts
+import fs from "node:fs";
+import { isJsonObject } from "../../contract/json-object.ts";
+import type { JsonObject } from "../../contract/json-object.ts";
+
+export type Found<T> =
+  | { readonly state: "read"; readonly value: T }
+  | { readonly state: "none" }
+  | { readonly state: "damaged" }
+  | { readonly state: "unreadable"; readonly why: string };
+
+export type ReadText = (file: string, encoding: "utf8") => string;
+
+function codeOf(error: unknown): unknown {
+  return error instanceof Error && "code" in error ? error.code : null;
+}
+
+export function isMissing(error: unknown): boolean {
+  const code = codeOf(error);
+  return code === "ENOENT" || code === "ENOTDIR";
+}
+
+export function whyOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function findJson(file: string, readFile: ReadText = (name, encoding) => fs.readFileSync(name, encoding)): Found<JsonObject> {
+  let text: string;
+  try {
+    text = readFile(file, "utf8");
+  } catch (error) {
+    if (isMissing(error)) return { state: "none" };
+    return codeOf(error) === "EISDIR" ? { state: "damaged" } : { state: "unreadable", why: whyOf(error) };
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return { state: "damaged" };
+  }
+  return isJsonObject(value) ? { state: "read", value } : { state: "damaged" };
+}
+```
+
+### Types for SV6a, SV6b and SV6c
+
+#### `src/server/library/listed-parts.ts`
+
+```ts
+import type { FoldKind, Openable, ReviewKind, WatchingAgent } from "../../contract/library-list.ts";
+import type { SiteMode } from "../sites/site-entry.ts";
+import type { OldServerRecord } from "./site-plan.ts";
+
+export interface CountedPage {
+  readonly title: string | null;
+  readonly path: string | null;
+  readonly count: number;
+}
+
+export interface ReviewCounts {
+  readonly title: string | null;
+  readonly pages: readonly CountedPage[];
+  readonly waiting: number;
+  readonly ready: number;
+  readonly total: number;
+  readonly ended: boolean;
+}
+
+export interface ReviewFacts {
+  readonly id: string;
+  readonly unreadable: boolean;
+  readonly sessionId: string;
+  readonly createdMs: number | null;
+  readonly lastMs: number;
+  readonly countsAsOfMs: number | null;
+  readonly summary: ReviewCounts;
+  readonly docPath: string | null;
+  readonly sourcePath: string | null;
+  readonly servedPath: string | null;
+  readonly notes: boolean;
+  readonly retired: boolean;
+  readonly origins: readonly string[];
+}
+
+export interface PlacedSite {
+  readonly mode: SiteMode | null;
+  readonly root: string | null;
+  readonly file: string | null;
+  readonly contained?: boolean | undefined;
+  readonly url_path: string;
+  readonly name: string | null;
+  readonly address: string | null;
+  readonly worktree: boolean;
+  readonly moved?: boolean | undefined;
+  readonly mounts?: Readonly<Record<string, string>> | undefined;
+}
+
+export interface PlacedReview {
+  readonly info: ReviewFacts;
+  readonly kind: ReviewKind;
+  readonly openable: Openable;
+  readonly origin: string | null;
+  readonly candidate: string | null;
+  readonly site: PlacedSite | null;
+  readonly record: OldServerRecord | null;
+  readonly unreadable: boolean;
+  readonly foldable: boolean;
+}
+
+export interface Unread {
+  readonly count: number;
+  readonly questions: number;
+  readonly newest_at: string | null;
+}
+
+export interface SummaryPart extends PlacedReview {
+  readonly unread: Unread;
+}
+
+export interface LibraryRow<Part extends PlacedReview = PlacedReview> {
+  readonly parts: readonly Part[];
+  readonly lead: Part;
+  readonly foldKind?: FoldKind | undefined;
+  readonly folder?: string | undefined;
+  readonly title: string | null;
+  readonly file: string | null;
+  readonly folderName: string | null;
+  readonly pathHint: string | null;
+  readonly docHint: string | null;
+  readonly displayName: string;
+  readonly starred: boolean;
+  readonly customName: string | null;
+}
+
+export interface SessionRows<Part extends PlacedReview = PlacedReview> {
+  readonly id: string;
+  readonly state: string;
+  readonly rows: readonly LibraryRow<Part>[];
+  readonly customName: string | null;
+}
+
+export interface FoldedRows<Part extends PlacedReview = PlacedReview> {
+  readonly sessions: readonly SessionRows<Part>[];
+  readonly notice: "PROTO_CATALOG_UNREADABLE" | null;
+  readonly sessionNames: Readonly<Partial<Record<string, string>>>;
+}
+
+export interface DescribedReview {
+  readonly review: string;
+  readonly session: string;
+  readonly display_name: string;
+  readonly title: string | null;
+  readonly path: string | null;
+  readonly kind: ReviewKind;
+  readonly openable: Openable;
+  readonly candidate: string | null;
+  readonly origin: string | null;
+  readonly site: PlacedSite | null;
+  readonly served_path: string | null;
+  readonly verified_path: string | null;
+  readonly watching: WatchingAgent | null;
+  readonly retired: boolean;
+  readonly last: string;
+  readonly fold: readonly string[];
+}
+
+export interface SessionNow {
+  readonly id: string;
+  readonly closed: boolean;
+  readonly name: string | null;
+  readonly started_at: string | null;
+  readonly watching: WatchingAgent | null;
+  readonly key: string;
+  readonly settled: boolean;
+}
+```
+
+### SV6a
+
+#### `src/server/library/review-facts.ts`
+
+```ts
+import type { ReviewMeta } from "../store/review-files.ts";
+import type { ReadText } from "../store/found-file.ts";
+import type { OwnPages } from "./own-page.ts";
+import type { ReviewFacts } from "./listed-parts.ts";
+
+export const LOG_PIECE_BYTES: number = 256 * 1024;
+
+export interface ReadReview {
+  readonly facts: ReviewFacts;
+  readonly certain: boolean;
+}
+
+export interface ReviewReader {
+  keyOf(id: string): string;
+  reading(id: string, meta: ReviewMeta | null): Generator<undefined, ReadReview>;
+}
+
+export interface ReviewReaderOptions {
+  readonly dir: string;
+  readonly ownPages: OwnPages;
+  readonly readFile?: ReadText | undefined;
+}
+
+export function createReviewReader(options: ReviewReaderOptions): ReviewReader;
+```
+
+#### `src/server/library/last-worked.ts`
+
+```ts
+export function newestWorkIn(file: string, size: number): number | null;
+```
+
+#### `src/server/library/own-page.ts`
+
+```ts
+import type { ReviewCounts } from "./listed-parts.ts";
+
+export interface OwnPages {
+  first(counts: ReviewCounts, servedPath: string | null, sourcePath: string | null): ReviewCounts;
+}
+
+export function createOwnPages(): OwnPages;
+```
+
+#### `src/server/library/document-checks.ts`
+
+```ts
+import type { ReadText } from "../store/found-file.ts";
+
+export interface WorktreePath {
+  readonly repo: string;
+  readonly root: string;
+  readonly rest: string | null;
+}
+
+export function worktreeOf(file: string): WorktreePath | null;
+export function mainCopyOf(file: string): string | null;
+export function ownScriptLineFile(file: string | null, reviewId: string, readFile?: ReadText): string | null;
+export function pageFileIn(folder: string, urlPath: string | null): string | null;
+```
+
+#### `src/server/library/projects.ts`
+
+```ts
+export interface Project {
+  readonly name: string;
+  readonly root: string;
+}
+
+export interface Projects {
+  of(file: string | null): Project | null;
+  shown(file: string | null): string | null;
+  hint(folder: string | null): string | null;
+  forget(): void;
+}
+
+export function createProjects(home: string): Projects;
+```
+
+#### `src/server/library/old-servers.ts`
+
+```ts
+import type { OldServerRecord } from "./site-plan.ts";
+
+export interface OldServers {
+  readonly records: readonly OldServerRecord[];
+  readonly bad: boolean;
+}
+
+export interface OldServersSeen {
+  of(sessionId: string): OldServers;
+  again(sessionId: string): void;
+}
+
+export function createOldServers(dir: string): OldServersSeen;
+export function covering(records: readonly OldServerRecord[], file: string): OldServerRecord | null;
+```
+
+#### `src/server/library/placing.ts`
+
+```ts
+import type { PlacedReview, ReviewFacts } from "./listed-parts.ts";
+import type { OldServers } from "./old-servers.ts";
+import type { SessionFacts } from "./sessions-seen.ts";
+import type { LibrarySites } from "./sites.ts";
+
+export interface PlacedWith {
+  readonly session: SessionFacts["state"];
+  readonly servers: OldServers;
+}
+
+export function placeReview(facts: ReviewFacts, on: PlacedWith, sites: LibrarySites): PlacedReview;
+```
+
+#### `src/server/library/sessions-seen.ts`
+
+```ts
+import type { AwayAgent, WatchingAgent } from "../../contract/library-list.ts";
+import type { SessionNow } from "./listed-parts.ts";
+
+export const CLOSED_A_LOOK = 100;
+
+export type AgentOnSession =
+  | { readonly state: "none" }
+  | { readonly state: "watching"; readonly agent: WatchingAgent }
+  | { readonly state: "away"; readonly agent: AwayAgent };
+
+export interface SessionFacts {
+  readonly state: "ok" | "bad" | "missing";
+  readonly closed: boolean;
+  readonly name: string | null;
+  readonly nameFromPage: boolean;
+}
+
+export interface SessionsSeen {
+  ids(): readonly string[] | null;
+  look(ids: Iterable<string>): void;
+  factsOf(id: string): SessionFacts;
+  agentOn(id: string, nowMs: number): AgentOnSession;
+  sessionAt(id: string, nowMs: number): SessionNow;
+  keyOf(id: string): string;
+}
+
+export interface SessionsSeenOptions {
+  readonly dir: string;
+  readonly pidAlive?: ((pid: unknown) => boolean) | undefined;
+}
+
+export function createSessionsSeen(options: SessionsSeenOptions): SessionsSeen;
+```
+
+#### `src/server/library/placed-reviews.ts`
+
+```ts
+import type { PlacedReview } from "./listed-parts.ts";
+import type { OldServersSeen } from "./old-servers.ts";
+import type { ReviewReader } from "./review-facts.ts";
+import type { SessionsSeen } from "./sessions-seen.ts";
+import type { LibrarySites } from "./sites.ts";
+
+export const NEAR_REVIEWS = 200;
+export const TURN_REVIEWS = 200;
+export const TURN_MS = 20;
+
+export interface PlacedReviews {
+  touched(id: string): void;
+  ids(): readonly string[] | null;
+  now(id: string): PlacedReview;
+  held(id: string): PlacedReview | null;
+  look(near: Iterable<string>): AsyncGenerator<undefined, ReadonlyMap<string, PlacedReview>>;
+}
+
+export interface PlacedReviewsOptions {
+  readonly dir: string;
+  readonly reader: ReviewReader;
+  readonly sessions: SessionsSeen;
+  readonly servers: OldServersSeen;
+  readonly sites: LibrarySites;
+  readonly clock?: (() => number) | undefined;
+}
+
+export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReviews;
+```
+
+#### `src/server/library/fold-rows.ts`
+
+```ts
+import type { CatalogRead } from "./store.ts";
+import type { FoldedRows, PlacedReview } from "./listed-parts.ts";
+import type { Projects } from "./projects.ts";
+import type { SessionFacts } from "./sessions-seen.ts";
+
+export function foldRows<Part extends PlacedReview>(
+  parts: Iterable<Part>,
+  names: CatalogRead,
+  projects: Projects,
+  stateOf: (sessionId: string) => SessionFacts["state"]
+): FoldedRows<Part>;
+```
+
+#### `src/server/library/row-answer.ts`
+
+```ts
+import type { ListedRequest, ListedReview } from "../../contract/library-list.ts";
+import type { LibraryRow, PlacedReview } from "./listed-parts.ts";
+import type { Projects } from "./projects.ts";
+
+export function pageSource(placed: PlacedReview, urlPath: string | null, projects: Projects): string | null;
+export function rowAnswer(row: LibraryRow, request: ListedRequest | null, projects: Projects): ListedReview;
+```
+
+#### `src/server/library/catalog.ts`
+
+```ts
+import type { LibraryList } from "../../contract/library-list.ts";
+import type { PlacedReviews } from "./placed-reviews.ts";
+import type { Projects } from "./projects.ts";
+import type { RequestQueue } from "./requests.ts";
+import type { SessionsSeen } from "./sessions-seen.ts";
+import type { CatalogRead } from "./store.ts";
+
+export type ListedReviews = Omit<LibraryList, "state_dir" | "launch">;
+
+export interface Catalog {
+  list(nowMs: number): Promise<ListedReviews>;
+}
+
+export interface CatalogOptions {
+  readonly placed: PlacedReviews;
+  readonly sessions: SessionsSeen;
+  readonly projects: Projects;
+  readonly names: () => CatalogRead;
+  readonly queue: Pick<RequestQueue, "requestsAt" | "readAttached">;
+}
+
+export function createCatalog(options: CatalogOptions): Catalog;
+```
+
+#### `src/server/library/reader.ts`
+
+```ts
+import type { ReadText } from "../store/found-file.ts";
+import type { Catalog } from "./catalog.ts";
+import type { DescribedReview, FoldedRows, PlacedReview, SessionNow } from "./listed-parts.ts";
+import type { RequestQueue } from "./requests.ts";
+import type { LibrarySites } from "./sites.ts";
+
+export interface LibraryReader extends Catalog {
+  describeReview(reviewId: string, nowMs?: number): DescribedReview | null;
+  touched(reviewId: string): void;
+  reviewIds(): readonly string[] | null;
+  reviewPart(reviewId: string): PlacedReview;
+  foldParts<Part extends PlacedReview>(parts: readonly Part[]): FoldedRows<Part>;
+  sessionIds(): readonly string[] | null;
+  sessionAt(sessionId: string, nowMs: number): SessionNow;
+  sessionKey(sessionId: string): string;
+}
+
+export interface LibraryReaderOptions {
+  readonly dir: string;
+  readonly home?: string | undefined;
+  readonly readFile?: ReadText | undefined;
+  readonly pidAlive?: ((pid: unknown) => boolean) | undefined;
+  readonly pages?: LibrarySites | undefined;
+  readonly queue?: Pick<RequestQueue, "requestsAt" | "readAttached"> | undefined;
+}
+
+export function createReader(options: LibraryReaderOptions): LibraryReader;
+```
+
+### SV6b
+
+#### `src/server/library/action-bodies.ts`
+
+```ts
+import type { HandOver } from "../../contract/library-list.ts";
+import type { SafeId } from "../../contract/safe-id.ts";
+
+export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly detail: string };
+export interface OpenBody {
+  readonly review: SafeId;
+  readonly handoff: boolean;
+  readonly confirmed: boolean;
+}
+export interface StarBody {
+  readonly review: SafeId;
+  readonly starred: boolean;
+}
+export type RenameBody =
+  | { readonly kind: "review"; readonly review: SafeId; readonly name: string }
+  | { readonly kind: "session"; readonly session: SafeId; readonly name: string };
+export interface RequestBody {
+  readonly review: SafeId;
+  readonly action: HandOver;
+  readonly confirmed: boolean;
+}
+export function parseOpen(body: unknown): Parsed<OpenBody>;
+export function parseStar(body: unknown): Parsed<StarBody>;
+export function parseRename(body: unknown): Parsed<RenameBody>;
+export function parseRequest(body: unknown): Parsed<RequestBody>;
+```
+
+#### `src/server/library/action-parts.ts`
+
+```ts
+import type { FailureCode } from "../../contract/failures.ts";
+import type { CatalogLogAction } from "../../contract/library.ts";
+import type { Failed } from "../http/route-types.ts";
+import type { SessionStore } from "../sessions/agent-sessions.ts";
+import type { Launcher } from "./launch.ts";
+import type { DescribedReview } from "./listed-parts.ts";
+import type { AttachedNow, RequestQueue } from "./requests.ts";
+import type { LibrarySites } from "./sites.ts";
+
+export interface ActionParts {
+  readonly dir: string;
+  readonly reader: { describeReview(reviewId: string, nowMs: number): DescribedReview | null };
+  readonly queue: Pick<RequestQueue, "append" | "answer" | "readAttached">;
+  readonly sessions: Pick<SessionStore, "read" | "setName">;
+  readonly pages: LibrarySites;
+  readonly launcher: Launcher;
+  readonly log: (line: string, nowMs: number) => void;
+  readonly uid: number | null;
+  readonly statFile: (file: string) => { readonly uid: number };
+}
+
+export function failed(code: FailureCode, detail?: string): Failed;
+export function badBody(detail: string): Failed;
+export function logAction(parts: ActionParts, action: CatalogLogAction, described: DescribedReview, nowMs: number): void;
+export function liveAgent(parts: ActionParts, nowMs: number): AttachedNow | null;
+export function watchedByAnother(described: DescribedReview, agent: AttachedNow | null): boolean;
+export function alreadyTheirs(described: DescribedReview, agent: AttachedNow | null): boolean;
+export function ownedByUser(parts: ActionParts, described: DescribedReview): boolean;
+```
+
+#### `src/server/library/open.ts`
+
+```ts
+import type { NotAsked } from "../../contract/library-list.ts";
+import type { Answered, Failed } from "../http/route-types.ts";
+import type { OpenBody } from "./action-bodies.ts";
+import type { ActionParts } from "./action-parts.ts";
+
+export interface OpenedBody {
+  readonly url: string | null;
+  readonly request_id: string | null;
+  readonly not_asked: NotAsked | null;
+  readonly held_by: { readonly review: string; readonly name: string } | null;
+  readonly retired: boolean;
+}
+
+export function openReview(parts: ActionParts, body: OpenBody, nowMs: number): Promise<(Answered & { readonly body: OpenedBody }) | Failed>;
+```
+
+#### `src/server/library/hand-over.ts`
+
+```ts
+import type { HandOver } from "../../contract/library-list.ts";
+import type { Answered, Failed } from "../http/route-types.ts";
+import type { RequestBody } from "./action-bodies.ts";
+import type { ActionParts } from "./action-parts.ts";
+import type { DescribedReview } from "./listed-parts.ts";
+import type { NewAnswer } from "./requests.ts";
+
+export type Asked =
+  | { readonly ok: true; readonly id: string }
+  | { readonly ok: false; readonly code: "PROTO_REQUEST_PENDING" | "PROTO_QUEUE_FULL" | "PROTO_BAD_REQUEST"; readonly detail?: string }
+  | { readonly ok: false; readonly code: "not_written"; readonly detail: string };
+
+export interface OwedAnswers {
+  answer(answer: NewAnswer, nowMs: number): void;
+  settle(nowMs: number): void;
+}
+
+export function createOwedAnswers(parts: ActionParts): OwedAnswers;
+export function ask(parts: ActionParts, action: HandOver, described: DescribedReview, forWhom: string, nowMs: number): Asked;
+export function settleMoved(parts: ActionParts, described: DescribedReview, nowMs: number): Failed | null;
+export function requestReview(parts: ActionParts, owed: OwedAnswers, body: RequestBody, nowMs: number): Promise<Answered | Failed>;
+```
+
+#### `src/server/library/actions.ts`
+
+```ts
+import type { NotAsked } from "../../contract/library-list.ts";
+import type { Outcome } from "../http/route-types.ts";
+import type { SessionStore } from "../sessions/agent-sessions.ts";
+import type { ActionParts } from "./action-parts.ts";
+import type { Catalog } from "./catalog.ts";
+import type { Swept } from "./idle-sessions.ts";
+import type { Launcher } from "./launch.ts";
+import type { RequestQueue } from "./requests.ts";
+import type { LibrarySites } from "./sites.ts";
+import type { CatalogStore } from "./store.ts";
+
+export const NOT_ASKED: { readonly NO_AGENT: "no_agent"; readonly QUEUE_FULL: "queue_full"; readonly REQUEST_PENDING: "request_pending"; readonly NOT_WRITTEN: "not_written" } = {
+  NO_AGENT: "no_agent",
+  QUEUE_FULL: "queue_full",
+  REQUEST_PENDING: "request_pending",
+  NOT_WRITTEN: "not_written"
+} satisfies Record<string, NotAsked>;
+
+export interface CatalogActions {
+  list(nowMs: number, since?: string | null): Promise<Outcome>;
+  open(body: unknown, nowMs: number): Promise<Outcome>;
+  star(body: unknown, nowMs: number): Outcome;
+  rename(body: unknown, nowMs: number): Outcome;
+  request(body: unknown, nowMs: number): Promise<Outcome>;
+  sweepLibrarySessions(nowMs: number): Promise<Swept>;
+}
+
+export interface CatalogActionsOptions {
+  readonly dir: string;
+  readonly reader: Catalog & ActionParts["reader"];
+  readonly queue: RequestQueue;
+  readonly store: CatalogStore;
+  readonly sessions: SessionStore;
+  readonly pages: LibrarySites;
+  readonly log: (line: string, nowMs: number) => void;
+  readonly launcher?: Launcher | undefined;
+  readonly alwaysOn?: boolean | undefined;
+  readonly pidAlive?: ((pid: unknown) => boolean) | undefined;
+  readonly uid?: number | null | undefined;
+  readonly statFile?: ActionParts["statFile"] | undefined;
+}
+
+export function createCatalogActions(options: CatalogActionsOptions): CatalogActions;
+```
+
+#### `src/server/system/stop-ask.ts`
+
+```ts
+import { stopWhenQuietPath, writeAtomic } from "../store/state-dir.ts";
+
+export function askStopWhenQuiet(dir: string, nowMs: number, why: string): boolean {
+  try {
+    writeAtomic(stopWhenQuietPath(dir), JSON.stringify({ asked_at: new Date(nowMs).toISOString(), why }, null, 2) + "\n");
+    return true;
+  } catch {
+    return false;
+  }
+}
+```
+
+#### `src/server/library/idle-sessions.ts`
+
+```ts
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { CATALOG } from "../../contract/library.ts";
+import { isSafeId } from "../../contract/safe-id.ts";
+import type { AgentSession, SessionStore } from "../sessions/agent-sessions.ts";
+import { handoffRev, monitorAlive, pidAlive } from "../sessions/liveness.ts";
+import { findJson, whyOf } from "../store/found-file.ts";
+import type { Found, ReadText } from "../store/found-file.ts";
+import { activityPath, agentSessionsRoot, monitorPath } from "../store/state-dir.ts";
+import type { JsonObject } from "../../contract/json-object.ts";
+import { askStopWhenQuiet } from "../system/stop-ask.ts";
+
+export const SESSIONS_A_TURN = 50;
+export const CLOSED_A_TICK = 32;
+
+const SETTLE_MS = 2000;
+
+export interface IdleSessionsOptions {
+  readonly dir: string;
+  readonly sessions: Pick<SessionStore, "read" | "close">;
+  readonly owners: () => ReadonlySet<string> | null;
+  readonly log: (line: string, nowMs: number) => void;
+  readonly alwaysOn?: boolean | undefined;
+  readonly pidAlive?: ((pid: unknown) => boolean) | undefined;
+  readonly readFile?: ReadText | undefined;
+}
+
+export interface Swept {
+  readonly closed: readonly string[];
+  readonly kept: readonly string[];
+}
+
+export interface IdleSessions {
+  sweep(nowMs: number): Promise<Swept>;
+}
+
+type Seen = "another's" | { readonly key: string; readonly session: AgentSession };
+type Verdict = "close" | "keep" | "not-ours";
+
+function textAt(found: Found<JsonObject>): string | undefined {
+  const at = found.state === "read" ? found.value["at"] : undefined;
+  return typeof at === "string" ? at : undefined;
+}
+
+export function createIdleSessions(options: IdleSessionsOptions): IdleSessions {
+  const { dir, sessions } = options;
+  const alive = options.pidAlive ?? pidAlive;
+  const root = agentSessionsRoot(dir);
+  const seen = new Map<string, Seen>();
+  const refused = new Map<string, string>();
+  let rootKey: string | null = null;
+  let ids: readonly string[] = [];
+  let turn = 0;
+
+  function listed(): readonly string[] {
+    const stat = fs.statSync(root, { throwIfNoEntry: false });
+    if (stat === undefined) return [];
+    const key = Date.now() - stat.mtimeMs > SETTLE_MS ? String(stat.mtimeMs) + ":" + String(stat.ino) : null;
+    if (key !== null && key === rootKey) return ids;
+    const entries = fs.readdirSync(root, { withFileTypes: true });
+    ids = entries.filter((entry) => entry.isDirectory() && isSafeId(entry.name)).map((entry) => entry.name);
+    rootKey = key;
+    const here = new Set(ids);
+    for (const id of seen.keys()) if (!here.has(id)) seen.delete(id);
+    return ids;
+  }
+
+  function look(id: string): AgentSession | null {
+    const held = seen.get(id);
+    if (held === "another's") return null;
+    const stat = fs.lstatSync(path.join(root, id, "session.json"), { throwIfNoEntry: false });
+    if (stat === undefined) return null;
+    const key = [stat.size, stat.mtimeMs, stat.ctimeMs, stat.ino].join(":");
+    if (held?.key === key) return held.session;
+    let session: ReturnType<SessionStore["read"]>;
+    try {
+      session = sessions.read(id);
+    } catch {
+      return null;
+    }
+    if (session === null || session.synthetic === true) return null;
+    if (session.created_by !== CATALOG.CREATED_BY_LIBRARY) {
+      seen.set(id, "another's");
+      return null;
+    }
+    seen.set(id, { key, session });
+    return session;
+  }
+
+  function dueThisTick(): readonly string[] {
+    const all = listed();
+    const closed = all.filter((id) => {
+      const held = seen.get(id);
+      return held !== undefined && held !== "another's" && Boolean(held.session.closed_at);
+    });
+    const from = closed.length === 0 ? 0 : turn % closed.length;
+    turn = from + CLOSED_A_TICK;
+    const waits = new Set([...closed.slice(from), ...closed.slice(0, from)].slice(CLOSED_A_TICK));
+    return all.filter((id) => seen.get(id) !== "another's" && !waits.has(id));
+  }
+
+  function quietSince(session: AgentSession, commandAt: string | undefined): number {
+    const times = [session.created_at, commandAt].map((at) => Date.parse(at ?? "")).filter((at) => !Number.isNaN(at));
+    return Math.max(0, ...times);
+  }
+
+  function verdictOn(session: AgentSession, nowMs: number): Verdict {
+    if (session.closed_at || handoffRev(session) > 0) return "not-ours";
+    const beat = findJson(monitorPath(dir, session.id), options.readFile);
+    const command = findJson(activityPath(dir, session.id), options.readFile);
+    if (beat.state === "unreadable" || command.state === "unreadable") return "keep";
+    if (beat.state === "read") {
+      const { pid, handoff_rev: rev } = beat.value;
+      const heard = { ...(typeof pid === "number" ? { pid } : {}), ...(typeof rev === "number" ? { handoff_rev: rev } : {}), at: textAt(beat) };
+      if (monitorAlive(heard, 0, alive, nowMs - os.uptime() * 1000)) return "keep";
+    }
+    return nowMs - quietSince(session, textAt(command)) < CATALOG.LIBRARY_SESSION_IDLE_MS ? "keep" : "close";
+  }
+
+  function closes(id: string, nowMs: number): boolean {
+    try {
+      const latest = sessions.read(id);
+      if (latest === null || latest.synthetic === true || verdictOn(latest, nowMs) !== "close") return false;
+      sessions.close(id);
+    } catch (error) {
+      const why = whyOf(error);
+      if (refused.get(id) !== why) options.log("Library sweep could not close idle Library session " + id + ": " + why, nowMs);
+      refused.set(id, why);
+      return false;
+    }
+    refused.delete(id);
+    options.log("Library sweep closed session " + id + ": started by lahe library, no reviews, quiet", nowMs);
+    return true;
+  }
+
+  function isLastOpen(): boolean {
+    try {
+      return listed().every((id) => Boolean(sessions.read(id)?.closed_at));
+    } catch {
+      return false;
+    }
+  }
+
+  async function sweep(nowMs: number): Promise<Swept> {
+    const closed: string[] = [];
+    const kept: string[] = [];
+    let owning: ReadonlySet<string> | null | undefined;
+    let due: readonly string[];
+    try {
+      due = dueThisTick();
+    } catch {
+      return { closed, kept };
+    }
+    for (const [index, id] of due.entries()) {
+      if ((index + 1) % SESSIONS_A_TURN === 0) {
+        await new Promise((resolve) => {
+          setImmediate(resolve);
+        });
+      }
+      const session = look(id);
+      if (session === null) continue;
+      const verdict = verdictOn(session, nowMs);
+      if (verdict === "not-ours") continue;
+      if (verdict === "keep") {
+        kept.push(id);
+        continue;
+      }
+      owning ??= options.owners();
+      if (owning === null) kept.push(id);
+      else if (!owning.has(id)) (closes(id, nowMs) ? closed : kept).push(id);
+    }
+    if (closed.length > 0 && options.alwaysOn !== true && isLastOpen()) {
+      askStopWhenQuiet(dir, nowMs, "the Library closed the last open agent session, which was quiet");
+    }
+    return { closed, kept };
+  }
+
+  return { sweep };
+}
+```
+
+### SV6c
+
+#### `src/contract/menu-summary.ts`
+
+```ts
+export interface WaitingDocument {
+  readonly review: string;
+  readonly title: string;
+  readonly path_hint: string;
+  readonly open: boolean;
+  readonly questions: number;
+  readonly unread: number;
+  readonly newest_at: string;
+}
+export interface MenuRow {
+  readonly review: string;
+  readonly title: string;
+  readonly path_hint: string;
+}
+export interface ConnectedSession {
+  readonly session: string;
+  readonly name: string;
+  readonly presence: "listening" | "working";
+  readonly last_heard_at: string;
+  readonly review: string | null;
+}
+export interface Capped<T> {
+  readonly more: number;
+  readonly items: readonly T[];
+}
+export interface MenuSections {
+  readonly waiting_on_you: { readonly count: number; readonly documents: readonly WaitingDocument[] };
+  readonly waiting_on_agents: { readonly count: number; readonly more: number; readonly documents: readonly (MenuRow & { readonly waiting: number })[] };
+  readonly open_documents: Capped<MenuRow & { readonly focused: boolean }> & { readonly count: number };
+  readonly sessions: { readonly open: number; readonly connected: Capped<ConnectedSession> & { readonly count: number } };
+  readonly recent: Capped<MenuRow & { readonly last: string }>;
+}
+export interface MenuSummary extends MenuSections {
+  readonly summary_version: 1;
+  readonly generated_at: string;
+  readonly still_reading: boolean;
+  readonly helper: { readonly version: string; readonly started_at: string; readonly always_on: boolean };
+  readonly library_url: string;
+}
+```
+
+#### `src/server/menu-bar/menu-text.ts`
+
+```ts
+export const MENU_TITLE_MAX = 120;
+export const MENU_PATH_HINT_MAX = 200;
+export function menuText(value: unknown, max: number): string | null;
+```
+
+#### `src/server/menu-bar/cutoff.ts`
+
+```ts
+import type { ReadText } from "../store/found-file.ts";
+
+export const SUMMARY_FILE = "summary.json";
+export interface Cutoff {
+  held(): number | null;
+  at(nowMs: number): number;
+}
+export function createCutoff(options: { readonly dir: string; readonly log: (line: string) => void; readonly readFile?: ReadText | undefined }): Cutoff;
+```
+
+#### `src/server/menu-bar/unread.ts`
+
+```ts
+import type { Unread } from "../library/listed-parts.ts";
+
+export const LOG_PIECE_BYTES: number = 256 * 1024;
+export const FOLD_KEPT_MS: number = 60 * 60 * 1000;
+export interface UnreadReplies {
+  counting(reviewId: string, sinceMs: number): Generator<undefined, Unread>;
+  forget(reviewId: string): void;
+}
+export function createUnreadReplies(options: { readonly dir: string; readonly now: () => number }): UnreadReplies;
+```
+
+#### `src/server/menu-bar/reply-watch.ts`
+
+```ts
+export interface ReplyWatch {
+  fold(ready: Iterable<string>, due: () => boolean): readonly string[];
+  forget(reviewId: string): void;
+}
+export interface ReplyWatchOptions {
+  readonly dir: string;
+  readonly foldReplies: (reviewId: string) => unknown;
+  readonly log: (line: string) => void;
+}
+export function createReplyWatch(options: ReplyWatchOptions): ReplyWatch;
+```
+
+#### `src/server/menu-bar/kept-parts.ts`
+
+```ts
+import type { LibraryReader } from "../library/reader.ts";
+import type { SummaryPart } from "../library/listed-parts.ts";
+import type { UnreadReplies } from "./unread.ts";
+
+export const FULL_PASS_BEATS = 40;
+export interface KeptParts {
+  touched(reviewId: string): void;
+  beat(sinceMs: number): void;
+  work(until: () => boolean): void;
+  left(): number;
+  all(): Iterable<SummaryPart>;
+  ready(): Iterable<string>;
+  changedSessions(): ReadonlySet<string>;
+  rebuilt(): readonly string[];
+}
+export interface KeptPartsOptions {
+  readonly dir: string;
+  readonly reader: Pick<LibraryReader, "reviewIds" | "reviewPart">;
+  readonly unread: UnreadReplies;
+  readonly log: (line: string) => void;
+}
+export function createKeptParts(options: KeptPartsOptions): KeptParts;
+```
+
+#### `src/server/menu-bar/sections.ts`
+
+```ts
+import type { MenuSections } from "../../contract/menu-summary.ts";
+import type { LibraryRow, SessionNow, SummaryPart } from "../library/listed-parts.ts";
+
+export const LIST_MAX = 8;
+export interface MenuRowFacts {
+  readonly review: string;
+  readonly ids: readonly string[];
+  readonly sessionId: string;
+  readonly row: LibraryRow<SummaryPart>;
+  readonly lastMs: number;
+  readonly waiting: number;
+  readonly unread: number;
+  readonly questions: number;
+  readonly newestMs: number | null;
+}
+export type Windows = ReadonlyMap<string, { readonly focused: boolean }>;
+export function factsOf(row: LibraryRow<SummaryPart>): MenuRowFacts;
+export function sectionsOf(
+  rows: readonly MenuRowFacts[],
+  windows: Windows,
+  sessions: Iterable<SessionNow>,
+  sessionNames: Readonly<Partial<Record<string, string>>>,
+  nowMs: number
+): MenuSections;
+```
+
+#### `src/server/menu-bar/summary.ts`
+
+```ts
+import type { MenuSummary } from "../../contract/menu-summary.ts";
+import type { LibraryReader } from "../library/reader.ts";
+import type { Reviews } from "../store/reviews.ts";
+
+export { SUMMARY_VERSION } from "../../contract/protocol.ts";
+export const BUDGET_MS = 30;
+export interface Summary {
+  read(): MenuSummary;
+  touched(reviewId: string): void;
+  warm(): Promise<boolean>;
+  stop(): void;
+  pendingCount(): number;
+  lastRebuilt(): readonly string[];
+  readonly FULL_PASS_BEATS: number;
+}
+export interface SummaryOptions {
+  readonly dir: string;
+  readonly reader: Pick<LibraryReader, "reviewIds" | "reviewPart" | "foldParts" | "sessionIds" | "sessionAt" | "sessionKey">;
+  readonly reviews: Pick<Reviews, "openWindowReviews" | "holderOf">;
+  readonly version: string;
+  readonly startedAt: string;
+  readonly libraryUrl: () => string;
+  readonly alwaysOn?: boolean | undefined;
+  readonly now?: (() => number) | undefined;
+  readonly log?: ((line: string) => void) | undefined;
+  readonly foldReplies?: ((reviewId: string) => unknown) | undefined;
+  readonly budgetMs?: number | undefined;
+  readonly workClock?: (() => number) | undefined;
+  readonly schedule?: ((run: () => void) => unknown) | undefined;
+}
+export function createSummary(options: SummaryOptions): Summary;
+```
+
+### SV6d
+
+#### `src/domain/library-changes.ts`
+
+```ts
+import type { ChangedSession, LibraryChanges, ListedReview, ListedSession } from "../contract/library-list.ts";
+
+type Order = -1 | 0 | 1;
+
+function newestFirst(a: string | null, b: string | null): Order {
+  const left = a ?? "";
+  const right = b ?? "";
+  return left === right ? 0 : left < right ? 1 : -1;
+}
+
+export function reviewOrder(a: Pick<ListedReview, "id" | "last">, b: Pick<ListedReview, "id" | "last">): number {
+  return newestFirst(a.last, b.last) || (a.id < b.id ? 1 : -1);
+}
+
+export function sessionOrder(a: Pick<ListedSession, "id" | "last">, b: Pick<ListedSession, "id" | "last">): number {
+  return newestFirst(a.last, b.last) || (a.id < b.id ? -1 : 1);
+}
+
+function changedReviews(held: readonly ListedReview[], change: ChangedSession): readonly ListedReview[] {
+  if (change.reviews.length === 0 && change.gone_reviews.length === 0) return held;
+  const left = new Set([...change.gone_reviews, ...change.reviews.map((review) => review.id)]);
+  return [...held.filter((review) => !left.has(review.id)), ...change.reviews].sort(reviewOrder);
+}
+
+function changedSession(held: ListedSession | undefined, change: ChangedSession): ListedSession {
+  return {
+    id: change.id,
+    name: change.name,
+    name_from_page: change.name_from_page,
+    custom_name: change.custom_name,
+    projects: change.projects,
+    watching: change.watching,
+    away: change.away,
+    last: change.last,
+    reviews: changedReviews(held?.reviews ?? [], change)
+  };
+}
+
+export function applyChanges(held: readonly ListedSession[], changes: Pick<LibraryChanges, "sessions" | "gone">): readonly ListedSession[] {
+  const byId = new Map(held.map((session) => [session.id, session]));
+  for (const id of changes.gone) byId.delete(id);
+  for (const change of changes.sessions) byId.set(change.id, changedSession(byId.get(change.id), change));
+  return [...byId.values()].sort(sessionOrder);
+}
+```
+
+#### `src/server/library/list-answers.ts`
+
+```ts
+import crypto from "node:crypto";
+import type { LibraryList, ListedReview, ListedSession } from "../../contract/library-list.ts";
+
+export const GONE_KEPT = 1000;
+export const SESSIONS_A_TURN = 50;
+export const ROWS_A_TURN = 200;
+
+const STAMP = /^([0-9a-f]{8})\.(\d{1,12})$/;
+
+interface KeptRow {
+  readonly review: ListedReview;
+  readonly rev: number;
+  readonly text: string;
+}
+
+interface KeptSession {
+  readonly head: string;
+  readonly headRev: number;
+  readonly rowsRev: number;
+  readonly rows: ReadonlyMap<string, KeptRow>;
+  readonly goneRows: ReadonlyMap<string, number>;
+}
+
+export interface ListAnswers {
+  answer(list: LibraryList, since: string | null): Promise<Buffer>;
+}
+
+export interface ListAnswersOptions {
+  readonly nextTurn: () => Promise<void>;
+  readonly epoch?: string | undefined;
+}
+
+function headOf(session: ListedSession): string {
+  const { id, name, projects, watching, away, last } = session;
+  const { name_from_page: fromPage, custom_name: customName } = session;
+  return JSON.stringify({ id, name, name_from_page: fromPage, custom_name: customName, projects, watching, away, last }).slice(0, -1);
+}
+
+function topOf(list: LibraryList): string {
+  const { attached, notice, state_dir: stateDir, launch } = list;
+  return JSON.stringify({ attached, notice, state_dir: stateDir, launch }).slice(0, -1);
+}
+
+function newer(from: ReadonlyMap<string, number>, since: number): string[] {
+  return [...from].filter(([, rev]) => rev > since).map(([id]) => id);
+}
+
+export function createListAnswers(options: ListAnswersOptions): ListAnswers {
+  const epoch = options.epoch ?? crypto.randomBytes(4).toString("hex");
+  let kept = new Map<string, KeptSession>();
+  let top = "";
+  let rev = 0;
+  let oldest = 0;
+  let last: Promise<void> = Promise.resolve();
+  const gone = new Map<string, number>();
+
+  function sinceOf(asked: string | null): number | null {
+    const found = asked === null ? null : STAMP.exec(asked);
+    if (found === null || found[1] !== epoch) return null;
+    const number = Number(found[2]);
+    return number >= oldest && number <= rev ? number : null;
+  }
+
+  function sessionNow(session: ListedSession, next: number): KeptSession {
+    const before = kept.get(session.id);
+    const head = headOf(session);
+    const rows = new Map<string, KeptRow>();
+    const goneRows = new Map(before?.goneRows);
+    let moved = before === undefined;
+    for (const review of session.reviews) {
+      const held = before?.rows.get(review.id);
+      if (held?.review === review) {
+        rows.set(review.id, held);
+        continue;
+      }
+      const text = JSON.stringify(review);
+      const same = held !== undefined && held.text === text;
+      rows.set(review.id, { review, rev: same ? held.rev : next, text });
+      goneRows.delete(review.id);
+      if (!same) moved = true;
+    }
+    for (const id of before?.rows.keys() ?? []) {
+      if (rows.has(id)) continue;
+      goneRows.set(id, next);
+      moved = true;
+    }
+    return {
+      head,
+      headRev: before?.head === head ? before.headRev : next,
+      rowsRev: moved ? next : (before?.rowsRev ?? next),
+      rows,
+      goneRows
+    };
+  }
+
+  async function take(list: LibraryList): Promise<void> {
+    const next = rev + 1;
+    const now = new Map<string, KeptSession>();
+    let moved = false;
+    let rows = 0;
+    for (const [index, session] of list.sessions.entries()) {
+      const latest = sessionNow(session, next);
+      if (latest.headRev === next || latest.rowsRev === next) moved = true;
+      now.set(session.id, latest);
+      rows += session.reviews.length;
+      if (rows >= ROWS_A_TURN || (index + 1) % SESSIONS_A_TURN === 0) {
+        rows = 0;
+        await options.nextTurn();
+      }
+    }
+    for (const id of kept.keys()) {
+      if (now.has(id)) continue;
+      gone.set(id, next);
+      moved = true;
+    }
+    const topNow = topOf(list);
+    if (topNow !== top) {
+      top = topNow;
+      moved = true;
+    }
+    kept = now;
+    if (moved) rev = next;
+    if (gone.size > GONE_KEPT) {
+      oldest = rev;
+      gone.clear();
+    }
+  }
+
+  async function whole(): Promise<Buffer> {
+    const pieces = [Buffer.from(top + ',"stamp":' + JSON.stringify(epoch + "." + String(rev)) + ',"sessions":[', "utf8")];
+    let rows = 0;
+    let comma = "";
+    for (const session of kept.values()) {
+      const reviews = [...session.rows.values()].map((row) => row.text).join(",");
+      pieces.push(Buffer.from(comma + session.head + ',"reviews":[' + reviews + "]}", "utf8"));
+      comma = ",";
+      rows += session.rows.size;
+      if (rows >= ROWS_A_TURN) {
+        rows = 0;
+        await options.nextTurn();
+      }
+    }
+    pieces.push(Buffer.from("]}", "utf8"));
+    return Buffer.concat(pieces);
+  }
+
+  function changes(since: number, asked: string): string {
+    const sessions = [...kept.values()]
+      .filter((session) => session.headRev > since || session.rowsRev > since)
+      .map(
+        (session) =>
+          session.head +
+          ',"reviews":[' +
+          [...session.rows.values()]
+            .filter((row) => row.rev > since)
+            .map((row) => row.text)
+            .join(",") +
+          '],"gone_reviews":' +
+          JSON.stringify(newer(session.goneRows, since)) +
+          "}"
+      );
+    return (
+      top +
+      ',"stamp":' +
+      JSON.stringify(epoch + "." + String(rev)) +
+      ',"since":' +
+      JSON.stringify(asked) +
+      ',"sessions":[' +
+      sessions.join(",") +
+      '],"gone":' +
+      JSON.stringify(newer(gone, since)) +
+      "}"
+    );
+  }
+
+  async function answered(list: LibraryList, since: string | null): Promise<Buffer> {
+    await take(list);
+    const from = sinceOf(since);
+    return from === null || since === null ? whole() : Buffer.from(changes(from, since), "utf8");
+  }
+
+  return {
+    answer(list, since) {
+      const mine = last.then(() => answered(list, since));
+      last = mine.then(
+        () => undefined,
+        () => undefined
+      );
+      return mine;
+    }
+  };
+}
+```
+
+#### `src/browser/library-page/held-list.ts`
+
+```ts
+import { isJsonObject } from "../../contract/json-object.ts";
+import type { JsonObject } from "../../contract/json-object.ts";
+import type { LibraryChanges, ListedSession } from "../../contract/library-list.ts";
+import { applyChanges } from "../../domain/library-changes.ts";
+
+export interface HeldList {
+  readonly stamp: string | null;
+  readonly top: string;
+  readonly value: JsonObject & { readonly sessions: readonly ListedSession[] };
+}
+
+export type Joined =
+  | { readonly kind: "same"; readonly held: HeldList }
+  | { readonly kind: "new"; readonly held: HeldList }
+  | { readonly kind: "ask-whole" }
+  | { readonly kind: "unreadable" };
+
+function hasRows(value: unknown): boolean {
+  return isJsonObject(value) && typeof value["id"] === "string" && Array.isArray(value["reviews"]) && value["reviews"].every((row) => isJsonObject(row) && typeof row["id"] === "string");
+}
+
+function isWhole(value: JsonObject): value is HeldList["value"] {
+  return Array.isArray(value["sessions"]) && value["sessions"].every(hasRows);
+}
+
+function isChanges(value: JsonObject): value is JsonObject & LibraryChanges {
+  const sessions = value["sessions"];
+  return (
+    typeof value["stamp"] === "string" &&
+    Array.isArray(value["gone"]) &&
+    Array.isArray(sessions) &&
+    sessions.every((one) => hasRows(one) && isJsonObject(one) && Array.isArray(one["gone_reviews"]))
+  );
+}
+
+function topOf(value: JsonObject): string {
+  return JSON.stringify([value["attached"], value["notice"], value["state_dir"], value["launch"]]);
+}
+
+export function joinList(held: HeldList | null, value: unknown): Joined {
+  if (!isJsonObject(value)) return { kind: "unreadable" };
+  const top = topOf(value);
+  if (value["since"] === undefined) {
+    if (!isWhole(value)) return { kind: "unreadable" };
+    return { kind: "new", held: { stamp: typeof value["stamp"] === "string" ? value["stamp"] : null, top, value } };
+  }
+  if (!isChanges(value)) return { kind: "unreadable" };
+  if (held === null || held.stamp !== value.since) return { kind: "ask-whole" };
+  const { attached, notice, state_dir: stateDir, launch, stamp } = value;
+  if (value.sessions.length === 0 && value.gone.length === 0 && top === held.top) return { kind: "same", held: { ...held, stamp } };
+  const sessions = applyChanges(held.value.sessions, value);
+  return { kind: "new", held: { stamp, top, value: { attached, notice, state_dir: stateDir, launch, sessions } } };
+}
+```
+### SV6d, the page's side
+
+| File | Edit |
+| --- | --- |
+| `helper-client.ts` | `list(since: string \| null)`. The path gets `?since=` and `encodeURIComponent(since)` when there is one |
+| `list-asker.ts` | `ask` is handed the held stamp. A new verdict, "again", asks once more at once, with none |
+| `list-reader.ts` | Parses the text, then `joinList`. "same" keeps the library as it is. "ask-whole" is the new verdict |
+| `library.ts` | Reads only sessions whose object is new, and keeps the cards of the others: a `Map` from the raw session to what was read of it, thrown away when `liveAgent` turns from none to some or back, because `NEEDS_AGENT` rests on that. `byReview` is made again |
+| `answers.ts`, `wording.ts` | `not_written` (section 9) |
+
+**An open old page and the new server.** The server that brings the new code is a new process, so its token is new. The old page gets 401, says "Lahe restarted, reload this page.", and stops asking. If it could ask, it would send no `since` and get the whole list with one field more, which `library.ts` passes over. **A new page and an old server** cannot meet: the server sends the page's script.
+
+**The page's numbers stay right.** `list-asker.ts` counts lists, and a kept star or name waits for a list that was asked for after it. A change answer is such a list.
+
+### Checks on strings that become types
+
+| Today | Becomes |
+| --- | --- |
+| `{state: "ok" \| "bad" \| "missing"}` for every kind of failure | `Found<T>` |
+| `[]` for a folder that could not be listed | `readonly string[] \| null` |
+| `null` for "no holder" and for "cannot tell" | `FoundHolder` |
+| `watchingOf` and `awayOf`, each asking `agentOf` again | `AgentOnSession` |
+| `outcome` or `described` on one object | `Parsed<T>` and `Failed` |
+| `queued.ok`, `queued.code`, a thrown error | `Asked` |
+
+## 5. Security
+
+The rules are D11 (every request proves itself), D12 (page text is data) and the path rules of the original architecture. **No check is weakened, moved or merged.** Two change, both listed below. The checks before a handler are SV3's and SV5b3's.
+
+### Who may call, and what proves it
+
+| Routes | Who | Proof |
+| --- | --- | --- |
+| `catalog.list`, `open`, `star`, `rename`, `request` | the Library's page | its token, the `catalog` client header, `Sec-Fetch-Site: same-origin`; for a post JSON and the exact `Origin` |
+| `summary.read`, `summary.open` | the menu bar app | a signed proof |
+| the reader in a command | whoever runs `lahe` | the state folder is theirs |
+
+**Which path a request may name: none.** A body names a review, a session, an action and a name. `since` is a stamp of 8 hex digits, a dot and up to 12 digits, compared and never put into anything. A review or session id becomes part of a path only after `isSafeId`, and `resolveWithin` stands behind that.
+
+**What a review's own paths may do.** They are page text: a page can write them. They lead to a site only through `planOf` and `movedPlanOf` (SV5b1's rules), to a file for an agent only through P5 and P6, and to a file that is read only for its first 64 KiB, for a title.
+
+**Whose words reach a file or a command.** The reviewer's name for a row goes to `catalog.json`, and nowhere else. A page's title can name a session (H5), marked as read off a page, and a hand-off leaves such a name out (H7). `osascript` gets what `launch.ts` allows (SV5a).
+
+**What an answer never has:** W7; for the menu, M11 besides. **What a log line never has:** a comment's text, a title, a token. A line of an Open has the action, the review's id and its age in days. A line about a file that could not be read has the system's message, which can hold a path: that is the log, not an answer.
+
+### For the owner
+
+| # | Change | Looser or tighter | Recommendation |
+| --- | --- | --- | --- |
+| **S1** (D5, D6) | A session counts as somebody's for longer: as long as the agent's monitor runs, or 10 minutes after its last command. The question before a hand-over comes in more cases | Tighter | Yes |
+| **S2** (D11) | When nobody can tell which review holds a file, Open gives the address and stamps nothing | Tighter: today it stamps, and the page's comments can go to the wrong review | Yes |
+| S3 (D14) | A malformed body is refused before the review is looked up | Neither: both refuse | Yes |
+| S4 (D1) | When a session's files cannot be read, its last known agent counts | Tighter: today it counts as nobody's, and the session moves with no question | Yes |
+
+### Each check, and a way to show that its test can fail
+
+59 changes were made in copies of today's code, one at a time, and the 16 unit files of section 7 run (all but `review_follows_document`). 30 made a case fail. **29 did not**, and are marked **new**. A check marked new may be held by a file that was not run. The builder makes each change in the new module, sees the test fail, puts it back, and hands back this table.
+
+| Check | Protects | Test | The change that must fail it |
+| --- | --- | --- | --- |
+| **SV6a** | | | |
+| A linked state file is not read (G5) | reading elsewhere | `menubar_summary` 726 | read it |
+| A session's record names itself | a copied record | **new** | take any id |
+| The main copy has no hidden part, as named | `.env`, `.git` | **new**. Three checks stand behind each other: call `mainCopyOf` with a case only this one stops | drop it |
+| The same after links are followed | the same | **new** | drop it |
+| It is inside the repository by its real path | a link out | **new**: a link to a page outside with no hidden part | drop it |
+| No quote or control character, as named, and by its real path | the command an agent is told to run | **new**, one for each. `worktree_candidate_safety` 37 fails only when both go | drop each |
+| It is a page | keys | `catalog_reader` 418, `worktree_candidate_safety` 46 | drop it |
+| It is this user's | another's file | `catalog_reader` 446 | drop it |
+| Only a server's record starts P5 | a path a page wrote | `library_open_sites` 346, `library_trusted_paths` 216 | start it always |
+| The script line names this review (P6) | another review's page | `library_trusted_paths` 153 | take any |
+| `verified_path` only for `legacy` | a page's path taken for proof | `library_trusted_paths` 124, 141, 153 | give the path |
+| The landing page is inside, by its real path (P7) | files outside | **new**: a link inside the folder. `planOf` holds behind it | drop it |
+| It has no hidden part | | `catalog_routes` 711 | drop it |
+| No absolute path outside home is shown (W7) | the machine's folders | **new** | show it |
+| A page's source does not climb with `..`, from a mount and from the root | the same | **new**, one for each | drop each |
+| The mount's inner path is not shown | | **new**: a mount the site no longer has | show it |
+| `legacy` is never the attached agent | a hand-over to nobody | **new** | drop it |
+| A safe id before anything (describe) | a path | **new**: `../x` makes no file call | drop it |
+| A `primary` that is no safe id is not used (N3) | a path | **new**: `../x` in `monitor.json` | drop it |
+| An older hand-over's heartbeat speaks for nobody (N4) | an agent that was replaced | **new** | drop it |
+| **SV6b** | | | |
+| The review id is safe (B1) | a path | `catalog_routes` 204, by its words | drop it |
+| The files are this user's (O1, 6) | another's folder served | `catalog_open_owner` 57, `catalog_routes` 252 | answer yes |
+| The same before a hand-over of a moved document (H3) | the same | **new** | drop it |
+| Another agent is asked about: Open | an agent cut off | `catalog_routes` 290, 575; `library_open_sites` 621 | drop it |
+| The same: Open of a `via-agent` row | the same | **new** | drop it |
+| The same: Pick this up | the same | `catalog_routes` 290, `library_open_sites` 290 | drop it |
+| The same: a launch by the server | the same | **new**. `catalog_launch` 134 stays green | drop it |
+| `confirmed` and `handoff` are `true`, not "something" | a yes nobody gave | **new**, one for each: `1`, `"false"`, `{}` | take any |
+| A file another review holds is not stamped (O3) | the page's comments | `library_open_sites` 447, 661 | stamp |
+| The same for a moved document (H3) | the same | **new** | stamp |
+| Cannot tell stamps nothing (D11) | the same | **new** | take it for none |
+| A retired review is not stamped | a review its owner closed | `library_open_sites` 460 | stamp |
+| The holder's site is this user's | another's folder | **new** | drop it |
+| No launch on `legacy` | an agent hunting for a session | `launch_by_kind` 122 | allow |
+| No launch with no copy | the same | **new** | allow |
+| Missing is refused | | `catalog_routes` 204 | allow |
+| The action is one of two | the queue's file | **new**. `append` holds behind it: check the words | drop it |
+| A session that is not there has no name | `catalog.json` | `catalog_routes` 773 | drop it |
+| `legacy` has no name (S6) | | **new**. The unknown-session check holds behind it: check the status | drop it |
+| Not both at once (S6) | | `catalog_routes` 773 | drop it |
+| Only the Library's own sessions (I1) | **an agent at work** | `library_session_autoclose` 136 | close any |
+| Not one taken over | the same | **new**. `library_session_autoclose` 128 stays green: the second look (I3) holds behind it | drop it |
+| The second look before closing (I3) | the same | **new**: a takeover between the two looks | drop it |
+| Not one that owns a review | the same | the same file, 120, 181 | drop it |
+| Not one with a live monitor | the same | 101, 110 | drop it |
+| Not one with a recent command | the same | 92 | drop it |
+| Not when something could not be read (D4) | the same | **new**: one for the heartbeat, the command, the owners | take it for none |
+| **SV6c** | | | |
+| Retired is in no section | | `menubar_summary` 289 | show it |
+| Ended, or with its file gone, never waits | a count nobody can clear | 289, 543, 555 | count it |
+| Nor a read-only copy | the same | **new** | count it |
+| No absolute path (M11) | the machine's folders | 447 | show it |
+| No control characters in a title | a title that reads as another | 447, 656, 757 | show it raw |
+| In the text itself; its length | the app's decoder | 308, 649; 308, 447 | drop each |
+| A linked reply file is passed over (M8) | reading elsewhere; work at every poll | 883 | follow it |
+| A linked review folder is not listed | the same | **new** | list it |
+| **SV6d** | | | |
+| `since` is a stamp of this start | an answer that leaves something out | **new**: another start's, a newer number, `../x`, 13 digits, an array | take the number alone |
+
+**Read, and not changed:** a script on a reviewed page that knows a review's token can still name the title of that review's page, and so of its row. That is D12's stated remainder.
+
+## 6. Cost
+
+*Ran:* every synchronous `fs` call counted, with 100, 1,000 and 7,300 reviews of 6 items, 40, 100 and 640 sessions of which 20, 60 and 254 open, 1 site for 3 reviews, and one waiting review in 12. "Looks" are stats of every kind and real paths. Times are single runs on a quiet machine with 4 cores; they are given to compare, not to pin.
+
+| What | 100 | 1,000 | 7,300 | Grows with | New |
+| --- | --- | --- | --- | --- | --- |
+| **The first list** | 3,506 looks, 423 reads | 26,309, 3,303 | **188,924 looks, 23,823 reads, 96 MB read, 4.5 s of CPU**, longest turn 94 ms | reviews | The same reads but the held `meta.json`: 7,300 fewer. Turns of 20 ms |
+| **A list, nothing changed** | 1,135 | 7,705 | **55,135 looks, 641 folder listings**, 0.6 to 0.9 s of CPU | reviews | At most 4,000 looks and no listing, at any size: 254 open sessions, 100 closed, 200 near and 200 in turn |
+| The same, a minute later | | 10,159 | | reviews: projects are worked out again | as above (K6) |
+| **After one new site** | | **19,455 looks**, twice the CPU | | reviews | as above, and the reviews under that site |
+| **One agent at work** | 1,162 looks, **79 KB sent** | 7,732, 728 KB | 55,162 looks, **5.4 MB sent every 15 s** | reviews | the session alone. *Ran:* 408 bytes in place of 6.7 MB; one row, 1.3 KB; nothing new, 152 bytes |
+| Writing the answer as text | 1 ms | 8 ms | **74 ms in one turn** | reviews | *Ran:* 20 ms the longest turn for a whole list, 1.5 ms for changes |
+| **The sweep, a tick** | 40 looks, 1 listing | 100 | **640** | every session ever made | *Ran:* **1 look**, and one stat and two reads for each open Library session |
+| `review-files.ts`, its tick | 1,120 | 1,120 | 1,120 | nothing | not touched |
+| **A summary poll, idle** | 13 | 110 | 793 looks, 0 reads | reviews with an unanswered item | the same (below) |
+| **A beat** | 59, 1 read | 351 | 2,335 looks, 1 read | open sessions, a fortieth of the reviews, waiting ones | the same or fewer |
+| One review written to | 89, 4 reads | 246, 10 ms | 1,466 looks, 4 reads, **42 ms in one turn** | **reviews: every row is folded again** | its session's rows (D19) |
+| The first look after a start | 2 polls | 16 | 66 polls of 30 ms | reviews | the same work, newest first |
+| **Open** | 203 looks | 252 | in a real server 267 to 283 looks, 3 writes, **45 to 167 ms in one turn** | reviews, in memory: 37 ms to describe (it lists the folder and copies a map of all), 29 ms to find who holds the file | Describing takes the session's reviews from what is held. The holder is SV4a's and stays 29 ms, in a turn of its own (O8) |
+| **A star** | 50, 1 write | 99, 1 write | 113 looks, 1 write; **31 writes for a fold of 31** | the fold | 1 write |
+| A command that describes one review | 490 looks, 115 reads | 4,244, 1,036 | **29,488 looks, 7,342 reads** | reviews: each `meta.json` | the same. A command holds nothing |
+
+**The idle poll's 793 looks stay.** They are one stat of the folder and one of each reply file of every review with an unanswered item, so that an agent's answer on a closed document shows within one poll. An answer can be a line a tool appended to the file, and such a line moves nothing else. Looking at old ones in turn would make the owner wait up to ten minutes for a question.
+
+**Pin in tests, by counting:**
+
+- a second list with nothing changed: the same number of calls, but for one stat a session, with 600 and with 2,400 reviews;
+- one `touched`: that review's files, and no other's;
+- one new site over 3 of 600 reviews: 3 placed again;
+- a tick with 640 sessions and none of the Library's: 1 call. The old case (198) counts the longest turn; keep it;
+- a star on a fold of 31: one write;
+- a poll after one written review: `foldParts` is handed that session's parts, and no others;
+- a log of 10 MB: no piece folds more than 256 KiB of it;
+- a change answer with one heartbeat: under 1 KB, with 100 and with 2,000 rows;
+- `test/unit/browser/library-page/size.test.ts` and `library_large.spec.js` 85: one agent's time reads one session's rows.
+
+**Turns.** No single task may hold the server for 50 ms. Left over it: nothing in these files. In others: `holderOfFile` goes through every held review for each Open, 29 ms at 7,300 (a row for the board), and folding one answer can draw a page (SV4c).
