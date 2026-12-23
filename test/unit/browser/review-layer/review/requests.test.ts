@@ -158,6 +158,9 @@ test("an error that repeats the token is told without it", async (t) => {
   const answer = await asked;
   assert.ok(!JSON.stringify(answer).includes(TOKEN));
   assert.equal(saidBy(answer), "bad header x-lahe-token: (token)");
+  const second = requests.send("window.claim");
+  call(1).reply(409, { granted: false, [TOKEN]: 1 });
+  assert.deepEqual(await second, { kind: "refused", status: 409, body: { granted: false, [TOKEN]: 1 } }, "only what is said is changed");
 });
 
 test("with no fetch there is no network, and nothing waits", async () => {

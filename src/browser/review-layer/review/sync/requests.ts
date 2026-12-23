@@ -122,8 +122,7 @@ export function createRequests(options: {
   }
 
   function bodyWithoutToken(body: unknown): unknown {
-    const text = JSON.stringify(body);
-    return token !== "" && text.includes(token) ? JSON.parse(withoutToken(text)) : body;
+    return JSON.parse(JSON.stringify(body, (...[, value]: [string, unknown]) => (typeof value === "string" ? withoutToken(value) : value)));
   }
 
   async function exchange(kind: string, url: string, init: RequestInit, ask: Ask): Promise<Answer> {

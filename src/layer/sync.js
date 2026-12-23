@@ -299,7 +299,7 @@
     var onItemRefused = typeof opts.onItemRefused === "function" ? opts.onItemRefused : function () {};
     var requests = syncParts.createRequests({
       review: review || "",
-      token: token || "",
+      token: token,
       helperOrigin: helperOrigin,
       fetch: fetchImpl,
       isLeaving: function () {

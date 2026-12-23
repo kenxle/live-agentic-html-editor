@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+d2edac0a0b3f
+ * version 0.4.0+3b07c932afcc
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+d2edac0a0b3f";
+  g.LAHE.version = "0.4.0+3b07c932afcc";
 })();
 (() => {
   var __create = Object.create;
@@ -5731,7 +5731,7 @@
           };
           var requests = syncParts.createRequests({
             review: review || "",
-            token: token || "",
+            token,
             helperOrigin,
             fetch: fetchImpl,
             isLeaving: function() {
@@ -11500,7 +11500,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+d2edac0a0b3f";
+        var VERSION = "0.4.0+3b07c932afcc";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -28619,8 +28619,7 @@
       return token === "" ? text2 : text2.split(token).join("(token)");
     }
     function bodyWithoutToken(body) {
-      const text2 = JSON.stringify(body);
-      return token !== "" && text2.includes(token) ? JSON.parse(withoutToken(text2)) : body;
+      return JSON.parse(JSON.stringify(body, (...[, value]) => typeof value === "string" ? withoutToken(value) : value));
     }
     async function exchange(kind, url, init, ask) {
       if (fetchPort === null) return { kind: "failed", reason: "no fetch in this environment" };
