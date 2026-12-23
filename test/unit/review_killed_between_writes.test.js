@@ -14,7 +14,7 @@ const { spawn } = require("node:child_process");
 const protocol = require("../../src/shared/protocol.js");
 const { pollUntil } = require("../helpers/poll.js");
 
-const ENTRY = path.join(__dirname, "..", "..", "src", "service", "index.js");
+const ENTRY = path.join(__dirname, "..", "..", "src", "server", "direct-start.ts");
 const REVIEW = "r-killed";
 const ORIGIN = "http://127.0.0.1:3000";
 const SECOND = "http://127.0.0.1:3001";

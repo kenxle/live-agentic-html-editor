@@ -239,6 +239,37 @@ async function expectHeld(world, id) {
   expect(drainLines(world).map((l) => l.id), "the held item is back on the drain").toContain(id);
 }
 
+// Hold the page's reads of replies, which is what a busy machine does. A read
+// that has set out already would bring the answer after all, so hold() waits
+// until none is on its way.
+async function holdReplies(page) {
+  let letGo = () => {};
+  let gate = Promise.resolve();
+  let onTheWay = 0;
+  let heard = 0;
+  await page.route(/\/v1\/replies/, async (route) => {
+    await gate;
+    onTheWay += 1;
+    try {
+      await route.fulfill({ response: await route.fetch() });
+      heard += 1;
+    } catch {
+      // No helper any more, as at the end of a test: the page hears that too.
+      await route.abort().catch(() => {});
+    } finally {
+      onTheWay -= 1;
+    }
+  });
+  return {
+    hold: async () => {
+      gate = new Promise((resolve) => (letGo = resolve));
+      await pollUntil(() => onTheWay === 0, { message: "the reads on their way to come back", timeoutMs: 20000 });
+    },
+    letGo: () => letGo(),
+    heard: () => heard
+  };
+}
+
 function newWorld(file, text) {
   return makeWorld({ file: file, text: text });
 }
@@ -460,16 +491,10 @@ test.describe("free writing seams", () => {
     await typeWorkedExample(page, ANCHOR_P);
     const ref = await committed(page);
 
-    // Hold the page's reads of replies, which is what a busy machine does.
-    let letGo = () => {};
-    let gate = Promise.resolve();
-    await page.route(/\/v1\/replies/, async (route) => {
-      await gate;
-      await route.continue();
-    });
+    const replies = await holdReplies(page);
     const item = await helperHas(world, ref.id, ref.rev);
     await agentWrites(page, world, agent.place(world.source, readSource(world), item, {}));
-    gate = new Promise((resolve) => (letGo = resolve));
+    await replies.hold();
     await reply(world, item, "handled");
 
     expect((await state(page, ref.id)).state, "the page has not heard the answer").toBe("ready");
@@ -477,7 +502,7 @@ test.describe("free writing seams", () => {
     expect(res.reverted).toBe(true);
     expect(res.revert, "so nothing says yet that the words are in the source").toBeNull();
     expect(readSource(world)).toContain(HEADER);
-    letGo();
+    replies.letGo();
 
     const back = await committed(page, [ref.id]);
     const taken = await agentRound(page, world, back);
@@ -500,17 +525,10 @@ test.describe("free writing seams", () => {
       await fw.commitByEsc(page);
       const ref = await committed(page);
 
-      let letGo = () => {};
-      let gate = Promise.resolve();
-      let heard = 0;
-      await page.route(/\/v1\/replies/, async (route) => {
-        await gate;
-        await route.continue();
-        heard += 1;
-      });
+      const replies = await holdReplies(page);
       const item = await helperHas(world, ref.id, ref.rev);
       await agentWrites(page, world, readSource(world).replace(words, words + " First try."));
-      gate = new Promise((resolve) => (letGo = resolve));
+      await replies.hold();
       await reply(world, item, "handled");
       const res = await page.evaluate((id) => window.__lahe.handle.editing.undo(id), ref.id);
       expect(res.revert, "the page has not heard the answer").toBeNull();
@@ -519,9 +537,9 @@ test.describe("free writing seams", () => {
       await openEditAt(page, sel);
       await page.keyboard.type(" Second try.", { delay: 2 });
       if (!open) await fw.commitByEsc(page);
-      const before = heard;
-      letGo();
-      await pollUntil(() => heard >= before + 3, { message: "the page to hear the answer", timeoutMs: 20000 });
+      const before = replies.heard();
+      replies.letGo();
+      await pollUntil(() => replies.heard() >= before + 3, { message: "the page to hear the answer", timeoutMs: 20000 });
       if (open) {
         await page.keyboard.type(" And more.", { delay: 2 });
         await fw.commitByEsc(page);

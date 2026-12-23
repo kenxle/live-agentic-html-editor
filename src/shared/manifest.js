@@ -424,7 +424,10 @@ var LAYER_FILES = [
       "src/browser/review-layer/review/check-once.ts",
       "src/browser/review-layer/boot/old-address.ts",
       "src/browser/review-layer/boot/reader-place.ts",
-      "src/browser/review-layer/boot/surface-keeper.ts"
+      "src/browser/review-layer/boot/surface-keeper.ts",
+      "src/browser/review-layer/boot/loading.ts",
+      "src/browser/review-layer/boot/page-breath.ts",
+      "src/browser/review-layer/rail/cards-by-name.ts"
     ],
     why: "the rules index.js follows as it starts and joins the parts, registered as one name. Read by index.js only"
   },
@@ -441,7 +444,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/shared/contracts.js", owner: "0A-kernel", why: "Node-side barrel re-export. Nothing is defined in it" },
   { path: "src/shared/manifest.js", owner: "0A-kernel, FROZEN at CP0", why: "Node only. This file" },
 
-  { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
@@ -904,6 +906,11 @@ var FORWARDERS = [
     path: "src/service/request_door.js",
     owner: "TypeScript SV7",
     why: "forwards to src/server/http/request-door.ts for the helper"
+  },
+  {
+    path: "src/service/index.js",
+    owner: "TypeScript SV7",
+    why: "forwards to src/server/main.ts for the commands, the scripts and the tests"
   }
 ];
 

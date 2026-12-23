@@ -39,8 +39,11 @@ Orders that matter here, with the test that fails when two are swapped:
 - The rail's chords before the comment and edit keys, so that a chord finds the host back on the page before a box opens in it.
 - The claim before an answer is marked as read: a window that is refused marks nothing (`start_and_stop.spec.js`).
 - `sync.stop()` first in the teardown. A late answer must not reach parts that are gone, and it gives back the lock on the review.
+- The saved edits back on the page, then the keys for editing ("Loading in pieces", below).
 
 **Late styles (`reader-place.ts`).** A preview that a reload kept is waited for, whatever time it takes, and the reader is put back when it has landed or failed. A limit of two seconds once put them back by the old layout. A reader who scrolled, pressed or typed in the meantime stays where they went, and the kept place is dropped.
+
+**The rail after a reload (`reader-place.ts`).** Open or closed and its tab come back in the first task. The scroll and the focus wait until every card is in, because before that they would point at another card. A reader who pressed, typed or scrolled in the meantime stays where they are. A reload in the middle of a load keeps the place that is still owed.
 
 **An old address (`old-address.ts`).** Only a page whose tag names other addresses, or whose own address is a stable one, asks Lahe for records made elsewhere. A window that lost the review shows what other pages hold and takes nothing in.
 
@@ -50,13 +53,48 @@ A deck's speaker notes window shows the current slide by framing the same deck, 
 
 ### Who may write
 
-Three facts decide (`access.ts`): the page is placed, this window holds the review, and the reviewer is not presenting. The comment and edit keys are bound exactly when all three hold. Every change of one goes through that one module, because the same question answered in four places gave four answers: a page that began hidden bound its keys and took them off again.
+Three facts decide (`access.ts`): this window holds the review, the reviewer is not presenting, and the page is placed: its saved edits are back. The comment keys need the first two, the edit keys all three. Every change of one goes through that one module, because the same question answered in four places gave four answers: a page that began hidden bound its keys and took them off again.
 
 Losing the review unbinds; it never tears down. A teardown took the shared surface away, and the next gesture after getting the review back died in it. Keys go before the panel shows, so no key lands between. The panel says it and the chip does not: one fact, one place. Getting it back ends with the work that needs the keys and the lock: drafts of a dead page, the page check, and last the clash message.
 
 Presenting is hidden, not off. Sync, the claim and the reload guard go on, so the talk does not cost the reviewer their window.
 
 `reader-activity.ts` answers "is the reviewer in the middle of something". It listens on the document in the capture phase, which sees a press inside the closed root too. Only trusted events count, or Lahe's own events would hold its own reload off.
+
+### Loading in pieces
+
+A person opens a page with hundreds of comments many times a day, often on a computer that is busy with something else. Once the whole start was one task, and the page stood still while Lahe drew. `loading.ts` gives each step a task of its own, so a key, a click or a scroll comes in between:
+
+| Stage | Work |
+| --- | --- |
+| the first task | the rail's frame, the note box, the numbers, the comment keys, the sync client |
+| `page` | the reading of the page that every pass uses, begun on its own because it is the longest single step |
+| `edits` | the first pass, over hand edits and decisions only |
+| `places` | a pass over every record |
+| `blocks` | the first reading of the page's blocks, for the next reload to compare with |
+| `marks` | the marks of open comments, as many as fit |
+| `open cards`, `done cards` | cards, the newest open one first |
+| `in` | the scroll and the focus of a rail that a reload kept; then whatever waited for the load |
+
+**Why the edits come first, and the keys after them.** A block that is opened before its saved edit is back is read as the page has it. The next key saved that over the reviewer's words, and they were in no record. So `whenPlaced` tells `access.ts` when the first pass has ended, also when it ended with an error: one record that cannot be placed must never leave a page without editing. With no edit to put back, the keys are there from the first task. The first pass runs in the load's own task and not at the next frame, because then the load itself knows that it has ended, whether or not the page is ever painted.
+
+**No piece holds a list.** Each reads the book again. A page that moves on in the middle of a load is therefore loaded as the page it is now, and nothing of the page that was left comes in. A remount does over what the load has done so far (`marked`, `admitted`), and the load goes on from its stage. It does not start over: a page that remounts at every change would never have its cards.
+
+**Naming a record lets it in.** An answer, a clash, a notice, a change that was just saved: each draws that record's card before it does anything else (`letIn`), or a line that is said once would be lost on a card that is not there. Answers the page already holds name nobody, because the first poll brings all of them. Several names are one drawing, and what a pass says about cards that are not in is said at its end (`cards-by-name.ts`): a hundred clashes once drew the rail a hundred times in one task.
+
+**Only the drawing is narrowed.** The Active tab and the edit rows get lists without the records that are not in yet. A record the load does not know of stays in them: a comment that a full storage never took is in no list but the comments' own, and its card is the only place with its words. The Done tab gets the whole list and asks `isIn` as it draws: it writes its read marks from the list it is given, and a shorter one would make every old answer new again. `readItem`, the comments, the editor, Copy and Export see every record all the time.
+
+**The numbers are the rail's.** The tabs and the pill count records from the first task on, not the cards that happen to be there (`expectCards`, in [browser-review-layer-rail.md](browser-review-layer-rail.md)).
+
+**The size of a step follows the time the last one took,** between 5 and 80 cards. The clock decides how much a task does and never what is shown: a slow machine gets more and smaller pieces and the same cards. A piece draws the records it lets in and looks at no other card; when each one compared all the cards already there, a slow machine needed twenty seconds for 400. One refresh of all tabs at the end picks up what a failed piece left out.
+
+A piece may take 12 ms. Where the browser itself needs longer than that between two pieces, to lay out and paint what came in, a piece may take as long as the browser does, up to 40 ms. Smaller pieces would not make the page answer sooner there, only the load longer.
+
+**At most thirty records are drawn in the first task,** so a small review never fills in front of the reader.
+
+**No timers.** A hidden tab gets one timer a second, and a load there would take a minute. `page-breath.ts` asks for the next task with a message channel.
+
+**A piece that fails is said once, and the next one runs.** The settled page (`settled()`) waits for the load and for the settling window, whichever ends last.
 
 ### The host
 

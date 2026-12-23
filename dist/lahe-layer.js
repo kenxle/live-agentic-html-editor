@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+8c4f40831de0
+ * version 0.4.0+d5f07291f3ad
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+8c4f40831de0";
+  g.LAHE.version = "0.4.0+d5f07291f3ad";
 })();
 (() => {
   var __create = Object.create;
@@ -113,7 +113,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 __require("../browser/review-layer/review/check-once.ts"),
                 __require("../browser/review-layer/boot/old-address.ts"),
                 __require("../browser/review-layer/boot/reader-place.ts"),
-                __require("../browser/review-layer/boot/surface-keeper.ts")
+                __require("../browser/review-layer/boot/surface-keeper.ts"),
+                __require("../browser/review-layer/boot/loading.ts"),
+                __require("../browser/review-layer/boot/page-breath.ts"),
+                __require("../browser/review-layer/rail/cards-by-name.ts")
               )
             }),
             null
@@ -121,7 +124,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+8c4f40831de0";
+        var VERSION = "0.4.0+d5f07291f3ad";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -193,7 +196,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             if (!thisPage.moved()) return;
             page = thisPage.now();
             if (handle) handle.page = page;
+            readRecords();
             tab.refresh();
+          }
+          function readRecords() {
+            book.reread();
+            rail.expectCards(loading.again());
           }
           var scopedStore = rules.createPageStore(store, thisPage.holds);
           var book = rules.createRecordBook({ store: scopedStore, whole: store, reviewId });
@@ -227,10 +235,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           });
           var access = rules.createAccess({
             isPresenting: rail.isPresenting,
-            armGestures: function() {
+            armComments: function() {
               comments.bind({ page });
-              editing.bind({ page });
               tab.ensureNoteBox();
+            },
+            armEdits: function() {
+              editing.bind({ page });
             },
             disarmGestures: function() {
               comments.closeAll();
@@ -255,13 +265,60 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               conflictToasts.sync();
             }
           });
+          var loading = rules.createLoading(rules.pageBreath(win), {
+            records: book.all,
+            readPage: ns.replay.beginReading,
+            placeEdits: firstPass,
+            placeAll: firstPass,
+            readBlocks: function() {
+              ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+            },
+            paint: function(items, hasTime) {
+              return rules.repaintOpen(items, { document: doc, comments, hasTime });
+            },
+            // The open rows go on a new card before Done's question, and the edit rows
+            // after what Done puts there.
+            drawCards: function(items) {
+              rail.batchCards(function() {
+                tab.drawNew(items);
+                done.drawNew(items);
+                if (editsTab) editsTab.drawNew(items);
+              });
+            },
+            // Once, at the end: what a piece that failed left out.
+            refreshCards: function() {
+              rail.batchCards(function() {
+                tab.refresh();
+                done.refresh();
+                editsTab.refresh();
+              });
+            },
+            failed: function(error) {
+              queueMicrotask(function() {
+                throw error;
+              });
+            }
+          });
+          rail.expectCards(loading.coming());
+          function firstPass() {
+            cardsByName.together(function() {
+              ns.replay.schedule(ns.replay.REASON.BOOT, { immediate: true });
+            });
+          }
+          var cardsByName = rules.createCardsByName(rail, loading);
           var tab = createTab();
           var done = createDoneTab2();
           function createTab() {
             var made = ns.tabActive.createActiveTab({
               store: scopedStore,
               reviewId,
-              comments,
+              comments: Object.create(comments, {
+                outstanding: {
+                  value: function() {
+                    return loading.admitted(comments.outstanding());
+                  }
+                }
+              }),
               overlay: rail,
               host: rail.tabBody(ns.overlay.TAB.ACTIVE),
               // The same answer the Done tab gets: a refused window locks its
@@ -292,6 +349,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 }
               },
               isReadOnly: access.isReadOnly,
+              // It draws the cards that are in, and reads every record: its read marks
+              // and its counts are about the whole page.
+              coming: loading,
               // Present mode. A reply that folds while the reviewer is presenting
               // must not toast over a slide, and must still be waiting for them when
               // they come back: see the onPresent handler below, which asks the Done
@@ -375,7 +435,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             // What the rail is showing, read at the last moment before the document
             // goes away, so the page that replaces it can put it back.
             railState: function() {
-              return rail.railState();
+              return railState();
             },
             // Said before the document goes away, so the reload is announced rather
             // than a surprise. The reviewer's outstanding work is replayed onto the
@@ -456,7 +516,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               keeper.bringBack();
             }
           });
-          access.placed();
+          access.arm();
           var zoom = opts.zoom || ns.zoom.createZoom({
             document: doc,
             window: win,
@@ -475,8 +535,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           zoom.bind();
           var editsTab = makeEditsTab();
           done.refresh();
-          var railBack = ns.sync.restoreRailAfterReload(win, reviewId);
-          if (railBack) rail.applyRailState(railBack);
+          var railState = rules.putRailBack(ns.sync.restoreRailAfterReload(win, reviewId), {
+            rail,
+            loading,
+            hasActed: function() {
+              return activity.since() < Infinity;
+            }
+          });
           rail.onSendKey(function() {
             comments.refreshSendKeyLabels();
           });
@@ -501,14 +566,20 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               },
               sync,
               rail,
+              // The list of hand edits is the whole page's.
               edits: function() {
+                loading.finishNow();
                 return editsTab;
               }
             });
           });
           function makeEditsTab() {
             var made = ns.tabEdits.createEditsTab({
-              store: scopedStore,
+              store: {
+                read: function(review) {
+                  return loading.admitted(scopedStore.read(review));
+                }
+              },
               reviewId,
               overlay: rail,
               host: rail.tabBody(ns.overlay.TAB.ACTIVE),
@@ -521,7 +592,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             return made;
           }
           function merge() {
-            book.reread();
+            readRecords();
             done.refresh();
             tab.refresh();
             editsTab.refresh();
@@ -530,12 +601,20 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             counters3.merges += 1;
           }
           function repaintMarks() {
-            rules.repaintOpen(book.all(), { document: doc, comments });
+            rules.repaintOpen(loading.marked(book.all()), { document: doc, comments });
           }
-          merge();
+          loading.whenPlaced(access.placed);
+          loading.whenIn(function() {
+            rail.expectCards([]);
+          });
+          loading.start();
           var after = rules.createAfterSave({
             book,
-            rail,
+            rail: Object.assign({
+              removeCard: function(id) {
+                return rail.removeCard(id);
+              }
+            }, cardsByName),
             sync,
             write: function(item) {
               var refused2 = failures.tolerateStorageQuota(function() {
@@ -607,19 +686,22 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               return rail.isPresenting() || access.isReadOnly();
             }
           });
-          var replayCards = Object.create(rail, {
-            cardBadges: {
-              value: function(id) {
-                var card = rail.getCard(id);
-                return card ? card.badges : [];
-              }
-            }
-          });
           ns.replay.configure({
             // The document, not the body of this moment: a page can swap its body.
             root: doc,
-            items: book.all,
-            cards: replayCards,
+            // Until the saved edits are back, only the records that write to the page.
+            items: function() {
+              return loading.forPass(book.all());
+            },
+            // Replay asks each open record's card for the badges it put there itself.
+            // rail.cardBadges adds a refusal by the helper, which costs a storage read
+            // for each card at every pass, and replay has no use for it.
+            cards: Object.assign(Object.create(rail), cardsByName, {
+              cardBadges: function(id) {
+                var card = rail.getCard(id);
+                return card ? card.badges : [];
+              }
+            }),
             protect,
             document: doc,
             // For one thing only: the conflict card's "take the page's" button, which
@@ -767,7 +849,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           } else {
             done.readOpenTab();
           }
-          ns.replay.schedule(ns.replay.REASON.BOOT);
           if (opts.startSync !== false && rules.asksForOldRecords(win.location.hostname, config)) {
             rules.bringOldRecords({
               read: sync.readRecords,
@@ -792,11 +873,19 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               }
             });
           }
-          ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
-          ns.replay.onSettled(function() {
+          ns.replay.onSettled(function whenSettled() {
+            loading.whenIn(function() {
+              if (ns.replay.isSettling()) ns.replay.onSettled(whenSettled);
+              else afterSettled();
+            });
+          });
+          function afterSettled() {
             if (!handle || current2 !== handle) return;
-            repaintMarks();
-            settledOnce = true;
+            try {
+              repaintMarks();
+            } finally {
+              settledOnce = true;
+            }
             checkPage();
             var painted = rules.markWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId), {
               document: doc,
@@ -805,7 +894,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             });
             counters3.changesPainted += painted.marked;
             if (painted.texts) ns.sync.noteStableBlocks(painted.texts);
-          });
+          }
           var checkOnce = rules.createCheckOnce({
             body: function() {
               return doc.body;
@@ -885,6 +974,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               return comments.highlights ? comments.highlights.changedKeys() : [];
             },
             sync,
+            // Which piece the load has reached, and a way to end it at once.
+            loading,
+            // What a reload would keep of the rail now.
+            railState,
             exporter,
             editing,
             choices,
@@ -899,6 +992,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             counters: counters3,
             teardown: function() {
               sync.stop();
+              loading.stop();
               if (choices) choices.unbind();
               injector.teardown();
               keeper.stop();
@@ -926,8 +1020,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
         function publish(win, handle) {
           var counters3 = {};
-          function live(name, read2) {
-            Object.defineProperty(counters3, name, { enumerable: true, get: read2 });
+          function live(name, read3) {
+            Object.defineProperty(counters3, name, { enumerable: true, get: read3 });
           }
           live("replayPasses", function() {
             return ns.replay.counters.passes;
@@ -7334,6 +7428,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     insertPointAfter: () => insertPointAfter,
     isContainerAnchor: () => isContainerAnchor,
     leafWalk: () => leafWalk,
+    leavesAbove: () => leavesAbove,
     leavesAfter: () => leavesAfter,
     runClashFor: () => runClashFor,
     runElementsFor: () => runElementsFor,
@@ -7431,6 +7526,29 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       next = parent.nextSibling;
     }
     for (const level of levels) takeLeaves(elementFrom(level), limit, out);
+    return out;
+  }
+  function takeLeavesBack(last2, limit, out) {
+    let left = limit;
+    for (let el = last2; el !== null && left > 0; el = el.previousElementSibling) {
+      if (isPassedOver(el)) continue;
+      if (!isLeaf(el)) {
+        left = takeLeavesBack(el.lastElementChild, left, out);
+        continue;
+      }
+      const words2 = wordsOf(el);
+      out.push({ element: el, words: words2 });
+      if (words2 !== "") left -= 1;
+    }
+    return left;
+  }
+  function leavesAbove(root, below, limit) {
+    const out = [];
+    const top = root;
+    let left = limit;
+    for (let at = below; at !== null && at !== top; at = at.parentNode) {
+      if (isElement2(at)) left = takeLeavesBack(at.previousElementSibling, left, out);
+    }
     return out;
   }
   function kindBesideAnchor(node) {
@@ -8141,7 +8259,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function createUndoneEdits(storage) {
     const refused2 = /* @__PURE__ */ new Map();
     let lastRead = null;
-    function read2(reviewId) {
+    function read3(reviewId) {
       requireReviewId(reviewId);
       const held = refused2.get(reviewId);
       if (held) return held;
@@ -8157,15 +8275,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (failure2) refused2.set(reviewId, list);
       else refused2.delete(reviewId);
     }
-    const without = (reviewId, id) => read2(reviewId).filter(({ item }) => item.id !== id);
+    const without = (reviewId, id) => read3(reviewId).filter(({ item }) => item.id !== id);
     return {
-      undoneEdit: (reviewId, id) => read2(reviewId).find(({ item }) => item.id === id) ?? null,
+      undoneEdit: (reviewId, id) => read3(reviewId).find(({ item }) => item.id === id) ?? null,
       keepUndone: (reviewId, undone) => {
         write2(reviewId, [...without(reviewId, undone.item.id), undone].slice(-UNDONE_KEPT));
       },
       dropUndone: (reviewId, id) => {
         const kept2 = without(reviewId, id);
-        if (kept2.length < read2(reviewId).length) write2(reviewId, kept2);
+        if (kept2.length < read3(reviewId).length) write2(reviewId, kept2);
       }
     };
   }
@@ -10140,9 +10258,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const { texts } = keptFor(reading2);
     const known2 = texts.get(element);
     if (known2 !== void 0) return known2;
-    const read2 = normalizeText(element.textContent ?? "");
-    texts.set(element, read2);
-    return read2;
+    const read3 = normalizeText(element.textContent ?? "");
+    texts.set(element, read3);
+    return read3;
   }
   function shared3(saved, found) {
     if (saved.length === 0 || found.length === 0) return 0;
@@ -13345,9 +13463,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var NOT_WAITING2 = { overdue: false, waitedMs: null, text: "" };
   function createCardList(host) {
     const cards = /* @__PURE__ */ new Map();
+    const coming = /* @__PURE__ */ new Map();
     const following2 = /* @__PURE__ */ new Set();
     const moves = /* @__PURE__ */ new Set();
     let tally = NO_CARDS;
+    let comingTally = NO_CARDS;
     let sequence = 0;
     let askRefusal = null;
     let frame = null;
@@ -13376,6 +13496,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function count3(card, share) {
       tally = recount(tally, card.share, share);
       card.share = share;
+    }
+    function comesNoMore(id) {
+      const known2 = coming.get(id);
+      if (!known2) return null;
+      coming.delete(id);
+      comingTally = recount(comingTally, known2.share, NO_CARDS);
+      return known2;
     }
     function settle(card) {
       count3(card, shareOf(card));
@@ -13443,20 +13570,23 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function fold(id, folded) {
       const card = cards.get(id);
       if (!card) return null;
-      if (isFolded2(id) !== folded) foldAll([card], folded);
+      if (isFolded2(id) !== folded) foldAll([id], folded);
       return handle(card);
     }
     function foldAll(changed, folded) {
       if (changed.length === 0) return;
       const kept2 = { ...host.memory.read().cards };
-      const ids = new Set(changed.map((card) => card.id));
+      const ids = new Set(changed);
       const rest = Object.entries(kept2).filter(([id]) => !ids.has(id));
       const added = folded ? [...ids].map((id) => [id, true]) : [];
       host.memory.change({ cards: Object.fromEntries([...rest, ...added]) });
-      changed.forEach(draw);
+      for (const id of changed) {
+        const card = cards.get(id);
+        if (card) draw(card);
+      }
       if (!folded) frame?.quotes.shown();
-      changed.forEach((card, at) => {
-        host.folded(card.id, folded, at < changed.length - 1);
+      changed.forEach((id, at) => {
+        host.folded(id, folded, at < changed.length - 1);
       });
     }
     function close(id) {
@@ -13479,11 +13609,27 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     return {
       paneForItem,
-      tally: () => tally,
+      tally: () => recount(tally, NO_CARDS, comingTally),
+      coming: () => comingTally,
+      expectCards: (items) => {
+        const before = new Map(coming);
+        coming.clear();
+        comingTally = NO_CARDS;
+        const fresh = items.filter(({ id }) => !cards.has(id) && !before.has(id)).length;
+        let next = sequence += fresh;
+        for (const item of items) {
+          if (cards.has(item.id)) continue;
+          const share = shareOf(newCard(item, 0));
+          coming.set(item.id, { item, share, sequence: before.get(item.id)?.sequence ?? next-- });
+          comingTally = recount(comingTally, NO_CARDS, share);
+        }
+        host.changed("tally");
+      },
       upsertCard: (item) => {
         validateItem(item);
         const known2 = cards.get(item.id);
-        const card = known2 ?? newCard(item, sequence += 1);
+        const expected = comesNoMore(item.id);
+        const card = known2 ?? newCard(item, expected?.sequence ?? (sequence += 1));
         cards.set(item.id, card);
         card.item = item;
         card.named = null;
@@ -13511,7 +13657,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       removeCard: (id) => {
         const card = cards.get(id);
-        return card !== void 0 && remove(card);
+        if (card) return remove(card);
+        if (comesNoMore(id)) host.changed("tally");
+        return false;
       },
       releaseCard: (id, tab) => {
         if (!isTabName(tab)) throw new Error("releaseCard: unknown tab " + String(tab));
@@ -13588,9 +13736,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       collapsedCardIds: () => Object.keys(host.memory.read().cards),
       setCardCollapsed: fold,
       setCardsCollapsed: (tab, folded) => {
-        const changed = [...cards.values()].filter((card) => paneForItem(card.item) === tab && isFolded2(card.id) !== folded);
+        const changed = [...cards.values(), ...coming.values()].filter(({ item }) => paneForItem(item) === tab && isFolded2(item.id) !== folded).map(({ item }) => item.id);
         foldAll(changed, folded);
-        return changed.map((card) => card.id);
+        return changed;
       },
       redraw: () => {
         cards.forEach(draw);
@@ -14223,6 +14371,22 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
+  // src/browser/review-layer/rail/coming-order.ts
+  var CARDS_COMING_ATTR = "data-lahe-coming";
+  var isOpenComment = (item) => item.state !== STATE.HANDLED && !isHandEdit(item);
+  function byLastChange(first, second) {
+    const [a, b] = [first, second].map((item) => item.updated_at || item.created_at);
+    if (a === void 0 || b === void 0 || a === b) return 0;
+    return a > b ? -1 : 1;
+  }
+  function comingOrder(items) {
+    const asTabsDraw = [...items.filter(isOpenComment).reverse().sort(byLastChange), ...items.filter((item) => !isOpenComment(item))];
+    const placed = asTabsDraw.map((item, sequence) => ({ item, at: activityAt(item), sequence }));
+    return TABS.flatMap(
+      (tab) => placed.filter(({ item }) => paneForItem(item) === tab).sort((first, second) => standsBefore(first, second) ? -1 : 1).map(({ item }) => item)
+    );
+  }
+
   // src/browser/review-layer/rail/rail-draw.ts
   function createRailDraw(facts) {
     let painted = null;
@@ -14262,12 +14426,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       tally: () => {
         const parts = facts.parts();
         if (!parts) return;
-        const [tab, filter, tally] = [facts.tab(), facts.filter(), facts.tally()];
+        const [tab, filter, tally, coming] = [facts.tab(), facts.filter(), facts.tally(), facts.coming()];
         parts.tabs.draw(tab, tally, facts.fresh);
         parts.empty.draw(tally.active > 0);
         for (const name of TABS) {
           setAttribute(parts.panes[name], "data-current", String(name === tab));
           setAttribute(parts.panes[name], "data-lahe-filter", filter);
+          setAttribute(parts.panes[name], CARDS_COMING_ATTR, coming[name] > 0 ? "true" : null);
           parts.heads[name].drawFilter(filter);
         }
         drawPill(parts);
@@ -14754,13 +14919,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     ".empty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
     ".pane:not(:has(.card:not([data-lahe-blank]))) .empty{display:block}",
     ".pane:has(.card:not([data-lahe-blank])) .empty{display:none}",
+    ".pane[" + CARDS_COMING_ATTR + "] :is(.empty,.filterempty,.searchempty){display:none !important}",
     ".card[data-lahe-blank]{display:none}",
     ".empty[data-lahe-empty='page']{text-align:left;padding:14px 6px;flex-direction:column;gap:7px}",
     ".pane:not(:has(.card:not([data-lahe-blank]))) .empty[data-lahe-empty='page']{display:flex}",
     ".empty__title{margin:0;font-size:13px;font-weight:600;color:var(--ink)}",
     ".empty__line{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
     ".panehead{order:-1;flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-    ".pane:not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
+    ".pane:not([" + CARDS_COMING_ATTR + "]):not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
     ".filterwrap{position:relative;flex:none}",
     ".filterbtn{display:flex;align-items:center;gap:5px;font:inherit;font-size:11.5px;font-weight:550;",
     "line-height:1.3;color:var(--ink-soft);background:var(--paper);border:1px solid var(--line);",
@@ -16665,10 +16831,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
   function createRailReport(sources) {
-    const drawn = (read2, otherwise = ABSENT) => {
+    const drawn = (read3, otherwise = ABSENT) => {
       return () => {
         const parts = sources.parts();
-        return parts ? read2(parts) : otherwise;
+        return parts ? read3(parts) : otherwise;
       };
     };
     const refused2 = (parts) => parts.refusal.node.getAttribute("data-shown") === "true";
@@ -17043,13 +17209,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         const watch = (tab) => {
           typed[tab] = of(tab);
           draw(tab);
-          const search = createPaneSearch(win, (words2) => {
+          const search2 = createPaneSearch(win, (words2) => {
             says[tab] = words2;
             draw(tab);
           });
-          search.watch(panes[tab]);
-          search.set(typed[tab], filter);
-          return search;
+          search2.watch(panes[tab]);
+          search2.set(typed[tab], filter);
+          return search2;
         };
         watching = { [TAB.ACTIVE]: watch(TAB.ACTIVE), [TAB.DONE]: watch(TAB.DONE) };
       },
@@ -17284,7 +17450,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return tab;
   }
   function createRailView(host) {
-    const { memory: memory2, popovers, highlights, search, size } = host;
+    const { memory: memory2, popovers, highlights, search: search2, size } = host;
     const tabbed = createListeners();
     const folded = createListeners();
     const presented = createListeners();
@@ -17326,7 +17492,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return filter;
     }
     function setSearch(name, text2) {
-      const now = search.set(tabNamed(name, "setSearch"), text2 ?? "", memory2.read().filter);
+      const now = search2.set(tabNamed(name, "setSearch"), text2 ?? "", memory2.read().filter);
       host.cards().paneShown();
       return now;
     }
@@ -17378,7 +17544,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       tabNewCount: (name) => fresh[name],
       pillNewCount: () => fresh.active + fresh.done,
       currentFilter: () => memory2.read().filter,
-      searchFor: (name) => search.of(name),
+      searchFor: (name) => search2.of(name),
       revealCard: (id) => {
         const card = host.cards().getCard(id);
         const { filter } = memory2.read();
@@ -17612,7 +17778,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const memory2 = createRailMemory(store, reviewId);
     const popovers = createPopovers();
     const toasts = createToastStack(toastClock(win));
-    const search = createRailSearch();
+    const search2 = createRailSearch();
     const activated = createListeners();
     const folded = createListeners();
     const closers = [];
@@ -17640,7 +17806,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       memory: memory2,
       popovers,
       highlights,
-      search,
+      search: search2,
       size,
       parts,
       drawTally,
@@ -17697,13 +17863,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       tab: () => view.currentTab(),
       filter: () => memory2.read().filter,
       tally: () => cards.tally(),
+      coming: () => cards.coming(),
       held: () => refresh.held(),
       pillWait: () => messages.pillWait(),
       surface: () => highlights.surface()
     });
     function drawTally() {
       draw.tally();
-      search.filterChanged(memory2.read().filter);
+      search2.filterChanged(memory2.read().filter);
     }
     function batched(run) {
       return (...args) => refresh.batch(() => run(...args));
@@ -17762,7 +17929,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       refresh.batch(() => {
         cards.mount(frame.shadow, frame.panes, popovers);
       });
-      search.mount(page, frame.panes, frame.heads, memory2.read().filter);
+      search2.mount(page, frame.panes, frame.heads, memory2.read().filter);
       frame.chips.draw(failures.list());
       draw.holdAndEverySend();
       messages.drawStatus();
@@ -17800,7 +17967,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       unmount: () => {
         popovers.closeAll();
-        search.unmount();
+        search2.unmount();
         drawn?.end.drop();
         toasts.unmount();
         drawn?.pill.release();
@@ -17822,6 +17989,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       collapse: (next) => view.setCollapsed(next ?? !view.isCollapsed(), true),
       batchCards: (run) => refresh.batch(run),
+      expectCards: batched(cards.expectCards),
       upsertCard: batched(cards.upsertCard),
       removeCard: batched(cards.removeCard),
       releaseCard: batched(cards.releaseCard),
@@ -17911,6 +18079,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   // src/browser/review-layer/rail/tabs/active-css.ts
   var ACTIVE_CSS = [
     ".lahe-rail-foot{display:flex;flex-direction:column;gap:9px;padding:2px 0 0}",
+    "[" + CARDS_COMING_ATTR + "] > .lahe-rail-foot:not(:focus-within){opacity:0;pointer-events:none}",
     ".lahe-rail-footlabel{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}",
     "[data-lahe-active-row]{display:flex;flex-direction:column;gap:8px}",
     ".lahe-rail-note{white-space:pre-wrap;overflow-wrap:anywhere}",
@@ -18223,6 +18392,24 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
+  // src/browser/review-layer/rail/tabs/draw-each.ts
+  function createDrawEach() {
+    const said2 = /* @__PURE__ */ new Set();
+    return (items, draw) => {
+      for (const item of items) {
+        try {
+          draw(item);
+        } catch (error) {
+          if (said2.has(item.id)) continue;
+          said2.add(item.id);
+          queueMicrotask(() => {
+            throw error;
+          });
+        }
+      }
+    };
+  }
+
   // src/browser/review-layer/rail/tabs/filed-elsewhere.ts
   function listOf3(value) {
     return Array.isArray(value) ? value : [];
@@ -18336,6 +18523,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const isReadOnly = options.isReadOnly ?? (() => false);
     const rows = /* @__PURE__ */ new Map();
     const memory2 = createRecordMemory();
+    const drawEach = createDrawEach();
     let port = null;
     let foot = null;
     let others = null;
@@ -18382,14 +18570,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       ensureSheet2();
       const held = rail.isHeld();
       const seen = /* @__PURE__ */ new Set();
-      for (const item of comments.outstanding().filter(drawnHere)) {
+      drawEach(comments.outstanding().filter(drawnHere), (item) => {
         seen.add(item.id);
         const fact = besides(item);
         const row2 = rows.get(item.id);
         const card = rail.cardNode(item.id);
         if (row2 && memory2.isDrawn(item, card, fact) && !mayBeHeld(held, card)) row2.lock();
         else draw(item, fact);
-      }
+      });
       for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
     }
     function refresh() {
@@ -18445,6 +18633,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         noteHandle = null;
       },
       refresh,
+      drawNew: (items) => {
+        if (!mounted || !port) return;
+        drawEach(items.filter((item) => item.state !== STATE.HANDLED && drawnHere(item)), (item) => {
+          draw(item, besides(item));
+        });
+      },
       setReadOnly: () => {
         for (const row2 of rows.values()) row2.lock();
       },
@@ -18786,6 +18980,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/rail/tabs/arrivals.ts
+  var isNews = ({ kind }) => kind === "folded" || kind === "stale";
   var pages = /* @__PURE__ */ new WeakMap();
   function pageFor(store, reviewId) {
     const reviews = pages.get(store) ?? /* @__PURE__ */ new Map();
@@ -18813,6 +19008,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     reviews.set(reviewId, page);
     return page;
   }
+  var read = (events) => {
+    const list = Array.isArray(events) ? events : [];
+    return list.map(readPolledEvent).filter(isPresent);
+  };
   var isPresent = (value) => value !== null;
   function createArrivals(port) {
     const { page, rail, cards, marks } = port;
@@ -18865,13 +19064,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     function markArrived(outcomes) {
       if (port.isReadOnly()) return;
-      const read2 = /* @__PURE__ */ new Map();
-      for (const one of outcomes) if (one.kind === "folded") read2.set(one.item, one.isRead);
-      if (read2.size === 0) return;
-      const order2 = new Map([...read2.keys()].map((id, at) => [id, at]));
+      const read3 = /* @__PURE__ */ new Map();
+      for (const one of outcomes) if (one.kind === "folded") read3.set(one.item, one.isRead);
+      if (read3.size === 0) return;
+      const order2 = new Map([...read3.keys()].map((id, at) => [id, at]));
       const place2 = (item) => order2.get(item.id) ?? order2.size;
       const items = [...records.items()].sort((a, b) => place2(a) - place2(b));
-      marks.read(items, (item) => read2.get(item.id) === true);
+      marks.read(items, (item) => read3.get(item.id) === true);
     }
     function applyAll(events) {
       const outcomes = events.map(applyOne).filter(isPresent);
@@ -18890,10 +19089,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return due;
     }
     return {
-      apply: (events) => {
-        const list = Array.isArray(events) ? events : [];
-        return applyAll(list.map(readPolledEvent).filter(isPresent));
-      },
+      news: (events, isAsked) => read(events).flatMap((event) => {
+        if (event.kind !== "folded" || !isAsked(event.item)) return [];
+        const item = records.item(event.item);
+        return item && isNews(foldReply(item, event)) ? [item.id] : [];
+      }),
+      apply: (events) => applyAll(read(events)),
       applyWaiting: () => page.waiting.length === 0 ? [] : applyAll(takeDue()),
       isWaiting: (id) => page.waiting.some((held) => held.item === id)
     };
@@ -19379,12 +19580,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const ids = Object.keys(first);
     return ids.length === Object.keys(second).length && ids.every((id) => markOf(first, id) === markOf(second, id));
   }
-  function marksAfter(items, prior, read2) {
+  function marksAfter(items, prior, read3) {
     const next = [];
     for (const item of items) {
       const stamp2 = replyStamp(item);
       if (stamp2 === null) continue;
-      const mark2 = read2(item) ? stamp2 : markOf(prior, item.id);
+      const mark2 = read3(item) ? stamp2 : markOf(prior, item.id);
       if (mark2 !== void 0) next.push([item.id, mark2]);
     }
     return Object.fromEntries(next);
@@ -19636,6 +19837,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/rail/tabs/done.ts
+  var ALL_IN = { isIn: () => true, letIn: () => void 0 };
   var isPresent2 = (value) => value !== null;
   function focusCard(card) {
     if (!card) return;
@@ -19649,6 +19851,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const isReadOnly = options.isReadOnly ?? (() => false);
     const isHidden = options.isHidden ?? (() => false);
     const isQuiet = () => isReadOnly() || isHidden();
+    const { coming = ALL_IN } = options;
+    const drawEach = createDrawEach();
     const kept2 = pageFor(store, reviewId);
     kept2.report = (refusal2) => {
       rail.failures.add(refusal2);
@@ -19779,13 +19983,24 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       rail.ensureStyleSheet("tab_done", DONE_CSS);
       const items = records.items();
       const day = (/* @__PURE__ */ new Date()).toDateString();
-      for (const item of items) cards.draw(item, day);
+      drawEach(items.filter(({ id }) => coming.isIn(id)), (item) => {
+        cards.draw(item, day);
+      });
       cards.drop(new Set(items.map((item) => item.id)));
       paintUnseen(items);
+    }
+    function drawNew(items) {
+      if (!mounted) return;
+      const day = (/* @__PURE__ */ new Date()).toDateString();
+      drawEach(items, (item) => {
+        cards.draw(item, day);
+      });
+      if (items.some((item) => needsToSeeReply(item.reply))) paintUnseen(records.items());
     }
     function showContinued(sent, stays) {
       if (sent.kind === "refused") return;
       const { next, quiet, notice } = sent;
+      coming.letIn([next.id]);
       refresh();
       if (!quiet) cards.say(next.id, notice);
       options.onContinued?.(next);
@@ -19815,6 +20030,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     function applyReplies(events) {
       const outcomes = marks.batch(() => {
+        coming.letIn(arrivals.news(events, (id) => !coming.isIn(id)));
         const applied = arrivals.apply(events);
         refresh();
         return applied;
@@ -19835,6 +20051,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function jumpToCard(id) {
       const item = records.item(id);
       if (!item) return;
+      coming.letIn([id]);
       rail.collapse(false);
       rail.selectTab(paneForItem(item));
       rail.revealCard(id);
@@ -19885,6 +20102,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       mount,
       readOpenTab,
       refresh,
+      drawNew,
       applyReplies,
       unmount: () => {
         for (const stop of unwatch) stop();
@@ -20457,6 +20675,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const page = options.document === void 0 ? globalThis.document : options.document;
     const rows = /* @__PURE__ */ new Map();
     const memory2 = createRecordMemory();
+    const drawEach = createDrawEach();
     let mounted = false;
     let unsubscribe = null;
     let lastExport = null;
@@ -20502,13 +20721,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       const day = today();
       const held = overlay.isHeld();
       const seen = /* @__PURE__ */ new Set();
-      for (const item of handEdits()) {
+      drawEach(handEdits(), (item) => {
         seen.add(item.id);
         const row2 = rows.get(item.id);
         const card = overlay.cardNode(item.id);
-        if (row2?.node.parentNode && memory2.isDrawn(item, card, day) && !mayBeHeld(held, card)) continue;
+        if (row2?.node.parentNode && memory2.isDrawn(item, card, day) && !mayBeHeld(held, card)) return;
         draw(page, item);
-      }
+      });
       for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
     }
     function refresh() {
@@ -20559,6 +20778,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         mounted = false;
       },
       refresh,
+      drawNew: (items) => {
+        if (!mounted || !page || !host) return;
+        drawEach(items.filter(isHandEdit), (item) => {
+          draw(page, item);
+        });
+      },
       rowCount: () => rows.size,
       rows: () => [...handEdits()].reverse().map((item) => ({
         id: item.id,
@@ -20942,7 +21167,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function createTabMemory(spec) {
     const { key, version, maxLength, parse } = spec;
-    function read2(win) {
+    function read3(win) {
       try {
         return tabStorageOf(win)?.getItem(key) ?? null;
       } catch {
@@ -20959,7 +21184,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return {
       key,
       forget,
-      has: (win) => (read2(win) ?? "") !== "",
+      has: (win) => (read3(win) ?? "") !== "",
       save(win, review, value) {
         const storage = tabStorageOf(win);
         const exactHref = win.location?.href;
@@ -20977,7 +21202,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       },
       take(win, review) {
-        const raw = read2(win);
+        const raw = read3(win);
         if (raw === null) return null;
         forget(win);
         const stored = storedObject(raw);
@@ -22731,7 +22956,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       }));
       return each.every(Boolean) || handlings >= HANDLINGS_MAX;
     }
-    function read2({ events, seq, targetMtime, stampCarriable, liveness: agent }) {
+    function read3({ events, seq, targetMtime, stampCarriable, liveness: agent }) {
       runs(() => {
         options.onFileTime(targetMtime);
       });
@@ -22744,7 +22969,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     async function hear(answer2, at) {
       const told2 = options.onAnswer(answer2, at);
-      if (answer2.kind === "ok") read2(parsePollBody(answer2.body));
+      if (answer2.kind === "ok") read3(parsePollBody(answer2.body));
       await told2;
     }
     function ask() {
@@ -25574,7 +25799,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function isElementNode3(node) {
     return node.nodeType === 1;
   }
-  function read(element) {
+  function read2(element) {
     const segments = [];
     let raw = "";
     const collect = (node) => {
@@ -25594,7 +25819,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function scanOf(scans, element) {
     const known2 = scans.get(element);
     if (known2) return known2;
-    const made = read(element);
+    const made = read2(element);
     scans.set(element, made);
     return made;
   }
@@ -25877,14 +26102,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       styles: () => {
         if (!built || !view) return { userSelect: null, drag: null, buttons: [] };
-        const read2 = (node) => {
+        const read3 = (node) => {
           const style = view.getComputedStyle(node);
           return style.userSelect || style.getPropertyValue("-webkit-user-select") || null;
         };
         return {
-          userSelect: read2(built.node),
+          userSelect: read3(built.node),
           drag: built.node.getAttribute("data-lahe-drag"),
-          buttons: built.buttons.map((button) => read2(button.node))
+          buttons: built.buttons.map((button) => read3(button.node))
         };
       },
       forget: () => {
@@ -26230,6 +26455,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   __export(replay_exports, {
     REASON: () => REASON3,
     applyRecord: () => applyRecord,
+    beginReading: () => beginReading,
     bindElement: () => bindElement,
     boundIds: () => boundIds,
     cancelQuietPass: () => cancelQuietPass,
@@ -27205,107 +27431,21 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return true;
   }
 
-  // src/browser/review-layer/review/place-run.ts
-  var WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
-  var ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
-  var LIST_TAGS2 = /* @__PURE__ */ new Set(["ul", "ol"]);
-  var swappedBack = /* @__PURE__ */ new Map();
-  function wroteAny({ inserted, removed, rewritten }) {
-    return inserted + removed + rewritten > 0;
+  // src/browser/review-layer/anchoring/exact-places.ts
+  function onlyOneInContext(stored, elements, root) {
+    const saved = readReference(stored);
+    const scope = scopeOf(root);
+    if (!scope || saved.kind === "choice") return null;
+    const verdict = selectUnique(candidatesAmong(pageReadingOf(scope), elements, saved.probe, saved), saved);
+    return elements.find((element) => element === verdict.key) ?? null;
   }
-  function sayNotes(id, notes, on2) {
-    const standing = (swappedBack.get(id) ?? []).filter((element) => element.isConnected);
-    if (standing.length > 0) swappedBack.set(id, standing);
-    else swappedBack.delete(id);
-    if (notes.wrongTag !== null) setBadge(id, { code: WRONG_TAG, detail: null, message: notes.wrongTag }, on2);
-    else if (standing.length === 0) clearBadges(id, [WRONG_TAG], on2);
-    if (notes.elsewhere !== null) setBadge(id, { code: ELSEWHERE, detail: null, message: notes.elsewhere }, on2);
-    else clearBadges(id, [ELSEWHERE], on2);
-  }
-  function fixBlock(id, found, block, isStale, notes) {
-    const pageTag = found.tagName.toLowerCase();
-    const swapped = pageTag === block.tag ? null : swapBlockTag(found, block.tag);
-    const element = swapped ?? found;
-    if (swapped) {
-      swappedBack.set(id, [...swappedBack.get(id) ?? [], swapped]);
-      notes.wrongTag = "The agent placed '" + firstWordsOf(block.html) + "' as a " + blockTypeName(pageTag) + ". You wrote a " + blockTypeName(block.tag) + ", so Lahe sent it back.";
-    }
-    const isRebuilt = isStale || LIST_TAGS2.has(pageTag) !== LIST_TAGS2.has(block.tag);
-    const refilled = (isRebuilt || missingEmphasis(block.html, element.innerHTML)) && refillBlock(element, block);
-    return { element, wrote: swapped !== null || refilled };
-  }
-  function leavesOfEarlierRevisions(item, anchor) {
-    const leaves = /* @__PURE__ */ new Map();
-    const current2 = listOf(item.new_blocks);
-    for (const entry of listOf(item.after_history).toReversed()) {
-      const prior = listOf(entry.new_blocks);
-      if (entry.rev === item.rev || prior.length === 0) continue;
-      const source = { new_blocks: [...prior], ...item.placement ? { placement: item.placement } : {} };
-      for (const { index, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
-        const [leaf] = elements;
-        if (status !== "whole" || !leaf || leaves.has(index)) continue;
-        const now = current2[index];
-        if (now && blockWords(prior[index]?.html) !== blockWords(now.html)) leaves.set(index, leaf);
-      }
-    }
-    return leaves;
-  }
-  function takeOff(item, anchor) {
-    const whole = runElementsFor(item, anchor.ownerDocument, anchor).blocks.filter(({ status }) => status === "whole");
-    const gone = whole.flatMap(({ elements }) => elements.slice(0, 1));
-    for (const element of gone) removeBlock(element);
-    return gone.length;
-  }
-  function placeRun(item, anchor, on2) {
-    const notes = { wrongTag: null, elsewhere: null };
-    const placed = isTakeBack(item) ? { inserted: 0, removed: takeOff(item, anchor), rewritten: 0, elsewhere: 0 } : placeBlocks(item, anchor, on2, notes);
-    sayNotes(item.id, notes, on2);
-    return placed;
-  }
-  function placeBlocks(item, anchor, on2, notes) {
-    const later = on2.laterRun(item);
-    const blocks = listOf(later.item.new_blocks);
-    const tally = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
-    if (blocks.length === 0) return tally;
-    const doc = anchor.ownerDocument;
-    const found = runElementsFor(later.item, doc, anchor);
-    const seen = new Set(found.blocks.flatMap(({ elements }) => elements));
-    const isAnyMissing = found.blocks.some(({ status }) => status === "missing");
-    const earlier = isAnyMissing ? leavesOfEarlierRevisions(item, anchor) : /* @__PURE__ */ new Map();
-    let last2 = null;
-    const fix = (element, block, isStale) => {
-      const fixed = fixBlock(item.id, element, block, isStale, notes);
-      if (fixed.wrote) tally.rewritten += 1;
-      seen.add(fixed.element);
-      return fixed.element;
-    };
-    const placeMissing = (index, block) => {
-      const words2 = blockWords(block.html);
-      const prior = earlier.get(index);
-      if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
-      const next = last2 && nextLeafAfter(last2);
-      if (next && !seen.has(next) && leafWords(next) === words2) return fix(next, block, false);
-      if (words2.split(" ").length >= SHORT_BLOCK_WORDS && on2.leaves.holds(words2, seen)) {
-        tally.elsewhere += 1;
-        notes.elsewhere = "'" + firstWordsOf(block.html) + "' is already further down the page, so Lahe did not add it again.";
-        return null;
-      }
-      const inserted = insertBlock(last2 ? insertPointAfter(last2) : found.start, block, doc);
-      if (!inserted) return null;
-      tally.inserted += 1;
-      seen.add(inserted);
-      return inserted;
-    };
-    const placeOne = ({ index, status, elements }) => {
-      const block = blocks[index];
-      const shown2 = elements[elements.length - 1] ?? null;
-      if (!block || later.handed[index]) return shown2;
-      if (status === "missing") return placeMissing(index, block);
-      if (status !== "whole" || !shown2) return shown2;
-      return fix(shown2, block, showsEarlierRevision(item, index, shown2.innerHTML));
-    };
-    for (const match of found.blocks) last2 = placeOne(match) ?? last2;
-    return tally;
+  function elementsSaying(text2, root) {
+    const words2 = normalizeText(text2);
+    const scope = scopeOf(root);
+    if (!scope || words2 === "") return [];
+    const reading2 = pageReadingOf(scope);
+    const saying = reading2.innermostWithWords(words2).filter((element) => reading2.words(element) === words2);
+    return saying.flatMap((element) => isInside(scope, element) ? [element] : []);
   }
 
   // src/browser/review-layer/review/bindings.ts
@@ -27362,6 +27502,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function placeOf(item, on2, options) {
     return remembered(item, on2, options, () => findPlace(item, on2, options));
   }
+  function placesOf(item, on2, options) {
+    const { ref } = item.region;
+    if (!ref) return [];
+    const found = textsOf(item, ref).map((probe) => resolve({ ...ref, probe }, on2.root, options).element);
+    return [...new Set(found)].flatMap((element) => element ? [certain(element)] : []);
+  }
   function findPlace(item, on2, options) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
@@ -27413,6 +27559,239 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function movedTo(place2, element) {
     return { ...place2, element };
+  }
+
+  // src/browser/review-layer/review/run-anchor.ts
+  var MOST_RIVALS = 50;
+  var NOTHING_STANDS = { blocks: 0, isWhole: false, elements: /* @__PURE__ */ new Set() };
+  var runPlaces = createRecordMemory2();
+  function endRunPlacesPass() {
+    runPlaces.endPass();
+  }
+  function compareAnchor(view, element) {
+    const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
+    return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
+  }
+  function certain2(element) {
+    return { kind: "certain", element };
+  }
+  function soughtFor(item, view, on2) {
+    const isBack = isTakeBack(item);
+    const known2 = isBack ? [view.before_html] : [view.after_html, ...priorAfters(view, "after_html")];
+    const says = known2.flatMap((html) => typeof html === "string" ? [html] : []);
+    return {
+      item: isBack ? item : on2.laterRun(item).item,
+      view,
+      blocks: listOf(isBack ? item.remove_blocks : on2.laterRun(item).item.new_blocks),
+      says,
+      versions: new Set(says.map(blockWords)),
+      on: on2
+    };
+  }
+  function runBelow({ item }, anchor) {
+    const doc = anchor.ownerDocument;
+    const { start, blocks } = runElementsFor(item, doc, anchor);
+    const present = blocks.filter(({ status }) => status !== MATCH_STATUS.MISSING);
+    const clash = runClashFor(item, doc, anchor);
+    const elements = /* @__PURE__ */ new Set([...present.flatMap((block) => block.elements), ...clash ? [clash.element] : []]);
+    const [next] = leavesAfter(doc.body, start, 1);
+    if (!next || !elements.has(next)) return NOTHING_STANDS;
+    return { blocks: present.length, isWhole: blocks.every(({ status }) => status === MATCH_STATUS.WHOLE), elements };
+  }
+  function endsWithWords(text2, words2) {
+    return text2 === words2 || text2.endsWith(" " + words2);
+  }
+  function stoodBefore({ item, view }, words2, above) {
+    const saved = readReference(view.region.ref);
+    const before = saved.kind === "region" ? foldTypography(saved.prefix ?? "") : "";
+    if (words2 === "" || !endsWithWords(before, words2)) return false;
+    if (above === void 0 || !endsWithWords(before, above.words)) return true;
+    return isTakeBack(item) && above.words === words2;
+  }
+  function mayBeEmptyAnchor({ view }, element) {
+    const tag = element.tagName.toLowerCase();
+    return tag === view.region.ref?.fingerprint?.tag || tag === view.anchor_tag_after;
+  }
+  function anchorAbove(sought, found) {
+    const block = blockHolding(found) ?? found;
+    const words2 = leafWords(block);
+    const at = sought.blocks.findLastIndex(({ html }) => words2.includes(blockWords(html)));
+    if (words2 === "" || at === -1) return null;
+    const above = leavesAbove(block.ownerDocument.body, block, at + 2 + RUN_WALK_SLACK);
+    let best = null;
+    for (const [index, { element, words: says }] of above.entries()) {
+      if (!sought.versions.has(says) || says === "" && !mayBeEmptyAnchor(sought, element)) continue;
+      if (stoodBefore(sought, says, above.slice(index + 1).find((leaf) => leaf.words !== ""))) continue;
+      const below = runBelow(sought, element);
+      if (!below.elements.has(block) || isTakeBack(sought.item) && !below.isWhole) continue;
+      if (!best || below.blocks > best.blocks) best = { element, blocks: below.blocks };
+    }
+    return best?.element ?? null;
+  }
+  function leafAbove(element) {
+    return leavesAbove(element.ownerDocument.body, element, 1).find(({ words: words2 }) => words2 !== "");
+  }
+  function rivalsOf({ says, blocks, on: on2 }) {
+    const texts = says.some((html) => blockWords(html) === "") ? blocks.slice(0, 1).map(({ html }) => html) : says;
+    const found = new Set(texts.flatMap((html) => elementsSaying(textOf(html), on2.root)));
+    return found.size > MOST_RIVALS ? [] : [...found].map((element) => blockHolding(element) ?? element);
+  }
+  function anchorAnywhere(sought) {
+    let best = [];
+    let most = 1;
+    for (const rival of rivalsOf(sought)) {
+      const words2 = leafWords(rival);
+      const isAnchor = sought.versions.has(words2) && !stoodBefore(sought, words2, leafAbove(rival));
+      const element = isAnchor ? rival : anchorAbove(sought, rival);
+      const below = element && runBelow(sought, element);
+      if (!below || below.blocks < most || isTakeBack(sought.item) && !below.isWhole) continue;
+      best = below.blocks > most ? [element] : [...best, element];
+      most = below.blocks;
+    }
+    if (isTakeBack(sought.item) && best.length > 1) return onlyOneInContext(sought.view.region.ref, best, sought.on.root);
+    return closest(sought, best);
+  }
+  function closest({ item, view, on: on2 }, elements) {
+    const [first, second] = elements;
+    if (!first || !second) return first ?? null;
+    const others = new Set(bindings.ids().flatMap((id) => id === item.id ? [] : [bindings.live(id)]));
+    const free = elements.filter((element) => !others.has(element));
+    const [only, another] = free.length > 0 ? free : elements;
+    if (only && !another) return only;
+    return onlyOneInContext(view.region.ref, free.length > 0 ? free : elements, on2.root) ?? only ?? first;
+  }
+  function search(item, view, on2, options) {
+    const first = placeOf(view, on2, options);
+    if (first.kind === "no reference") return first;
+    const sought = soughtFor(item, view, on2);
+    const isBack = isTakeBack(item);
+    const known2 = [];
+    for (const { element } of first.kind === "certain" ? [first, ...placesOf(view, on2, options)] : []) {
+      if (known2.includes(element)) continue;
+      const above = anchorAbove(sought, element);
+      if (above) return certain2(above);
+      if (compareAnchor(view, element).verdict.branch === BRANCH.CONTENT_CHANGED) continue;
+      if (isBack) return certain2(element);
+      if (sought.versions.has(leafWords(element)) && runBelow(sought, element).blocks > 0) return certain2(element);
+      known2.push(element);
+    }
+    const standing = anchorAnywhere(sought);
+    const chosen2 = closest(sought, standing ? [standing, ...known2] : known2);
+    return chosen2 ? certain2(chosen2) : first;
+  }
+  function runPlaceOf(item, view, on2, options) {
+    const bound = boundPlace(item);
+    if (bound && !isGuessedRunAnchor(item.id, bound.element) && typeof view.after_html === "string") {
+      if (leafWords(bound.element) === blockWords(view.after_html)) return bound;
+    }
+    const stamp2 = pageStampOf(on2.root);
+    const basis = stamp2 && [on2.root, stamp2.page, on2.recordsToken(), options.placement ?? null, options.tagAfter ?? null];
+    return runPlaces.recall(item.id, basis, () => search(item, view, on2, options));
+  }
+
+  // src/browser/review-layer/review/place-run.ts
+  var NOTHING_PLACED = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
+  var WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
+  var ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
+  var LIST_TAGS2 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var swappedBack = /* @__PURE__ */ new Map();
+  function wroteAny({ inserted, removed, rewritten }) {
+    return inserted + removed + rewritten > 0;
+  }
+  function sayNotes(id, notes, on2) {
+    const standing = (swappedBack.get(id) ?? []).filter((element) => element.isConnected);
+    if (standing.length > 0) swappedBack.set(id, standing);
+    else swappedBack.delete(id);
+    if (notes.wrongTag !== null) setBadge(id, { code: WRONG_TAG, detail: null, message: notes.wrongTag }, on2);
+    else if (standing.length === 0) clearBadges(id, [WRONG_TAG], on2);
+    if (notes.elsewhere !== null) setBadge(id, { code: ELSEWHERE, detail: null, message: notes.elsewhere }, on2);
+    else clearBadges(id, [ELSEWHERE], on2);
+  }
+  function fixBlock(id, found, block, isStale, notes) {
+    const pageTag = found.tagName.toLowerCase();
+    const swapped = pageTag === block.tag ? null : swapBlockTag(found, block.tag);
+    const element = swapped ?? found;
+    if (swapped) {
+      swappedBack.set(id, [...swappedBack.get(id) ?? [], swapped]);
+      notes.wrongTag = "The agent placed '" + firstWordsOf(block.html) + "' as a " + blockTypeName(pageTag) + ". You wrote a " + blockTypeName(block.tag) + ", so Lahe sent it back.";
+    }
+    const isRebuilt = isStale || LIST_TAGS2.has(pageTag) !== LIST_TAGS2.has(block.tag);
+    const refilled = (isRebuilt || missingEmphasis(block.html, element.innerHTML)) && refillBlock(element, block);
+    return { element, wrote: swapped !== null || refilled };
+  }
+  function leavesOfEarlierRevisions(item, anchor) {
+    const leaves = /* @__PURE__ */ new Map();
+    const current2 = listOf(item.new_blocks);
+    for (const entry of listOf(item.after_history).toReversed()) {
+      const prior = listOf(entry.new_blocks);
+      if (entry.rev === item.rev || prior.length === 0) continue;
+      const source = { new_blocks: [...prior], ...item.placement ? { placement: item.placement } : {} };
+      for (const { index, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
+        const [leaf] = elements;
+        if (status !== "whole" || !leaf || leaves.has(index)) continue;
+        const now = current2[index];
+        if (now && blockWords(prior[index]?.html) !== blockWords(now.html)) leaves.set(index, leaf);
+      }
+    }
+    return leaves;
+  }
+  function takeOff(item, anchor) {
+    if (runBelow({ item }, anchor).blocks === 0) return 0;
+    const whole = runElementsFor(item, anchor.ownerDocument, anchor).blocks.filter(({ status }) => status === "whole");
+    const gone = whole.flatMap(({ elements }) => elements.slice(0, 1));
+    for (const element of gone) removeBlock(element);
+    return gone.length;
+  }
+  function placeRun(item, anchor, on2) {
+    const notes = { wrongTag: null, elsewhere: null };
+    const placed = isTakeBack(item) ? { inserted: 0, removed: takeOff(item, anchor), rewritten: 0, elsewhere: 0 } : placeBlocks(item, anchor, on2, notes);
+    sayNotes(item.id, notes, on2);
+    return placed;
+  }
+  function placeBlocks(item, anchor, on2, notes) {
+    const later = on2.laterRun(item);
+    const blocks = listOf(later.item.new_blocks);
+    const tally = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
+    if (blocks.length === 0) return tally;
+    const doc = anchor.ownerDocument;
+    const found = runElementsFor(later.item, doc, anchor);
+    const seen = new Set(found.blocks.flatMap(({ elements }) => elements));
+    const isAnyMissing = found.blocks.some(({ status }) => status === "missing");
+    const earlier = isAnyMissing ? leavesOfEarlierRevisions(item, anchor) : /* @__PURE__ */ new Map();
+    let last2 = null;
+    const fix = (element, block, isStale) => {
+      const fixed = fixBlock(item.id, element, block, isStale, notes);
+      if (fixed.wrote) tally.rewritten += 1;
+      seen.add(fixed.element);
+      return fixed.element;
+    };
+    const placeMissing = (index, block) => {
+      const words2 = blockWords(block.html);
+      const prior = earlier.get(index);
+      if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
+      const next = last2 && nextLeafAfter(last2);
+      if (next && !seen.has(next) && leafWords(next) === words2) return fix(next, block, false);
+      if (words2.split(" ").length >= SHORT_BLOCK_WORDS && on2.leaves.holds(words2, seen)) {
+        tally.elsewhere += 1;
+        notes.elsewhere = "'" + firstWordsOf(block.html) + "' is already further down the page, so Lahe did not add it again.";
+        return null;
+      }
+      const inserted = insertBlock(last2 ? insertPointAfter(last2) : found.start, block, doc);
+      if (!inserted) return null;
+      tally.inserted += 1;
+      seen.add(inserted);
+      return inserted;
+    };
+    const placeOne = ({ index, status, elements }) => {
+      const block = blocks[index];
+      const shown2 = elements[elements.length - 1] ?? null;
+      if (!block || later.handed[index]) return shown2;
+      if (status === "missing") return placeMissing(index, block);
+      if (status !== "whole" || !shown2) return shown2;
+      return fix(shown2, block, showsEarlierRevision(item, index, shown2.innerHTML));
+    };
+    for (const match of found.blocks) last2 = placeOne(match) ?? last2;
+    return tally;
   }
 
   // src/browser/review-layer/review/run-conflict.ts
@@ -27497,7 +27876,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (container) return { kind: "found", place: container };
     } else {
       const undone = isRevert(item) && item.reverts !== null ? on2.itemWithId(item.reverts) : null;
-      const place2 = placeOf(view, on2, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
+      const place2 = runPlaceOf(item, view, on2, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
       if (place2.kind === "no reference") return place2;
       if (place2.kind === "certain") return { kind: "found", place: place2 };
       refusal2 = place2.refusal;
@@ -27511,6 +27890,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var standingRuns = createRecordMemory2();
   function endRunsPass() {
     standingRuns.endPass();
+    endRunPlacesPass();
   }
   function basisOfRun(on2) {
     const stamp2 = on2.commit || on2.element ? null : pageStampOf(on2.root);
@@ -27524,10 +27904,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     clearConflict(item.id, on2);
     counters2.regionsSkippedEqual += 1;
     return { kind: "run placed", element, branch, wrote: false };
-  }
-  function compareAnchor(view, element) {
-    const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
-    return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
   }
   function applyRun(item, on2, page) {
     const { id } = item;
@@ -27587,7 +27963,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       }
     }
     clearConflict(id, on2);
-    const placed = placeRun(item, element, on2);
+    const isUndone2 = isTakeBack(item) && verdict?.branch === BRANCH.ALREADY_APPLIED && !isTagWrong;
+    const placed = isUndone2 ? NOTHING_PLACED : placeRun(item, element, on2);
     if (wroteAny(placed)) wrote = true;
     bindings.bind(id, element);
     if (wrote) counters2.regionsWritten += 1;
@@ -28396,6 +28773,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function runLayerPass(reason, overrides) {
     runPass(reason, overrides);
     if (isTornDown) stopWatching();
+  }
+  function beginReading() {
+    const { root } = replaying();
+    changesOf(root);
+    const scope = scopeOf(root);
+    if (scope) pageReadingOf(scope).words(scope);
   }
   function schedule(reason, options = {}) {
     if (!REASONS.includes(reason)) {
@@ -33772,21 +34155,25 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var access_exports = {};
   __export(access_exports, {
     createAccess: () => createAccess,
-    mayWrite: () => mayWrite
+    mayComment: () => mayComment,
+    mayEdit: () => mayEdit
   });
-  function mayWrite(facts) {
-    return facts.isPlaced && !facts.isReadOnly && !facts.isPresenting;
+  function mayComment(facts) {
+    return !facts.isReadOnly && !facts.isPresenting;
+  }
+  function mayEdit(facts) {
+    return facts.isPlaced && mayComment(facts);
   }
   function createAccess(parts) {
     let isPlaced2 = false;
     let isReadOnly = false;
-    const mayNow = () => mayWrite({ isPlaced: isPlaced2, isReadOnly, isPresenting: parts.isPresenting() });
+    const now = () => ({ isPlaced: isPlaced2, isReadOnly, isPresenting: parts.isPresenting() });
     function arm() {
-      if (mayNow()) parts.armGestures();
+      if (mayComment(now())) parts.armComments();
+      if (mayEdit(now())) parts.armEdits();
     }
     return {
       isReadOnly: () => isReadOnly,
-      mayWrite: mayNow,
       arm,
       lost: (info) => {
         if (!isReadOnly) {
@@ -33810,7 +34197,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       placed: () => {
         isPlaced2 = true;
-        arm();
+        if (mayEdit(now())) parts.armEdits();
       }
     };
   }
@@ -34072,12 +34459,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     });
   }
   function repaintOpen(items, on2) {
-    const { document: doc, comments } = on2;
+    const { document: doc, comments, hasTime = () => true } = on2;
     let hasFailed = false;
+    let count3 = 0;
     comments.highlights?.ensureStylesheet();
     withPageReading(doc, () => {
-      for (const item of items.filter(isMarked)) {
-        if (comments.boxFor(item.id)) continue;
+      for (const item of items) {
+        if (count3 > 0 && !hasTime()) return;
+        count3 += 1;
+        if (!isMarked(item) || comments.boxFor(item.id)) continue;
         try {
           comments.repaint(item.id, item);
         } catch (error) {
@@ -34086,6 +34476,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       }
     });
+    return count3;
   }
 
   // src/browser/review-layer/review/reload/changed-marks.ts
@@ -34122,11 +34513,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     createCheckOnce: () => createCheckOnce
   });
   function createCheckOnce(options) {
-    const { body, records, stampCarriable, mayWrite: mayWrite2, reopen } = options;
+    const { body, records, stampCarriable, mayWrite, reopen } = options;
     const asked = /* @__PURE__ */ new Set();
     return {
       run: () => {
-        const page = mayWrite2() ? body() : null;
+        const page = mayWrite() ? body() : null;
         if (!page) return [];
         const how = pageCheckOptions(page, { stampCarriable: stampCarriable() });
         const ids = pageCheckIds(records(), pageTextOf(page), how).filter((id) => !asked.has(id));
@@ -34161,6 +34552,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   // src/browser/review-layer/boot/reader-place.ts
   var reader_place_exports = {};
   __export(reader_place_exports, {
+    putRailBack: () => putRailBack,
     putReaderBack: () => putReaderBack
   });
   var ACTS2 = ["keydown", "pointerdown", "wheel", "touchstart"];
@@ -34198,6 +34590,20 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       else restore2(win, reviewId);
     };
     landed.then(settled, settled);
+  }
+  function putRailBack(kept2, on2) {
+    const { rail, loading, hasActed } = on2;
+    let owed = kept2;
+    const put = () => {
+      if (owed && !hasActed()) rail.applyRailState({ scroll: owed.scroll, focused: owed.focused });
+      owed = null;
+    };
+    if (kept2) {
+      rail.applyRailState({ collapsed: kept2.collapsed, ...kept2.tab === null ? {} : { tab: kept2.tab } });
+      if (loading.coming().length === 0) put();
+      else loading.whenIn(put);
+    }
+    return () => owed && !hasActed() ? { ...rail.railState(), scroll: owed.scroll, focused: owed.focused } : rail.railState();
   }
 
   // src/browser/review-layer/boot/surface-keeper.ts
@@ -34321,8 +34727,313 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
+  // src/browser/review-layer/boot/loading.ts
+  var loading_exports = {};
+  __export(loading_exports, {
+    DRAWN_AT_ONCE: () => DRAWN_AT_ONCE,
+    LONGEST_SLICE_MS: () => LONGEST_SLICE_MS,
+    SLICE_MS: () => SLICE_MS,
+    createLoading: () => createLoading
+  });
+  var SLICE_MS = 12;
+  var LONGEST_SLICE_MS = 40;
+  var DRAWN_AT_ONCE = 30;
+  var FEWEST = 5;
+  var MOST = 80;
+  var isPutBack = (item) => isHandEdit(item) || isChoice(item);
+  function createMoment(attempt4) {
+    let isPast = false;
+    let waiting = [];
+    return {
+      tell: () => {
+        const told2 = waiting;
+        isPast = true;
+        waiting = [];
+        told2.forEach(attempt4);
+      },
+      when: (run) => {
+        if (isPast) attempt4(run);
+        else waiting = [...waiting, run];
+      },
+      forget: () => {
+        waiting = [];
+      }
+    };
+  }
+  function createLoading(breath, work) {
+    const drawn = /* @__PURE__ */ new Set();
+    const painted = /* @__PURE__ */ new Set();
+    const said2 = /* @__PURE__ */ new Set();
+    const placed = createMoment(attempt4);
+    const allIn = createMoment(attempt4);
+    let stage = "page";
+    let step = FEWEST;
+    let slice = SLICE_MS;
+    let endedAt = null;
+    let isRefreshed = false;
+    let isHurried = false;
+    let cancelTask = null;
+    function attempt4(run) {
+      try {
+        run();
+      } catch (error) {
+        const words2 = String(error);
+        if (said2.has(words2)) return;
+        said2.add(words2);
+        work.failed(error);
+      }
+    }
+    const isOver2 = () => stage === "in";
+    const isBeforeEdits = () => stage === "page" || stage === "edits";
+    const isIn = (id) => isOver2() || drawn.has(id);
+    const forPass = (items) => isBeforeEdits() ? items.filter(isPutBack) : items;
+    const notIn = () => isOver2() ? [] : work.records().filter((item) => !drawn.has(item.id));
+    const coming = () => comingOrder(notIn());
+    function admitted(items) {
+      const waiting = new Set(notIn().map(({ id }) => id));
+      return waiting.size === 0 ? items : items.filter(({ id }) => !waiting.has(id));
+    }
+    function letFewIn() {
+      const left = notIn();
+      if (left.length <= DRAWN_AT_ONCE) for (const { id } of left) drawn.add(id);
+    }
+    function again() {
+      letFewIn();
+      return isOver2() ? [] : comingOrder(work.records());
+    }
+    function letIn(ids) {
+      if (ids.every(isIn)) return;
+      const asked = new Set(ids);
+      const named = work.records().filter(({ id }) => asked.has(id) && !drawn.has(id));
+      if (named.length === 0) return;
+      draw(named);
+    }
+    function draw(items) {
+      isRefreshed = false;
+      for (const { id } of items) drawn.add(id);
+      attempt4(() => {
+        work.drawCards(items);
+      });
+    }
+    function readPage2() {
+      stage = "edits";
+      if (work.records().length === 0) placeEdits();
+      else attempt4(work.readPage);
+    }
+    function placeEdits() {
+      const isEveryRecord = work.records().every(isPutBack);
+      attempt4(work.placeEdits);
+      if (isOver2()) return;
+      stage = isEveryRecord ? "blocks" : "places";
+      placed.tell();
+    }
+    function placeAll() {
+      stage = "blocks";
+      attempt4(work.placeAll);
+    }
+    function readBlocks() {
+      stage = "marks";
+      attempt4(work.readBlocks);
+    }
+    function paintSome() {
+      const left = work.records().filter(({ id }) => !painted.has(id));
+      const began = breath.now();
+      let count3 = 0;
+      if (left.length > 0) {
+        attempt4(() => {
+          count3 = work.paint(left, () => isHurried || breath.now() - began < slice);
+        });
+      }
+      for (const { id } of left.slice(0, Math.max(count3, 1))) painted.add(id);
+      if (count3 >= left.length || left.length <= 1) toCards();
+    }
+    function toCards() {
+      if (isOver2()) return;
+      stage = notIn().some((item) => paneForItem(item) === TAB.ACTIVE) ? "open cards" : "done cards";
+    }
+    function drawSome() {
+      const left = coming();
+      if (left.length === 0) {
+        end();
+        return;
+      }
+      const began = breath.now();
+      draw(left.slice(0, isHurried ? left.length : step));
+      const took = breath.now() - began;
+      if (took < slice / 2) step = Math.min(step * 2, MOST);
+      else if (took > slice) step = Math.max(Math.floor(step / 2), FEWEST);
+      toCards();
+    }
+    function end() {
+      if (!isRefreshed) {
+        isRefreshed = true;
+        attempt4(work.refreshCards);
+        return;
+      }
+      stage = "in";
+      allIn.tell();
+    }
+    function piece() {
+      switch (stage) {
+        case "page":
+          readPage2();
+          return;
+        case "edits":
+          placeEdits();
+          return;
+        case "places":
+          placeAll();
+          return;
+        case "blocks":
+          readBlocks();
+          return;
+        case "marks":
+          paintSome();
+          return;
+        case "open cards":
+        case "done cards":
+          drawSome();
+          return;
+        case "in":
+          return;
+      }
+    }
+    function goOn() {
+      if (isOver2() || cancelTask) return;
+      cancelTask = breath.nextTask(() => {
+        cancelTask = null;
+        const gap = endedAt === null ? 0 : breath.now() - endedAt;
+        slice = Math.min(Math.max(gap, SLICE_MS), LONGEST_SLICE_MS);
+        piece();
+        endedAt = breath.now();
+        goOn();
+      });
+    }
+    function dropTask() {
+      cancelTask?.();
+      cancelTask = null;
+    }
+    letFewIn();
+    return {
+      start: () => {
+        if (!work.records().some(isPutBack)) placed.tell();
+        goOn();
+      },
+      again,
+      stage: () => stage,
+      isIn,
+      letIn,
+      coming,
+      admitted,
+      forPass,
+      marked: (items) => {
+        if (stage === "marks") return items.filter(({ id }) => painted.has(id));
+        return isBeforeEdits() || stage === "places" || stage === "blocks" ? [] : items;
+      },
+      whenPlaced: placed.when,
+      whenIn: allIn.when,
+      finishNow: () => {
+        dropTask();
+        isHurried = true;
+        while (!isOver2()) piece();
+      },
+      stop: () => {
+        dropTask();
+        placed.forget();
+        allIn.forget();
+        stage = "in";
+      }
+    };
+  }
+
+  // src/browser/review-layer/boot/page-breath.ts
+  var page_breath_exports = {};
+  __export(page_breath_exports, {
+    pageBreath: () => pageBreath
+  });
+  function pageBreath(win) {
+    return {
+      now: () => win.performance.now(),
+      nextTask: (run) => {
+        const { port1: mine, port2: other } = new win.MessageChannel();
+        const close = () => {
+          mine.onmessage = null;
+          mine.close();
+        };
+        mine.onmessage = () => {
+          close();
+          run();
+        };
+        other.postMessage(null);
+        return close;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/cards-by-name.ts
+  var cards_by_name_exports = {};
+  __export(cards_by_name_exports, {
+    createCardsByName: () => createCardsByName
+  });
+  function createCardsByName(rail, coming) {
+    let owed = null;
+    function tell(id, say) {
+      if (owed && !coming.isIn(id)) {
+        owed.push({ id, say });
+        return;
+      }
+      coming.letIn([id]);
+      say();
+    }
+    function together(run) {
+      const mine = [];
+      const errors = [];
+      const attempt4 = (act) => {
+        try {
+          act();
+        } catch (error) {
+          errors.push(error);
+        }
+      };
+      owed = mine;
+      attempt4(run);
+      owed = null;
+      coming.letIn(mine.map(({ id }) => id));
+      for (const { say } of mine) attempt4(say);
+      if (errors.length > 0) throw errors[0];
+    }
+    return {
+      together,
+      upsertCard: (item) => {
+        tell(item.id, () => {
+          rail.upsertCard(item);
+        });
+      },
+      setCardState: (id, state) => {
+        tell(id, () => {
+          rail.setCardState(id, state);
+        });
+      },
+      setCardNotice: (id, text2) => {
+        tell(id, () => {
+          rail.setCardNotice(id, text2);
+        });
+      },
+      setCardBadge: (id, failure2) => {
+        tell(id, () => {
+          rail.setCardBadge(id, failure2);
+        });
+      },
+      attachCardNode: (id, node) => {
+        tell(id, () => {
+          rail.attachCardNode(id, node);
+        });
+      }
+    };
+  }
+
   // lahe-register:src/browser/review-layer/boot/script-config.ts
-  var converted37 = Object.assign({}, script_config_exports, frame_rule_exports, this_page_exports, page_store_exports, record_book_exports, after_save_exports, access_exports, reader_activity_exports, rail_chords_exports, style_desk_exports, review_ends_exports, show_place_exports, changed_marks_exports, check_once_exports, old_address_exports, reader_place_exports, surface_keeper_exports);
+  var converted37 = Object.assign({}, script_config_exports, frame_rule_exports, this_page_exports, page_store_exports, record_book_exports, after_save_exports, access_exports, reader_activity_exports, rail_chords_exports, style_desk_exports, review_ends_exports, show_place_exports, changed_marks_exports, check_once_exports, old_address_exports, reader_place_exports, surface_keeper_exports, loading_exports, page_breath_exports, cards_by_name_exports);
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.bootRules = converted37;
 

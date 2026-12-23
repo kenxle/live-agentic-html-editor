@@ -200,6 +200,15 @@ export class FakeElement extends FakeNode {
     return this.elements[0] ?? null;
   }
 
+  get lastElementChild(): FakeElement | null {
+    return this.elements.at(-1) ?? null;
+  }
+
+  get previousElementSibling(): FakeElement | null {
+    const siblings = this.parentNode?.elements ?? [];
+    return siblings[siblings.indexOf(this) - 1] ?? null;
+  }
+
   get nextElementSibling(): FakeElement | null {
     const siblings = this.parentNode?.elements ?? [];
     const at = siblings.indexOf(this);

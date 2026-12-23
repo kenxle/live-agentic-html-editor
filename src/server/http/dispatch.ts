@@ -13,6 +13,7 @@ import { classifyHost, HOST_FAMILY } from "../../contract/site-addresses.ts";
 import type { HostClass } from "../../contract/site-addresses.ts";
 import { createNoteOnce } from "../store/helper-log.ts";
 import type { HelperLog } from "../store/helper-log.ts";
+import type { ListenerKind } from "../system/listeners.ts";
 import { sendJson, sendLibraryJson } from "./answers.ts";
 import { BODY_MAX_BYTES, createBodies, SUMMARY_BODY_MAX_BYTES } from "./bodies.ts";
 import { answerCommandRoute } from "./command-requests.ts";
@@ -30,8 +31,6 @@ import { answerSignedRoute } from "./signed-requests.ts";
 const HOSTS_SHOWN_MAX = 200;
 const HOSTS_FULL = "further refused Hosts are not logged until the helper restarts";
 const TEXT_PLAIN = "text/plain; charset=utf-8";
-
-export type ListenerKind = "api" | "pages";
 
 export interface StartingHealth {
   readonly version: string;

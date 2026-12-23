@@ -296,9 +296,8 @@ test("a refused write appends nothing, so cross-origin tests can assert on effec
 });
 
 test("startService names the real service entry, so the swap is one constant", () => {
-  // Not a behavior test. It records where the swap happens: point the tests'
-  // `entry` at SERVICE_ENTRY once src/service/index.js is a real server that
-  // honors the readiness contract in test/helpers/service.js.
-  assert.match(SERVICE_ENTRY, /src[\\/]service[\\/]index\.js$/);
+  // Not a behavior test. The harness has to start this file and no forwarder:
+  // a file that is only required does not know that it was run.
+  assert.match(SERVICE_ENTRY, /src[\\/]server[\\/]direct-start\.ts$/);
   assert.match(STUB_SERVICE_ENTRY, /test[\\/]fixtures[\\/]servers[\\/]stub-service\.js$/);
 });

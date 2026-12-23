@@ -2,6 +2,7 @@
  * read-when: Changing how the head, its menu, the tabs, the panes or the search and filter row look.
  */
 
+import { CARDS_COMING_ATTR } from "./coming-order.ts";
 import { HAND_EDIT_ATTR } from "./rail-names.ts";
 
 export const HEAD_CSS: string = [
@@ -86,6 +87,7 @@ export const HEAD_CSS: string = [
   ".empty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
   ".pane:not(:has(.card:not([data-lahe-blank]))) .empty{display:block}",
   ".pane:has(.card:not([data-lahe-blank])) .empty{display:none}",
+  ".pane[" + CARDS_COMING_ATTR + "] :is(.empty,.filterempty,.searchempty){display:none !important}",
   ".card[data-lahe-blank]{display:none}",
 
   ".empty[data-lahe-empty='page']{text-align:left;padding:14px 6px;flex-direction:column;gap:7px}",
@@ -94,7 +96,7 @@ export const HEAD_CSS: string = [
   ".empty__line{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
 
   ".panehead{order:-1;flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-  ".pane:not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
+  ".pane:not([" + CARDS_COMING_ATTR + "]):not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
 
   ".filterwrap{position:relative;flex:none}",
   ".filterbtn{display:flex;align-items:center;gap:5px;font:inherit;font-size:11.5px;font-weight:550;",

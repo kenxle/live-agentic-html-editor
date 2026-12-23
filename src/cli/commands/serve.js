@@ -37,6 +37,8 @@ var selfStop = require("../../service/self_stop.js");
 
 var BIN = path.join(__dirname, "..", "..", "..", "bin", "lahe.js");
 var RESTART_WAIT_MS = 15000;
+// The signals that stop the helper, and the exit code when one ends it at once.
+var STOP_SIGNALS = { SIGTERM: 143, SIGINT: 130, SIGHUP: 129 };
 
 var USAGE = [
   "usage: lahe serve [--restart] [--always-on] [--port <n>] [--state-dir <path>] [--review <id>] [--origin <origin>]",
@@ -385,12 +387,21 @@ async function run(argv, deps) {
     return 1;
   }
 
-  // Nothing left to do here. The listener keeps the event loop alive; SIGTERM
-  // closes it politely and a kill -9 does not, and the log survives either.
+  // Nothing left to do here. The listener keeps the event loop alive. Each of
+  // these signals closes it politely and a kill -9 does not, and the log
+  // survives either.
   return new Promise(function (resolve) {
-    process.on("SIGTERM", function () {
-      helper.close().then(function () {
-        resolve(0);
+    var stopping = false;
+    Object.keys(STOP_SIGNALS).forEach(function (signal) {
+      process.on(signal, function () {
+        if (!stopping) {
+          stopping = true;
+          helper.close().then(function () { resolve(0); }, function () { resolve(1); });
+          return;
+        }
+        // Whoever asks twice does not want to wait. A terminal that closes says
+        // SIGHUP more than once by itself, so that one is not somebody asking.
+        if (signal !== "SIGHUP") process.exit(STOP_SIGNALS[signal]);
       });
     });
     onSelfStop.then(resolve);

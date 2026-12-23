@@ -289,3 +289,14 @@ test("an empty review in the address reaches the check as it came, not as no rev
   assert.ok(line !== undefined);
   assert.equal(line.includes("(null)"), false, line);
 });
+
+test("health leaves out whether a .lahe address is known while nobody can tell", async (t) => {
+  const short = "http://s-1.lahe:" + String(PAGES_PORT);
+  const told = async (made: Dispatched): Promise<unknown> => {
+    const said = json(await ask(made.api, { path: HEALTH + "?review=r_one", headers: { host: loopback(made.api), origin: short, "x-lahe-client": "layer" } }));
+    assert.equal(said["ok"], true);
+    return said["address_known"];
+  };
+  assert.equal(await told(await dispatched(t, { lahe: false, laheOn: true })), undefined);
+  assert.equal(await told(await dispatched(t, { lahe: false, laheOn: false })), false);
+});

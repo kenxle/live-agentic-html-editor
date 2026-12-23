@@ -61,13 +61,17 @@ function sayError(error: unknown): void {
 export function repaintOpen(items: readonly Item[], on: {
   readonly document: Document;
   readonly comments: Pick<Comments, "highlights" | "boxFor" | "repaint">;
-}): void {
-  const { document: doc, comments } = on;
+  readonly hasTime?: () => boolean;
+}): number {
+  const { document: doc, comments, hasTime = (): boolean => true } = on;
   let hasFailed = false;
+  let count = 0;
   comments.highlights?.ensureStylesheet();
   withPageReading(doc, () => {
-    for (const item of items.filter(isMarked)) {
-      if (comments.boxFor(item.id)) continue;
+    for (const item of items) {
+      if (count > 0 && !hasTime()) return;
+      count += 1;
+      if (!isMarked(item) || comments.boxFor(item.id)) continue;
       try {
         comments.repaint(item.id, item);
       } catch (error) {
@@ -76,4 +80,5 @@ export function repaintOpen(items: readonly Item[], on: {
       }
     }
   });
+  return count;
 }

@@ -139,6 +139,14 @@ The file, and what a command reads from it. `readLiveHolders` and `live` measure
 
 `stop` writes over no file that names another process.
 
+`mend` runs on the 15-second beat. A torn file made `lahe review`, `library` and `serve --restart` refuse a healthy server until somebody restarted it by hand. The file is written again when it is torn, missing or names a process that is gone, and only while `state-id` still holds this server's id: a folder that was taken away is not made again. The file of another process that is there is left alone, whole or not. A file that is as it was is not read again, because it holds every review.
+
+It says which folder it belongs to. A copy of a state folder has the id and the file of the first one, and without this a server on the copy would be taken for a second one on the same folder.
+
+## `ready-reading.ts`
+
+A file that is not there, one that cannot be read just now and one that is damaged are three things: only the first and the last say anything about the server.
+
 ## `review-record.ts` and `review-reading.ts`: not there, not readable, damaged
 
 A held review is frozen and a change makes a new one, so what is worked out from a record can be kept with it. The freeze is shallow, as `review-files.ts`'s is.

@@ -976,7 +976,8 @@ closes.
 
 Asked with `?review=<id>` by a page (a request with an `Origin` header), `health` also answers
 `address_known`: whether that origin is good for that review, by the same rule the origin check applies.
-It is true or false. An unknown review and an unknown address both answer false, so from its own address
+It is true or false, or left out when the helper cannot tell: for an address ending in `.lahe`, while that
+option is set up and not proved to work on this computer. An unknown review and an unknown address both answer false, so from its own address
 another website learns nothing beyond being refused. One that already knows a review's id can ask with
 the origin `null`, which most reviews accept for pages opened from disk, and learn that this computer has
 that review. It gets no content and no access, and the ids are 48 random bits. With no `Origin` or no review the field is left
@@ -1985,6 +1986,14 @@ open window, the last Library poll and the last wake from sleep. A check that
 comes more than four intervals late counts as a wake. An open session never
 lets it stop, and removes the file. A helper starting up removes any old file,
 so a close from before it existed never stops it.
+
+**One helper for each state dir.** A second one on another port refuses to start, and names the port of
+the first. It does so only when the first is proved: `service.json` is this folder's and names a live
+process, and that process answers twice with this folder's id. One that is silent, starting or just ending
+never keeps another from starting.
+
+A running helper writes `service.json` again within 15 seconds when the file is torn, missing or names a
+process that is gone. It never writes over the file of another live process.
 
 Separately, the helper reads the state dir's random token,
 `<state>/state-id`, when it starts. It stops within 30 seconds (two 15-second

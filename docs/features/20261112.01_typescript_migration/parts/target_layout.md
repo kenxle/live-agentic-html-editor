@@ -89,7 +89,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `catalog_reader.js` | `server/library/reader.ts`, `catalog.ts`, `placed-reviews.ts`, `site-changes.ts`, `review-facts.ts`, `last-worked.ts`, `own-page.ts`, `document-checks.ts`, `projects.ts`, `old-servers.ts`, `placing.ts`, `sessions-seen.ts`, `fold-rows.ts`, `row-answer.ts`, `listed-parts.ts` | SV6 |
 | (new, with the Library's list) | `domain/library-changes.ts`, `server/library/list-answers.ts`, `browser/library-page/held-list.ts` | SV6d |
 | `summary.js` | `server/menu-bar/`: `summary.ts`, `kept-parts.ts`, `kept-sessions.ts`, `reply-watch.ts`, `unread.ts`, `cutoff.ts`, `sections.ts`, `menu-text.ts`; `contract/menu-summary.ts`; `server/library/listed-parts.ts` | SV6 |
-| `index.js` | `server/main.ts`; `server/http/dispatch.ts`, `bodies.ts`, `answers.ts`, `page-addresses.ts`, `server-request.ts`, `preflight.ts`, `review-requests.ts`, `command-requests.ts`, `library-requests.ts`, `signed-requests.ts` | SV7 |
+| `index.js` | `server/main.ts`, `server-parts.ts`, `loading.ts`, `ready-report.ts`, `direct-start.ts`; `server/system/listeners.ts`, `pages-port.ts`, `one-server.ts`, `beat.ts`, `health-probe.ts`; `server/store/ready-reading.ts`; `server/http/layer-script.ts`, `dispatch.ts`, `bodies.ts`, `answers.ts`, `page-addresses.ts`, `server-request.ts`, `preflight.ts`, `review-requests.ts`, `command-requests.ts`, `library-requests.ts`, `signed-requests.ts` | SV7 |
 | `request_door.js` | `server/http/request-door.ts` | SV7 |
 
 ## `src/layer/` to `src/browser/` (browser chain)
