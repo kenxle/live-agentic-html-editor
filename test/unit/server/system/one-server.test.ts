@@ -94,7 +94,8 @@ const NO_PROOF: readonly (readonly [string, Answer])[] = [
   ["that is still starting", says({ starting: true, started_at: "2026-12-23T00:00:01.000Z" })],
   ["that is no server of Lahe's", (response) => response.end("hello")],
   ["that refuses", (response) => response.writeHead(500).end()],
-  ["that drops the connection", (response) => response.destroy()]
+  ["that drops the connection", (response) => response.destroy()],
+  ["longer than any answer of health", (response) => response.end(JSON.stringify({ ok: true, state_id: ID, started_at: STARTED, more: "x".repeat(70_000) }))]
 ];
 
 for (const [what, answer] of NO_PROOF) {
@@ -149,4 +150,23 @@ test("a process number that another program has now, with nobody on the port, is
   assert.equal(await otherServerOf(dir, ID, ASKED_PORT), null);
   names(dir, 99999999, world.pid);
   assert.equal(await otherServerOf(dir, ID, ASKED_PORT), null, "a port that is none");
+});
+
+test("a program on the port cannot send the question on to another address", async (t) => {
+  const real = await answering(t, says({}));
+  const sender = await answering(t, (response) => response.writeHead(302, { location: "http://127.0.0.1:" + String(real.port) + "/" }).end());
+  assert.equal(await otherServerOf(sender.dir, ID, ASKED_PORT), null);
+  assert.equal(real.asked, 0);
+});
+
+test("a process of another account is not this folder's server", async (t) => {
+  const world = await answering(t, says({}));
+  t.mock.method(process, "kill", (pid: number, signal: number) => {
+    assert.deepEqual([pid, signal], [world.pid, 0]);
+    throw Object.assign(new Error("not permitted"), { code: "EPERM" });
+  });
+  const found = await otherServerOf(world.dir, ID, ASKED_PORT);
+  t.mock.restoreAll();
+  assert.equal(found, null);
+  assert.equal(world.asked, 0);
 });
