@@ -100,7 +100,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
      and `rail/tabs/done.ts` listen);
    - every page change the observer sees (`replay.noteMutations`);
    - every poll tick (`review/sync/`);
-   - mouse movement and hover.
+   - mouse movement and hover. A hover asks what is under the pointer
+     (`elementFromPoint`), never the page (`editing/gap-finder.ts`).
 3. **A loop over cards does not call something that loops over cards.** That is
    work in the square of the review's size. Put any loop over cards inside
    `rail.batchCards`: the tab counts, the pill, Hold and the Send buttons are
@@ -189,8 +190,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   paragraph with no record: at most eight elements and no search of the page. A
   record's own paragraph written anew, or a new comment: one text searched, at
   most sixteen elements. Twenty `replaceState` calls by the page make no remount
-  and no pass, and a commit's own task reads no leaf text. A new hot path gets a
-  case here.
+  and no pass, and a commit's own task reads no leaf text. With an edit open,
+  each of ten mouse moves reads at most ten markups, and an edit of 300 blocks
+  where nothing moves reads at most three boxes a frame and asks for no style. A
+  new hot path gets a case here.
 - **The rail's own cases in the same file** count every write to the rail and
   every search in it. Naming all 362 cards again with nothing changed writes
   nothing and searches nothing. A changed answer about the agent writes to no

@@ -113,7 +113,8 @@ There are two checks, and they do different jobs.
 
 | Job | File |
 | --- | --- |
-| The open edit, its listeners, the bar and its menu | `src/layer/editing.js` |
+| The open edit and its listeners | `src/layer/editing.js` |
+| The bar and its menu, the frame, "+ Write here", the placeholder, the room below the page | `edit-bar.ts`, `type-menu.ts`, `edit-frame.ts`, `write-here-line.ts`, `gap-finder.ts`, `writing-aids.ts`, `page-room.ts` in `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | What each key means, the edit's own undo, its blocks and caret, Enter, joins, paste, block types, bold and italic | `key-rules.ts`, `step-history.ts`, `open-blocks.ts`, `edit-caret.ts`, `block-writes.ts`, `block-types.ts`, `format-words.ts` in `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | What a sitting stores, when, the size estimate, finding and undoing a record | `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | DOM block rules: leaf walk, insert point, host, tag swap, a record's run | `src/browser/review-layer/anchoring/blocks.ts`, `block-build.ts` |

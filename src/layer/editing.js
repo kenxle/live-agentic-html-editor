@@ -1469,8 +1469,7 @@
     }
 
     function barRect() {
-      var report = view && view.bar.report();
-      return report ? report.rect : null;
+      return view && view.bar.node.style.display !== "none" ? view.bar.node.getBoundingClientRect() : null;
     }
 
     function drawEditor() {
