@@ -19,7 +19,7 @@ import type { FakeTabStorage } from "./fake-tab.ts";
 import { scrollPage } from "./fake-scroll.ts";
 
 export function domTypesFit(win: Window): PageReloader {
-  const options: ReloaderOptions = { review: "r", window: win, isBusy: () => false, onPageChanged: () => undefined, railState: null };
+  const options: ReloaderOptions = { review: "r", window: win, isBusy: () => false, onPageChanged: () => undefined, onPutOff: () => undefined, railState: null };
   return createPageReloader(options);
 }
 
@@ -58,6 +58,7 @@ function rig(
     window,
     isBusy: options.isBusy ?? (() => false),
     onPageChanged: options.onPageChanged ?? (() => log.push("said")),
+    onPutOff: () => log.push("put off"),
     railState: options.railState ?? null
   });
   return {
@@ -101,6 +102,7 @@ test("several changes inside the wait are one reload", (t) => {
   }
   assert.equal(h.reloader.report().reloadChecks, 0);
   h.wait(1);
+  h.wait(RELOAD_NOTICE_MS);
   assert.equal(h.reloader.report().reloadsFired, 1);
 });
 
@@ -135,6 +137,28 @@ test("busy, or a busy check that throws, puts the reload off until a later poll 
   h.wait(0);
   h.wait(RELOAD_NOTICE_MS);
   assert.deepEqual(h.log, ["said", "reload"]);
+});
+
+test("a reader who starts something while the reload is being announced keeps the page, and it reloads when they are done", (t) => {
+  let busy = false;
+  const h = rig(t, { isBusy: () => busy });
+  h.reloader.noteTargetMtime(T0);
+  h.reloader.noteTargetMtime(T1);
+  h.wait(RELOAD_DEBOUNCE_MS);
+  busy = true;
+  h.wait(RELOAD_NOTICE_MS);
+  assert.deepEqual(h.log, ["said", "put off"]);
+  assert.deepEqual([...h.page.window.sessionStorage.values.keys()], []);
+  assert.deepEqual(h.reloader.report(), { targetMtime: T1, reloadPending: true, reloadsFired: 0, reloadChecks: 1 });
+  h.reloader.noteTargetMtime(T1);
+  h.wait(0);
+  assert.deepEqual(h.log, ["said", "put off"]);
+  busy = false;
+  h.reloader.noteTargetMtime(T1);
+  h.wait(0);
+  h.wait(RELOAD_NOTICE_MS);
+  assert.deepEqual(h.log, ["said", "put off", "said", "reload"]);
+  assert.equal(h.reloader.report().reloadsFired, 1);
 });
 
 test("one thing that fails costs only itself", (t) => {

@@ -26,6 +26,7 @@ export function storageStatus({ now, shown, connectionFailed, heard, queued, due
 
 export interface StatusLine {
   refresh: () => void;
+  again: () => void;
   now: () => StorageStatus | null;
   stop: () => void;
 }
@@ -42,6 +43,15 @@ export function createStatusLine(options: {
     timer = null;
   }
 
+  function again(): void {
+    if (shown === null) return;
+    try {
+      options.onStatus(shown);
+    } catch {
+      return;
+    }
+  }
+
   function refresh(): void {
     stop();
     const now = Date.now();
@@ -52,12 +62,8 @@ export function createStatusLine(options: {
     }
     if (next === shown) return;
     shown = next;
-    try {
-      options.onStatus(next);
-    } catch {
-      return;
-    }
+    again();
   }
 
-  return { refresh, now: () => shown, stop };
+  return { refresh, again, now: () => shown, stop };
 }
