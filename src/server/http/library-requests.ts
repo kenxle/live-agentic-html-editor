@@ -14,7 +14,7 @@ import type { RequestParts, ServerRequest } from "./server-request.ts";
 
 function seenWhenSent(res: ServerResponse, deps: RouteDeps): void {
   res.once("finish", () => {
-    if (!res.destroyed && res.socket?.destroyed !== true) deps.catalog.markSeen(deps.now());
+    deps.catalog.markSeen(deps.now());
   });
 }
 
