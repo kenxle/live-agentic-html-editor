@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/http/`: which request is answered
 
-This folder holds the checks every request passes before a handler sees it. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
+This folder holds the checks every request passes before a handler sees it, and the handlers. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 **Loopback is not a boundary.** Any page the browser has open can talk to a local port, and a preflight is something only browsers do. So every request proves itself, here, and nothing is checked in the browser. The first version of the decision is D11 in the original architecture.
 
@@ -44,3 +44,23 @@ These routes let a caller name a folder to serve. A browser sends an Origin with
 The menu bar app signs each request instead of sending the secret, so a program squatting on the port learns nothing it can use. `test/fixtures/menubar/proof_vectors.json` holds every intermediate value, and the Swift app checks the same file.
 
 Used nonces are in memory only. A capture taken just before a restart would meet an empty list, so a signature older than the server's start is refused. The app's first request after a start can be refused once for that; its next is signed after it. A nonce is kept only after everything else passed, so nobody without the secret can fill the list. The headers are checked before the body is read, so a page cannot make the server hold large bodies.
+
+## The handlers
+
+`routes.ts` names a handler for every route, so a route with none does not compile. A handler gets the id that was checked. It never reads one from the body. `RouteDeps` has no optional field: a test builds the whole of it (`test/unit/server/http/support/rig.ts`, or `test/helpers/route_deps.js` for the tests that are still JavaScript). A handler answers at once unless it waits for a page being drawn, so it is not `async` for nothing.
+
+**A stored comment must wake somebody.** The page takes "accepted" as the end of it, so a line the feed could not take is the server's debt. It is kept and tried again. An event stored before gets a line only when its item still waits: a review adopted by a new session has a feed that never had the old lines, and that agent would wake for finished work.
+
+The review is folded before the line is written, because the agent that wakes reads `review.json` at once.
+
+An agent is woken by a transition and never by typing: `item.ready`, and `item.reopened`.
+
+**A page posts only what a page does.** A review made again from its log takes its token, its owner and its origins from `review.created`, `review.adopted` and the origin events, and every script on a reviewed page can read the token. So `events.append` takes the six types the review layer sends and rejects the rest one by one. The check comes after the duplicate check, so an event that is on disk is never answered as refused.
+
+**What the post may answer.** A post that was refused must never look taken, and one that was taken must never look refused: the page keeps the words until it is told. A write that fails is a 500, the page keeps the words and sends them again, and whatever did land comes back as a duplicate.
+
+**`review.write` is for commands.** It is one change: one write of `meta.json`, one append, one of `service.json`.
+
+**A fault is not a refusal.** A page that hears "malformed" gives its words up; one that hears "could not do this just now" sends them again. A 500 says nothing of what failed, because the reason can name the state folder.
+
+**What the rail hears** (`agent-answer.ts`). What waits is counted once for each `seq` of a log, not once for each poll. The oldest item is dated from when it last became work, not from when the card was made, and a comment held in the browser from its release. An item the page check holds open is dated from the agent's reply: the agent answered, so nobody has been silent. A review with no session is never told that no agent is listening.

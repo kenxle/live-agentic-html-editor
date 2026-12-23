@@ -926,7 +926,7 @@ together with an old origin, and `data-lahe-spellings` carries the page's other 
 
 `review.retire` (CLI secret, like `site.bind`) is `lahe review retire`. Only the owning session may
 retire its review (`PROTO_NOT_OWNER` otherwise). A retired review answers on no page, fails the Origin
-check, takes no events (`PROTO_REVIEW_RETIRED`), and is never counted as its file's review.
+check, takes no events and no `review.write` (both `PROTO_REVIEW_RETIRED`), and is never counted as its file's review.
 
 A link address (`/.lahe-source/<hash>/...`) to a file with its own review is redirected, `302` and
 `no-store`, to the file's own address, built from the registry, only when the request carries both
@@ -967,6 +967,21 @@ that review. It gets no content and no access, and the ids are 48 random bits. W
 out. `SERVICE_CONTRACT` did not move for it: the page reads a missing field as "this helper does not
 say" and goes on.
 
+A page is also told `review_retired: true` when the review it names is retired and its own address is
+registered for it, or would be but for the retirement. It is left out otherwise, so another website learns
+nothing: a retired review and an invented id answer it alike.
+
+**`events.append`.** A page may post `item.created`, `item.content`, `item.ready`, `item.deleted`,
+`item.closed` and `reply.seen`. Every other event type is the server's own, and is rejected one by one
+while the rest of the post is taken. The answer is 200 with `accepted` (on disk, now or before), `stored`
+(now), `duplicates` (before), `rejected` and `seq`. Each rejection has `event_id` when the event had one,
+`reason` and `code`: `EVENT_NOT_AN_OBJECT`, `EVENT_ID_MISSING`, `EVENT_TYPE_UNKNOWN` (also a type a page
+may not post), `READ_MARK_REFUSED`, `CHOICE_REFUSED` or a run's code.
+
+A refused `window.claim` answers 409 with `code: "PROTO_SECOND_WINDOW"` beside the fields it always had.
+A fault inside the server answers 500 `PROTO_SERVER_ERROR` with no path and no error text; the reason is
+in `helper.log`. The origin that could ask may read it.
+
 `library.get` is the built library, served as `application/javascript`, read from `dist/` once at serve
 start (a missing build is a loud startup failure, never a 404 a reviewer meets). It needs no credential
 because it carries no review data and no token: it is the same public bytes as the file in the repo.
@@ -974,6 +989,7 @@ The exemption is `AUTH.NONE` in the route table, exactly the way `health`'s is, 
 branch around the check block.
 
 `review.write` body is `{review, origins: [origin...], target_path?, source_path?, source_hint?, page_path?, adopt_session?}`.
+One request is one change: adoption, origins, paths, `--only` and the source hint are written together. A retired review refuses it.
 `adopt_session` takes a review whose owner is `legacy` into that agent session (a `review.adopted` event), and only while a Library pick-up of this review is pending for that session; anything else is refused with 409. The review token is readable by scripts on the reviewed page, so the pending pick-up, which only the reviewer's click can queue, is the gate. The answer carries `adopted_into`.
 It exists so `add` never has to stop a running helper: writes to a review the helper HOLDS go through
 the helper, which is the single writer of that review's log. Stopping the helper disconnects every
@@ -1403,6 +1419,7 @@ with no file bytes. An allowlisted file not on disk yet is a 404 too.
 | `PROTO_CONFIRM_NEEDED` | 409 | A hand-over on a watched session without `confirmed` |
 | `PROTO_NO_LAUNCH` | 409 | A launch on a legacy or worktree row, which has no session a new agent could take over (adversary fixes) |
 | `PROTO_CATALOG_UNREADABLE` | 500 | `catalog.json` is corrupt: a Star or a rename |
+| `PROTO_SERVER_ERROR` | 500 | Something failed inside the server. The reason is in `helper.log` |
 
 **What the API routes answer** (`src/service/catalog_actions.js`). Nothing in a body names a file, a
 root or a URL, and fields a route does not list are never read.
@@ -1661,9 +1678,12 @@ exists. The helper appends one line per READY TRANSITION on a review this sessio
   transitions wake: `item.ready`, and `item.reopened`, which is the reviewer saying "this is not
   done" about an item an agent already answered. The projector treats both as ready, so the feed
   does too; a reopen used to be silent, and a host waiting on the tail waited forever.
-- **Idempotent.** Only events the log newly stored are considered, so a reconnect replay walks past.
-  The feed's own `(review, item, rev)` key is the second belt; a re-ready after rework carries a new
-  rev and legitimately appends again.
+- **Idempotent.** An event the log newly stored adds a line. One stored before adds it only while its
+  item still waits at that revision, which is how a comment whose line was never written still wakes
+  somebody. The feed's own `(review, item, rev)` key refuses a second line; a re-ready after rework
+  carries a new rev and legitimately appends again.
+- **A line that could not be written is owed.** It is tried again at the next post, poll or read of a
+  review of that session. What is owed is in memory: after a restart `lahe monitor` still finds the work.
 - **Pointers, not payloads.** A line carries no `note`, no `change`, and no page text. Intent reaches
   an agent through `review.json` alone, which is where D12's classes and fencing live.
 
