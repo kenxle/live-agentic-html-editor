@@ -550,10 +550,16 @@ polls, status reads, and browser event appends trigger the same fold immediately
 review latency stays at the page's poll (one second focused, 30 seconds visible) or better without scanning every accumulated
 review folder four times per second. A file shorter than its recorded offset was truncated
 or rewritten rather than appended to, so the offset **resets to zero and the file is re-folded**,
-which is safe because folding is idempotent (`protocol.nextReadOffset`). A final line with no
+which is safe because a line whose event is in the log is passed over (`protocol.nextReadOffset`). A final line with no
 trailing newline is **held until it completes**, so a torn write is never half-parsed
 (`protocol.splitCompleteLines`). A handled line whose page is still being drawn is held too, with the
 lines after it in that file, and folds as soon as the render is ready.
+
+**The same line again.** A copy of a line earlier in the same file is folded only when it is accepted and
+changes something: it releases an item the page check held, or shows another answer. So an agent whose
+`handled` was held fixes the page and sends the same line again. A line already in the log is not judged
+again, after a restart either; on that second reading a copy counts only when it releases the item it
+repeats the answer of (`src/server/store/replies.ts`).
 
 **The agent segment of `replies-<agent>.jsonl` is a path component** and is constrained to the same
 safe character set as review ids (`protocol.SAFE_ID`). Files whose agent segment fails the filter are
@@ -625,7 +631,7 @@ prints `after_full` and `after_html` as null and each `after_history` entry with
 included, through the run take-back. When the record retagged its anchor, the take-back's
 `anchor_tag_after` is the anchor's old tag and its change text says to change it back
 (`record.RUN_TAKEBACK_TAG_LINE`). The helper's handled check holds a take-back with `remove_blocks`
-while any listed block is still after the anchor (`handled_check.takeBackVerdictFor`).
+while any listed block is still after the anchor (`takeBackVerdict` in `src/server/store/run-verdict.ts`).
 
 **What the helper checks on a run record** (`record.validateRun`, on append and again when the
 projection folds a line already in the log). The byte ceilings come first, then `cleanBlock` on each
