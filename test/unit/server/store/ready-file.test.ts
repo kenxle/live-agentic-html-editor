@@ -3,6 +3,7 @@
  */
 
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -166,4 +167,114 @@ test("stop writes over no other server's file, and makes no folder that is gone"
   r.ready.stop();
   r.ready.now();
   assert.equal(fs.existsSync(r.dir), false);
+});
+
+const ID = "state-id-of-this-server";
+
+function gone(): number {
+  return spawnSync(process.execPath, ["-e", ""]).pid;
+}
+
+function running(t: TestContext): Rig {
+  const r = rig(t);
+  fs.writeFileSync(path.join(r.dir, "state-id"), ID + "\n");
+  r.ready.write(DETAILS);
+  return r;
+}
+
+const FAULTS: readonly (readonly [string, (r: Rig) => void])[] = [
+  ["torn", (r) => { fs.writeFileSync(r.file, r.text().slice(0, 60)); }],
+  ["torn", (r) => { fs.writeFileSync(r.file, ""); }],
+  ["missing", (r) => { fs.rmSync(r.file); }],
+  ["naming a process that is gone", (r) => { fs.writeFileSync(r.file, JSON.stringify({ port: 7817, pid: gone(), started_at: DETAILS.started_at })); }],
+  ["naming a process that is gone", (r) => { fs.writeFileSync(r.file, JSON.stringify({ pid: gone() })); }]
+];
+
+for (const [index, [what, harm]] of FAULTS.entries()) {
+  test("mend writes the file again when it is " + what + " (" + String(index + 1) + ")", (t) => {
+    const r = running(t);
+    const whole = r.text();
+    r.ready.mend(ID);
+    harm(r);
+    const before = r.writes();
+    r.ready.mend(ID);
+    r.ready.mend(ID);
+    assert.equal(r.text(), whole);
+    assert.equal(r.writes(), before + 1);
+    assert.deepEqual(r.lines, ["service.json was " + what + ", so it was written again"]);
+  });
+}
+
+test("mend leaves the file of another process that is there, whole or not, until that process is gone", (t) => {
+  const r = running(t);
+  const other = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  t.after(() => other.kill("SIGKILL"));
+  for (const theirs of [{ port: 1, pid: other.pid, started_at: DETAILS.started_at }, { pid: other.pid }]) {
+    fs.writeFileSync(r.file, JSON.stringify(theirs));
+    r.ready.mend(ID);
+    r.ready.mend(ID);
+    assert.equal(r.text(), JSON.stringify(theirs));
+  }
+  assert.deepEqual(r.lines, []);
+  t.mock.method(process, "kill", () => {
+    throw Object.assign(new Error("no such process"), { code: "ESRCH" });
+  });
+  r.ready.mend(ID);
+  assert.deepEqual(r.lines, ["service.json was naming a process that is gone, so it was written again"]);
+});
+
+test("mend writes nothing into a folder that is not this server's any more, or before the server is ready", (t) => {
+  const r = running(t);
+  fs.rmSync(r.file);
+  r.ready.mend(null);
+  fs.writeFileSync(path.join(r.dir, "state-id"), "another\n");
+  r.ready.mend(ID);
+  fs.rmSync(path.join(r.dir, "state-id"));
+  r.ready.mend(ID);
+  assert.equal(fs.existsSync(r.file), false);
+  const early = createReadyFile({ dir: r.dir, log: { helperLog: (line) => r.lines.push(line) }, reviews: () => [] });
+  fs.writeFileSync(path.join(r.dir, "state-id"), ID);
+  early.mend(ID);
+  assert.equal(fs.existsSync(r.file), false);
+  assert.deepEqual(r.lines, []);
+});
+
+test("mend leaves a file it cannot read, which is not a file that is torn", (t) => {
+  const r = running(t);
+  fs.rmSync(r.file);
+  fs.mkdirSync(r.file);
+  r.ready.mend(ID);
+  assert.deepEqual(r.lines, []);
+  assert.equal(fs.statSync(r.file).isDirectory(), true);
+});
+
+test("a file that is as it was costs one look and no read, however many reviews it names", (t) => {
+  const r = running(t);
+  r.ready.mend(ID);
+  const looks = t.mock.method(fs, "statSync");
+  const reads = t.mock.method(fs, "readFileSync");
+  const before = r.writes();
+  r.ready.mend(ID);
+  assert.equal(looks.mock.callCount(), 1);
+  assert.equal(reads.mock.callCount(), 0);
+  assert.equal(r.writes(), before);
+});
+
+test("a disk with no room is one line, and the file is written once there is room", (t) => {
+  const r = running(t);
+  const whole = r.text();
+  fs.rmSync(r.file);
+  const full = t.mock.method(fs, "renameSync", (from: string) => {
+    throw Object.assign(new Error("ENOSPC: no space left on device, rename '" + from + "'"), { code: "ENOSPC" });
+  });
+  for (let i = 0; i < 3; i += 1) {
+    t.mock.timers.tick(15000);
+    r.ready.mend(ID);
+  }
+  assert.equal(r.lines.length, 1);
+  assert.match(r.lines[0] ?? "", /^could not write service\.json: ENOSPC/);
+  full.mock.restore();
+  r.ready.mend(ID);
+  assert.equal(r.text(), whole);
+  assert.equal(r.lines[1], "service.json was missing, so it was written again");
 });
