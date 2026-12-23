@@ -1359,7 +1359,11 @@
     // requires, so the browser preflights, and it hides a refused preflight and
     // a refusal with no CORS header alike.
     //
-    // So a failure opens a GAP and the page asks `health`, which needs no token
+    // A status the page CAN read is an answer (noteErrorStatus): it never opens
+    // a gap. Posts answered so for OUTAGE_GRACE_MS get their own chip, a 410
+    // means the review was retired, and 401 and 403 name what they refuse.
+    //
+    // Any other failure opens a GAP and the page asks `health`, which needs no token
     // and no preflight, and which says whether it knows this page's address for
     // this review (address_known). What goes on screen, and when:
     //
