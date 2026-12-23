@@ -95,6 +95,11 @@ export function giveScrollingBack<E extends PlacedElement = Element>(win: Scroll
   setScrollRestoration(win, "auto");
 }
 
+export function dropReadingPlace<E extends PlacedElement = Element>(win: ScrollingWindow<E>): void {
+  marker.forget(win);
+  giveScrollingBack(win);
+}
+
 export function topBlockAnchor<E extends PlacedElement = Element>(
   win: ScrollingWindow<E>,
   blocks: readonly PageBlock<E>[]

@@ -117,14 +117,6 @@ export function blockTextsIn<E extends ScanElement = Element>(doc: ScanDocument<
   return blockCandidates(doc).map((block) => block.text);
 }
 
-function placeAmongSiblings(node: PathElement): number {
-  let place = 0;
-  for (let sibling = node.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
-    if (sibling.tagName === node.tagName) place += 1;
-  }
-  return place;
-}
-
 function pathOf(el: PathElement | null, placeOf: (node: PathElement) => number): string {
   const steps: string[] = [];
   let node = el;
@@ -155,8 +147,4 @@ export function createPathReader(): (el: PathElement | null) => string {
   }
 
   return (el) => pathOf(el, placeOf);
-}
-
-export function blockPath(el: PathElement | null): string {
-  return pathOf(el, placeAmongSiblings);
 }

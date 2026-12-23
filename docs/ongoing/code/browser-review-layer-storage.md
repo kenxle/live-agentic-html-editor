@@ -57,6 +57,12 @@ The reviewer deleting their own work is the only thing that removes a record. Th
 
 `adopt` takes in the helper's records for a page this browser does not hold: after an address change, and for a second browser. Never a draft, never a record this browser holds, never one with an event still queued. They count as confirmed and are not posted back.
 
+## `page-store.ts`: this page's records
+
+Storage is kept by review, and a review can span pages. A second page once took all 78 cards of the first, looked for them here and listed them. So every part that acts on the page is handed a store that reads only this page's records. The others are filtered, never deleted: they are another page's open work. Which page this is is asked at each read, because an app moves.
+
+Sync, the copy, the export and the end of the review get the whole store: they are about the review. A `Store` where a `PageStore` is wanted does not compile.
+
 ## `outbox.ts`: what the helper has not accepted
 
 A queue in a variable is gone with the tab, and "sent when the helper is back" would then mean "unless you reloaded". Entries leave by event id, never by record and revision, since many events share those. `OUTBOX_COALESCING.md` says which events collapse and why the newer goes to the back.

@@ -525,6 +525,49 @@ test.describe("a large review stays responsive", () => {
     expect(closed.filter((id) => id !== opened[0]), "other cards drawn on closing").toEqual([]);
   });
 
+  test("a key copies no list of all records, and a sent comment at most four", async ({ page }) => {
+    await seedLargeReview(page, "large-lists", pages);
+    // Every copy of the whole list is a call of the review's own store.
+    await page.evaluate(() => {
+      const store = window.__lahe.handle.allStore;
+      const read = store.read;
+      window.__lists = 0;
+      store.read = function () {
+        window.__lists += 1;
+        return read.apply(this, arguments);
+      };
+    });
+    const listsOf = (run) =>
+      page.evaluate((body) => {
+        window.__lists = 0;
+        new Function(body)();
+        return window.__lists;
+      }, run);
+    await listsOf(
+      'window.__laheEdits.openCommentBox("s9p1", "about the plan");' +
+        "window.__box = window.__lahe.handle.comments.openBoxes().slice(-1)[0];" +
+        'window.__box.type("one");'
+    );
+    expect(await listsOf('window.__box.type("one more");'), "lists for a key in a comment").toBe(0);
+    expect(await listsOf("window.__box.markReady();"), "lists for a comment that is sent").toBeLessThanOrEqual(4);
+
+    await page.evaluate(() => window.__box.close());
+    await openEdit(page, "s7p2");
+    await page.keyboard.type(" ", { delay: 10 });
+    await page.evaluate(() => {
+      window.__lists = 0;
+      const editing = window.__lahe.handle.editing;
+      window.__typed = [];
+      editing.onChange((item, event) => {
+        if (event === "typed") window.__typed.push(window.__lists);
+        window.__lists = 0;
+      });
+    });
+    await page.keyboard.type("a", { delay: 10 });
+    await pollPage(page, () => window.__typed.length > 0, undefined, { message: "the key to be saved" });
+    expect(await page.evaluate(() => Math.max(...window.__typed)), "lists for a key in an edit").toBe(0);
+  });
+
   test("a refresh of the Active tab and the edit rows with nothing changed calls the rail for no card", async ({ page }) => {
     await seedLargeReview(page, "large-still", pages);
     const counted = await page.evaluate(() => {
@@ -1095,7 +1138,7 @@ test.describe("a large review stays responsive", () => {
   // An open review of 300 records on the large page, as the real boot leaves it:
   // every edit back in place, every comment painted, nothing waiting. Each
   // record holds a reference minted from its own paragraph.
-  async function openReviewOf300(page, review) {
+  async function openReviewOf300(page, review, records = PASS_RECORDS) {
     await page.goto(url(pages, review));
     await booted(page);
     const made = await page.evaluate(
@@ -1130,9 +1173,9 @@ test.describe("a large review stays responsive", () => {
         }
         return window.__laheEdits.seed(items);
       },
-      { comments: PASS_RECORDS - PASS_EDITS - 1, edits: PASS_EDITS }
+      { comments: records - PASS_EDITS - 1, edits: PASS_EDITS }
     );
-    expect(made, "records in the store").toBe(PASS_RECORDS);
+    expect(made, "records in the store").toBe(records);
     await page.reload();
     await booted(page);
     await pollPage(page, () => window.__lahe.settled() === true, undefined, {
@@ -1141,7 +1184,7 @@ test.describe("a large review stays responsive", () => {
     });
     await page.evaluate(watchReads);
     const first = await page.evaluate(() => window.__reads(() => window.LAHE.replay.runPass("manual")));
-    expect(first.pass, "every record found, every edit in place").toEqual({ records: PASS_RECORDS, wrote: 0, lost: 0, failed: 0, conflicts: 0 });
+    expect(first.pass, "every record found, every edit in place").toEqual({ records, wrote: 0, lost: 0, failed: 0, conflicts: 0 });
   }
 
   // Counts what a run reads of the reviewed document, which searches it makes
@@ -1227,6 +1270,30 @@ test.describe("a large review stays responsive", () => {
     await openReviewOf300(page, "large-same");
     const seen = await page.evaluate(() => window.__reads(() => window.LAHE.replay.runPass("manual")));
     expect(seen).toMatchObject({ ...NOTHING_READ, pass: ALL_IN_PLACE });
+  });
+
+  test("a pass reads storage as often over 300 open records as over 100, at most ten times", async ({ page }) => {
+    const reads = {};
+    for (const records of [100, PASS_RECORDS]) {
+      await openReviewOf300(page, "large-storage-" + records, records);
+      reads[records] = await page.evaluate(() => {
+        const real = Storage.prototype.getItem;
+        let count = 0;
+        Storage.prototype.getItem = function (key) {
+          count += 1;
+          return real.call(this, key);
+        };
+        try {
+          document.querySelector("#s400p3 em").textContent = "something new";
+          window.LAHE.replay.runPass("manual");
+        } finally {
+          Storage.prototype.getItem = real;
+        }
+        return count;
+      });
+    }
+    expect(reads[100]).toBe(reads[PASS_RECORDS]);
+    expect(reads[PASS_RECORDS], "storage reads in a pass").toBeLessThanOrEqual(10);
   });
 
   test("a class or a style that changed on half the page costs a pass nothing", async ({ page }) => {

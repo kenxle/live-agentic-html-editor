@@ -8,7 +8,7 @@ import type { Item } from "../../../../contract/record.ts";
 import { displayState, toolRoundOf } from "../../../../domain/tool-round.ts";
 import { choiceAnswerText } from "../choice-answer.ts";
 import { maker, setAttribute, setText } from "../elements.ts";
-import { CARD_ASKING_ATTR } from "../rail-names.ts";
+import { CARD_ASKING_ATTR, TAB } from "../rail-names.ts";
 import type { Rail } from "../rail-types.ts";
 import { fillTurn } from "../turn.ts";
 import type { MakeElement } from "../turn.ts";
@@ -43,7 +43,7 @@ export interface DoneCardsPort {
   readonly rail: Pick<
     Rail,
     | "upsertCard" | "getCard" | "cardNode" | "attachCardNode" | "prependCardNode" | "attachCardContinuation"
-    | "detachCardNode" | "setAgentMessage" | "setCardNotice"
+    | "detachCardNode" | "releaseCard" | "setAgentMessage" | "setCardNotice"
   >;
   readonly box: (id: string) => BoxPort;
   readonly answer: (id: string, which: "use" | "keep") => void;
@@ -251,6 +251,7 @@ export function createDoneCards(port: DoneCardsPort): DoneCards {
         if (live.has(id)) continue;
         memory.forget(id);
         mine.row = takeOff(id, mine.row);
+        rail.releaseCard(id, TAB.DONE);
         if (rail.cardNode(id) === null && !mine.box?.field.value.trim()) held.delete(id);
       }
     },
