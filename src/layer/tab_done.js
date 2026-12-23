@@ -252,6 +252,8 @@
     var roundState = Object.create(null);
     var counters = { refused: 0 };
     var unwatch = [];
+    // The cards of one fold, until the rail has named the last of them.
+    var turned = Object.create(null);
 
     var page = pageFor(store, reviewId);
     page.report = function (failure) {
@@ -363,12 +365,23 @@
           if (collapsed) endVisit();
           else if (!isQuiet()) visit(rail.currentTab());
         }),
-        rail.onCardCollapse(function (id, folded) {
+        // "Collapse all" names every card and says which is the last, so the
+        // records are read once for all of them.
+        rail.onCardCollapse(function (id, folded, more) {
+          turned[id] = true;
+          if (more) return;
+          var ids = turned;
+          turned = Object.create(null);
           if (!folded && isQuiet()) return;
           marks.batch(function () {
             var items = records.items();
-            if (folded) visits.folded(id, items);
-            else visits.opened(id, items);
+            if (folded) {
+              visits.fresh().ids.forEach(function (each) {
+                if (ids[each]) visits.folded(each, items);
+              });
+            } else {
+              marks.read(items, function (item) { return ids[item.id] === true; });
+            }
             paintUnseen(items);
           });
         })

@@ -13,6 +13,7 @@ export type SignatureSpelling = "embedded" | "raw";
 
 const IMAGE_ATTRIBUTES = ["src", "alt", "srcset"] as const;
 const OTHER_ATTRIBUTES = ["aria-label", "id", "href", "value"] as const;
+export const SIGNATURE_ATTRIBUTES: readonly string[] = [...IMAGE_ATTRIBUTES, ...OTHER_ATTRIBUTES];
 const WHOLE_DATA_VALUE = /=\s*data:/i;
 const NAMED_DATA_VALUE = /=embedded:/;
 

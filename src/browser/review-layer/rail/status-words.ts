@@ -3,6 +3,7 @@
  */
 
 import { AGENT_LIVENESS, handoffMessage, livenessOverdue } from "../../../contract/agent-liveness.ts";
+import { heardLately, waitState } from "./agent-answer.ts";
 import type { AgentAnswer } from "./agent-answer.ts";
 import { STATUS } from "./rail-names.ts";
 import type { StorageStatus } from "./rail-names.ts";
@@ -15,6 +16,7 @@ export interface AgentLine {
   readonly loud: boolean;
   readonly speaking: boolean;
   readonly waitedMs: number | null;
+  readonly heardMs: number | null;
 }
 
 export interface Standing {
@@ -71,7 +73,7 @@ export const LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate b
 
 const COPY_HINT = "Click to copy a message you can send to an agent.";
 
-export const DOT_WORDS: Readonly<Record<AgentLineState | "helper_down", string>> = {
+const DOT_WORDS: Readonly<Record<AgentLineState | "helper_down", string>> = {
   connected: "Agent listening",
   working: "Agent is working, {age}",
   absent: "No agent listening. Your edits are saved in the browser but not in your files. " + COPY_HINT,
@@ -83,7 +85,7 @@ export const DOT_WORDS: Readonly<Record<AgentLineState | "helper_down", string>>
   helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + COPY_HINT
 };
 
-export const HELPER_RESTART_MESSAGE: string =
+const HELPER_RESTART_MESSAGE: string =
   "The Lahe helper on my computer is down, so my review page cannot save my comments. " +
   "Please restart it by running: lahe serve";
 
@@ -101,6 +103,10 @@ function withAge(template: string, ms: number): string {
   return template.replace("{age}", ageLabel(ms));
 }
 
+const HEARD_TEXT = "agent last heard from {age} ago";
+const HEARD_TIP = "Agent last heard from {age} ago. It may be busy.";
+const NOT_ANSWERING = "HELPER_UNREACHABLE";
+
 function withName(template: string, name: string): string {
   return template.replace("{name}", () => name);
 }
@@ -111,29 +117,37 @@ function since(at: number | null, now: number): number | null {
 
 export function agentLine(answer: AgentAnswer | null, now: number): AgentLine | null {
   if (answer === null) return null;
-  const state = answer.state;
+  const state = waitState(answer, now);
+  const heardMs = heardLately(answer, now);
   const waitedMs = since(answer.oldestUnansweredAt, now);
   const speaks = state === "working" || state === "waiting" || state === "no_agent";
   if (speaks && waitedMs !== null && waitedMs >= AGENT_LIVENESS.QUIET_MS) {
-    return {
-      state,
-      text: withAge(AGENT_LIVENESS.TEXT[state], waitedMs),
-      loud: livenessOverdue(state, waitedMs),
-      speaking: true,
-      waitedMs
-    };
+    const loud = livenessOverdue(state, waitedMs);
+    if (loud || heardMs === null) {
+      return { state, text: withAge(AGENT_LIVENESS.TEXT[state], waitedMs), loud, speaking: true, waitedMs, heardMs };
+    }
+  }
+  if (heardMs !== null) {
+    return { state: "absent", text: withAge(HEARD_TEXT, heardMs), loud: false, speaking: false, waitedMs, heardMs };
   }
   if (answer.listening === null) return null;
   const connection = answer.listening ? "connected" : "absent";
-  return { state: connection, text: AGENT_LIVENESS.CONNECTION[connection], loud: false, speaking: false, waitedMs };
+  return { state: connection, text: AGENT_LIVENESS.CONNECTION[connection], loud: false, speaking: false, waitedMs, heardMs };
+}
+
+export function agesByItself(answer: AgentAnswer | null, now: number): boolean {
+  if (answer === null) return false;
+  if (heardLately(answer, now) !== null) return true;
+  const { state } = answer;
+  return answer.oldestUnansweredAt !== null && state !== null && Object.hasOwn(AGENT_LIVENESS.TEXT, state);
 }
 
 function agentDetails(answer: AgentAnswer | null, now: number): string[] {
   const detail = AGENT_LIVENESS.DETAIL;
   const listening = answer?.listening ?? null;
-  const parts: string[] = [
-    listening === null ? detail.agent_unknown : listening ? detail.agent_connected : detail.agent_absent
-  ];
+  const parts: string[] = [];
+  if (listening !== false) parts.push(listening ? detail.agent_connected : detail.agent_unknown);
+  else if (heardLately(answer, now) === null) parts.push(detail.agent_absent);
   if (answer?.name) parts.push(withName(detail.agent_named, answer.name));
   const replied = since(answer?.lastReplyAt ?? null, now);
   parts.push(replied === null ? detail.never_replied : detail.replied.replace("{reply}", ageLabel(replied)));
@@ -142,27 +156,54 @@ function agentDetails(answer: AgentAnswer | null, now: number): string[] {
   return parts;
 }
 
+function known(standing: Standing | null): Standing | null {
+  return standing?.code === NOT_ANSWERING ? null : standing;
+}
+
+export function standingMessage(standing: Standing | null): string {
+  return known(standing)?.copy ?? HELPER_RESTART_MESSAGE;
+}
+
 function hoverLine(facts: StatusFacts, line: AgentLine | null): string {
   const detail = AGENT_LIVENESS.DETAIL;
-  const parts: string[] =
-    facts.status === STATUS.STORED ? [detail.helper_up, ...agentDetails(facts.answer, facts.now)] : [detail.helper_down];
-  parts.push(detail.stored);
-  if (line?.speaking) parts.push(detail.save);
-  return parts.join(" ");
+  switch (facts.status) {
+    case null:
+      return STATUS_TEXT.kept_unconfirmed;
+    case STATUS.KEPT_UNCONFIRMED:
+    case STATUS.PAGE_RELOADING:
+      return STATUS_TEXT[facts.status];
+    case STATUS.KEPT_LOCALLY:
+      return known(facts.standing)?.message ?? detail.helper_down;
+    case STATUS.STORED: {
+      const parts: string[] = [detail.helper_up, ...agentDetails(facts.answer, facts.now), detail.stored];
+      if (line?.speaking) parts.push(detail.save);
+      return parts.join(" ");
+    }
+  }
+}
+
+function lineTip(line: AgentLine): string {
+  if (line.heardMs !== null && !line.speaking) return withAge(HEARD_TIP, line.heardMs);
+  return withAge(DOT_WORDS[line.state], line.waitedMs ?? 0);
 }
 
 function dotTip(facts: StatusFacts, line: AgentLine | null, text: string, title: string): string {
   if (facts.status === STATUS.KEPT_LOCALLY) {
-    if (facts.standing) return facts.standing.message + " " + COPY_HINT;
+    const standing = known(facts.standing);
+    if (standing) return standing.copy === null ? standing.message : standing.message + " " + COPY_HINT;
     return DOT_WORDS.helper_down + "\n\n" + title;
   }
-  const headline = line ? withAge(DOT_WORDS[line.state], line.waitedMs ?? 0) : text;
-  return headline + "\n\n" + title;
+  if (facts.status !== STATUS.STORED) return title;
+  return (line ? lineTip(line) : text) + "\n\n" + title;
 }
 
-function copiesFor(status: StorageStatus | null, line: AgentLine | null): StatusView["copies"] {
-  if (status === STATUS.KEPT_LOCALLY) return "standing";
-  return line && HANDOFF_STATES.includes(line.state) ? "handoff" : null;
+function copiesFor(facts: StatusFacts, line: AgentLine | null): StatusView["copies"] {
+  if (facts.status === STATUS.KEPT_LOCALLY) {
+    const standing = known(facts.standing);
+    return standing && standing.copy === null ? null : "standing";
+  }
+  if (!line || (line.heardMs !== null && !line.speaking)) return null;
+  return HANDOFF_STATES.includes(line.state) ? "handoff" : null;
 }
 
 export function statusView(facts: StatusFacts): StatusView {
@@ -180,7 +221,7 @@ export function statusView(facts: StatusFacts): StatusView {
     speaking: line?.speaking ?? false,
     agedMs: line?.waitedMs ?? null,
     tip: dotTip(facts, line, text, title),
-    copies: copiesFor(status, line)
+    copies: copiesFor(facts, line)
   };
 }
 

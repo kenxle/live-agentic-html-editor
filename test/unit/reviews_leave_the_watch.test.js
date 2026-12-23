@@ -149,10 +149,9 @@ test("a review that left answers right the first time it is asked about again", 
 
 test("the helper calls a review open while its page beats or an agent listens to its session", async (t) => {
   const w = await reviewsWorld(t, 3);
-  const [paged, monitored, neither] = w.ids;
+  const [monitored, paged, neither] = w.ids;
   const store = agentSessions.createStore({ dir: w.state });
-  const mine = store.create({ name: "three" }).id;
-  w.helper.reviews.get(monitored).agent_session_id = mine;
+  const mine = w.session;
   store.writeMonitor(mine, { pid: process.pid, handoff_rev: 0 });
   w.helper.reviews.touch(paged, protocol.CLIENT_LAYER);
   const deps = { reviews: w.helper.reviews, agentSessions: store };

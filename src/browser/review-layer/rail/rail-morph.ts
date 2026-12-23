@@ -33,7 +33,7 @@ function paneShell(pane: HTMLElement): HTMLElement {
   return copy;
 }
 
-export function shellOf(rail: HTMLElement): HTMLElement {
+function shellOf(rail: HTMLElement): HTMLElement {
   const copy = shallow(rail);
   for (const part of rail.children) {
     if (!part.classList.contains("panes") || !isElement(part)) {

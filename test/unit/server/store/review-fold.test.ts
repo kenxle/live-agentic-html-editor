@@ -545,3 +545,10 @@ test("a fold continues only with numbers that all climb past where it is", () =>
   assert.equal(continuesFold(fold, [at(5), at(5)]), false);
   assert.equal(continuesFold(fold, [at("4")]), false);
 });
+
+test("a record with no rev, posted twice, stays open: no close mark is not a close mark", () => {
+  const record = { id: "itm_bare", state: STATE.READY, note: "n" };
+  const post = (id: string): LoggedEvent => ({ event: EVENT.ITEM_READY, event_id: id, item: record.id, record });
+  const [item] = itemsFrom([post("a"), post("b")]);
+  assert.equal(item?.state, STATE.READY);
+});

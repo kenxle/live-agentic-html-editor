@@ -25,42 +25,10 @@ function contentOf(reading: PageReading, element: PageElement, probe: SavedProbe
   return probe.kind === "words" ? reading.words(element) : reading.signature(element, probe.spelling);
 }
 
-export function holdsProbe(reading: PageReading, element: PageElement, probe: SavedProbe): boolean {
-  const text = probeText(probe);
-  return text !== "" && contentOf(reading, element, probe).includes(text);
-}
-
-function innermostByWords(reading: PageReading, element: PageElement, probe: SavedProbe, found: PageElement[]): boolean {
-  if (!holdsProbe(reading, element, probe)) return false;
-  let below = false;
-  for (const child of reading.inner(element)) {
-    if (innermostByWords(reading, child, probe, found)) below = true;
-  }
-  if (!below) found.push(element);
-  return true;
-}
-
-function contains(outer: PageElement, inner: PageElement): boolean {
-  let current = inner.parentElement;
-  while (current) {
-    if (current === outer) return true;
-    current = current.parentElement;
-  }
-  return false;
-}
-
 export function elementsHolding(reading: PageReading, probe: SavedProbe): readonly PageElement[] {
   if (probe.kind === "none") return [];
-  if (probe.kind === "words") {
-    const found: PageElement[] = [];
-    innermostByWords(reading, reading.scope, probe, found);
-    return found;
-  }
-  const holding = [reading.scope, ...reading.elements()].filter((element) => holdsProbe(reading, element, probe));
-  return holding.filter((element, at) => {
-    const next = holding[at + 1];
-    return !next || !contains(element, next);
-  });
+  if (probe.kind === "words") return reading.innermostWithWords(probe.words);
+  return reading.innermostWithSignature(probe.signature, probe.spelling);
 }
 
 export function sidesAt(reading: PageReading, element: PageElement, context: SavedContext): Sides {

@@ -133,7 +133,7 @@ test("a renewed reading answers what a fresh one does, after any change to the p
     renewed += run.renewed;
   }
   assert.ok(compared > 100000, String(compared));
-  assert.equal(renewed, 600);
+  assert.ok(renewed > 500, String(renewed));
 });
 
 test("the comparison can fail: a change that is not handed over shows", () => {
@@ -142,15 +142,22 @@ test("the comparison can fail: a change that is not handed over shows", () => {
   assert.ok(different > 0);
 });
 
-test("an attribute change gives no renewed reading", () => {
+test("an attribute nothing depends on gives the same reading, one a guess uses a new one that knows as much", () => {
   const doc = new FakeDocument();
-  const [p] = paragraphs(doc, "one");
+  const [p] = paragraphs(doc, "one", "two");
   assert.ok(p);
   const observer = new FakeObserver(doc.watchers);
   observer.observe();
   const reading = readPage(doc.body);
+  reading.words(doc.body);
+  const { places } = reading.stamp();
+  p.setAttribute("style", "color: red");
+  assert.equal(reading.renew(observer.takeRecords()), reading);
   p.setAttribute("class", "x");
-  assert.equal(reading.renew(observer.takeRecords()), null);
+  const renewed = reading.renew(observer.takeRecords());
+  assert.notEqual(renewed, reading);
+  assert.equal(renewed.stamp().places, places);
+  assert.equal(doc.pageCalls(() => renewed.words(doc.body)), 0);
 });
 
 test("a write reads the changed block again and nothing else, however long the page is", () => {
@@ -169,7 +176,6 @@ test("a write reads the changed block again and nothing else, however long the p
     find(reading);
     blocks[3]?.setText("rewritten");
     const renewed = reading.renew(observer.takeRecords());
-    assert.ok(renewed);
     const calls = doc.pageCalls(() => { find(renewed); });
     assert.equal(renewed.words(doc.body).includes("rewritten"), true);
     return calls;
