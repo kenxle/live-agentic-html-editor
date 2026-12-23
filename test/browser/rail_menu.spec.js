@@ -367,6 +367,26 @@ test.describe("the review's actions live in the head's menu", () => {
     }
   });
 
+  test("a new scheme closes whatever hangs from the head, the shortcuts included", async ({ page }) => {
+    const { app, helper, token } = await startBoth();
+    try {
+      await bootedPage(page, app, helper, token);
+      const open = () =>
+        page.evaluate(() => {
+          const root = window.__lahe.rail.tabBody("active").getRootNode();
+          return root.querySelector(".keyspanel").getAttribute("data-shown") === "open";
+        });
+      await chooseMenuItem(page, "Keyboard shortcuts");
+      await pollUntil(open, { message: "the shortcuts panel to open" });
+
+      await page.evaluate(() => window.__lahe.rail.refreshScheme());
+      expect(await open(), "it belonged to the page as it was drawn").toBe(false);
+    } finally {
+      await app.close();
+      await helper.kill9();
+    }
+  });
+
   test("the menu button is chrome: it comes back after a remount, closed", async ({ page }) => {
     const { app, helper, token } = await startBoth();
     try {
