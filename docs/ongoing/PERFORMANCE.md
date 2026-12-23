@@ -68,10 +68,12 @@ How the helper keeps to it:
 - **A file's site is found through an index** (`src/server/sites/site-index.ts`): one
   lookup for each folder above the file, not a walk over the sites. The rules
   for which site wins did not change.
-- **The Library's list is built in slices from what moved**
-  (`src/service/catalog_reader.js`). A review's placed row is kept until
-  something it was made from changes. Several asks during one build share the
-  next one.
+- **The Library's list is built in turns of 20 ms from what moved**
+  (`src/server/library/placed-reviews.ts`). A review is placed again when the
+  server wrote its log, its `meta.json` is new, a site over its document
+  changed, or a look finds it changed. A look is at the 200 reviews a person
+  sees first and 200 others in turn. Several asks during one build share the
+  next one. `test/unit/server/library/placed-reviews.test.ts` counts it.
 - **A page is read into words once for all the answers on it**
   (`src/server/store/handled-check.ts`), and an answer already in the log is not
   judged again after a restart. On 10,000 paragraphs and 300 records, 40
@@ -304,6 +306,18 @@ list each ran as one task before.
 | Open in the Library, with its list just built | 39 s CPU, 305,202 calls, 134 s to answer | 66 ms, 383 calls |
 | Idle for 31 s after a plain `lahe status` | 7.0 s CPU, 483,086 calls, longest turn 1.27 s | 0.16 s CPU, 3,575 calls, the same as before the status |
 
+The Library's reader, old against new, on made-up state folders (6 items a
+review, one Linux machine, December 2026). "Calls" are synchronous file system
+calls for one list with nothing changed, every page under one site; with no
+page vouched for, the new reader's are 1,382, 5,042 and 5,312.
+
+| Reviews | Old | New |
+| --- | --- | --- |
+| 100 | 862 | 606 |
+| 1,000 | 5,902 | 1,866 |
+| 7,300 | 42,262 | 2,120 |
+| 7,300, after one new site | 115,262 | 2,139 |
+
 ## The monitor's poll
 
 Each agent leaves one `lahe monitor` running, so its quiet poll costs work for
@@ -331,9 +345,8 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   page, took about 0.4 s with pandoc inside it. pandoc now runs beside the
   helper; the rest of that fold has not been measured again.
 
-- **An open Library page** still costs about 1.1 s of CPU every 15 s, in slices:
-  about eight calls a review to see that nothing moved. The whole answer, 6 MB
-  at 7,300 reviews, is sent each time.
+- **An open Library page** is still sent the whole answer, 6 MB at 7,300
+  reviews, every 15 s. Sending only what changed is slice SV6d.
 - **A plain `lahe status`** asks the helper about every review, one after
   another. It took 5 to 8 minutes on 7,300, nearly all of it waiting: about 13 s
   of CPU in the command and 7 s in the helper. Asking about several at once, or
