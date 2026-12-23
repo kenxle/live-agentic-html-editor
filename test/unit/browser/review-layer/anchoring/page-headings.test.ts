@@ -126,3 +126,35 @@ test("ten thousand siblings with no heading do not overflow or cost their square
   for (const element of made) assert.equal(reading.heading(element), null);
   assert.ok((process.cpuUsage().user - started) / 1000 < 5000);
 });
+
+test("a paragraph before a new heading still belongs to the preceding heading", () => {
+  const doc = new FakeDocument();
+  const paragraph = doc.element("p", {}, "Still in the first section.");
+  doc.body.append(doc.element("h2", {}, "First"), paragraph, doc.element("h2", {}, "Second"));
+  assert.equal(headingFor(doc, paragraph), "First");
+});
+
+test("a constructor tag is not a heading in any lookup direction", () => {
+  for (const kind of ["before", "after", "nested"]) {
+    const doc = new FakeDocument();
+    const target = doc.element(kind === "after" ? "svg" : "p", {}, kind === "after" ? "" : "Body");
+    const decoy = doc.element("constructor", {}, "Decoy");
+    const local = kind === "before" ? [decoy, target] : kind === "after" ? [target, decoy] : [doc.element("div", {}, decoy), target];
+    doc.body.append(doc.element("h2", {}, "Real heading"), ...local);
+    assert.equal(headingFor(doc, target), "Real heading", kind);
+  }
+});
+
+test("a heading several levels down inside an earlier sibling is found", () => {
+  const doc = new FakeDocument();
+  const block = doc.element("div", {}, "The block the reviewer clicked.");
+  doc.body.append(doc.element("div", {}, doc.element("div", {}, doc.element("h3", {}, "Treatment two"))), block);
+  assert.equal(headingFor(doc, block), "Treatment two");
+});
+
+test("the element's own heading is its content, not its context", () => {
+  const doc = new FakeDocument();
+  const block = doc.element("div", {}, doc.element("h2", {}, "Blog"), doc.element("p", {}, "Words."));
+  doc.body.append(block);
+  assert.equal(headingFor(doc, block), null);
+});

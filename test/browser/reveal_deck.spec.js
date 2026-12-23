@@ -621,6 +621,13 @@ test.describe("a real reveal.js deck under review", () => {
     const folded = await foldReply(page, item.id);
     expect(folded.map((entry) => entry.kind)).toEqual(["folded"]);
 
+    // The card's note still has the focus, and a card with the focus is not moved
+    // to another tab. The answer locks the note, and the browser takes the focus
+    // away at its next frame. Only then does the card go to Done.
+    await expect
+      .poll(() => page.evaluate((id) => window.__h.rail.cardNode(id).parentElement.getAttribute("data-pane"), item.id))
+      .toBe("done");
+
     const followup = await focusRailField(page, "followup", item.id);
     expect(followup, "the follow-up composer takes focus").toEqual({ focused: true });
     for (const key of DECK_KEYS) await page.keyboard.press(key === " " ? "Space" : key);

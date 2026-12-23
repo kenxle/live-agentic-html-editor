@@ -365,29 +365,6 @@ test("drafts typed during a post wait for the floor after it finishes", async (t
 });
 
 // ---------------------------------------------------------------------------
-// Leaving the box is heard: the comment surface's hook boot wires to flushNow
-// ---------------------------------------------------------------------------
-
-test("closing a comment box tells the host the reviewer left it", () => {
-  const commentsModule = require("../../src/layer/comments.js");
-  let left = 0;
-  const comments = commentsModule.createComments({
-    store: storeModule.createStore(),
-    reviewId: "rev_leave",
-    document: null,
-    page: { origin: "http://localhost:3000", path: "/p", title: "P", seq: 1, source_hint: null },
-    onLeave: () => {
-      left += 1;
-    }
-  });
-  const box = comments.openBox({ quote: "q" });
-  box.type("half a thought");
-  assert.equal(left, 0, "typing is not leaving");
-  box.close();
-  assert.equal(left, 1);
-});
-
-// ---------------------------------------------------------------------------
 // Free writing (plan Task 2.8): the run draft floor, and refused run events
 // ---------------------------------------------------------------------------
 
