@@ -1615,7 +1615,7 @@ No check is left out, moved behind another, or merged. "Fails when" is how to sh
 
 | Check | Protects | Test | Fails when |
 | --- | --- | --- | --- |
-| `beforeinput` refuses a change that reaches outside the edit (K13) | the page's other blocks | `free_writing_host`, "every block outside keeps its outerHTML", ten cases | the target range is not asked |
+| `beforeinput` refuses a change that reaches outside the edit (K13) | the page's other blocks | `free_writing_host`, the cases named "every block outside keeps its outerHTML" | the target range is not asked |
 | Only `text/plain` is taken from a paste or drop (P1, P2) | the page: no scripts, no remote pictures | `free_writing_host`, "a paste of formatted HTML", "a rich drop"; case 12 of the new spec | `text/html` is read |
 | `cleanBlock` on each new block, at capture | the record, the agent | `free_writing_capture`; the domain's `run-blocks` tests | the raw markup is stored |
 | R4's fallback stores **words only,** and goes through `cleanBlock` again | the same | `run-fields.test.ts`: a refused block with a script, a handler and an `li` in it | the refused markup is stored |
@@ -1701,3 +1701,209 @@ The builder keeps the scripts outside the repository and writes the totals in `B
 **Keeping the walk steady,** from `B5b.md` and `B10b.md`: replace ids by order; leave a region's `lost` out of the immediate look, as replay stamps it on its own time; look again after a longer wait before calling a settled difference; run old against old on each seed first, and put aside a seed that differs from itself; no slide deck. New here: stop the 1,000 ms burst timer from deciding (mock the page's clock, or wait 1,100 ms before each undo); put the pointer off the page unless the step is about it, or the line's loop changes what is drawn; keep the outbox short, the write of a long one moves timers.
 
 **Show that it can fail** first: save a key on a 50 ms timer; leave `moved` out of a split; read the stored record at the commit in place of the edit's own; drop one touched block from the reader. Each must be reported.
+
+## 11. Comments and docs to move
+
+### File headers
+
+| File | `read-when` |
+| --- | --- |
+| `editing.ts` | A caller needs a new editing operation, or an edit does not come back after a remount or a takeover. |
+| `edit-session.ts` | An edit's state or revision is wrong after typing, typing back or leaving. |
+| `edit-records.ts` | An edit is not saved, is saved and not sent, or is told to the rail at the wrong time. |
+| `edit-record.ts` | An edit's record has the wrong kind, change text or fields after a commit or a crash. |
+| `run-fields.ts` | New blocks are missing from a record, or a change is called no change. |
+| `draft-clock.ts` | Changing how often a long edit is saved while typing. |
+| `moved-words.ts` | The agent adds words a second time after a paragraph was split. |
+| `size-limit.ts` | The bar says an edit is full too early, too late or not at all. |
+| `edit-origin.ts` | An edit carries the wrong region, heading or page. |
+| `record-finder.ts` | Undo says a passage is not on the page, or a second record appears for one block. |
+| `take-back.ts` | Undoing an edit or a deletion does the wrong thing, here or for the agent. |
+| `undone-edits.ts` | Undone words come back after a reload. |
+| `taken-blocks.ts` | An undone deletion does not go back to its place. |
+| `key-rules.ts` | Changing what a key, a paste or an input method does in an open edit. |
+| `step-history.ts` | Cmd-Z inside an edit takes back too much or too little. |
+| `open-blocks.ts` | The wrong block or list item is taken for the caret's. |
+| `edit-caret.ts` | The caret lands in the wrong place after Enter, a join or a type change. |
+| `block-reading.ts` | Typing in a long edit is slow, or a record holds old words. |
+| `block-writes.ts` | Enter, Backspace, paste or Delete item leaves the wrong blocks. |
+| `block-types.ts` | Changing a block to a heading, list or paragraph goes wrong. |
+| `format-words.ts` | Bold or italic does not stick, or leaves a style attribute. |
+| `edit-words.ts` | Changing a word the editor shows. |
+| `edit-styles.ts` | Changing how the bar, the frame or "+ Write here" looks. |
+| `bar-place.ts` | The bar covers the text, or the page scrolls wrongly while writing. |
+| `nearby-text.ts` | The bar takes a place where there is text. |
+| `page-room.ts` | The page jumps when an edit opens or ends. |
+| `type-menu.ts` | The block-type menu's keys or rows are wrong. |
+| `edit-bar.ts` | Adding a control to the edit bar. |
+| `edit-frame.ts` | The frame does not follow its block, or an open edit costs work while idle. |
+| `gap-finder.ts` | "+ Write here" is offered at the wrong place, or hovering is slow. |
+| `write-here-line.ts` | "+ Write here" stays, flickers or does not show. |
+| `writing-aids.ts` | The placeholder or the screen reader line is wrong. |
+| `run-edit.ts` | A key, paste or bar button does nothing in an edit with several blocks. |
+| `cell-edit.ts` | Editing a table cell, a term or a caption goes wrong. |
+| `page-events.ts` | An edit ends when it should not, or does not when it should. |
+| `inject.ts` | Lahe does not come back after the page changed, or comes back too often. |
+| `route-hooks.ts` | A client-side move is not noticed. |
+| `owed-scan.ts` | The reviewer's own change is marked as the agent's after a reload. |
+
+### Folder docs
+
+Read each long comment before its code goes, and check it against this text; a reason that is missing goes in too. `docs/ongoing/code/browser-review-layer-editing.md` gains:
+
+> **What an edit must not lose.** `before` is pinned at the first opening. If it moved to the last committed words, replay would never match the source again and the agent would get a change that is none. A commit is the reviewer leaving, never the page pulling the block out from under them. There is one commit for each edit: taking `contenteditable` off fires `blur`, and a listener on it once committed a second time. So the edit is closed first, and there is no blur listener on the block.
+>
+> **`edit-records.ts`, `edit-session.ts`.** The edit holds its newest record itself. It once read it back from storage at each key, so an edit opened with a full storage, or on a page that had moved on, typed into nothing. A refused save is never posted: the helper would confirm words this browser does not have, and the next load would keep the older ones. The queue is written before anyone is told, so nobody can put a newer record in front of an older one.
+>
+> *A key is not a revision.* Counting keys made every answer stale on arrival.
+>
+> *Taking back from ready* happens at the first changed key, and is posted at once, so that the agent does not act on words being rewritten. Only a `ready` record is taken back. A refused edit is not on the page; typing there makes a new card.
+>
+> **`run-fields.ts`, `moved-words.ts`.** A literal agent must be able to follow the record word for word. Splitting a paragraph moves the page's words into a new block; marked `from_anchor`, they are not added again. With one typed word in it, the whole block is new: the anchor's markup leaves the moved words out, so each word is there once. A block that cannot be stored as it is, is stored as a paragraph. It was once left out, and Enter in a title deleted half of it.
+>
+> **`record-finder.ts`.** An edit's reference holds the words from before the edit. The page now shows the words after it. Searching for the first alone found nothing, and undo refused nearly every rewording for three releases. The specs had only ever typed at a block's end.
+>
+> **`take-back.ts`.** Undo asks nobody. What it leaves depends on whether the agent has acted: if not, the record goes; if so, the agent must be asked to take the words out, or the next rebuild brings them back. The answer can come after the undo, even after a reload. A block of the page that carries the words of a run's later block is not the reviewer's and stays.
+>
+> **`key-rules.ts`, `block-writes.ts`.** The browsers do not agree on what Enter makes. So Lahe cancels it and writes the blocks itself, and then has to do the same for each delete across an edge. Within one block the browser is right and is left alone. A composition cannot be canceled; one that starts outside the edit is put back at its end. `execCommand` stays for bold and italic: splitting a selection that begins inside a tag is what it is good at. What it writes for "not bold" is not kept: HTML has no tag for it, each browser writes a style attribute, and cleaning dropped it, so the change was no change.
+>
+> *A `br` at the end of a block needs a second one* or the new line has no height. It is cleaned away.
+>
+> **`edit-frame.ts`, `bar-place.ts`, `page-room.ts`.** The bar once stood on the sentence before the edit, which is the one a writer reads back. It stands in the page's own gap, or below. The room at the end is a style rule, not a node, or replay would see a page change. It goes slowly, or the page would jump under a writer at its end.
+>
+> **`gap-finder.ts`, `write-here-line.ts`.** A press in the gap that misses the line starts writing all the same: a near miss once ended the edit and the typing went nowhere. The line is fixed to the window, so it looks each frame whether its block has moved.
+>
+> **`page-events.ts`.** A press on the rail ends the edit too; one left open there stayed a draft that no agent saw. A press on a scrollbar does not. The bar is told apart by its place on the screen, since a closed root hides the node.
+
+`docs/ongoing/code/browser-review-layer.md` gains `boot/`: the order of a remount and why clearing comes first; that a restore from the browser's page cache runs no script, so `pageshow` is its only sign; that the hooks are put on once; why a history call on the same page does nothing; the one-copy guard and what a second copy broke. `browser-review-layer-storage.md` gains `undone-edits.ts`; `-sync.md` gains `owed-scan.ts`; `-review.md` gains `taken-blocks.ts`; `-protection.md` the edge spaces and `pointerup`.
+
+### Other docs
+
+| Doc | Edit | Part |
+| --- | --- | --- |
+| `docs/ongoing/FREE_WRITING.md` | the new paths; `h1` and quotes split into a paragraph; the known limits that go | a, d |
+| `docs/ongoing/PERFORMANCE.md` | "How it is held" gains the cases of section 4; a rule: a hover asks what is under the pointer, never the page | c, e |
+| `docs/ongoing/OUTBOX_COALESCING.md` 88, 227, 247 | the new paths; refused edits are held and tried again | a |
+| `docs/diagrams/item_lifecycle.md` | a first edit left as a draft is committed by the next page | a |
+| `docs/CONTRACTS.md` 318, 770 | the new names | b, d |
+| `CLAUDE.md`, the two board rows | nothing | |
+| `parts/target_layout.md` | the modules | each |
+
+### Colors
+
+`B6-spec.md` asks for tokens in place of literal colors. Nothing puts `RAIL_TOKENS` on the surface today; `edit-styles.ts` puts them on `:host` of its own sheet. Four colors are a token's value exactly and change now: `#3c56a5` (`--accent`), `#2c3f7d` (`--accent-ink`), and in the dark `#93a7ea`, `#b7c4f2`. The others are near a token, not equal (`#111111` and `--ink` `#15171c`; `#1b1b1d` and the dark `--paper` `#1c2028`; the 4.5% and 10% washes). They stay as named constants at the top of the file. Moving them changes the look, for the owner (open question 6).
+
+### Board rows
+
+| Open row | What this slice does |
+| --- | --- |
+| LAHE-free-writing-repaint-drops-edge-space | **Settles it** (Q5) |
+| LAHE-repaint-caret-one-move-back | **Settles the click half** (Q6). For a key the snapshot is still taken on key-up |
+| LAHE-edit-hover-outline-check | **Settles it:** there is no outline; the words change (V10) |
+| LAHE-keep-mine-merges-blocks | Leaves it. It is `writeText` in `page-write.ts`, replay's. Easy later: it could write new blocks as `insertBlock` does |
+| LAHE-quiet-pass-after-typing | Leaves it. B5c is its cure |
+| LAHE-list-edit-reload-page-check | Leaves it. Met once here, in a run with four workers; no cause found |
+| LAHE-free-writing-seams-crash-flake | Leaves it. 24 of 24 runs with one worker passed, old and changed |
+| LAHE-untouched-anchor-rewritten | Leaves it. Replay's |
+| LAHE-file-title-edit-contract | Leaves it. The agent contract's |
+| LAHE-anchor-markup-denylist | Leaves it. The domain's; D24 leans on it |
+| LAHE-outbox-is-one-list | Leaves it. The store's; it is most of what a key writes |
+| LAHE-one-home-for-styles | Makes it easy: one file for the editor |
+| LAHE-idle-battery-cost | Helps a little: an open edit no longer measures itself 60 times a second |
+| LAHE-early-rebuild-no-reload | Leaves it. B9's |
+| LAHE-rich-paste, LAHE-tiptap-later | Out: features |
+
+New rows to open: the new blocks stand twice after `innerHTML +=` (protection); dragging words inside an edit copies them; a picture in a split's second half; undoing a deletion the agent has already made, after a reload (open question 3).
+
+## 12. Carried in, order of work, and who builds it
+
+### What was carried into B11
+
+| Carried | Settled |
+| --- | --- |
+| `undoneUnanswered` until a reload | T7, `undone-edits.ts` |
+| The commit's scan | Owed, 250 ms later. `createPathReader` helps for words changed in place, not for a new block (section 4) |
+| A listener that ends the session it is told by | Not for the commit; yes for the order of the queue. S8 |
+| Removing a passage while storage is full | Since B5b it no longer stops the pass; the uncaught error becomes a chip (S9) |
+| Headings from `comment-target.ts` | `targetOfElement` gives region and context whole (O8) |
+| Colors by value | above |
+| The board rows | above |
+
+### The cut
+
+Five parts, five pull requests, one after another but e, which can go at any time. **`editing.js` works after each,** as it calls the new modules through `LAHE.editRules` and `LAHE.editView`.
+
+**B11a, the words and the records. Opus.** Holds nearly all the lost words, so it goes first.
+
+1. `run-fields`, `edit-record`, `moved-words`, `size-limit`, `draft-clock`, with their tests. The Node comparison.
+2. `undone-edits`, `edit-records`, `edit-session`. The refusing-storage run.
+3. `edit-origin`, `record-finder`, `taken-blocks`, `take-back`.
+4. The old file uses them: `openRun`, `openLegacy`, `captureTyping`, `writeRunDraft`, `commit`, `commitRun`, `deleteBlock`'s record, `undo`, `retire`, `replyAfterUndo`, `recoverWithdrawn`, `itemFor`, `elementFor` lose their own rules. One line each for `tailTagFor` and the input method's key. D1 to D8, D12 to D15, D24, and with the owner's word the clean in `page-write.ts`.
+5. `edit_words_kept` 1 to 11, 14 and 16; the editing lists.
+
+*The old file in between:* everything that reads or writes the page, and everything drawn. It hands a `Sitting` to the session.
+
+**B11b, writing on the page. Opus.**
+
+1. `key-rules`, `step-history`, with tests.
+2. `open-blocks`, `edit-caret`, `block-reading`.
+3. `block-writes`, `block-types`, `format-words`. The comparison.
+4. The old file's handlers call `decideInput` and these. D9, D17, D18. Cases 12 and 17; the 300-block cases of `large_review`.
+
+*The old file in between:* the listeners, the open edit, everything drawn.
+
+**B11c, what is drawn. Sonnet.** `edit-words`, `edit-styles`, `bar-place`, `nearby-text`, `page-room`; `type-menu`, `edit-bar`; `edit-frame`; `gap-finder`, `write-here-line`; `writing-aids`. Pictures first, then tokens. D20, D22; the hover and idle cases of `large_review`. It touches other functions of the old file than b, but let it follow b: the bar asks `typeStateAt`.
+
+*The old file in between:* about 900 lines: the two kinds of open edit, the listeners, `createEditing`.
+
+**B11d, the open edit. Opus.** `run-edit`, `cell-edit`, `page-events`, `editing.ts`; the forwarder; D10, D11; case 13; the walk; the longest spec list.
+
+**B11e, the page script. Sonnet.** `route-hooks`, `inject`, the guard, `owed-scan` and `index.js` 1409, the two lines in `protection/`. D16, D19, D21; case 15.
+
+**Safe one at a time?** Yes. After each part `LAHE.editing` and `LAHE.inject` have every name that something reads. Each part ends with the old rule gone, not beside the new one.
+
+**Engines.** Linux with Chromium builds all five. b and d are where engines differ: their builder also runs the engine cases of section 6 in Firefox and WebKit. Both were installed on a Linux machine for this spec and ran. An input method and a real Mac stay with a person: Japanese and a dead key, in Safari and Chrome, before d merges.
+
+**After:** B5c should merge before c, B9c before d. B12 follows d and e.
+
+**The review** reads line by line: `edit-session.ts` and `edit-records.ts` (S5 to S8, E4); `run-fields.ts` (R4) and `moved-words.ts`; `take-back.ts` (T4, T6); `key-rules.ts`; `block-writes.ts`; `gap-finder.ts`; the guard.
+
+**Pictures** on the progress page, light and dark: a split title before and after Escape (D1), the bar that says "Not saved yet" (D4), the shortcuts panel (D20).
+
+**Builders read in full:** Laziness Protocol, Subtract Before You Add, Minimize Reader Load, Migrate Callers Then Delete Legacy APIs, Redesign From First Principles, Type System Discipline, Test Behavior Not Implementation, Prove It Works; `PERFORMANCE.md`; `FREE_WRITING.md`; `B5a.md`.
+
+## 13. Open questions
+
+Each has a recommendation, and the spec is written as if it were accepted.
+
+1. **Fix undo (D2) and the split (D1) in the old file now?** Each is a few lines, tried here with 42 specs. Words are deleted from the reviewer's source today. **Recommended: yes, as one small pull request before B11a.** B11a then carries the behavior and the cases.
+2. **Commit a first edit after a crash, Present mode or a lost review (D6)?** It overturns a pinned test ("left for the reviewer"), but its card has no way to send it. The other way is a Send on the card, in B7b's files. **Recommended: commit.**
+3. **Undo a deletion that the agent has already made, after a reload?** The block is not in the source and its place is not known, so undo refuses, as today. It could send the take-back without showing anything. **Recommended: a board row.** The reviewer would see a card and no block.
+4. **A picture or a link in the second half of a split** is not in the new block's record. Keeping them means a wider allowlist for new blocks, which the server checks too. **Recommended: a board row.** The words are safe, and `from_anchor` tells the agent that they are the page's own.
+5. **Dragging words inside an edit copies them. Make it move?** **Recommended: a board row.** Nothing is lost.
+6. **Move the remaining colors to the rail's tokens?** It shifts greys and the dark ground a little. **Recommended: yes, after c, with pictures for the owner.**
+7. **Clean `after_html` in replay's writer** (section 8)? **Recommended: yes, in part a.**
+8. **An edit whose end cannot be saved stays open (D4).** The other way is to close it and hold the words in memory; then the page can lose them at the next redraw, and nothing on the page says so. **Recommended: stay open.**
+9. **"Your browser may run the script twice" (D21):** guard in the build now, or wait for B12? **Recommended: now.** It is one line, and a page of such a framework loses replay without a word.
+
+## 14. What was run for this spec
+
+One Linux machine with 4 cores, Node 24.24.0, Chromium, some runs in Firefox and WebKit. Scripts are outside the repository. No suite was run whole. No `lahe.js serve` was running before or after.
+
+| Run | Result |
+| --- | --- |
+| Lost words: 21 short scripts through the real boot | every "Shown" of sections 7 and 9 |
+| Keys: 96 cases in each of three engines | equal but Shift-Tab |
+| Undo and reopening, in the bundles of v0.3.0, v0.4.0, main and this branch | the same failure in all four |
+| Splits: 14 kinds of block | D1, and which blocks are safe |
+| Counts on the large page | section 4 |
+| The old file with D1, D2, D3, D6, D8's keys, D9 and D12 changed: 42 specs | 327 cases: 324 passed, 2 skipped, 1 failed (a flake, section 7) |
+| The same, six unit files | `reopened_edit` failed one case, the one D6 turns round; 44 passed in five others |
+| B5c's branch, timed with the old `editing.js` | section 4 |
+| The gap rule: 7,500 points | 5 differences |
+| The one-copy guard on two hand-made pages | edits come back |
+| `replaceState` 20 times with 100 comments | 20 remounts, 19 long tasks |
+| A stored record with an `onerror` | ran on undo and at a load |
+| The signatures | `tsc -b` and ESLint clean |
+
+**Only read, not run:** D16; J10; `S9`'s chip; that an undone edit's answer reaches a reloaded page (from B9's D14); what Turbo Drive does with body scripts (from its documentation, simulated here); real input methods; anything on a Mac. **Not built:** any module of section 1. The rules of `edit-session.ts` and `edit-records.ts` were not tried as code; B10a's, which they follow, were.
