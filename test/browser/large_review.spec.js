@@ -637,7 +637,7 @@ test.describe("a large review stays responsive", () => {
       };
       const one = rail.tabBody("done").querySelector(".card").getAttribute("data-card-id");
       rail.setCardNotice(one, "one card changed");
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
       Document.prototype.createTreeWalker = walk;
       const held = rail.tabBody("done").querySelectorAll(".card").length;
       return { cards, held };
@@ -657,7 +657,7 @@ test.describe("a large review stays responsive", () => {
         rail.setCardNotice(id, "here now");
         rail.setCardState(id, "ready");
       });
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
       return rail.tabBody("active").querySelector('[data-card-id="' + id + '"]').getAttribute("data-lahe-search-miss");
     });
     expect(hidden, "it matches the Active search, so it shows").toBe(null);
