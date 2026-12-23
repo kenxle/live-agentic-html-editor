@@ -69,14 +69,14 @@ The path is `applyRun` in `apply-run.ts` and `placeRun` in `place-run.ts`, both 
 There are two checks, and they do different jobs.
 
 - **The page check** runs in the browser once per load on a handled item (`page-check.ts`). It no longer reopens a run over its blocks: after the agent answers, the page is the file, so a missing block, a wrong tag or lost bold or italic is left as the page shows it, and the reviewer edits again if they want it back. The one thing it still asks for is a `data-lahe-id` the agent did not carry into an HTML source, once all the run's words are on the page. See [the spec](../features/20261011.01_stuck_replayed_blocks/01_spec_flag_dont_hold.md).
-- **The helper's check** runs when the agent replies handled (`src/service/handled_check.js`). It matches by words, because the helper cannot find a region in a built page. For a run it finds the first block's leaf page-wide and matches the rest in order. It does not test tags, and nothing else does once the agent has answered.
+- **The helper's check** runs when the agent replies handled (`src/server/store/handled-check.ts`). It matches by words, because the helper cannot find a region in a built page. For a run it finds the first block's leaf page-wide and matches the rest in order. It does not test tags, and nothing else does once the agent has answered.
 - Because an unchanged anchor makes the whole sitting look like "only added words", the helper judges a run only when nothing in the review was written. An agent that places one run and says handled on two is not caught by the helper. The reviewer sees the skipped one missing from the page and writes it again.
 - Format-only edits (bold or italic added to existing words) are checked the same way: each span whose formatting changed must sit inside a `strong`/`b` or `em`/`i` in the built page.
 
 ## `lahe write` and its own address
 
 - `lahe write notes/day.md` creates the Markdown file if it is not there (its folder must exist), or opens an existing regular `.md` file as is. It never overwrites, and refuses a symlink, a directory, or a file with more than one hard link. Code: `src/cli/commands/write.js`. Flags and output: `docs/CLI.md`.
-- The page gets its own stable address, a notes site in the helper's registry (`src/server/sites/sites.ts`, mode `page-only`, served by `src/service/page_routes.js`): the page, the style and fonts it names, and 404 for everything else, dotfiles and other reviews' pages included. Its name comes from the folder it sits in, like any address. The reason is that a notes file in a broad folder must not serve the folder.
+- The page gets its own stable address, a notes site in the helper's registry (`src/server/sites/sites.ts`, mode `page-only`, served by `src/server/sites/page-routes.ts`): the page, the style and fonts it names, and 404 for everything else, dotfiles and other reviews' pages included. Its name comes from the folder it sits in, like any address. The reason is that a notes file in a broad folder must not serve the folder.
 - The review carries `notes: true`. That turns off proofreading for the review.
 - An empty Markdown file renders a hero title from the file name. `src/server/rendering/marked-body.ts` marks that title as chrome (`data-lahe-file-title`) so it is never a content block. The page then has no content blocks, and the first sitting uses `placement: start_of_container` on the page's one `main`.
 - After the first record is placed and handled, later sittings use `after_anchor` like any page.
@@ -122,7 +122,7 @@ There are two checks, and they do different jobs.
 | run matcher, string block reader | `src/domain/run-match.ts` |
 | Run fields, validation, ceilings, take-back | `src/shared/record.js` |
 | Contract lines, projection, `PROOFREAD_MIN_WORDS` | `src/shared/review_format.js` |
-| Helper checks and the size ceiling | `src/server/store/event-log.ts`, `src/service/handled_check.js` |
-| `lahe write` and its notes address | `src/cli/commands/write.js`, `src/server/sites/sites.ts`, `src/service/page_routes.js` |
+| Helper checks and the size ceiling | `src/server/store/event-log.ts`, `src/server/store/handled-check.ts`, `page-verdict.ts`, `run-verdict.ts` |
+| `lahe write` and its notes address | `src/cli/commands/write.js`, `src/server/sites/sites.ts`, `src/server/sites/page-routes.ts` |
 
 The contract lines an agent reads (place blocks in order, escape them as literal text, `from_anchor`, `anchor_tag_after`, `placement`, proofreading) are in `skills/lahe/SKILL.md` and `docs/CONTRACTS.md`, and travel with the contract in `review_format.js`.

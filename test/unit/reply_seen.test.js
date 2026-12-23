@@ -125,13 +125,6 @@ function itemOf(log, id, dropped) {
 // The one rule (V3, V4)
 // ---------------------------------------------------------------------------
 
-test("V3: the rail and the helper call one unread rule, and it lives in record.js", () => {
-  assert.equal(tabDone.unseenReplyIds, record.unseenReplyIds, "the Done tab's unread ids are record.js's");
-  assert.equal(tabDone.needsToSeeReply, record.needsToSeeReply, "and so is the rule for which replies need reading");
-  assert.equal(protocol.EVENT.REPLY_SEEN, "reply.seen");
-  assert.ok(protocol.EVENT_TYPES.indexOf("reply.seen") !== -1, "reply.seen is in the closed vocabulary");
-});
-
 test("V3: a routine handled reply, a tool round and a card the reviewer closed never count", () => {
   const at = "2026-10-20T15:40:00.000Z";
   const routine = Object.assign(comment({ id: "itm_routine", state: record.STATE.HANDLED }), { reply: Object.assign({ at: at }, ROUTINE) });
@@ -174,8 +167,8 @@ test("a reviewer reading a reply is not work on the document: the Library's last
 // The page's half, headless
 // ---------------------------------------------------------------------------
 
-function pageSetup() {
-  const store = storeModule.createStore({ storage: null });
+function pageSetup(options) {
+  const store = (options && options.store) || storeModule.createStore({ storage: null });
   const rail = overlay.createRail({ store: store, reviewId: REVIEW });
   const posted = [];
   const fakeSync = {
@@ -184,7 +177,7 @@ function pageSetup() {
       return { ok: true };
     }
   };
-  const done = tabDone.createDoneTab({ store: store, reviewId: REVIEW, overlay: rail, document: null, sync: () => fakeSync });
+  const done = tabDone.createDoneTab({ store: store, reviewId: REVIEW, overlay: rail, document: null, sync: () => (options && options.noSyncYet && options.noSyncYet() ? undefined : fakeSync), isReadOnly: options && options.isReadOnly });
   done.mount();
   return { store, rail, done, posted };
 }
@@ -224,6 +217,75 @@ test("opening the card's tab posts one reply.seen per stamp, not one per paint",
   rail.selectTab(overlay.TAB.ACTIVE);
   done.refresh();
   assert.equal(posted.length, 1, "one post for the stamp");
+});
+
+// A refused window cannot post, so a mark it wrote was never told to the helper
+// and, being written, was never posted later either: the menu bar kept counting
+// a reply this browser called read, and one that landed on the open rail of a
+// refused window lost its "1 new" with nobody having read it.
+test("a read-only window marks nothing read when its tab is chosen; the tab chosen again as the holder marks it and posts once", () => {
+  let readOnly = true;
+  const { store, rail, done, posted } = pageSetup({ isReadOnly: () => readOnly });
+  const item = store.write(REVIEW, comment());
+  rail.upsertCard(item);
+  rail.selectTab(overlay.TAB.DONE);
+  done.applyReplies([foldEvent(item, QUESTION)]);
+  const stamp = record.replyStamp(store.readItem(REVIEW, "itm_q"));
+
+  rail.selectTab(overlay.TAB.ACTIVE);
+  assert.deepEqual(store.readSeenReplies(REVIEW), {}, "no mark is written that the helper is not told about");
+  assert.deepEqual(done.unseenIds(), ["itm_q"], "so the question still says it is new");
+  assert.deepEqual(posted, []);
+
+  readOnly = false;
+  rail.selectTab(overlay.TAB.DONE);
+  rail.selectTab(overlay.TAB.ACTIVE);
+  assert.equal(store.readSeenReplies(REVIEW).itm_q, stamp);
+  assert.deepEqual(posted, [{ item: "itm_q", stamp: stamp }], "read by the holder: marked and told, once");
+});
+
+test("a question landing on the open tab of a read-only window stays unread", () => {
+  const { store, rail, done, posted } = pageSetup({ isReadOnly: () => true });
+  const item = store.write(REVIEW, comment());
+  rail.upsertCard(item);
+  rail.collapse(false);
+  rail.selectTab(overlay.TAB.ACTIVE);
+  done.applyReplies([foldEvent(item, QUESTION)]);
+  assert.deepEqual(done.unseenIds(), ["itm_q"], "the refused window's rail is open for its remedy, not because anyone reads it");
+  assert.deepEqual(store.readSeenReplies(REVIEW), {});
+  assert.deepEqual(posted, []);
+});
+
+/** A store holding one unread question, as a reload finds it. */
+function storeWithQuestion() {
+  const store = storeModule.createStore({ storage: null });
+  store.write(REVIEW, Object.assign(comment(), { reply: Object.assign({ at: "2026-10-20T15:40:00.000Z" }, QUESTION) }));
+  return { store, stamp: record.replyStamp(store.readItem(REVIEW, "itm_q")) };
+}
+
+test("a page that loads with its rail open reads the question once it can post, and tells the helper once", () => {
+  const { store, stamp } = storeWithQuestion();
+  let booting = true;
+  const { done, posted } = pageSetup({ store: store, noSyncYet: () => booting });
+  assert.deepEqual(store.readSeenReplies(REVIEW), {}, "nothing is marked that nobody can be told about");
+  assert.deepEqual(done.unseenIds(), ["itm_q"]);
+
+  booting = false;
+  done.readOpenTab();
+  done.readOpenTab();
+  assert.equal(store.readSeenReplies(REVIEW).itm_q, stamp);
+  assert.deepEqual(posted, [{ item: "itm_q", stamp: stamp }], "told once, not lost");
+});
+
+test("a page that loads with its rail open and is then refused marks nothing read", () => {
+  const { store } = storeWithQuestion();
+  let booting = true;
+  const { done, posted } = pageSetup({ store: store, noSyncYet: () => booting, isReadOnly: () => !booting });
+  booting = false;
+  done.readOpenTab();
+  assert.deepEqual(store.readSeenReplies(REVIEW), {});
+  assert.deepEqual(done.unseenIds(), ["itm_q"]);
+  assert.deepEqual(posted, []);
 });
 
 test("a routine reply is stamped read as it folds and never posted", () => {

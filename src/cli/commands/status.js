@@ -308,7 +308,7 @@ function servedVia(dir, review, pages) {
       plan = null;
     }
     var found = plan ? pages.tools.siteFor(plan) : null;
-    if (found) return { via: "site", address: pages.tools.addressOf(found.name, pages.tools.urlPathOf(plan)) };
+    if (found) return { via: "site", address: pages.tools.addressOf(found.name, pages.tools.urlPathOf(plan, found)) };
   }
   return { via: fallback, address: null };
 }
@@ -327,7 +327,7 @@ function sitePages(dir, ready) {
     dir: dir,
     sites: registry,
     // Only Open's re-served stamp reads reviews, and this command never opens.
-    reviews: {},
+    reviews: null,
     port: function () { return port; }
   });
   return { registry: registry, tools: tools, port: port };

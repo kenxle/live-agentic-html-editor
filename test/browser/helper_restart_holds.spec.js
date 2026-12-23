@@ -33,7 +33,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { test, expect, pollPage, startStaticServer, startService } = require("../helpers");
+const { test, expect, pollPage, startStaticServer, startService, claimDecided } = require("../helpers");
 const protocol = require("../../src/shared/protocol.js");
 
 const REVIEW = "helper-restart-holds";
@@ -121,9 +121,7 @@ test.describe("a helper restart is invisible to the page somebody has open", () 
   test("the page keeps the review, its open comment box, and its next post across a restart", async ({ page }) => {
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
-    await pollPage(page, () => window.__lahe.handle.sync.lockState().checked === true, undefined, {
-      message: "the first claim to be decided"
-    });
+    await claimDecided(page);
 
     // The reviewer is mid-sentence. This box is what a read-only drop closes.
     await openCommentBox(page, "#body", "This paragraph needs a number.");
@@ -195,9 +193,7 @@ test.describe("a helper restart is invisible to the page somebody has open", () 
   }) => {
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
-    await pollPage(page, () => window.__lahe.handle.sync.lockState().checked === true, undefined, {
-      message: "the claim to be decided"
-    });
+    await claimDecided(page);
     await openCommentBox(page, "#second", "One easy week, then build.");
 
     // The helper is simply gone: every heartbeat fails at the transport. This is

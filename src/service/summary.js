@@ -210,7 +210,8 @@ function createSummary(options) {
    * where the document's path lives, moves the key on its own.
    *
    * ONE UNREADABLE REVIEW IS LEFT OUT, never the whole answer: null, and one
-   * line in the helper log until it reads again.
+   * line in the helper log until it reads again. Every beat tries it again:
+   * its files need not change for a read that failed once to work.
    */
   /**
    * The file a part's page shows: a moved document's main copy (spec
@@ -688,7 +689,7 @@ function createSummary(options) {
         pending = ids.slice();
         pendingAt = 0;
       }
-      looking = queueUnbuilt(written).concat(first ? [] : sliceOf(ids), Object.keys(waitingIds));
+      looking = queueUnbuilt(written).concat(first ? [] : sliceOf(ids), Object.keys(waitingIds), Object.keys(unreadable));
       turn = (turn + 1) % FULL_PASS_BEATS;
     } else {
       looking = queueUnbuilt(written);
@@ -711,6 +712,9 @@ function createSummary(options) {
         if (known[id]) return;
         forget(id);
         changed = true;
+      });
+      Object.keys(unreadable).forEach(function (id) {
+        if (!known[id]) delete unreadable[id];
       });
     }
     // Every poll: the reply files of reviews an agent can still answer.

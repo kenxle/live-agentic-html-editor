@@ -74,6 +74,7 @@ var zlib = require("node:zlib");
 
 var protocol = require("../src/shared/protocol.js");
 var projection = require("../src/service/projection.js");
+var reviewFormat = require("../src/shared/review_format.js");
 var stateDir = require("../src/service/state_dir.js");
 
 var EVENT = protocol.EVENT;
@@ -349,7 +350,7 @@ function projectedBytes(reviewId, state) {
   IGNORED_FIELDS.forEach(function (field) {
     if (Object.prototype.hasOwnProperty.call(projected, field)) projected[field] = PINNED_GENERATED_AT;
   });
-  return projection.stringify(projected);
+  return reviewFormat.stringifyReview(projected);
 }
 
 /**

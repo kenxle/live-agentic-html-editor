@@ -25,26 +25,6 @@
 // exactly once. The file:// case registers the literal origin "null", which is
 // what a browser sends from a page opened off disk (see the 1A spike in D11).
 //
-// ONE SESSION PER REVIEW, WITH A HEARTBEAT. A second window is refused, and the
-// refusal does NOT disclose the holder's window id: a window that merely knows
-// the holder's id must not be able to pass itself off as the holder's heartbeat
-// (that was a live replay hole). Instead the grant hands the holder a server-
-// minted SESSION SECRET, and only a request carrying that secret is recognized
-// as the holder's continued possession. A holder whose heartbeat has been quiet
-// for thirty seconds has lost the review, and the next window takes over rather
-// than being locked out: a reviewer shut out of their own review after a crash
-// is a work-losing outcome in a tool whose whole thesis is never losing work.
-//
-// TAKEOVER IS A SAME-TOKEN-TRUSTED ACTION, not a secret-proven one. Every
-// window.claim already passes D11's per-review token check, and D11 says the
-// token is the working trust factor. So any window holding the token may take
-// over: automatically once the holder goes stale, or on the reviewer's explicit
-// "Review here instead", which deposes even a live holder. The session secret is
-// required only to be recognized as the CURRENT holder on a heartbeat; it is not
-// asked of a takeover, because a taking-over window is a different window that
-// never had the holder's secret. This keeps at most one live window while making
-// "knows the holder's id" no longer mean "is the holder".
-//
 // Node-only.
 
 "use strict";
@@ -55,12 +35,14 @@ var path = require("node:path");
 
 var protocol = require("../shared/protocol.js");
 var manifest = require("../shared/manifest.js");
-var elapsed = require("../shared/elapsed.js");
 var stateDir = require("./state_dir.js");
 var healModule = require("./heal.js");
 var rebuildModule = require("./rebuild.js");
 var pageRoutesModule = require("./page_routes.js");
 var reviewFiles = require("./review_files.js");
+var windowTable = require("../server/store/window-table.ts");
+var windowHolders = require("../server/store/window-holders.ts");
+var readyFileModule = require("../server/store/ready-file.ts");
 var reviewFormatModule = require("../shared/review_format.js");
 
 // The built layer the healer copies beside a healed page.
@@ -70,64 +52,6 @@ var BUNDLE_PATH = path.join(__dirname, "..", "..", manifest.BUNDLE_OUTPUT);
 var LEGACY_OWNER = "legacy";
 
 var TOKEN_BYTES = 32;
-
-// The holder tells the helper it is still there on this cadence, and the helper
-// calls a holder lost after this silence. The gap between them is deliberate: a
-// holder gets two missed beats before anyone can take its review.
-var HEARTBEAT_SECONDS = 10;
-var STALE_AFTER_MS = 30 * 1000;
-
-// A QUIET HOLDER (spec 20260928.01). A page whose window has lost focus
-// (visible beside something, or hidden) polls slowly or not at all and only
-// says "still open" every QUIET_HEARTBEAT_SECONDS, and it
-// says `quiet: true` on the claim before it slows down. The helper gives such
-// a holder the longer window: the five minute beat, plus a minute because
-// Chrome wakes a long-hidden tab's timers only once a minute, plus the same 30
-// seconds of slack a focused holder gets. The page can only say yes or no;
-// the numbers are the helper's.
-//
-// What it costs: a tab that crashes or is force-quit while unfocused holds its
-// review for up to QUIET_STALE_AFTER_MS before another window takes it on its
-// own. Closing the tab still frees it at once (the goodbye), and "Review here
-// instead" still takes it at once.
-var QUIET_HEARTBEAT_SECONDS = 300;
-var QUIET_STALE_AFTER_MS = 390 * 1000;
-
-function staleAfterFor(holder) {
-  return holder && holder.quiet === true ? QUIET_STALE_AFTER_MS : STALE_AFTER_MS;
-}
-
-/** "30 seconds", or "7 minutes" for anything two minutes or longer. */
-function waitPhrase(ms) {
-  var seconds = Math.ceil(ms / 1000);
-  if (seconds < 120) return seconds + " seconds";
-  return Math.ceil(seconds / 60) + " minutes";
-}
-
-// THE SESSION TABLE OUTLIVES THE PROCESS. It used to be memory only, and the
-// helper is replaced whenever the code on disk is newer than the running
-// process, which on a working day is several times an hour. Each replacement
-// handed the reviewer's open page to a helper that had never heard of it: the
-// page's heartbeat carried a secret nobody held, so it was read as a second
-// window while the (empty) holder slot looked alive, the page dropped to
-// read-only under the reviewer's open comment boxes, and thirty seconds later
-// it "took over from a holder whose heartbeat had been quiet", which was
-// itself. Seen on review r4915e2d5d632 on 2026-09-10, and twice more the same
-// night. Writing the table to the state directory on every change, and reading
-// it back at startup, makes a restart invisible to a page that is still there.
-//
-// The window a CLI command calls "somebody is using this helper right now".
-// Longer than STALE_AFTER_MS on purpose: losing the review after thirty quiet
-// seconds is a decision about one page, while replacing the process is a
-// decision about every page on the machine, and it deserves the more cautious
-// number.
-var LIVE_WINDOW_MS = 120 * 1000;
-
-// How long a released secret is still recognized as the one that just said
-// goodbye. See `released` below: this only has to outlast the requests that
-// were already on the wire when the release went out, which is milliseconds on
-// a quiet machine and a good deal longer on a loaded one.
-var RELEASE_GRACE_MS = 5 * 1000;
 
 // A REVIEW MINTED AFTER THIS HELPER STARTED IS ON DISK BUT NOT IN MEMORY, and
 // there is no create-review route to tell the helper about it (on purpose). The
@@ -153,21 +77,6 @@ var RESCAN_TRACKED_MAX = 64;
 
 function mintToken() {
   return crypto.randomBytes(TOKEN_BYTES).toString("hex");
-}
-
-// The per-session secret the holder proves possession with on every heartbeat.
-// Unguessable, minted server-side on the grant, never disclosed in a refusal.
-function mintSessionSecret() {
-  return crypto.randomBytes(24).toString("hex");
-}
-
-// Constant-time secret compare, so "does this request carry the holder's secret"
-// leaks nothing through timing. Unequal lengths are simply not equal.
-function secretsMatch(a, b) {
-  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length || a.length === 0) {
-    return false;
-  }
-  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
 /** A fresh review id, in the safe character set, because it is a path component. */
@@ -196,44 +105,14 @@ function createReviews(options) {
 
   // id -> { id, token, origins: [...], created_at }
   var reviews = Object.create(null);
-  // id -> { window_id, since, last_seen }
-  var sessions = Object.create(null);
-
-  // THE SECRET OF THE WINDOW THAT JUST SAID GOODBYE, id -> { secret, at }.
-  //
-  // A page unloading sends its goodbye and dies, and whatever it already had on
-  // the wire lands afterwards. The helper used to read one of those late
-  // arrivals, a heartbeat carrying the secret of the holder it had just
-  // removed, as a stranger asking for a review nobody held, and granted it with
-  // a FRESH secret. Nobody alive had that secret: the window it was minted for
-  // was already gone, so the next page in that tab presented the secret it had
-  // inherited, did not match, and was refused as a second window with one
-  // window open. It is D5's own failure mode, arriving through a request that
-  // was sent before the goodbye and processed after it.
-  //
-  // So a release leaves this behind for a moment. A claim carrying the released
-  // secret is the same session either way, the dying page or the one that
-  // replaced it in the same tab, and it is re-seated with THAT SAME SECRET
-  // rather than a new one, so both halves of the pair still recognize it. The
-  // secret is never disclosed to anyone but the holder, so nothing else can
-  // present it.
-  //
-  // In memory only, like the liveness facts beside it. A helper that restarts
-  // holds no sessions at all, so the first window to ask is granted anyway.
-  var released = Object.create(null);
-
-  /**
-   * Is this the secret of the window that released the review a moment ago?
-   */
-  function wasJustReleased(reviewId, secret) {
-    var mark = released[reviewId];
-    if (!mark) return false;
-    if (clock() - mark.at > RELEASE_GRACE_MS) {
-      delete released[reviewId];
-      return false;
+  var holders = windowHolders.createWindowHolders({ dir: dir, log: log, now: clock });
+  var ready = readyFileModule.createReadyFile({
+    dir: dir,
+    log: log,
+    reviews: function () {
+      return Object.keys(reviews).map(function (id) { return reviews[id]; });
     }
-    return secretsMatch(mark.secret, secret);
-  }
+  });
 
   function metaFor(reviewId) {
     return stateDir.metaPath(dir, reviewId);
@@ -279,36 +158,57 @@ function createReviews(options) {
     var known = files.held(entry.name);
     if (known && known.token) return hold(entry.name, known);
     // Nothing usable was read: find out why, and recover what can be.
+    readFromDisk(entry.name);
+  }
+
+  // Reviews that are on disk and could not be read, with the reason. A file
+  // that cannot be opened for a moment (no file handles left, say) is not a
+  // damaged one: the log does not know the pages, the source or --only, so
+  // making the review again from it would lose them for good. It is left as it
+  // is, read again when asked for, and never given a new token (create).
+  var unread = new Map();
+
+  function readFromDisk(id) {
+    unread.delete(id);
     var metaPath;
     try {
-      metaPath = metaFor(entry.name);
+      metaPath = metaFor(id);
     } catch (err) {
       log.helperLog("ignoring a review directory the path rules refuse: " + err.message);
       return;
     }
-    if (!fs.existsSync(metaPath)) {
-      // No meta at all, but a directory named like a review. Its log may still
-      // hold everything needed to bring it back. Fail loud, then recover.
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is missing");
+    var text;
+    try {
+      text = fs.readFileSync(metaPath, "utf8");
+    } catch (err) {
+      if (err.code === "ENOENT") {
+        // No meta at all, but a directory named like a review. Its log may still
+        // hold everything needed to bring it back. Fail loud, then recover.
+        recoverFromLog(id, "its " + stateDir.FILES.meta + " is missing", null);
+        return;
+      }
+      unread.set(id, err.message);
+      loud("review " + id + ": its " + stateDir.FILES.meta + " could not be read just now (" + err.message +
+        "). Nothing was changed, and it is read again when it is asked for");
       return;
     }
     var parsed = null;
     try {
-      parsed = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+      parsed = JSON.parse(text);
     } catch (err) {
-      // NEW-3: an unreadable meta.json used to silently de-register the whole
+      // NEW-3: a damaged meta.json used to silently de-register the whole
       // review, leaving its edits unreachable in events.jsonl. That is exactly
       // the silent loss this tool exists to remove. Fail LOUD (the operator
       // sees it) and recover the token and origins from the append-only log.
-      loud("review " + entry.name + " has an unreadable " + stateDir.FILES.meta + " (" + err.message + ")");
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is corrupt");
+      loud("review " + id + " has a damaged " + stateDir.FILES.meta + " (" + err.message + ")");
+      recoverFromLog(id, "its " + stateDir.FILES.meta + " is corrupt", text);
       return;
     }
     if (parsed && typeof parsed.token === "string" && parsed.token) {
-      hold(entry.name, parsed);
+      hold(id, parsed);
     } else {
-      loud("review " + entry.name + " has a " + stateDir.FILES.meta + " with no usable token");
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " carries no token");
+      loud("review " + id + " has a " + stateDir.FILES.meta + " with no usable token");
+      recoverFromLog(id, "its " + stateDir.FILES.meta + " carries no token", text);
     }
   }
 
@@ -352,11 +252,14 @@ function createReviews(options) {
   // gone or corrupt. The token rides the REVIEW_CREATED event, origins ride the
   // ORIGIN_REGISTERED events. If the log has neither, the review's edits are
   // genuinely unreachable, and that is said loudly rather than swallowed.
-  function recoverFromLog(reviewId, why) {
+  // `damaged` is what the old meta.json held, kept beside the new one: it may
+  // still name the pages, which the log does not.
+  function recoverFromLog(reviewId, why, damaged) {
     var events;
     try {
       events = log.read(reviewId);
     } catch (err) {
+      unread.set(reviewId, err.message);
       loud("review " + reviewId + " could not be recovered (" + why + "): the log is unreadable (" + err.message + ")");
       return null;
     }
@@ -404,6 +307,7 @@ function createReviews(options) {
     reviews[reviewId] = recovered;
     // Re-persist a clean meta so the next restart is not another recovery.
     try {
+      if (damaged !== null) stateDir.writeAtomic(metaFor(reviewId) + ".damaged", damaged);
       persist(recovered);
     } catch (err) {
       loud("review " + reviewId + " was recovered from its log but its " + stateDir.FILES.meta + " could not be rewritten (" + err.message + ")");
@@ -491,10 +395,7 @@ function createReviews(options) {
       retired_at: typeof parsed.retired_at === "string" ? parsed.retired_at : undefined
     };
     log.helperLog("review " + reviewId + " learned from disk without a restart");
-    // The readiness file is how every CLI command on the machine finds a
-    // review's token, so it is rewritten the moment the set of reviews changes.
-    // Skipping this would leave service.json quietly wrong.
-    if (lastReadyDetails) writeReadyFile(lastReadyDetails);
+    ready.now();
     return reviews[reviewId];
   }
 
@@ -541,7 +442,11 @@ function createReviews(options) {
     var id = spec.id || mintReviewId();
     stateDir.assertSafeReviewId(id);
 
+    if (!get(id) && unread.has(id)) readFromDisk(id);
     var existing = get(id);
+    if (!existing && unread.has(id)) {
+      throw new Error("review " + id + " is on disk and could not be read (" + unread.get(id) + "). Nothing was changed. Run the command again");
+    }
     if (existing) {
       // A Library pick-up of a review from before sessions takes it into the
       // agent's session (adopt). Only a legacy review: a real owner stands.
@@ -611,6 +516,7 @@ function createReviews(options) {
     (spec.origins || []).forEach(function (origin) {
       registerOrigin(id, origin);
     });
+    ready.now();
     return review;
   }
 
@@ -642,7 +548,7 @@ function createReviews(options) {
       })
     ]);
     log.helperLog("review " + reviewId + " adopted into agent session " + sessionId);
-    if (lastReadyDetails) writeReadyFile(lastReadyDetails);
+    ready.soon();
     return review;
   }
 
@@ -669,11 +575,7 @@ function createReviews(options) {
       })
     ]);
     log.helperLog("review " + reviewId + " registered origin " + value);
-    // service.json lists each review's origins, and it is how the CLI commands
-    // (`add` and `status`) know what this helper holds. An
-    // origin registered while the helper is running has to reach it, or `add`
-    // would keep believing the origin is missing and writing it again.
-    if (lastReadyDetails) writeReadyFile(lastReadyDetails);
+    ready.soon();
     return review;
   }
 
@@ -710,7 +612,7 @@ function createReviews(options) {
       })
     ]);
     log.helperLog("review " + reviewId + " removed stale origin " + value);
-    if (lastReadyDetails) writeReadyFile(lastReadyDetails);
+    ready.soon();
     return review;
   }
 
@@ -969,7 +871,7 @@ function createReviews(options) {
   // for an agent that edited the source and did not rerun the review command.
   // It is the only way the page ever moves for that agent, so it must not be
   // conditional on anything the agent does. See src/service/rebuild.js.
-  var rebuilder = rebuildModule.createRebuilder({ dir: dir, log: log, clock: clock, ttlMs: MTIME_TTL_MS });
+  var rebuilder = rebuildModule.createRebuilder({ dir: dir, log: log });
 
   /**
    * The origin the healed script line names the helper by.
@@ -980,7 +882,7 @@ function createReviews(options) {
    * whole tool speaks on; a helper is never remote.
    */
   function helperOrigin() {
-    var port = lastReadyDetails && lastReadyDetails.port ? lastReadyDetails.port : protocol.DEFAULT_PORT;
+    var port = ready.port() || protocol.DEFAULT_PORT;
     return "http://" + protocol.DEFAULT_HOST + ":" + port;
   }
 
@@ -1076,15 +978,15 @@ function createReviews(options) {
     // runs first, so the artifact an older address reads stays current too.
     // STAT ONLY: a site's page gets its script line in the response.
     var siteFile = pageRoutesModule.fileForPage(dir, pageOrigin, pagePath);
-    // A RENDER THAT IS NOT READY SAYS NOTHING (null), here and for a linked
-    // page: the page reloads once, onto the new render, and not onto a wait.
+    // WHILE A RENDER IS BEING DRAWN the number is the version the page shows,
+    // here and for a linked page: the page reloads once, onto the new render.
     if (siteFile && !reviewFormatModule.isLinkedPage(pagePath)) {
       try {
-        if (rebuildModule.waitsFor(rebuilder.refresh(review), siteFile) || pageRoutesModule.stillDrawing(siteFile)) return null;
+        rebuilder.refresh(review);
       } catch (error) {
         log.helperLog("review " + review.id + ": the re-render trigger threw and was ignored: " + error.message);
       }
-      return healModule.fileMtimeIso(siteFile);
+      return pageRoutesModule.pageTime(siteFile);
     }
     // A LINKED DOCUMENT RELOADS ON ITS OWN FILE (spec 20260922.02, requirement
     // 7). A page under a /.lahe-source/ mount rides the review of the page that
@@ -1095,13 +997,8 @@ function createReviews(options) {
     // script line goes into the response, and a linked file is somebody's own
     // document. A path the lookup cannot vouch for reloads nothing.
     if (reviewFormatModule.isLinkedPage(pagePath)) {
-      var linkedFile = null;
-      try {
-        linkedFile = pageRoutesModule.linkedFileForPage(dir, review.id, pagePath);
-      } catch (error) {
-        linkedFile = null;
-      }
-      return linkedFile && !pageRoutesModule.stillDrawing(linkedFile) ? healModule.fileMtimeIso(linkedFile) : null;
+      var linkedFile = linkedFileOf(review.id, pagePath);
+      return linkedFile ? pageRoutesModule.pageTime(linkedFile) : null;
     }
     var paths = targetPathsOf(review);
     if (paths.length === 0) return null;
@@ -1160,6 +1057,25 @@ function createReviews(options) {
     // instead of making one page reload for another page's write.
     if (!selected) return paths.length === 1 ? newest : null;
     return byPath[selected] || null;
+  }
+
+  /** The linked document a page path names for this review, or null. */
+  function linkedFileOf(reviewId, pagePath) {
+    try {
+      return pageRoutesModule.linkedFileForPage(dir, reviewId, pagePath);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /** True while the Markdown page asking is being drawn again. */
+  function pageIsBehind(reviewId, pagePath, pageOrigin) {
+    var review = get(reviewId);
+    if (!review) return false;
+    var file = reviewFormatModule.isLinkedPage(pagePath)
+      ? linkedFileOf(review.id, pagePath)
+      : pageRoutesModule.fileForPage(dir, pageOrigin, pagePath);
+    return !!file && pageRoutesModule.isBehind(file);
   }
 
   /**
@@ -1225,9 +1141,8 @@ function createReviews(options) {
     // only beats every five minutes. The session table restored from
     // windows.json knows when the holder last spoke, so `lahe status` says
     // that rather than "no page has connected" while a page is open.
-    var holder = sessions[reviewId];
-    if (holder && typeof holder.last_seen === "number") return new Date(holder.last_seen).toISOString();
-    return null;
+    var heard = holders.lastSeen(reviewId);
+    return heard === null ? null : new Date(heard).toISOString();
   }
 
   /**
@@ -1250,437 +1165,24 @@ function createReviews(options) {
     return Object.keys(reviews).some(function (id) { return reviews[id].origins.indexOf(origin) !== -1; });
   }
 
-  /**
-   * The readiness file: the port, the pid, and every review's token.
-   *
-   * Written beside and renamed, owner-only. This is both the "I am up" signal
-   * and the way anything else on the machine learns a review's token, so it is
-   * written AFTER the listener is bound, never before: a readiness file that
-   * arrives before the socket is a lie a test will race.
-   */
-  // What the last writeReadyFile was told: the port and the start instant. Held
-  // so the file can be rewritten when the set of reviews changes without the
-  // caller having to hand those two facts over again.
-  var lastReadyDetails = null;
-
+  // Written once the listener is bound, never before (ready-file.ts).
   function writeReadyFile(details) {
-    var d = details || {};
-    lastReadyDetails = {
-      port: d.port,
-      started_at: d.started_at || new Date().toISOString(),
-      pages: d.pages || null,
-      always_on: d.always_on === true,
-      install: d.install || null
-    };
-    var payload = {
-      port: lastReadyDetails.port,
-      pid: process.pid,
-      started_at: lastReadyDetails.started_at,
-      api: protocol.API_VERSION,
-      service_contract: protocol.SERVICE_CONTRACT,
-      reviews: {}
-    };
-    // Stable addresses: the pages port, the printed ending and why, so the CLI
-    // and `lahe status` report what the running helper is doing.
-    if (lastReadyDetails.pages) payload.pages = lastReadyDetails.pages;
-    // Stable addresses, install: whether a login item runs this helper, and
-    // what it is, for `lahe status` to print.
-    payload.always_on = lastReadyDetails.always_on;
-    if (lastReadyDetails.install) payload.install = lastReadyDetails.install;
-    Object.keys(reviews).forEach(function (id) {
-      payload.reviews[id] = {
-        token: reviews[id].token,
-        origins: reviews[id].origins.slice(),
-        agent_session_id: reviews[id].agent_session_id || "legacy"
-      };
-    });
-    stateDir.ensureDir(dir);
-    stateDir.writeAtomic(stateDir.readyPath(dir), JSON.stringify(payload, null, 2) + "\n");
-    return payload;
+    ready.write(details);
   }
 
-  // ---------------------------------------------------------------------------
-  // The one session per review
-  // ---------------------------------------------------------------------------
-
-  /**
-   * How long the holder has had this review, in words a reviewer reads.
-   *
-   * The refusal text is shown on the rail, and a raw ISO timestamp ("holding it
-   * since 2026-08-18T02:48:36.137Z") is machine output in a sentence meant for a
-   * person. The wording itself lives in src/shared/elapsed.js, because the RAIL
-   * says the same thing about the same holder and two spellings of one fact is
-   * how the helper and the page ended up disagreeing on screen. The `since`
-   * field of the refusal is untouched: that one IS for machines.
-   */
-  // ---------------------------------------------------------------------------
-  // The session table on disk
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Write the session table to the state directory.
-   *
-   * Called on every change of holder and on every heartbeat, because last_seen
-   * is the whole value of the file: a table whose timestamps stopped a helper
-   * lifetime ago says a page is live when nobody is there. One small atomic
-   * write per holder per heartbeat interval, which is one write every ten
-   * seconds per open page.
-   *
-   * Fails soft. A helper that cannot write this file still runs the review; it
-   * only loses the ability to survive its own replacement, which is exactly the
-   * state everything was in before this existed.
-   */
-  function saveSessions() {
-    var payload = { version: 1, saved_at: new Date().toISOString(), sessions: {} };
-    Object.keys(sessions).forEach(function (id) {
-      var holder = sessions[id];
-      payload.sessions[id] = {
-        window_id: holder.window_id,
-        session_secret: holder.session_secret,
-        since: holder.since,
-        since_ms: holder.since_ms,
-        last_seen: holder.last_seen,
-        quiet: holder.quiet === true,
-        deposed_secret: holder.deposed_secret || null,
-        unconfirmed: holder.unconfirmed === true,
-        claim_nonce: holder.unconfirmed === true && holder.claim_nonce ? holder.claim_nonce : null
-      };
-    });
-    try {
-      stateDir.ensureDir(dir);
-      stateDir.writeAtomic(stateDir.windowsPath(dir), JSON.stringify(payload, null, 2) + "\n");
-    } catch (err) {
-      log.helperLog("could not write the window session table: " + err.message);
-    }
-    return payload;
-  }
-
-  /**
-   * Read the session table back, dropping holders that already went quiet.
-   *
-   * A holder whose last_seen is older than STALE_AFTER_MS at load time has lost
-   * the review by the ordinary rule, so it is not restored: the first window to
-   * ask gets it, which is what would have happened had the helper never stopped.
-   * A holder inside the window is restored WITH ITS SECRET, and that is the
-   * whole point: the page still open out there is carrying that secret on every
-   * heartbeat, and the secret is what claimWindow recognizes the holder by.
-   */
-  function loadSessions() {
-    var parsed = null;
-    try {
-      parsed = JSON.parse(fs.readFileSync(stateDir.windowsPath(dir), "utf8"));
-    } catch (err) {
-      // No file, or an unreadable one. Either way there is nothing to restore,
-      // and an empty table is the state this helper would have had anyway.
-      return sessions;
-    }
-    var table = parsed && parsed.sessions;
-    if (!table || typeof table !== "object") return sessions;
-    var at = clock();
-    var restored = 0;
-    var dropped = 0;
-    Object.keys(table).forEach(function (id) {
-      var holder = table[id];
-      if (!holder || typeof holder.session_secret !== "string" || !holder.session_secret) return;
-      if (typeof holder.last_seen !== "number") return;
-      if (!protocol.isSafeId(id)) return;
-      if (at - holder.last_seen > staleAfterFor(holder)) {
-        dropped += 1;
-        return;
-      }
-      sessions[id] = {
-        window_id: typeof holder.window_id === "string" ? holder.window_id : "unknown",
-        session_secret: holder.session_secret,
-        since: holder.since || new Date(holder.last_seen).toISOString(),
-        since_ms: typeof holder.since_ms === "number" ? holder.since_ms : holder.last_seen,
-        last_seen: holder.last_seen,
-        quiet: holder.quiet === true,
-        deposed_secret: typeof holder.deposed_secret === "string" ? holder.deposed_secret : null,
-        // Only a table that says so: a holder from an older table is proven.
-        unconfirmed: holder.unconfirmed === true,
-        claim_nonce: typeof holder.claim_nonce === "string" ? holder.claim_nonce : null
-      };
-      restored += 1;
-    });
-    if (restored || dropped) {
-      log.helperLog(
-        "window sessions restored: " + restored + " still live, " + dropped + " already past their staleness window"
-      );
-    }
-    return sessions;
-  }
-
-  /**
-   * Every review whose page said something within `withinMs`.
-   *
-   * This is the question a command asks before it replaces the helper: is
-   * somebody reviewing on it right now.
-   */
-  function liveHolders(withinMs) {
-    var window = typeof withinMs === "number" ? withinMs : LIVE_WINDOW_MS;
-    var at = clock();
-    return Object.keys(sessions)
-      .filter(function (id) {
-        return at - sessions[id].last_seen <= window;
-      })
-      .map(function (id) {
-        return {
-          review: id,
-          window_id: sessions[id].window_id,
-          since: sessions[id].since,
-          quiet_ms: at - sessions[id].last_seen
-        };
-      })
-      .sort(function (a, b) {
-        return a.quiet_ms - b.quiet_ms;
-      });
-  }
-
-  /**
-   * Every review a browser window has open right now, by the helper's own rule:
-   * a holder that is not stale by its OWN claim window. That is 30 seconds for
-   * a focused page and 390 for an unfocused one on the slow beat, so an
-   * unfocused tab counts for as long as the helper still holds its review. A
-   * window that said goodbye has no holder and does not count.
-   *
-   * The helper's self-stop (self_stop.js) asks this. Not liveHolders: that answers
-   * "is somebody reviewing right now" with one fixed window, which is shorter
-   * than a hidden tab's beat.
-   *
-   * @returns {string[]} review ids
-   */
-  function openWindowReviews() {
-    return Object.keys(sessions).filter(function (id) {
-      return !holderIsStale(sessions[id]);
-    });
-  }
-
-  function heldForPhrase(holder) {
-    var startedAt = typeof holder.since_ms === "number" ? holder.since_ms : holder.since;
-    return elapsed.elapsedPhrase(startedAt, { now: clock() });
-  }
-
-  function holderIsStale(holder) {
-    return clock() - holder.last_seen > staleAfterFor(holder);
-  }
-
-  /**
-   * Claim, or keep, the one session on a review.
-   *
-   * Identity as the CURRENT holder is possession of the session secret, never
-   * the window id: a request whose secret matches the holder's is the holder's
-   * heartbeat, whatever id it carries. A window with a valid review token but no
-   * matching secret is either a refused second window (holder alive) or a
-   * takeover (holder stale, or takeover:true asked explicitly).
-   *
-   * @param {string} reviewId
-   * @param {{window_id: string, session_secret?: string, takeover?: boolean, quiet?: boolean,
-   *          claim_nonce?: string}} request
-   * @returns {{granted: boolean, since: string, heartbeat_seconds: number,
-   *            reason: string|null, took_over: boolean, session_secret?: string}}
-   *   The `session_secret` is present on a grant only, and is the holder's to
-   *   keep. A refusal discloses neither the holder's window id nor its secret.
-   */
   function claimWindow(reviewId, request) {
-    var req = request || {};
-    var windowId = req.window_id;
-    if (typeof windowId !== "string" || !windowId) {
-      throw new Error("claimWindow: window_id is required");
-    }
-    var holder = sessions[reviewId] || null;
-    var at = clock();
-    // Only ever a boolean. The page says whether nobody is looking; how long
-    // that buys is the helper's number (QUIET_STALE_AFTER_MS).
-    var quiet = req.quiet === true;
-    var claimNonce = typeof req.claim_nonce === "string" && req.claim_nonce.length <= 128 ? req.claim_nonce : null;
-
-    if (holder && secretsMatch(holder.session_secret, req.session_secret)) {
-      // The holder proving it is still there, with the secret only it was given.
-      // This is the heartbeat, and it is the ONLY thing recognized as the holder.
-      holder.last_seen = at;
-      holder.window_id = windowId;
-      holder.quiet = quiet;
-      // The secret came back, so the grant that carried it arrived.
-      holder.unconfirmed = false;
-      holder.claim_nonce = null;
-      saveSessions();
-      return granted(holder, false, null);
-    }
-
-    if (holder && holder.unconfirmed === true && !holderIsStale(holder) && secretsMatch(holder.claim_nonce, claimNonce)) {
-      // THE GRANT THAT NEVER ARRIVED. This page was granted the review and has
-      // never come back with the secret, and here it is asking again without
-      // one. That is what a page does when it gave up waiting on the grant: a
-      // stalled helper answers late, after the page's request timed out, and
-      // the page asks again with nothing. Refusing it here told the reviewer
-      // their review was open in another window, and the other window was
-      // their own page (2026-12-19). It is given the same grant instead.
-      //
-      // WHAT PROVES IT IS THE SAME PAGE is claim_nonce: a random tag the page
-      // makes when it loads, keeps only in its own memory, and sends on every
-      // claim. Not the window id, which the cross-tab lock writes to
-      // localStorage where any tab of the origin can read it (finding 3).
-      // Once the secret comes back the tag is forgotten, so a proven holder is
-      // never handed out again on anything but its secret. last_seen is left
-      // alone: asking again does not keep alive a grant nobody has received.
-      return granted(holder, false, null);
-    }
-
-    if (!holder && wasJustReleased(reviewId, req.session_secret)) {
-      // A request that was already on the wire when the goodbye went out, or the
-      // page that replaced the one which sent it. Same session, same secret: it
-      // is seated again as the holder rather than handed a new secret that only
-      // a dying document would ever read (see `released`).
-      sessions[reviewId] = {
-        window_id: windowId,
-        session_secret: req.session_secret,
-        since: new Date(at).toISOString(),
-        since_ms: at,
-        last_seen: at,
-        quiet: quiet,
-        deposed_secret: null,
-        // It presented the secret, so it has it.
-        unconfirmed: false,
-        claim_nonce: null
-      };
-      saveSessions();
-      return granted(sessions[reviewId], false, null);
-    }
-
-    var wantsTakeover = req.takeover === true;
-
-    if (holder && !holderIsStale(holder) && !wantsTakeover) {
-      // A window that is not the holder and did not ask to take over, while the
-      // holder is alive. Refused, and the refusal names NOTHING about the holder:
-      // no window id (which a rival used to replay as a heartbeat) and no secret.
-      // WAS THIS WINDOW DEPOSED ON PURPOSE? A window whose secret is the one the
-      // current holder took the review from ran into somebody pressing "Review
-      // here instead", and that is a decision a person made rather than an
-      // ambiguous refusal. The page acts on it at once; every other refusal it
-      // waits out, because a refusal that arrives during a helper swap looks
-      // exactly the same from the page and used to close the comment boxes the
-      // reviewer had open.
-      var deposed = !!holder.deposed_secret && secretsMatch(holder.deposed_secret, req.session_secret);
-      var reason = deposed
-        ? "another window took this review with Review here instead " + heldForPhrase(holder) + " ago."
-        : "this review is already open in another window, which has been holding it " +
-          heldForPhrase(holder) +
-          ". Close that window, or wait " +
-          waitPhrase(staleAfterFor(holder)) +
-          " after it stops responding and this one takes over.";
-      log.helperLog(
-        "review " + reviewId + ": refused window " + windowId +
-          (deposed ? " (it was deposed by an explicit Review-here-instead)" : " (holder still alive)")
-      );
-      return {
-        granted: false,
-        since: holder.since,
-        heartbeat_seconds: HEARTBEAT_SECONDS,
-        quiet_heartbeat_seconds: QUIET_HEARTBEAT_SECONDS,
-        reason: reason,
-        deposed: deposed,
-        took_over: false
-      };
-    }
-
-    // Granted: either there was no holder, the holder went stale, or a token-
-    // bearing window explicitly took over. A fresh secret is minted every time,
-    // so a deposed holder's old secret can never re-assert possession.
-    var tookOver = !!holder;
-    if (tookOver) {
-      log.helperLog(
-        "review " +
-          reviewId +
-          ": window " +
-          windowId +
-          (holderIsStale(holder)
-            ? " took over from a holder whose heartbeat had been quiet for more than " +
-              waitPhrase(staleAfterFor(holder))
-            : " took over on an explicit Review-here-instead")
-      );
-    }
-    sessions[reviewId] = {
-      window_id: windowId,
-      session_secret: mintSessionSecret(),
-      since: new Date().toISOString(),
-      // The same instant on the injectable clock, which is what the refusal
-      // measures elapsed time against. `since` is the wire field and stays ISO.
-      since_ms: at,
-      last_seen: at,
-      quiet: quiet,
-      // Only an EXPLICIT takeover records this. A holder that simply went quiet
-      // was not deposed by anyone, and its page, if it comes back, should be
-      // told the ordinary ambiguous refusal and given time to sort itself out.
-      deposed_secret: tookOver && wantsTakeover && !holderIsStale(holder) ? holder.session_secret : null,
-      // A fresh secret nobody has shown back yet, and the tag of the page it
-      // went to. See the branch for the grant that never arrived.
-      unconfirmed: true,
-      claim_nonce: claimNonce
-    };
-    saveSessions();
-    return granted(sessions[reviewId], tookOver, null);
+    return holders.claim(reviewId, request || {});
   }
 
-  /**
-   * The holder saying goodbye, so the next window does not have to wait it out.
-   *
-   * Until this existed a window only ever lost the review by GOING QUIET, and
-   * the helper waited STALE_AFTER_MS before believing it. A reload is a new
-   * window asking for a review the outgoing one still appears to hold, so it was
-   * refused, and it retried until the clock ran out. The reviewer, who had one
-   * tab open, was told their review was open in another window for half a minute
-   * every time a page they were reviewing rebuilt underneath them (Ken, live,
-   * 2026-08-25).
-   *
-   * THE SECRET IS THE PROOF, exactly as it is for the heartbeat. Without it this
-   * is an eviction primitive: any window that could name a review could throw
-   * the real holder out of it, which is the outcome D5 exists to prevent. A
-   * release with a wrong secret, or for a review nobody holds, changes nothing
-   * and says so.
-   *
-   * @returns {{released: boolean}} whether this call ended a holder's session
-   */
   function releaseWindow(reviewId, request) {
-    var req = request || {};
-    var holder = sessions[reviewId] || null;
-    if (!holder) return { released: false };
-    if (!secretsMatch(holder.session_secret, req.session_secret)) return { released: false };
-    delete sessions[reviewId];
-    // Remembered for a moment, so anything this window already had on the wire,
-    // and the page replacing it in the same tab, are still recognized as this
-    // session rather than read as a stranger (see `released`).
-    released[reviewId] = { secret: holder.session_secret, at: clock() };
-    saveSessions();
-    log.helperLog("review " + reviewId + ": window " + holder.window_id + " released it on the way out");
-    return { released: true };
+    return holders.release(reviewId, (request || {}).session_secret);
   }
 
-  function granted(holder, tookOver, reason) {
-    return {
-      granted: true,
-      since: holder.since,
-      heartbeat_seconds: HEARTBEAT_SECONDS,
-      quiet_heartbeat_seconds: QUIET_HEARTBEAT_SECONDS,
-      reason: reason,
-      took_over: !!tookOver,
-      // The holder's own secret, handed back to the holder only. The heartbeat
-      // carries it; a refusal never sees it.
-      session_secret: holder.session_secret
-    };
-  }
-
-  /** Who holds a review right now, or null. Read-only; changes nothing. */
-  function holderOf(reviewId) {
-    var holder = sessions[reviewId];
-    if (!holder) return null;
-    return {
-      window_id: holder.window_id,
-      since: holder.since,
-      stale: holderIsStale(holder),
-      // The page said it has no focus (the slow beat). The menu bar shows an
-      // open document as focused or not from this.
-      quiet: holder.quiet === true
-    };
+  /** Write what is still waiting, unless another helper owns the folder now. */
+  function stop() {
+    var superseded = ready.superseded();
+    ready.stop();
+    if (!superseded) holders.save();
   }
 
   /** The reviewer closed the review. Nothing is truncated; the log is archived. */
@@ -1697,7 +1199,6 @@ function createReviews(options) {
     review.retired_at = typeof at === "string" ? at : new Date(clock()).toISOString();
     persist(review);
     log.helperLog("review " + reviewId + " retired");
-    if (lastReadyDetails) writeReadyFile(lastReadyDetails);
     return review;
   }
 
@@ -1718,21 +1219,17 @@ function createReviews(options) {
         ts: endedAt
       })
     ]);
-    delete sessions[reviewId];
-    // The goodbye grace goes with it: the review is over, so there is no session
-    // left for a late request to be seated back into.
-    delete released[reviewId];
-    saveSessions();
+    holders.forget(reviewId);
     log.helperLog("review " + reviewId + " archived");
     return { ended_at: endedAt };
   }
 
   return {
-    HEARTBEAT_SECONDS: HEARTBEAT_SECONDS,
-    STALE_AFTER_MS: STALE_AFTER_MS,
-    QUIET_HEARTBEAT_SECONDS: QUIET_HEARTBEAT_SECONDS,
-    QUIET_STALE_AFTER_MS: QUIET_STALE_AFTER_MS,
-    LIVE_WINDOW_MS: LIVE_WINDOW_MS,
+    HEARTBEAT_SECONDS: windowHolders.HEARTBEAT_SECONDS,
+    STALE_AFTER_MS: windowTable.STALE_AFTER_MS,
+    QUIET_HEARTBEAT_SECONDS: windowHolders.QUIET_HEARTBEAT_SECONDS,
+    QUIET_STALE_AFTER_MS: windowTable.QUIET_STALE_AFTER_MS,
+    LIVE_WINDOW_MS: windowTable.LIVE_WINDOW_MS,
     RESCAN_INTERVAL_MS: RESCAN_INTERVAL_MS,
     RESCAN_TRACKED_MAX: RESCAN_TRACKED_MAX,
     loadFromDisk: loadFromDisk,
@@ -1755,6 +1252,7 @@ function createReviews(options) {
     touch: touch,
     lastSeenAt: lastSeenAt,
     targetMtime: targetMtime,
+    pageIsBehind: pageIsBehind,
     sourcePath: sourcePath,
     lastHealAt: lastHealAt,
     configOf: configOf,
@@ -1762,99 +1260,27 @@ function createReviews(options) {
     writeReadyFile: writeReadyFile,
     claimWindow: claimWindow,
     releaseWindow: releaseWindow,
-    holderOf: holderOf,
-    loadSessions: loadSessions,
-    saveSessions: saveSessions,
-    liveHolders: liveHolders,
-    openWindowReviews: openWindowReviews,
+    holderOf: holders.holderOf,
+    loadSessions: holders.restore,
+    liveHolders: holders.live,
+    openWindowReviews: holders.open,
+    stalled: holders.stalled,
+    stop: stop,
     endReview: endReview
   };
 }
 
-/**
- * Which reviews on this machine have a page that spoke recently, read straight
- * off the state directory.
- *
- * WHY A FILE AND NOT A ROUTE. The command that asks this is deciding whether to
- * replace the shared helper, and it asks BEFORE it has any review's token: the
- * only route it could use is /health, which is unauthenticated, and putting
- * review ids on an unauthenticated route hands every page on the machine a list
- * of the reviews open on it. The state directory is owner-only, so reading the
- * table there is already the permission check, and it answers even while the
- * helper is mid-restart and answering nothing.
- *
- * @param {string} dir the resolved state directory
- * @param {number} [withinMs] how recent counts as live. Default LIVE_WINDOW_MS
- * @param {number} [nowMs] injectable clock, for tests
- * @returns {Array<{review: string, quiet_ms: number}>} newest first, or []
- */
-function readLiveHolders(dir, withinMs, nowMs) {
-  var window = typeof withinMs === "number" ? withinMs : LIVE_WINDOW_MS;
-  var at = typeof nowMs === "number" ? nowMs : Date.now();
-  var parsed;
-  try {
-    parsed = JSON.parse(fs.readFileSync(stateDir.windowsPath(dir), "utf8"));
-  } catch (err) {
-    // No table at all is the answer "nobody that this machine knows of", which
-    // is also what a helper older than this code leaves behind.
-    return [];
-  }
-  var table = parsed && parsed.sessions;
-  if (!table || typeof table !== "object") return [];
-  return Object.keys(table)
-    .filter(function (id) {
-      var holder = table[id];
-      return !!holder && typeof holder.last_seen === "number" && at - holder.last_seen <= window;
-    })
-    .map(function (id) {
-      return { review: id, quiet_ms: at - table[id].last_seen };
-    })
-    .sort(function (a, b) {
-      return a.quiet_ms - b.quiet_ms;
-    });
-}
-
-/**
- * The sentence a command prints when it decided not to replace the helper.
- *
- * One spelling, because `lahe review`, `lahe add` and `lahe session` all reach
- * the same fork and the person reading the output should not have to work out
- * whether three differently worded paragraphs mean the same thing.
- *
- * @param {Array<{review: string, quiet_ms: number}>} holders from readLiveHolders
- * @param {{forced?: boolean}} [options] forced is `lahe serve --restart`, which
- *   replaces the helper anyway and so says what it is about to interrupt
- * @returns {string}
- */
-function liveReviewerSentence(holders, options) {
-  var list = holders || [];
-  if (list.length === 0) return "";
-  var first = list[0];
-  var seconds = Math.max(0, Math.round(first.quiet_ms / 1000));
-  var who =
-    "A reviewer has a page open on this helper (review " + first.review + ", last seen " + seconds + "s ago)" +
-    (list.length > 1 ? ", and " + (list.length - 1) + " more" : "") + ".";
-  if (options && options.forced) {
-    return who + " Replacing the helper anyway, because --restart was asked for; their page reconnects on its own.";
-  }
-  return (
-    who +
-    " Leaving the running helper in place; it is older than the code on disk." +
-    " Restart it when they are done: lahe serve --restart"
-  );
-}
-
 module.exports = {
   TOKEN_BYTES: TOKEN_BYTES,
-  HEARTBEAT_SECONDS: HEARTBEAT_SECONDS,
-  STALE_AFTER_MS: STALE_AFTER_MS,
-  QUIET_HEARTBEAT_SECONDS: QUIET_HEARTBEAT_SECONDS,
-  QUIET_STALE_AFTER_MS: QUIET_STALE_AFTER_MS,
-  LIVE_WINDOW_MS: LIVE_WINDOW_MS,
+  HEARTBEAT_SECONDS: windowHolders.HEARTBEAT_SECONDS,
+  STALE_AFTER_MS: windowTable.STALE_AFTER_MS,
+  QUIET_HEARTBEAT_SECONDS: windowHolders.QUIET_HEARTBEAT_SECONDS,
+  QUIET_STALE_AFTER_MS: windowTable.QUIET_STALE_AFTER_MS,
+  LIVE_WINDOW_MS: windowTable.LIVE_WINDOW_MS,
   RESCAN_INTERVAL_MS: RESCAN_INTERVAL_MS,
   RESCAN_TRACKED_MAX: RESCAN_TRACKED_MAX,
-  readLiveHolders: readLiveHolders,
-  liveReviewerSentence: liveReviewerSentence,
+  readLiveHolders: windowTable.readLiveHolders,
+  liveReviewerSentence: windowTable.liveReviewerSentence,
   mintToken: mintToken,
   mintReviewId: mintReviewId,
   createReviews: createReviews
