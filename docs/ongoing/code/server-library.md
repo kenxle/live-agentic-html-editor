@@ -5,7 +5,7 @@ not-for: What the Library does for a person; see ../LIBRARY.md.
 
 # `src/server/library/`: the Library's server side
 
-This folder holds the Library's list, its request queue, its attach record, the file of stars and names, the launcher and the page. The actions behind each button, and the menu bar's summary, are still in `src/service/`.
+This folder holds the Library's list, its request queue, its attach record, the file of stars and names, the launcher, the page, and the actions behind each button with the sweep of the Library's own idle sessions.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -22,6 +22,8 @@ The page asks every 15 seconds. Looking at every file of every review cost six t
 **What a look cannot settle is placed again each time it is looked at:** a folder review, and a document that is gone or cannot be served. What would change the answer is somewhere else. What was read of an unchanged file is kept (`review-facts.ts`), so placing again reads nothing.
 
 **A new site is compared field by field** (`site-changes.ts`). One used to build every row again, because the index of sites is a new object after each. An entry is changed in place, so the fields that decide a plan are compared, as text.
+
+**A review has two ways to be uncertain.** One of its own files could not be read, or only something else it is placed by, such as an old page server's record. The menu bar leaves out the first and tries again. The second it still counts, since a record that can never be read would hide its session's reviews for good.
 
 **A turn ends by time or by count,** 20 ms or 20 reviews placed. Time alone made the work of one turn grow with how warm the process was, and a test counts it.
 
@@ -44,10 +46,6 @@ Never a file's time. A compaction rewrites a log, and every compacted review rea
 A review's paths are page text. Three uses of one have a check of their own. The main copy of a removed worktree's document is handed to an agent as a command, so it may hold no quote. A review from before sessions is its document's only if the document says so, in its script line. And the page a folder opens on comes from the comments' own addresses.
 
 The main copy's two checks "inside the repository" and "no hidden part" are kept apart, so that each can be seen to fail: the hidden-part check reads only what follows the repository's own path.
-
-## `old-summary-reads.ts`
-
-The old menu bar summary asks the reader for a review's unread replies and for `menuText`. SV6c counts them itself. This file, and the extra fields of `reviewPart` and `sessionAt`, go with it.
 
 ## `requests.ts` and `request-file.ts`: the queue
 
@@ -114,3 +112,25 @@ Other layout reasons:
 **The site is chosen as `lahe review` chooses it:** a notes page by itself, a Markdown file by its source folder, a folder review by the folder, a single page by its own folder. A file reviewed on its own lives at its path under the deepest folder site that holds it, so `urlPathOf` always takes the site that was found, or `null`. Leaving it out made `lahe status` print an address the Library does not open.
 
 A document whose worktree is gone is planned at its main copy, only inside the matching folder of the main checkout and only for a page file. Asking names no site and writes nothing; only `bindPlan` does.
+
+## `open.ts`
+
+**Nothing is named before the last refusal.** A question to the reviewer that they answer with "Cancel" must leave nothing behind. The server gets a turn between describing the review, asking who holds the file, and binding, because the three together took up to 167 ms in one turn. Everything from the last refusal on runs in one turn, so the agent the confirm question was about is the agent that is asked. With a hand-over the review is described again in that turn: an agent that started on the session in between must be asked about, not cut off.
+
+**"No holder" was also the answer when the look failed.** Open then stamped the row's review, and the page showed it in place of the one with the comments. `holderOf` now says "cannot tell" when a `meta.json` cannot be read or the reviews folder cannot be listed. Another review that was found holds the file for certain, even then. The asked review does not: the one that cannot be read could hold it too, and a stamp would take the page from it. A review's log that cannot be read while looking for a folder or linking holder still reads as no record there (`sites/file-review.ts`).
+
+A holder that the reader cannot describe still holds the file: nothing is stamped.
+
+## `hand-over.ts`
+
+A window that opened cannot be taken back. So from then on the answer is "launched", whatever the disk says, and the line that records it is owed. It is written with the time the window opened, so a disk that stays full past the request's 30 minutes does not turn a launch into a silence. A server that stops first leaves the request waiting until it expires.
+
+A pick-up that cannot be written down fails a request, and an Open of a `via-agent` row, as any fault in the server does: nothing happened. It does not fail an Open that opened.
+
+## `idle-sessions.ts`
+
+Bare `lahe library` makes a session, and nobody closes it. This does, and only this kind: `created_by` is written once, so a session that is not the Library's is looked at once.
+
+It closes nothing it cannot tell about: a heartbeat or command file that cannot be read, or any review whose `meta.json` has never read, since that review's owner could be this session. The second case stops all closing, so the server writes one line naming the review, and not again until it has ended. The record, the heartbeat and the command are read again just before closing, so a takeover in between is seen. So are the owners: the sweep gives the server a turn after every 50 sessions, and a review can be made in it.
+
+Closing the last open session asks the server to stop once quiet, as `lahe session close` does, or a server started for one `lahe library` would stay up for good.

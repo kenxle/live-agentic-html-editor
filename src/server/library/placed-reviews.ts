@@ -37,6 +37,7 @@ export interface PlacedReviews {
   metaOf(id: string): ReviewMeta | null;
   now(id: string): PlacedReview;
   certain(id: string): boolean;
+  filesRead(id: string): boolean;
   look(near: Iterable<string>): AsyncGenerator<undefined, ReadonlyMap<string, PlacedReview>>;
 }
 
@@ -53,6 +54,7 @@ interface Entry {
   placed: PlacedReview;
   meta: ReviewMeta | null;
   certain: boolean;
+  filesRead: boolean;
   readonly keys: string;
   readonly metaKey: string;
   readonly document: DocumentNow;
@@ -154,10 +156,21 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
     const before = entries.get(id);
     if (!certain && before !== undefined) {
       before.certain = false;
+      before.filesRead = read.certain;
       return before.placed;
     }
     const kept = before !== undefined && isDeepStrictEqual(before.placed, placed) ? before.placed : placed;
-    entries.set(id, { placed: kept, meta, certain, keys, metaKey, document: documentNow(kept, meta), session, servers: found });
+    entries.set(id, {
+      placed: kept,
+      meta,
+      certain,
+      filesRead: read.certain,
+      keys,
+      metaKey,
+      document: documentNow(kept, meta),
+      session,
+      servers: found
+    });
     return kept;
   }
 
@@ -249,6 +262,7 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
     metaOf: (id) => (isHeld(dir) ? worldOf(dir).held(id) : metaOnDisk(dir, id)),
     now,
     certain: (id) => entries.get(id)?.certain ?? false,
+    filesRead: (id) => entries.get(id)?.filesRead ?? false,
     look
   };
 }

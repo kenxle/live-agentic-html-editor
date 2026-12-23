@@ -42,6 +42,7 @@ export interface ReviewFiles {
   cannotTell(): boolean;
   ids(): readonly string[] | null;
   listFailed(): boolean;
+  unreadIds(): readonly string[];
 }
 
 export const WRITES_FILE = "meta-writes.log";
@@ -277,6 +278,7 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
       marked.add(id);
     },
     cannotTell: () => listFailed || unread.size > 0,
+    unreadIds: () => [...unread],
     of: (id) => {
       read();
       return metaHeld(id);

@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+ada497033f29
+ * version 0.4.0+8b99ac95d9d0
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+ada497033f29";
+  g.LAHE.version = "0.4.0+8b99ac95d9d0";
 })();
 (() => {
   var __create = Object.create;
@@ -110,7 +110,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               __require("../browser/review-layer/editing/draft-clock.ts"),
               __require("../browser/review-layer/editing/edit-origin.ts"),
               __require("../browser/review-layer/editing/record-finder.ts"),
-              __require("../browser/review-layer/editing/take-back.ts")
+              __require("../browser/review-layer/editing/take-back.ts"),
+              __require("../browser/review-layer/editing/key-rules.ts"),
+              __require("../browser/review-layer/editing/step-history.ts"),
+              __require("../browser/review-layer/editing/open-blocks.ts"),
+              __require("../browser/review-layer/editing/edit-caret.ts"),
+              __require("../browser/review-layer/editing/block-reading.ts"),
+              __require("../browser/review-layer/editing/block-writes.ts"),
+              __require("../browser/review-layer/editing/block-types.ts"),
+              __require("../browser/review-layer/editing/format-words.ts")
             ),
             function() {
               return __require("./replay.js");
@@ -119,27 +127,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, epoch2, gestures, selection, storeModule, highlightModule, listeners2, protect, blocks, editRules, replayRef) {
         "use strict";
-        var FORMATTING_MECHANISM = "execCommand";
         var FRAME_CLASS = "lahe-edit-frame";
         var BAR_CLASS = "lahe-edit-bar";
         var LISTENER_GROUP = listeners2.GROUP.EDITING;
-        var COMMANDS = {
-          bold: "bold",
-          italic: "italic"
-        };
-        var BOOT_COMMANDS = [
-          { command: "styleWithCSS", value: false, why: "emit tags, never style attributes. R35" },
-          { command: "defaultParagraphSeparator", value: "p", why: "Enter makes a paragraph, not a div" }
-        ];
-        var EDITABLE_ATTRS = {
-          contenteditable: "true",
-          spellcheck: "false",
-          autocorrect: "off",
-          autocapitalize: "off",
-          // Honored by Chromium on contenteditable, and it removes the third-party
-          // format bar that would otherwise appear over the reviewed page.
-          "data-gramm": "false"
-        };
         var LABEL_EDITING = "Editing";
         var HINT_FINISH = "Cmd-Enter or Esc to finish";
         var MODE = { RUN: "run", LEGACY: "legacy" };
@@ -156,10 +146,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           COMMIT: "Sent to the agent"
         };
         var FIRST_WORDS3 = 6;
-        var SESSION_HISTORY_MAX = 100;
-        var TYPING_BURST_IDLE_MS = 1e3;
-        var SESSION_HISTORY_MAX_CHARS = 4e6;
-        var counters3 = { blocksCaptured: 0, refused: 0 };
         var FRAME_STYLE = [
           ":host, * { box-sizing: border-box; }",
           "." + FRAME_CLASS + " {",
@@ -274,27 +260,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           ":host([data-lahe-scheme='dark']) .lahe-insert-line__label { background: #1b1b1d; color: #93a7ea; }",
           ":host([data-lahe-scheme='dark']) .lahe-edit-placeholder { color: rgba(242,242,242,0.4); }"
         ].join("\n");
-        var BREAK_SHAPE = {};
-        BREAK_SHAPE[gestures.BREAK.PARAGRAPH] = { tag: "p", text: normalize.PARAGRAPH_BREAK };
-        BREAK_SHAPE[gestures.BREAK.LINE] = { tag: "br", text: normalize.LINE_BREAK };
-        function breakShapeFor(intent) {
-          return Object.prototype.hasOwnProperty.call(BREAK_SHAPE, intent) ? BREAK_SHAPE[intent] : null;
-        }
-        var FORMAT_SHAPE = { bold: {}, italic: {} };
-        FORMAT_SHAPE.bold[gestures.FORMAT.APPLY] = "strong";
-        FORMAT_SHAPE.bold[gestures.FORMAT.REMOVE] = normalize.RESET_TAGS.bold;
-        FORMAT_SHAPE.italic[gestures.FORMAT.APPLY] = "em";
-        FORMAT_SHAPE.italic[gestures.FORMAT.REMOVE] = normalize.RESET_TAGS.italic;
-        function formatShapeFor(command, intent) {
-          var shape = Object.prototype.hasOwnProperty.call(FORMAT_SHAPE, command) ? FORMAT_SHAPE[command] : null;
-          if (!shape) return null;
-          return Object.prototype.hasOwnProperty.call(shape, intent) ? shape[intent] : null;
-        }
-        function capture(regionEl) {
-          if (!regionEl) return { text: null, html: null };
-          if (typeof regionEl.innerHTML === "string") return editRules.versionOfMarkup(regionEl.innerHTML);
-          return { text: typeof regionEl.textContent === "string" ? normalize.blockTextFromNode(regionEl) : null, html: null };
-        }
         function createEditing(options) {
           var opts = options || {};
           var store = opts.store || storeModule.shared;
@@ -311,7 +276,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           var railTextFocus = typeof opts.railTextFocus === "function" ? opts.railTextFocus : null;
           var session = null;
           var listenerHandles = [];
-          var booted = false;
+          var commandsReady = false;
           var frameNode = null;
           var barNode = null;
           var frameRaf = null;
@@ -356,313 +321,80 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             defaultPage = page;
             return defaultPage;
           }
-          var LIST_TAGS4 = { ul: 1, ol: 1 };
-          var TYPE_LABELS = {};
-          gestures.BLOCK_TYPES.forEach(function(t) {
-            TYPE_LABELS[t.tag] = t.label;
-          });
-          function tagOf4(el) {
+          function tagOf6(el) {
             return el && typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
           }
           function isRun() {
             return !!session && session.mode === MODE.RUN;
           }
+          function openBlock() {
+            return session.blocks.anchor();
+          }
           function sessionBlocks() {
-            if (!isRun()) return session ? [session.block] : [];
-            var out = session.container ? [] : [session.anchor];
-            session.run.forEach(function(r) {
-              out.push(r.el);
-            });
-            return out;
-          }
-          function unitsOf(block) {
-            if (LIST_TAGS4[tagOf4(block)]) {
-              var items = [];
-              for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf4(c) === "li") items.push(c);
-              return items.length ? items : [block];
-            }
-            return [block];
-          }
-          function sessionUnits() {
-            var out = [];
-            sessionBlocks().forEach(function(b) {
-              out.push.apply(out, unitsOf(b));
-            });
-            return out;
-          }
-          function contains2(el, node) {
-            return !!el && !!node && (el === node || typeof el.contains === "function" && el.contains(node));
+            return session ? session.blocks.all() : [];
           }
           function inSession(node) {
-            if (!session || !node) return false;
-            var list = sessionBlocks();
-            for (var i = 0; i < list.length; i += 1) if (contains2(list[i], node)) return true;
-            return false;
+            return !!session && !!node && session.blocks.blockAt(node) !== null;
           }
-          function blockOf(node) {
-            var list = sessionBlocks();
-            for (var i = 0; i < list.length; i += 1) if (contains2(list[i], node)) return list[i];
-            return null;
+          function unitAt(node) {
+            return isRun() ? session.blocks.unitAt(node) : session.blocks.blockAt(node);
           }
-          function unitOf(node) {
-            var units = sessionUnits();
-            for (var i = 0; i < units.length; i += 1) if (contains2(units[i], node)) return units[i];
-            return null;
+          function liveRange2() {
+            return win ? editRules.liveRange(win) : null;
           }
-          function deletableItemAt(node) {
-            if (!session || !node) return null;
-            var blocks2 = sessionBlocks();
-            var el = node.nodeType === 1 ? node : node.parentNode;
-            while (el && tagOf4(el) !== "li") {
-              if (blocks2.indexOf(el) !== -1) return null;
-              el = el.parentNode;
-            }
-            if (!el || !inSession(el)) return null;
-            var list = el.parentNode;
-            if (!list || !LIST_TAGS4[tagOf4(list)]) return null;
-            if (unitsOf(list).length > 1) return el;
-            if (blocks2.indexOf(list) === -1 && tagOf4(list.parentNode) === "li") return list;
-            return null;
+          function caretUnit() {
+            var range = liveRange2();
+            var unit = range ? unitAt(range.startContainer) : null;
+            if (unit) return unit;
+            return session.caretUnit && session.caretUnit.isConnected ? session.caretUnit : null;
           }
-          function runEntryOf(el) {
-            for (var i = 0; i < session.run.length; i += 1) if (session.run[i].el === el) return session.run[i];
-            return null;
+          function noteCaretUnit() {
+            var range = liveRange2();
+            var unit = range ? unitAt(range.startContainer) : null;
+            if (unit) session.caretUnit = unit;
           }
-          function markSplit(block, tail) {
-            var entry = runEntryOf(tail);
-            if (!entry) return;
-            if (block === session.anchor) {
-              entry.moved = editRules.movedOffAnchor(session.before.text, tail.textContent);
-              return;
-            }
-            var parent = runEntryOf(block);
-            var halves = editRules.movedOnSplit(parent ? parent.moved : null, block.textContent, tail.textContent);
-            if (parent) parent.moved = halves.head;
-            entry.moved = halves.tail;
+          function touchSelected() {
+            var range = liveRange2();
+            var first = range && unitAt(range.startContainer);
+            var last2 = range && unitAt(range.endContainer);
+            if (!first || !last2) return session.blocks.touchAll();
+            session.blocks.touch(first);
+            session.blocks.touch(last2);
+            if (first !== last2) session.blocks.unitsBetween(first, last2).forEach(session.blocks.touch);
           }
-          function liveRange() {
-            if (!win || typeof win.getSelection !== "function") return null;
-            var sel = win.getSelection();
-            if (!sel || sel.rangeCount === 0) return null;
-            return sel.getRangeAt(0);
-          }
-          function setCaret(node, offset) {
-            if (!win || !doc) return null;
-            var r = doc.createRange();
-            r.setStart(node, offset);
-            r.collapse(true);
-            var sel = win.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(r);
-            return r;
-          }
-          function textNodes(el) {
-            var out = [];
-            if (!el) return out;
-            var walker = doc.createTreeWalker(el, 4, null);
-            for (var n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
-            return out;
-          }
-          function caretSpot(node, offset) {
-            var unit = unitOf(node);
-            if (!unit) return null;
-            var units = sessionUnits();
-            var r = doc.createRange();
-            r.selectNodeContents(unit);
-            try {
-              r.setEnd(node, offset);
-            } catch (err) {
-              return { unit: units.indexOf(unit), offset: 0 };
-            }
-            return { unit: units.indexOf(unit), offset: r.toString().length };
-          }
-          function saveCaret() {
-            var range = liveRange();
-            if (!range) return null;
-            var start = caretSpot(range.startContainer, range.startOffset);
-            var end = caretSpot(range.endContainer, range.endOffset);
-            return start ? { start, end: end || start } : null;
-          }
-          function pointAt2(spot) {
-            var units = sessionUnits();
-            var unit = units[Math.max(0, Math.min(units.length - 1, spot.unit))];
-            if (!unit) return null;
-            var nodes2 = textNodes(unit);
-            var left = spot.offset;
-            for (var i = 0; i < nodes2.length; i += 1) {
-              var len = nodes2[i].nodeValue.length;
-              if (left <= len) return { node: nodes2[i], offset: left };
-              left -= len;
-            }
-            if (nodes2.length) return { node: nodes2[nodes2.length - 1], offset: nodes2[nodes2.length - 1].nodeValue.length };
-            return { node: unit, offset: 0 };
-          }
-          function restoreCaret(saved) {
-            if (!saved || !win) return false;
-            var a = pointAt2(saved.start);
-            var b = pointAt2(saved.end);
-            if (!a) return false;
-            var r = doc.createRange();
-            r.setStart(a.node, a.offset);
-            if (b) {
-              try {
-                r.setEnd(b.node, b.offset);
-              } catch (err) {
-                r.collapse(true);
-              }
-            }
-            var sel = win.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(r);
-            return true;
-          }
-          function ensureLine(el) {
-            if (!hasAnyContent(el)) el.appendChild(doc.createElement("br"));
-            return el;
-          }
-          function isEmptyUnit(el) {
-            return String(el.textContent || "").replace(/[\s ​]/g, "") === "";
-          }
-          function atUnitEnd(range, unit) {
-            var r = doc.createRange();
-            r.setStart(range.endContainer, range.endOffset);
-            r.setEnd(unit, unit.childNodes.length);
-            return r.toString() === "";
-          }
-          function atUnitStart(range, unit) {
-            var r = doc.createRange();
-            r.setStart(unit, 0);
-            r.setEnd(range.startContainer, range.startOffset);
-            return r.toString() === "";
-          }
-          function insertAfterBlock(block, el, moved) {
-            var point;
-            var index;
-            if (block === session.anchor) {
-              point = session.container ? blocks.startPointIn(session.anchor) : blocks.insertPointAfter(session.anchor);
-              index = 0;
-            } else {
-              point = { parent: block.parentNode, before: block.nextSibling };
-              var entry = runEntryOf(block);
-              index = session.run.indexOf(entry) + 1;
-            }
-            point.parent.insertBefore(el, point.before);
-            session.run.splice(index, 0, { el, moved: moved || null, stored: null, dirty: true });
-            return el;
-          }
-          function removeRunBlock(el) {
-            var entry = runEntryOf(el);
-            if (entry) session.run.splice(session.run.indexOf(entry), 1);
-            if (el.parentNode) el.parentNode.removeChild(el);
-          }
-          function markAllDirty() {
-            session.run.forEach(function(r) {
-              r.dirty = true;
-            });
-            session.anchorDirty = true;
-          }
-          function markDirtyAt(node) {
-            var block = blockOf(node);
-            if (!block) return;
-            if (block === session.anchor) session.anchorDirty = true;
-            var entry = runEntryOf(block);
-            if (entry) entry.dirty = true;
-          }
-          function structural(label, fn) {
-            var result = epoch2.write("editing.run:" + label, fn);
-            afterStructural();
-            return result;
-          }
-          function afterStructural() {
-            markAllDirty();
-            if (protect && typeof protect.snapshot === "function") protect.snapshot();
-            if (session && isRun()) captureRunTyping({ now: true });
-            else captureTyping();
+          function afterWrite() {
+            showProtection();
+            captureTyping({ now: true });
             refreshBar();
           }
-          function escapeText2(text2) {
-            return String(text2).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-          }
-          function inlineMarkup(node) {
-            var out = "";
-            for (var child = node.firstChild; child; child = child.nextSibling) {
-              if (child.nodeType === 3 || child.nodeType === 4) {
-                out += escapeText2(child.nodeValue);
-                continue;
-              }
-              if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
-              var tag = tagOf4(child);
-              var inline = normalize.inlineTagFor(tag);
-              if (tag === "br") out += "<br>";
-              else if (tag === "li") out += "<li>" + inlineMarkup(child) + "</li>";
-              else if (inline) out += "<" + inline + ">" + inlineMarkup(child) + "</" + inline + ">";
-              else if (tag !== "script" && tag !== "style" && tag !== "template") out += inlineMarkup(child);
-            }
-            return out;
-          }
-          function wordsIn(node) {
-            var out = "";
-            for (var child = node.firstChild; child; child = child.nextSibling) {
-              if (child.nodeType === 3 || child.nodeType === 4) {
-                out += child.nodeValue.replace(/\s+/g, " ");
-                continue;
-              }
-              if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
-              var tag = tagOf4(child);
-              if (tag === "br") out += "\n";
-              else if (tag === "script" || tag === "style" || tag === "template") continue;
-              else out += normalize.isBlockTag(tag) ? "\n" + wordsIn(child) + "\n" : wordsIn(child);
-            }
-            return out;
-          }
-          function anchorVersion() {
-            if (session.container) return { text: "", html: "" };
-            if (session.anchorDirty || !session.anchorNow) {
-              session.anchorNow = capture(session.anchor);
-              session.anchorDirty = false;
-            }
-            return session.anchorNow;
-          }
-          function readSitting() {
-            if (!isRun()) {
-              return { anchor: capture(session.block), anchorTagAfter: null, blocks: [], placement: record.PLACEMENT.AFTER_ANCHOR };
-            }
-            session.run.forEach(function(r) {
-              if (!r.dirty) return;
-              r.stored = editRules.storedBlock({ tag: tagOf4(r.el), markup: inlineMarkup(r.el), words: wordsIn(r.el), moved: r.moved });
-              r.dirty = false;
-              counters3.blocksCaptured += 1;
+          function showProtection() {
+            var changed = session.unprotected;
+            session.blocks.touched().forEach(changed.add, changed);
+            session.unprotected = /* @__PURE__ */ new Set();
+            protect.snapshotAfterTyping(session.host.element, function() {
+              return changed;
             });
-            var tag = tagOf4(session.anchor);
-            return {
-              anchor: anchorVersion(),
-              anchorTagAfter: !session.container && tag !== session.anchorTag ? tag : null,
-              blocks: session.run.flatMap(function(r) {
-                return r.stored ? [r.stored] : [];
-              }),
-              placement: session.placement
-            };
           }
           function measureCommitted() {
             var item = session.record.item();
-            var committed2 = editRules.committedEdit(item, readSitting(), "run", editRules.wasCommitted(item));
+            var committed2 = editRules.committedEdit(item, session.reader.read(), "run", editRules.wasCommitted(item));
             return record.recordBytes(committed2 || item);
           }
-          function noteSize(sitting) {
-            session.bytes = record.blocksBytes(sitting.blocks);
-            session.size.note({ blocks: sitting.blocks.length, bytes: session.bytes });
+          function noteSize() {
+            session.blocks.touched().forEach(session.unprotected.add, session.unprotected);
+            var size = session.reader.size();
+            if (isRun()) session.size.note(size);
+            return size;
           }
           function overCeiling(moreBlocks, moreBytes) {
-            return !session.size.allows({ blocks: moreBlocks, bytes: moreBytes });
+            return isRun() && !session.size.allows({ blocks: moreBlocks, bytes: moreBytes });
           }
           function refuseAtCeiling() {
             session.ceilingRefused = true;
             refreshBar();
           }
           function utf8Length(text2) {
-            var s = String(text2 || "");
-            if (typeof TextEncoder === "function") return new TextEncoder().encode(s).length;
-            return s.length;
+            return new TextEncoder().encode(text2).length;
           }
           var liveNode = null;
           var announced = [];
@@ -686,83 +418,93 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function firstWords2(text2) {
             return normalize.firstWords(text2, FIRST_WORDS3);
           }
-          function anchorBlockFor(el) {
-            var node = el;
-            while (node && node.nodeType === 1) {
-              if (LIST_TAGS4[tagOf4(node)]) return node;
-              if (tagOf4(node) === "li") {
-                node = node.parentElement;
-                continue;
-              }
-              break;
-            }
-            return el;
-          }
           function isContainerTag(el) {
             return blocks.isContainerAnchor(el);
+          }
+          function startSession(item, options2) {
+            var open3 = editRules.createOpenBlocks({
+              anchor: options2.anchor,
+              placement: options2.placement,
+              added: options2.added || []
+            });
+            var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
+            var reader = editRules.createSittingReader(open3, options2.anchorTag);
+            var at = { blocks: open3, view: win, anchorBefore: before.text };
+            session = {
+              mode: options2.mode,
+              blocks: open3,
+              reader,
+              at,
+              host: null,
+              itemId: item[record.FIELD.ID],
+              before,
+              composing: false,
+              stray: null,
+              // The last key seen while this block was open. An input event carries no
+              // modifier state, and WebKit reports Shift-Enter with the same
+              // inputType as a bare Enter.
+              lastKey: null,
+              caretUnit: null,
+              isFormatting: false,
+              wasNew: options2.isNew,
+              unprotected: /* @__PURE__ */ new Set(),
+              ceilingRefused: false,
+              history: editRules.createStepHistory({
+                clock: draftClock,
+                take: function() {
+                  return Object.assign({ caret: editRules.caretIn(open3, liveRange2()) }, reader.markup());
+                },
+                put: function(step) {
+                  editRules.writeStep(at, reader.markup(), step);
+                }
+              })
+            };
+            return reader.read();
           }
           function openRun(anchorEl, opts2) {
             var o = opts2 || {};
             var existing = o.existing || null;
             var placement = o.placement || (isContainerTag(anchorEl) ? record.PLACEMENT.START_OF_CONTAINER : record.PLACEMENT.AFTER_ANCHOR);
             var container = placement === record.PLACEMENT.START_OF_CONTAINER;
-            var saved = liveRange() ? liveRange().cloneRange() : null;
-            bootCommands();
+            var saved = liveRange2() ? liveRange2().cloneRange() : null;
+            prepareCommands2();
             var item = existing;
             if (!item) {
-              item = editRules.openedEdit(container ? { text: "", html: "" } : capture(anchorEl), originFor(anchorEl));
+              item = editRules.openedEdit(container ? { text: "", html: "" } : editRules.versionOf(anchorEl), originFor(anchorEl));
               records.open(item);
             }
-            var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
             var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf4(anchorEl);
-            var host = blocks.hostFor(anchorEl, placement);
-            session = {
+            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf6(anchorEl);
+            var opened = startSession(item, {
               mode: MODE.RUN,
-              block: anchorEl,
               anchor: anchorEl,
-              anchorTag: container ? tagOf4(anchorEl) : mintedTag,
-              container,
               placement,
-              host,
-              run: (o.added || []).map(function(block) {
-                return { el: block.element, moved: block.moved, stored: null, dirty: true };
-              }),
-              itemId: item[record.FIELD.ID],
-              before,
-              composing: false,
-              lastKey: null,
-              wasNew: !existing,
-              anchorDirty: true,
-              anchorNow: null,
-              bytes: 0,
-              ceilingRefused: false,
-              history: { undo: [], redo: [], burst: null },
-              hostAttrs: {},
-              startedAt: Date.now()
-            };
-            var opened = readSitting();
+              added: o.added,
+              anchorTag: container ? tagOf6(anchorEl) : mintedTag,
+              isNew: !existing
+            });
             session.record = editRules.createEditSession({
               item,
               isNew: !existing,
               start: {
-                before,
-                anchorTag: session.anchorTag,
+                before: session.before,
+                anchorTag: container ? tagOf6(anchorEl) : mintedTag,
                 isContainer: container,
                 hadRunFields: !!existing && record.hasRunFields(existing),
-                hasUnseenRun: !!existing && record.isRunRecord(existing) && !session.run.length
+                hasUnseenRun: !!existing && record.isRunRecord(existing) && !session.blocks.added().length
               },
               opened,
               records
             });
             session.openedAnchorHtml = opened.anchor.html;
             session.size = editRules.createSizeLimit(measureCommitted);
-            noteSize(opened);
+            noteSize();
             var owner = session;
             session.draft = editRules.createDraftClock(draftClock, function() {
-              if (session === owner) owner.record.key(readSitting());
+              if (session === owner) owner.record.key(owner.reader.read());
             });
-            applyHostAttrs(host);
+            var host = session.blocks.host();
+            session.host = editRules.makeEditable(host, { isRunHost: true });
             protect.mark(anchorEl, {
               reason: "edit",
               item: item[record.FIELD.ID],
@@ -770,7 +512,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 return sessionBlocks();
               },
               host: function() {
-                return session ? session.host : null;
+                return session ? session.host.element : null;
               },
               // A repaint that rebuilt the anchor without an attribute protection
               // can find it by: the anchor engine finds it by its words.
@@ -790,17 +532,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 host.focus();
               }
             }
-            if (o.caretEl) setCaret(o.caretEl, 0);
+            if (o.caretEl) editRules.caretTo(win, o.caretEl, 0);
             else if (saved && inSession(saved.startContainer)) {
               var sel = win.getSelection();
               sel.removeAllRanges();
               sel.addRange(saved);
             } else if (!container) {
-              var last2 = textNodes(anchorEl).pop();
-              if (last2) setCaret(last2, last2.nodeValue.length);
-              else setCaret(anchorEl, 0);
+              editRules.caretToEnd(win, anchorEl);
             }
-            if (protect && typeof protect.snapshot === "function") protect.snapshot();
+            protect.snapshot();
             announce(
               container ? ANNOUNCE.START_OF_PAGE : ANNOUNCE.AFTER.replace("{words}", firstWords2(anchorEl.textContent))
             );
@@ -808,540 +548,146 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             return sessionInfo();
           }
           function rememberSession() {
-            if (!session) return;
-            finder.remember(
-              session.itemId,
-              session.block,
-              (session.run || []).map(function(r) {
-                return r.el;
-              })
-            );
+            finder.remember(session.itemId, openBlock(), addedElements());
           }
-          function applyHostAttrs(host) {
-            epoch2.write("editing.enter", function() {
-              var all = Object.assign({}, EDITABLE_ATTRS);
-              all[markers.EDIT_HOST_ATTR] = "true";
-              Object.keys(all).forEach(function(name) {
-                if (!Object.prototype.hasOwnProperty.call(session.hostAttrs, name)) {
-                  session.hostAttrs[name] = host.hasAttribute(name) ? host.getAttribute(name) : null;
-                }
-                host.setAttribute(name, all[name]);
-              });
+          function addedElements() {
+            return session.blocks.added().map(function(block) {
+              return block.element;
             });
           }
-          function clearHostAttrs(open3) {
-            var host = open3.host;
-            if (!host) return;
-            epoch2.write("editing.leave", function() {
-              Object.keys(open3.hostAttrs).forEach(function(name) {
-                var was = open3.hostAttrs[name];
-                if (was === null) host.removeAttribute(name);
-                else host.setAttribute(name, was);
-              });
-            });
-          }
-          function newParagraph() {
-            return ensureLine(doc.createElement("p"));
-          }
-          function tailTagFor(unit) {
-            return normalize.isWritableBlockTag(tagOf4(unit)) ? tagOf4(unit) : "p";
-          }
-          function extractTail(range, unit, tag) {
-            var tail = doc.createElement(tag);
-            var rest = doc.createRange();
-            rest.setStart(range.endContainer, range.endOffset);
-            rest.setEnd(unit, unit.childNodes.length);
-            tail.appendChild(rest.extractContents());
-            trimEdgeSpace(unit, false);
-            trimEdgeSpace(tail, true);
-            ensureLine(tail);
-            ensureLine(unit);
-            return tail;
-          }
-          function trimEdgeSpace(el, leading) {
-            var nodes2 = textNodes(el);
-            if (!nodes2.length) return;
-            var n = leading ? nodes2[0] : nodes2[nodes2.length - 1];
-            n.nodeValue = leading ? n.nodeValue.replace(/^[ \u00a0]+/, "") : n.nodeValue.replace(/[ \u00a0]+$/, "");
-          }
-          function runEnter(shiftKey) {
-            var range = liveRange();
-            if (!range) return false;
-            var unit = unitOf(range.startContainer);
-            if (!unit || unit !== unitOf(range.endContainer)) {
-              if (!deleteSpan()) return false;
-              range = liveRange();
-              unit = unitOf(range.startContainer);
-              if (!unit) return false;
+          function pressEnter(isLine) {
+            var range = liveRange2();
+            if (!isRun()) {
+              session.history.change();
+              breakBlock(range, isLine);
+              afterWrite();
+              return;
             }
-            var block = blockOf(unit);
-            var inItem = tagOf4(unit) === "li";
-            var intent = gestures.enterIntentFor({
-              shiftKey,
-              atEnd: atUnitEnd(range, unit),
-              inListItem: inItem,
-              itemEmpty: inItem && isEmptyUnit(unit),
-              lastItem: inItem && !unit.nextElementSibling,
-              runAllowed: true
-            });
-            if (intent === gestures.ENTER.SPLIT && !normalize.isWritableBlockTag(tagOf4(unit)) && atUnitStart(range, unit)) return true;
-            var grows = intent === gestures.ENTER.SIBLING || intent === gestures.ENTER.SPLIT || intent === gestures.ENTER.END_LIST;
-            if (grows && overCeiling(1, 0)) {
+            var spans = unitAt(range.startContainer) !== unitAt(range.endContainer);
+            if (spans) {
+              session.history.change();
+              editRules.deleteSpan(session.at, range);
+              range = liveRange2();
+            }
+            var intent = enterIntent(range, isLine);
+            if (intent && editRules.growsEdit(intent) && overCeiling(1, 0)) {
               refuseAtCeiling();
-              return true;
+              intent = null;
             }
-            pushHistory();
-            if (intent === gestures.ENTER.LINE) {
-              epoch2.write("editing.run:line", function() {
-                range.deleteContents();
-                var caret = writeLineBreak(range, unit);
-                win.getSelection().removeAllRanges();
-                win.getSelection().addRange(caret);
-              });
-              markDirtyAt(unit);
-              afterStructural();
-              return true;
+            if (intent) {
+              if (!spans) session.history.change();
+              editRules.writeEnter(session.at, range, intent);
             }
-            structural("enter", function() {
-              range.deleteContents();
-              if (intent === gestures.ENTER.NEW_ITEM) {
-                var li = extractTail(range, unit, "li");
-                unit.parentNode.insertBefore(li, unit.nextSibling);
-                setCaret(li, 0);
-              } else if (intent === gestures.ENTER.END_LIST) {
-                var list = unit.parentNode;
-                list.removeChild(unit);
-                var p = newParagraph();
-                if (!list.firstElementChild && list !== session.anchor) {
-                  list.parentNode.replaceChild(p, list);
-                  var entry = runEntryOf(list);
-                  entry.el = p;
-                  entry.moved = null;
-                } else {
-                  insertAfterBlock(list, p);
-                }
-                setCaret(p, 0);
-              } else if (intent === gestures.ENTER.SIBLING) {
-                var sib = newParagraph();
-                insertAfterBlock(block, sib);
-                setCaret(sib, 0);
-              } else {
-                var tail = extractTail(range, unit, tailTagFor(unit));
-                insertAfterBlock(block, tail);
-                markSplit(block, tail);
-                setCaret(tail, 0);
-              }
-            });
-            return true;
+            if (intent || spans) afterWrite();
           }
-          function mergeUnits(a, b) {
-            var at = textNodes(a).pop();
-            var spot = at ? { node: at, offset: at.nodeValue.length } : null;
-            var lastEl = a.lastChild;
-            while (lastEl && lastEl.nodeType === 3 && lastEl.nodeValue === "") lastEl = lastEl.previousSibling;
-            if (lastEl && tagOf4(lastEl) === "br") a.removeChild(lastEl);
-            var firstMoved = null;
-            while (b.firstChild) {
-              var child = b.firstChild;
-              if (!firstMoved) firstMoved = child;
-              if (tagOf4(child) === "br" && !child.nextSibling) {
-                b.removeChild(child);
-                continue;
-              }
-              a.appendChild(child);
-            }
-            var bBlock = blockOf(b) || b;
-            if (bBlock === b) removeRunBlock(b);
-            else {
-              b.parentNode.removeChild(b);
-              if (!bBlock.firstElementChild && bBlock !== session.anchor) removeRunBlock(bBlock);
-            }
-            ensureLine(a);
-            if (spot && spot.node.parentNode) setCaret(spot.node, spot.offset);
-            else setCaret(a, 0);
-          }
-          function deleteSpan() {
-            var range = liveRange();
-            if (!range || range.collapsed) return false;
-            var first = unitOf(range.startContainer);
-            var last2 = unitOf(range.endContainer);
-            if (!first || !last2) return false;
-            if (first === last2) {
-              epoch2.write("editing.run:delete", function() {
-                range.deleteContents();
-                ensureLine(first);
-              });
-              markDirtyAt(first);
-              return true;
-            }
-            var units = sessionUnits();
-            var from = units.indexOf(first);
-            var to = units.indexOf(last2);
-            epoch2.write("editing.run:delete_span", function() {
-              var head = doc.createRange();
-              head.setStart(range.startContainer, range.startOffset);
-              head.setEnd(first, first.childNodes.length);
-              head.deleteContents();
-              var tail = doc.createRange();
-              tail.setStart(last2, 0);
-              tail.setEnd(range.endContainer, range.endOffset);
-              tail.deleteContents();
-              for (var i = from + 1; i < to; i += 1) {
-                var u = units[i];
-                var ub = blockOf(u);
-                if (ub === u) removeRunBlock(u);
-                else {
-                  u.parentNode.removeChild(u);
-                  if (!ub.firstElementChild && ub !== session.anchor) removeRunBlock(ub);
-                }
-              }
-              mergeUnits(first, last2);
+          function enterIntent(range, isLine) {
+            var unit = unitAt(range.startContainer);
+            return editRules.enterFor({
+              isLine,
+              tag: tagOf6(unit),
+              atStart: editRules.isAtStart(range, unit),
+              atEnd: editRules.isAtEnd(range, unit),
+              isEmpty: !editRules.hasWords(unit),
+              isLastItem: !unit.nextElementSibling
             });
-            afterStructural();
-            return true;
           }
-          function runEdgeDelete(key) {
-            var range = liveRange();
-            if (!range) return null;
-            var unit = unitOf(range.startContainer);
-            if (!unit) return null;
-            var units = sessionUnits();
-            var index = units.indexOf(unit);
-            var spans = !range.collapsed && unitOf(range.endContainer) !== unit;
-            var intent = gestures.edgeDeleteFor({
-              key,
-              collapsed: range.collapsed,
-              spansBlocks: spans,
-              atBlockStart: range.collapsed && atUnitStart(range, unit),
-              atBlockEnd: range.collapsed && atUnitEnd(range, unit),
-              firstBlock: index === 0,
-              lastBlock: index === units.length - 1
-            });
-            if (!intent) return null;
-            if (intent === gestures.EDGE.REFUSE) return intent;
-            pushHistory();
-            if (intent === gestures.EDGE.DELETE_SELECTION) {
-              deleteSpan();
-              return intent;
+          function breakBlock(range, isLine) {
+            if (!isRun()) {
+              editRules.writeBreakIn(openBlock(), range, isLine, win);
+              session.blocks.touchAll();
+              return;
             }
-            structural("merge", function() {
-              if (intent === gestures.EDGE.MERGE_PREVIOUS) mergeUnits(units[index - 1], unit);
-              else mergeUnits(unit, units[index + 1]);
-            });
-            return intent;
+            var unit = unitAt(range.startContainer);
+            var splits2 = editRules.isAtEnd(range, unit) ? gestures.ENTER.SIBLING : gestures.ENTER.SPLIT;
+            var intent = tagOf6(unit) === "li" ? gestures.ENTER.NEW_ITEM : splits2;
+            editRules.writeEnter(session.at, range, isLine ? gestures.ENTER.LINE : intent);
           }
-          function insertTextAtCaret(text2) {
-            var range = liveRange();
-            if (!range) return false;
-            var node = doc.createTextNode(text2);
-            range.deleteContents();
-            range.insertNode(node);
-            var next = node.nextSibling;
-            if (next && tagOf4(next) === "br" && !next.nextSibling && text2) next.parentNode.removeChild(next);
-            setCaret(node, node.nodeValue.length);
-            markDirtyAt(node);
-            return true;
+          function join(side) {
+            var unit = unitAt(liveRange2().startContainer);
+            var beside2 = session.blocks.unitBeside(unit, side);
+            session.history.change();
+            if (side === "previous") editRules.mergeUnits(session.at, beside2, unit);
+            else editRules.mergeUnits(session.at, unit, beside2);
+            afterWrite();
+          }
+          function deleteSelected() {
+            session.history.change();
+            editRules.deleteSpan(session.at, liveRange2());
+          }
+          function typeOver(words2) {
+            deleteSelected();
+            if (words2) editRules.writeText(session.at, liveRange2(), words2);
+            afterWrite();
           }
           function insertPlain(text2) {
-            var paragraphs = String(text2 || "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/);
-            pushHistory();
-            if (liveRange() && !liveRange().collapsed) deleteSpan();
-            for (var i = 0; i < paragraphs.length; i += 1) {
+            session.history.change();
+            if (isRun() && !liveRange2().collapsed) editRules.deleteSpan(session.at, liveRange2());
+            writePieces(editRules.plainPieces(text2));
+            afterWrite();
+          }
+          function writePieces(pieces) {
+            for (var i = 0; i < pieces.length; i += 1) {
               if (i > 0) {
-                if (overCeiling(1, 0)) {
-                  refuseAtCeiling();
-                  break;
-                }
-                runEnterRaw();
+                if (overCeiling(1, 0)) return refuseAtCeiling();
+                breakBlock(liveRange2(), false);
+                noteSize();
               }
-              var lines = paragraphs[i].split("\n");
-              for (var l = 0; l < lines.length; l += 1) {
-                if (l > 0) {
-                  var r = liveRange();
-                  epoch2.write("editing.run:paste_line", function() {
-                    var caret = writeLineBreak(r, unitOf(r.startContainer));
-                    win.getSelection().removeAllRanges();
-                    win.getSelection().addRange(caret);
-                  });
-                }
-                if (!lines[l]) continue;
-                if (overCeiling(0, utf8Length(lines[l]))) {
-                  refuseAtCeiling();
-                  i = paragraphs.length;
-                  break;
-                }
-                epoch2.write("editing.run:paste", insertTextAtCaret.bind(null, lines[l]));
-                noteSize(readSitting());
+              for (var l = 0; l < pieces[i].length; l += 1) {
+                if (l > 0) breakBlock(liveRange2(), true);
+                var line = pieces[i][l];
+                if (!line) continue;
+                if (overCeiling(0, utf8Length(line))) return refuseAtCeiling();
+                editRules.writeText(session.at, liveRange2(), line);
+                noteSize();
               }
             }
-            afterStructural();
-            return true;
-          }
-          function runEnterRaw() {
-            var range = liveRange();
-            var unit = unitOf(range.startContainer);
-            var block = blockOf(unit);
-            epoch2.write("editing.run:paste_break", function() {
-              if (tagOf4(unit) === "li") {
-                var li = extractTail(range, unit, "li");
-                unit.parentNode.insertBefore(li, unit.nextSibling);
-                setCaret(li, 0);
-                return;
-              }
-              if (atUnitEnd(range, unit)) {
-                var p = newParagraph();
-                insertAfterBlock(block, p);
-                setCaret(p, 0);
-                return;
-              }
-              var tail = extractTail(range, unit, tailTagFor(unit));
-              insertAfterBlock(block, tail);
-              markSplit(block, tail);
-              setCaret(tail, 0);
-            });
-            markDirtyAt(unit);
-            noteSize(readSitting());
           }
           function typeState() {
-            var enabled = {};
-            gestures.BLOCK_TYPES.forEach(function(t) {
-              enabled[t.tag] = false;
-            });
-            if (!isRun()) return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag: null };
-            var range = liveRange();
-            var unit = range ? unitOf(range.startContainer) : null;
-            if (!unit && session.caretUnit && session.caretUnit.isConnected) unit = session.caretUnit;
-            if (!unit) return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag: null };
-            var block = blockOf(unit);
-            var tag = tagOf4(block);
-            if (!Object.prototype.hasOwnProperty.call(TYPE_LABELS, tag)) {
-              return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag };
-            }
-            if (LIST_TAGS4[tag]) {
-              enabled.ul = true;
-              enabled.ol = true;
-              enabled.p = tagOf4(unit) === "li" && !unit.nextElementSibling;
-            } else {
-              Object.keys(enabled).forEach(function(k) {
-                enabled[k] = true;
-              });
-            }
-            return { label: TYPE_LABELS[tag], other: false, enabled, tag };
+            return editRules.typeStateAt(session.at, isRun() ? caretUnit() : null);
           }
-          function replaceBlock(oldEl, nextEl) {
-            if (oldEl === session.anchor) {
-              session.anchor = nextEl;
-              session.block = nextEl;
-              if (protect && typeof protect.rebindTo === "function") protect.rebindTo(nextEl);
-            } else {
-              var entry = runEntryOf(oldEl);
-              if (entry) entry.el = nextEl;
-            }
-            rememberSession();
-            return nextEl;
-          }
-          function applyType(tag) {
+          function setBlockType(tag) {
+            if (!isRun()) return false;
             var state = typeState();
-            if (state.other || !state.enabled[tag]) return false;
-            var range = liveRange();
-            var unit = range ? unitOf(range.startContainer) : session.caretUnit;
-            if (!unit) return false;
-            var block = blockOf(unit);
-            var current2 = tagOf4(block);
-            if (current2 === tag && !(tag === "p" && tagOf4(unit) === "li")) return false;
-            var caret = saveCaret();
-            pushHistory();
-            var caretBlockIndex = sessionBlocks().indexOf(block);
-            var moved = null;
-            structural("type:" + tag, function() {
-              if (LIST_TAGS4[current2] && LIST_TAGS4[tag]) {
-                replaceBlock(block, blocks.swapTag(block, tag));
-              } else if (LIST_TAGS4[current2] && tag === "p") {
-                var items = unitsOf(block);
-                if (items.length === 1) {
-                  var p = replaceBlock(block, blocks.swapTag(block, "p"));
-                  var only = p.firstElementChild;
-                  while (only.firstChild) p.insertBefore(only.firstChild, only);
-                  p.removeChild(only);
-                  ensureLine(p);
-                } else {
-                  var para = doc.createElement("p");
-                  while (unit.firstChild) para.appendChild(unit.firstChild);
-                  ensureLine(para);
-                  block.removeChild(unit);
-                  insertAfterBlock(block, para);
-                  markSplit(block, para);
-                  moved = para;
-                }
-              } else if (LIST_TAGS4[tag]) {
-                var list = replaceBlock(block, blocks.swapTag(block, tag));
-                var li = doc.createElement("li");
-                while (list.firstChild) li.appendChild(list.firstChild);
-                ensureLine(li);
-                list.appendChild(li);
-              } else {
-                replaceBlock(block, blocks.swapTag(block, tag));
-              }
-            });
-            if (moved) setCaret(moved, 0);
-            else if (caret) {
-              void caretBlockIndex;
-              restoreCaret(caret);
-            }
-            if (protect && typeof protect.snapshot === "function") protect.snapshot();
-            announce(TYPE_LABELS[tag]);
-            refreshBar();
+            if (!state.allowed.has(tag) || state.tag === tag) return false;
+            session.history.change();
+            writeBlockType(tag);
             return true;
           }
-          var typeActions = {};
-          gestures.BLOCK_TYPES.forEach(function(t) {
-            typeActions[t.tag] = function() {
-              return applyType(t.tag);
-            };
-          });
+          function writeBlockType(tag) {
+            movingAnchor(function() {
+              editRules.writeType(session.at, caretUnit(), tag);
+            });
+            afterWrite();
+            announce(gestures.blockTypeLabel(tag));
+          }
+          function movingAnchor(change) {
+            var was = openBlock();
+            var result = change();
+            if (openBlock() !== was) protect.rebindTo(openBlock());
+            noteCaretUnit();
+            rememberSession();
+            return result;
+          }
           function maybeShortcut() {
-            var range = liveRange();
-            if (!range || !range.collapsed) return false;
-            var unit = unitOf(range.startContainer);
-            if (!unit || tagOf4(unit) === "li") return false;
+            var range = liveRange2();
+            var unit = range && range.collapsed ? unitAt(range.startContainer) : null;
+            if (!isRun() || !unit || tagOf6(unit) === "li") return false;
             var head = doc.createRange();
             head.setStart(unit, 0);
             head.setEnd(range.startContainer, range.startOffset);
-            var tag = gestures.markdownShortcutFor(head.toString().replace(/ /g, " "));
-            if (!tag || !typeState().enabled[tag]) return false;
-            closeBurst();
-            pushHistory(true);
-            epoch2.write("editing.run:shortcut", function() {
-              head.deleteContents();
-              ensureLine(unit);
-            });
-            setCaret(unit.firstChild && unit.firstChild.nodeType === 3 ? unit.firstChild : unit, 0);
-            markDirtyAt(unit);
-            var changed = applyTypeNoHistory(tag);
-            return changed;
-          }
-          function applyTypeNoHistory(tag) {
-            var saved = session.history.suspend;
-            session.history.suspend = true;
-            try {
-              return applyType(tag);
-            } finally {
-              session.history.suspend = saved;
-            }
-          }
-          function stateNow() {
-            var h = session.history;
-            var prev = h.undo.length ? h.undo[h.undo.length - 1] : null;
-            var cost = 0;
-            function share(held, now) {
-              if (typeof held === "string" && held === now) return held;
-              cost += now ? now.length : 0;
-              return now;
-            }
-            var anchorHtml = session.container ? null : share(prev && prev.anchorHtml, session.anchor.innerHTML);
-            var run = session.run.map(function(r, i) {
-              var was = prev && prev.run[i];
-              return { tag: tagOf4(r.el), html: share(was && was.html, r.el.innerHTML), moved: r.moved };
-            });
-            return {
-              anchorTag: session.container ? null : tagOf4(session.anchor),
-              anchorHtml,
-              run,
-              caret: saveCaret(),
-              cost
-            };
-          }
-          function trimHistory(h) {
-            var total = 0;
-            h.undo.forEach(function(st) {
-              total += st.cost || 0;
-            });
-            while (h.undo.length > 1 && (h.undo.length > SESSION_HISTORY_MAX || total > SESSION_HISTORY_MAX_CHARS)) {
-              total -= h.undo.shift().cost || 0;
-            }
-          }
-          function historyChars() {
-            if (!session || !session.history) return 0;
-            var seen = /* @__PURE__ */ new Set();
-            var total = 0;
-            function add(str) {
-              if (typeof str !== "string" || seen.has(str)) return;
-              seen.add(str);
-              total += str.length;
-            }
-            session.history.undo.concat(session.history.redo).forEach(function(st) {
-              add(st.anchorHtml);
-              st.run.forEach(function(b) {
-                add(b.html);
-              });
-            });
-            return total;
-          }
-          function pushHistory(force) {
-            if (!isRun() || session.history.suspend) return;
-            var h = session.history;
-            if (h.burst && !force) closeBurst();
-            h.undo.push(stateNow());
-            trimHistory(h);
-            h.redo = [];
-          }
-          function noteTyping() {
-            if (!isRun() || session.history.suspend) return;
-            var h = session.history;
-            if (!h.burst) {
-              h.undo.push(stateNow());
-              trimHistory(h);
-              h.redo = [];
-              h.burst = { timer: null };
-            }
-            if (h.burst.timer && win) win.clearTimeout(h.burst.timer);
-            if (win) {
-              h.burst.timer = win.setTimeout(function() {
-                if (session && session.history === h) closeBurst();
-              }, TYPING_BURST_IDLE_MS);
-            }
-          }
-          function closeBurstOf(open3) {
-            if (open3 && open3.history && open3.history.burst && open3.history.burst.timer && win) win.clearTimeout(open3.history.burst.timer);
-          }
-          function closeBurst() {
-            if (!session) return;
-            var h = session.history;
-            if (h.burst && h.burst.timer && win) win.clearTimeout(h.burst.timer);
-            h.burst = null;
-          }
-          function applyState(state) {
-            epoch2.write("editing.run:history", function() {
-              if (!session.container) {
-                if (tagOf4(session.anchor) !== state.anchorTag) replaceBlock(session.anchor, blocks.swapTag(session.anchor, state.anchorTag));
-                session.anchor.innerHTML = state.anchorHtml;
-              }
-              session.run.slice().forEach(function(r) {
-                removeRunBlock(r.el);
-              });
-              var prev = session.anchor;
-              state.run.forEach(function(b) {
-                var el = doc.createElement(b.tag);
-                el.innerHTML = b.html;
-                insertAfterBlock(prev, el, b.moved);
-                prev = el;
-              });
-            });
-            rememberSession();
-            restoreCaret(state.caret);
-            afterStructural();
+            var tag = gestures.markdownShortcutFor(head.toString());
+            var state = typeState();
+            if (!tag || !state.allowed.has(tag)) return false;
+            session.history.change();
+            editRules.deleteSpan(session.at, head);
+            editRules.caretTo(win, unit.firstChild.nodeType === 3 ? unit.firstChild : unit, 0);
+            if (state.tag === tag) afterWrite();
+            else writeBlockType(tag);
+            return true;
           }
           function historyStep(intent) {
-            if (!isRun()) return false;
-            closeBurst();
-            var h = session.history;
-            var from = intent === gestures.HISTORY.UNDO ? h.undo : h.redo;
-            var to = intent === gestures.HISTORY.UNDO ? h.redo : h.undo;
-            if (!from.length) return false;
-            var target = from.pop();
-            to.push(stateNow());
-            applyState(target);
-            return true;
+            var didStep = movingAnchor(intent === gestures.HISTORY.UNDO ? session.history.undo : session.history.redo);
+            if (didStep) afterWrite();
           }
           function rangeInSession(range) {
             if (!range) return false;
@@ -1352,102 +698,85 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               var ranges = event.getTargetRanges();
               if (ranges && ranges.length) return ranges[0];
             }
-            return liveRange();
+            return liveRange2();
           }
-          var ALLOWED_FORMATS = { formatBold: 1, formatItalic: 1 };
-          function onRunBeforeInput(event) {
-            if (!isRun() || markers.isInsideOverlay(event.target)) return;
-            var type = String(event.inputType || "");
-            if (session.composing || type === "insertCompositionText") return;
-            var refuse5 = function() {
-              if (typeof event.preventDefault === "function") event.preventDefault();
-              counters3.refused += 1;
+          function isTargetInSession(target) {
+            return (inSession(target.startContainer) || inSession(nodeAt(target.startContainer, target.startOffset, "nextSibling"))) && (inSession(target.endContainer) || inSession(nodeAt(target.endContainer, target.endOffset - 1, "previousSibling")));
+          }
+          function nodeAt(container, index, onward) {
+            var node = container.nodeType === 1 ? container.childNodes[index] : container;
+            while (node && node.nodeType === 3 && !/\S/.test(node.data)) node = node[onward];
+            return node;
+          }
+          function inputFacts(event) {
+            var range = liveRange2();
+            var target = targetRange(event);
+            var facts = {
+              inputType: String(event.inputType || ""),
+              isComposing: session.composing,
+              isInSession: rangeInSession(range) && (range.collapsed ? rangeInSession(target) : isTargetInSession(target)),
+              isShiftEnter: !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey),
+              spansUnits: false,
+              isCollapsed: !range || range.collapsed,
+              atUnitStart: false,
+              atUnitEnd: false,
+              isFirstUnit: true,
+              isLastUnit: true
             };
-            var sel = liveRange();
-            if (!rangeInSession(sel) || !rangeInSession(targetRange(event))) {
-              refuse5();
-              return;
+            if (facts.isComposing || !facts.isInSession) return facts;
+            var unit = unitAt(range.startContainer);
+            var last2 = unitAt(range.endContainer);
+            if (!unit || !last2) return Object.assign(facts, { isInSession: false });
+            facts.spansUnits = last2 !== unit || !rangeInSession(target);
+            facts.atUnitStart = editRules.isAtStart(range, unit);
+            facts.atUnitEnd = editRules.isAtEnd(range, unit);
+            if (isRun()) {
+              facts.isFirstUnit = !session.blocks.unitBeside(unit, "previous");
+              facts.isLastUnit = !session.blocks.unitBeside(unit, "next");
             }
-            if (type === "historyUndo" || type === "historyRedo") {
-              refuse5();
-              historyStep(type === "historyUndo" ? gestures.HISTORY.UNDO : gestures.HISTORY.REDO);
-              return;
-            }
-            if (type === "insertParagraph" || type === "insertLineBreak") {
-              refuse5();
-              var shift = type === "insertLineBreak" || !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey);
-              runEnter(shift);
-              return;
-            }
-            if (/^delete/.test(type)) {
-              var key = /Forward$/.test(type) ? "Delete" : "Backspace";
-              var spans = sel && !sel.collapsed && unitOf(sel.startContainer) !== unitOf(sel.endContainer);
-              if (spans) {
-                refuse5();
-                pushHistory();
-                deleteSpan();
-                return;
-              }
-              if (type === "deleteContentBackward" || type === "deleteContentForward") {
-                var edge = runEdgeDelete(key);
-                if (edge) refuse5();
-                else noteTyping();
-              } else noteTyping();
-              return;
-            }
-            if (type === "insertFromPaste" || type === "insertFromDrop" || type === "insertFromPasteAsQuotation" || type === "insertFromYank") {
-              refuse5();
-              var data = event.dataTransfer && typeof event.dataTransfer.getData === "function" ? event.dataTransfer.getData("text/plain") : null;
-              if (data === null || data === void 0) data = typeof event.data === "string" ? event.data : "";
-              if (data && !session.pasteHandled) insertPlain(data);
-              session.pasteHandled = false;
-              return;
-            }
-            if (/^format/.test(type)) {
-              if (!ALLOWED_FORMATS[type]) refuse5();
-              return;
-            }
-            if (type === "insertText" || type === "insertReplacementText") {
-              var text2 = typeof event.data === "string" ? event.data : "";
-              if (text2 && overCeiling(0, utf8Length(text2))) {
-                refuse5();
-                refuseAtCeiling();
-                return;
-              }
-              if (sel && !sel.collapsed && unitOf(sel.startContainer) !== unitOf(sel.endContainer)) {
-                refuse5();
-                pushHistory();
-                deleteSpan();
-                if (text2) {
-                  epoch2.write("editing.run:type_over", insertTextAtCaret.bind(null, text2));
-                  afterStructural();
-                }
-                return;
-              }
-              noteTyping();
-              return;
-            }
-            if (/^insert/.test(type) && type !== "insertText") refuse5();
+            return facts;
           }
-          function onRunPaste(event) {
-            if (!isRun() || markers.isInsideOverlay(event.target)) return;
-            if (typeof event.preventDefault === "function") event.preventDefault();
-            if (!rangeInSession(liveRange())) return;
-            var cd = event.clipboardData;
-            var text2 = cd && typeof cd.getData === "function" ? cd.getData("text/plain") : "";
-            session.pasteHandled = true;
-            if (text2) insertPlain(text2);
-            if (win) {
-              win.setTimeout(function() {
-                if (session) session.pasteHandled = false;
-              }, 0);
+          function onBeforeInput(event) {
+            if (!session || markers.isInsideOverlay(event.target)) return;
+            var facts = inputFacts(event);
+            var decision = editRules.decideInput(facts);
+            var words2 = typeof event.data === "string" ? event.data : "";
+            if (decision.kind === "browser") {
+              if (!facts.isComposing && /^format/.test(facts.inputType) && !facts.isCollapsed && !session.isFormatting) session.history.change();
+              return;
             }
+            var isTyped = decision.kind === "typing" || decision.kind === "type over";
+            if (isTyped && words2 && overCeiling(0, utf8Length(words2))) {
+              event.preventDefault();
+              refuseAtCeiling();
+              return;
+            }
+            if (decision.kind === "typing") {
+              session.history.key();
+              session.blocks.touch(targetRange(event).startContainer);
+              return;
+            }
+            event.preventDefault();
+            if (decision.kind === "history") historyStep(decision.step);
+            else if (decision.kind === "enter") pressEnter(decision.isLine);
+            else if (decision.kind === "merge") join(decision.with);
+            else if (decision.kind === "delete span") typeOver("");
+            else if (decision.kind === "type over") typeOver(words2);
+            else if (decision.kind === "insert plain") insertPlain(plainTextOf2(event.dataTransfer) || words2);
           }
-          function onRunDrop(event) {
-            if (!isRun() || markers.isInsideOverlay(event.target)) return;
-            if (typeof event.preventDefault === "function") event.preventDefault();
-            var dt = event.dataTransfer;
-            var text2 = dt && typeof dt.getData === "function" ? dt.getData("text/plain") : "";
+          function plainTextOf2(transfer) {
+            return transfer ? transfer.getData("text/plain") : "";
+          }
+          function onPaste(event) {
+            if (!session || markers.isInsideOverlay(event.target)) return;
+            event.preventDefault();
+            var text2 = plainTextOf2(event.clipboardData);
+            if (text2 && rangeInSession(liveRange2())) insertPlain(text2);
+          }
+          function onDrop(event) {
+            if (!session || markers.isInsideOverlay(event.target)) return;
+            event.preventDefault();
+            var text2 = plainTextOf2(event.dataTransfer);
             var point = null;
             if (typeof doc.caretRangeFromPoint === "function") point = doc.caretRangeFromPoint(event.clientX, event.clientY);
             else if (typeof doc.caretPositionFromPoint === "function") {
@@ -1458,85 +787,67 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               }
             }
             if (!point || !inSession(point.startContainer) || !text2) return;
-            setCaret(point.startContainer, point.startOffset);
-            session.pasteHandled = true;
+            editRules.caretTo(win, point.startContainer, point.startOffset);
             insertPlain(text2);
-            if (win) {
-              win.setTimeout(function() {
-                if (session) session.pasteHandled = false;
-              }, 0);
-            }
           }
-          function onRunCut(event) {
-            if (!isRun() || markers.isInsideOverlay(event.target)) return;
-            if (!rangeInSession(liveRange()) && typeof event.preventDefault === "function") event.preventDefault();
+          function onCut(event) {
+            if (!session || markers.isInsideOverlay(event.target)) return;
+            if (!rangeInSession(liveRange2())) event.preventDefault();
           }
-          function onRunCompositionStart(event) {
-            if (!isRun()) return;
-            var range = liveRange();
+          function onCompositionStart() {
+            if (!session) return;
+            var range = liveRange2();
             if (range && !inSession(range.startContainer)) {
               var el = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
               var block = selection.blockFor(el) || el;
               session.stray = { el: block, html: block.innerHTML };
               return;
             }
+            session.history.key();
             session.composing = true;
           }
-          function onRunCompositionEnd() {
-            if (!isRun()) return;
+          function onCompositionEnd() {
+            if (!session) return;
             if (session.stray) {
               var stray = session.stray;
               session.stray = null;
-              epoch2.write("editing.run:stray_composition", function() {
+              epoch2.write("editing.stray_composition", function() {
                 stray.el.innerHTML = stray.html;
               });
               commit({ reason: "composition outside" });
               return;
             }
             session.composing = false;
-            markDirtyAt(liveRange() ? liveRange().startContainer : null);
-            if (protect && typeof protect.snapshot === "function") protect.snapshot();
+            touchSelected();
+            showProtection();
             captureTyping();
           }
-          function onRunInput(event) {
-            if (!isRun()) return;
+          function onInput(event) {
+            if (!session || session.isFormatting) return;
+            touchSelected();
             if (session.composing) {
-              keepUnfinishedWord();
+              session.record.keyWhileComposing(session.reader.read());
               return;
             }
-            var type = String(event && event.inputType || "");
-            var range = liveRange();
-            if (range) markDirtyAt(range.startContainer);
-            if (type === "insertText" && event.data === " " && maybeShortcut()) return;
+            if (event.inputType === "insertText" && event.data === " " && maybeShortcut()) return;
             captureTyping();
+            session.unprotected.clear();
             refreshBar();
           }
-          function keepUnfinishedWord() {
-            var range = liveRange();
-            if (isRun() && range) markDirtyAt(range.startContainer);
-            session.record.keyWhileComposing(readSitting());
-          }
           function selectSession() {
-            var units = sessionUnits();
-            if (!units.length) return false;
-            var r = doc.createRange();
-            r.setStart(units[0], 0);
-            var last2 = units[units.length - 1];
-            r.setEnd(last2, last2.childNodes.length);
-            var sel = win.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(r);
-            return true;
+            var list = sessionBlocks();
+            if (!list.length) return;
+            var last2 = editRules.unitsOf(list[list.length - 1]);
+            editRules.selectFrom(win, editRules.unitsOf(list[0])[0], last2[last2.length - 1]);
           }
           function platform() {
             var nav = win && win.navigator ? win.navigator : null;
             var p = nav ? String(nav.platform || nav.userAgent || "") : "";
             return /Mac|iPhone|iPad/.test(p) ? "mac" : "other";
           }
-          function onRunKeydown(event) {
-            if (!isRun()) return false;
+          function onEditKeydown(event) {
             var mod = event.metaKey === true || event.ctrlKey === true;
-            var chord = gestures.blockTypeChord({
+            var chord = isRun() && gestures.blockTypeChord({
               code: event.code,
               key: event.key,
               metaKey: event.metaKey === true,
@@ -1548,7 +859,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             });
             if (chord) {
               event.preventDefault();
-              typeActions[chord]();
+              setBlockType(chord);
               return true;
             }
             var history = gestures.historyIntentFor({
@@ -1566,6 +877,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               historyStep(history);
               return true;
             }
+            if (!isRun()) return false;
             if (mod && !event.shiftKey && !event.altKey && (event.code === "KeyA" || String(event.key).toLowerCase() === "a")) {
               event.preventDefault();
               selectSession();
@@ -1581,7 +893,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function onRunKeyup(event) {
             if (!isRun()) return;
             if (!/^(Arrow|Page|Home|End)/.test(String(event.key || ""))) return;
-            var range = liveRange();
+            var range = liveRange2();
             if (!range) return;
             var sel = win.getSelection();
             var focus = sel && sel.focusNode ? sel.focusNode : range.endContainer;
@@ -1591,11 +903,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function onRunSelectionChange() {
             notePageCaret();
             if (!isRun()) return;
-            var range = liveRange();
-            if (range) {
-              var unit = unitOf(range.startContainer);
-              if (unit) session.caretUnit = unit;
-            }
+            noteCaretUnit();
             if (win && !session.barRaf && win.requestAnimationFrame) {
               session.barRaf = win.requestAnimationFrame(function() {
                 if (session) session.barRaf = null;
@@ -1603,9 +911,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               });
             }
           }
-          function bootCommands() {
-            if (booted || !doc || typeof doc.execCommand !== "function") return false;
-            booted = true;
+          function prepareCommands2() {
+            if (commandsReady || typeof doc.execCommand !== "function") return;
+            commandsReady = true;
             if (highlights && typeof highlights.ensureStylesheet === "function") {
               try {
                 highlights.ensureStylesheet();
@@ -1613,14 +921,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 void err;
               }
             }
-            BOOT_COMMANDS.forEach(function(row2) {
-              try {
-                doc.execCommand(row2.command, false, row2.value);
-              } catch (err) {
-                void err;
-              }
-            });
-            return true;
+            editRules.prepareCommands(doc);
           }
           function editBlockAtCaret() {
             var block = selection.blockFor(null);
@@ -1634,14 +935,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function editBlock(block, options2) {
             if (!block || markers.isInsideOverlay(block)) return null;
-            if (session && (session.block === block || isRun() && inSession(block))) return sessionInfo();
+            if (session && (inSession(block) || openBlock() === block)) return sessionInfo();
             if (session) commit({ reason: "another block" });
             if (session) return null;
             leaveEditState();
             var caretEl = (options2 || {}).caretEl;
             var found = editOn(block);
             var existing = found ? found.item : null;
-            if (existing && (editRules.isNestedShape(existing) || tagOf4(found.anchor) === "li")) return openLegacy(block, existing);
+            if (existing && (editRules.isNestedShape(existing) || tagOf6(found.anchor) === "li")) return openLegacy(block, existing);
             if (existing && record.hasRunFields(existing)) {
               return openRun(found.anchor, {
                 existing,
@@ -1650,45 +951,38 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 caretEl
               });
             }
-            var anchorEl = found ? found.anchor : anchorBlockFor(block);
+            var anchorEl = found ? found.anchor : editRules.anchorBlockFor(block);
             if (!blocks.canHoldRun(anchorEl)) return openLegacy(block, existing);
             return openRun(anchorEl, { existing, caretEl });
           }
           function editOn(block) {
             if (!reviewId || !block) return null;
-            var whole = anchorBlockFor(block);
+            var whole = editRules.anchorBlockFor(block);
             return finder.editOn(block) || (whole === block ? null : finder.editOn(whole));
           }
           function openLegacy(block, existing) {
-            bootCommands();
+            prepareCommands2();
             var item = existing;
             if (!item) {
-              item = editRules.openedEdit(capture(block), originFor(block));
+              item = editRules.openedEdit(editRules.versionOf(block), originFor(block));
               records.open(item);
             }
-            var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-            session = {
+            var opened = startSession(item, {
               mode: MODE.LEGACY,
-              block,
-              itemId: item[record.FIELD.ID],
-              before,
-              composing: false,
-              // The last key seen while this block was open. onBeforeInput reads it
-              // because an input event carries no modifier state and WebKit reports
-              // Shift-Enter with the same inputType as a bare Enter.
-              lastKey: null,
-              wasNew: !existing,
-              startedAt: Date.now()
-            };
+              anchor: block,
+              placement: record.PLACEMENT.AFTER_ANCHOR,
+              anchorTag: tagOf6(block),
+              isNew: !existing
+            });
             session.record = editRules.createEditSession({
               item,
               isNew: !existing,
-              start: { before, anchorTag: "", isContainer: false, hadRunFields: false, hasUnseenRun: false },
-              opened: readSitting(),
+              start: { before: session.before, anchorTag: "", isContainer: false, hadRunFields: false, hasUnseenRun: false },
+              opened,
               records
             });
             rememberSession();
-            applyEditableAttrs(block);
+            session.host = editRules.makeEditable(block, { isRunHost: false });
             announce(ANNOUNCE.AFTER.replace("{words}", firstWords2(block.textContent)));
             protect.mark(block, { reason: "edit", item: item[record.FIELD.ID] });
             bindBlock(block);
@@ -1696,54 +990,18 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             if (typeof block.focus === "function") block.focus();
             return sessionInfo();
           }
-          function applyEditableAttrs(block) {
-            epoch2.write("editing.enter", function() {
-              Object.keys(EDITABLE_ATTRS).forEach(function(name) {
-                block.setAttribute(name, EDITABLE_ATTRS[name]);
-              });
-            });
-          }
-          function clearEditableAttrs(block) {
-            epoch2.write("editing.leave", function() {
-              Object.keys(EDITABLE_ATTRS).forEach(function(name) {
-                block.removeAttribute(name);
-              });
-            });
-          }
           function rebind(el) {
             if (!session || !el) return false;
-            if (isRun()) return rebindRun(el);
-            if (session.block === el) return false;
-            session.block = el;
-            applyEditableAttrs(el);
-            bindBlock(el);
-            rememberSession();
-            positionFrame();
-            return true;
-          }
-          function rebindRun(el) {
-            var built = protect && typeof protect.protectedBlocks === "function" ? protect.protectedBlocks() : null;
-            if (!built) {
-              if (el !== session.anchor && !session.container) {
-                session.anchor = el;
-                session.block = el;
-              }
-            } else {
-              session.anchor = built.anchor;
-              session.block = built.anchor;
-              var old = session.run;
-              session.run = built.run.map(function(b, i) {
-                return { el: b, moved: old[i] && old[i].moved || null, stored: null, dirty: true };
-              });
-            }
-            var host = blocks.hostFor(session.anchor, session.placement);
-            if (host !== session.host || !host.hasAttribute(markers.EDIT_HOST_ATTR)) {
-              session.host = host;
-              session.hostAttrs = {};
-              applyHostAttrs(host);
+            var built = isRun() ? protect.protectedBlocks() : null;
+            var isSame = !built && openBlock() === el;
+            if (built) session.blocks.adopt(built.anchor, built.run);
+            else session.blocks.adopt(session.blocks.isContainer ? openBlock() : el, addedElements());
+            if (!isRun() && isSame) return false;
+            var host = isRun() ? session.blocks.host() : el;
+            if (host !== session.host.element || isRun() && !host.hasAttribute(markers.EDIT_HOST_ATTR)) {
+              session.host = editRules.makeEditable(host, { isRunHost: isRun() });
               bindBlock(host);
             }
-            markAllDirty();
             rememberSession();
             positionFrame();
             return true;
@@ -1756,24 +1014,26 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               open: true,
               mode: session.mode,
               itemId: session.itemId,
-              blockId: session.block.id || null,
+              blockId: openBlock().id || null,
               before: session.before ? session.before.text : null,
               editState: false
             };
             if (isRun()) {
               var t = typeState();
-              info.anchorTag = session.container ? null : tagOf4(session.anchor);
-              info.placement = session.placement;
-              info.runTags = session.run.map(function(r) {
-                return tagOf4(r.el);
-              });
+              info.anchorTag = session.blocks.isContainer ? null : tagOf6(openBlock());
+              info.placement = session.blocks.placement;
+              info.runTags = addedElements().map(tagOf6);
               info.menuLabel = t.label;
-              info.menuDisabled = t.other;
-              info.enabledTypes = t.enabled;
+              info.menuDisabled = t.allowed.size === 0;
+              info.enabledTypes = {};
+              gestures.BLOCK_TYPES.forEach(function(type) {
+                info.enabledTypes[type.tag] = t.allowed.has(type.tag);
+              });
               info.ceilingRatio = session.size.ratio();
-              info.historyDepth = session.history.undo.length;
-              info.redoDepth = session.history.redo.length;
-              info.historyChars = historyChars();
+              var steps = session.history.report();
+              info.historyDepth = steps.undo;
+              info.redoDepth = steps.redo;
+              info.historyChars = steps.chars;
             }
             return info;
           }
@@ -1783,18 +1043,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             blockHandles.push(listeners2.on(block, "beforeinput", askReveal, false, LISTENER_GROUP));
             blockHandles.push(listeners2.on(block, "input", askReveal, false, LISTENER_GROUP));
             blockHandles.push(listeners2.on(block, "paste", askReveal, false, LISTENER_GROUP));
-            if (isRun()) {
-              blockHandles.push(listeners2.on(block, "beforeinput", onRunBeforeInput, false, LISTENER_GROUP));
-              blockHandles.push(listeners2.on(block, "input", onRunInput, false, LISTENER_GROUP));
-              blockHandles.push(listeners2.on(block, "paste", onRunPaste, false, LISTENER_GROUP));
-              blockHandles.push(listeners2.on(block, "drop", onRunDrop, false, LISTENER_GROUP));
-              blockHandles.push(listeners2.on(block, "cut", onRunCut, false, LISTENER_GROUP));
-              blockHandles.push(listeners2.on(block, "compositionstart", onRunCompositionStart, false, LISTENER_GROUP));
-              blockHandles.push(listeners2.on(block, "compositionend", onRunCompositionEnd, false, LISTENER_GROUP));
-              return;
-            }
             blockHandles.push(listeners2.on(block, "beforeinput", onBeforeInput, false, LISTENER_GROUP));
             blockHandles.push(listeners2.on(block, "input", onInput, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "paste", onPaste, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "drop", onDrop, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "cut", onCut, false, LISTENER_GROUP));
             blockHandles.push(listeners2.on(block, "compositionstart", onCompositionStart, false, LISTENER_GROUP));
             blockHandles.push(listeners2.on(block, "compositionend", onCompositionEnd, false, LISTENER_GROUP));
           }
@@ -1804,120 +1057,20 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             });
             blockHandles = [];
           }
-          function onCompositionStart() {
-            if (session) session.composing = true;
-          }
-          function onCompositionEnd() {
-            if (!session) return;
-            session.composing = false;
-            captureTyping();
-          }
-          function onInput() {
-            if (!session) return;
-            if (session.composing) keepUnfinishedWord();
-            else captureTyping();
-          }
-          function onBeforeInput(event) {
-            if (!session || session.composing) return;
-            var intent = gestures.breakIntentFor({
-              inputType: event.inputType,
-              // WebKit calls Shift-Enter `insertParagraph` too, so the input event
-              // cannot tell the two apart on its own. The Enter keydown that produced
-              // it can, and onKeydown parked it on the session one event ago.
-              shiftKey: !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey)
-            });
-            if (!intent) return;
-            if (typeof event.preventDefault === "function") event.preventDefault();
-            if (!insertBreak(intent)) return;
-            if (protect && typeof protect.snapshot === "function") protect.snapshot(session.block);
-            captureTyping();
-          }
-          function insertBreak(intent) {
-            var shape = breakShapeFor(intent);
-            if (!shape || !session || !win || !doc) return false;
-            if (typeof win.getSelection !== "function" || typeof doc.createRange !== "function") return false;
-            var sel = win.getSelection();
-            if (!sel || sel.rangeCount === 0) return false;
-            var range = sel.getRangeAt(0);
-            var block = session.block;
-            var inside = range.commonAncestorContainer;
-            if (inside !== block && !(typeof block.contains === "function" && block.contains(inside))) return false;
-            range.deleteContents();
-            var caret = shape.tag === "br" ? writeLineBreak(range, block) : writeParagraphBreak(range, block, shape.tag);
-            if (!caret) return false;
-            sel.removeAllRanges();
-            sel.addRange(caret);
-            return true;
-          }
-          function writeLineBreak(range, block) {
-            var br = doc.createElement("br");
-            range.insertNode(br);
-            if (atEndOfBlock(br, block)) {
-              br.parentNode.insertBefore(doc.createElement("br"), br.nextSibling);
+          function captureTyping(options2) {
+            if (!isRun()) {
+              session.record.key(session.reader.read());
+              positionFrame();
+              return;
             }
-            var caret = doc.createRange();
-            caret.setStartAfter(br);
-            caret.collapse(true);
-            return caret;
-          }
-          function writeParagraphBreak(range, block, tag) {
-            var container = nearestBlockIn(range.startContainer, block);
-            var tail = doc.createElement(tag);
-            var rest = doc.createRange();
-            rest.setStart(range.startContainer, range.startOffset);
-            rest.setEnd(container, container.childNodes.length);
-            tail.appendChild(rest.extractContents());
-            if (!hasAnyContent(tail)) tail.appendChild(doc.createElement("br"));
-            if (!hasAnyContent(container)) container.appendChild(doc.createElement("br"));
-            if (container === block) block.appendChild(tail);
-            else container.parentNode.insertBefore(tail, container.nextSibling);
-            var caret = doc.createRange();
-            caret.setStart(tail, 0);
-            caret.collapse(true);
-            return caret;
-          }
-          function nearestBlockIn(node, region) {
-            var el = node && node.nodeType === 1 ? node : node ? node.parentNode : null;
-            while (el && el !== region) {
-              var tag = typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
-              if (normalize.isBlockTag(tag)) return el;
-              el = el.parentNode;
-            }
-            return region;
-          }
-          function atEndOfBlock(node, block) {
-            var walk = node;
-            while (walk && walk !== block) {
-              for (var sib = walk.nextSibling; sib; sib = sib.nextSibling) {
-                if (isContentNode(sib)) return false;
-              }
-              walk = walk.parentNode;
-            }
-            return true;
-          }
-          function hasAnyContent(el) {
-            for (var child = el.firstChild; child; child = child.nextSibling) {
-              if (isContentNode(child)) return true;
-            }
-            return false;
-          }
-          function isContentNode(node) {
-            if (!node) return false;
-            if (node.nodeType === 3 || node.nodeType === 4) return String(node.nodeValue || "") !== "";
-            return node.nodeType === 1;
-          }
-          function captureTyping() {
-            if (!session) return;
-            if (isRun()) captureRunTyping();
-            else session.record.key(readSitting());
-            positionFrame();
-          }
-          function captureRunTyping(options2) {
             var isBlockChange = !!(options2 && options2.now);
-            if (isBlockChange) session.size = editRules.createSizeLimit(measureCommitted);
-            noteSize(readSitting());
+            var size = noteSize();
+            if (isBlockChange && session.size.ratio() >= editRules.CEILING_WARN_RATIO) {
+              session.size = editRules.createSizeLimit(measureCommitted);
+              noteSize();
+            }
             var isSent = session.record.item()[record.FIELD.STATE] === record.STATE.READY;
-            session.draft.key(session.bytes, isBlockChange || isSent);
+            session.draft.key(size.bytes, isBlockChange || isSent);
             positionFrame();
           }
           function recoverWithdrawn() {
@@ -1935,7 +1088,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             var reason = (options2 || {}).reason;
             var isLeaving = reason === "navigation" || reason === "teardown";
             var open3 = session;
-            var sitting = readSitting();
+            var sitting = open3.reader.read();
             if (open3.draft) open3.draft.cancel();
             session = null;
             var outcome = open3.record.commit(sitting, { isLeaving });
@@ -1944,272 +1097,80 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               refreshBar();
               return null;
             }
-            closeBurstOf(open3);
+            open3.history.endBurst();
             if (open3.barRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(open3.barRaf);
             unbindBlock();
-            if (open3.mode === MODE.RUN) {
-              clearHostAttrs(open3);
-              removeEmptyBlocks(open3);
-              hidePlaceholder();
-            } else clearEditableAttrs(open3.block);
+            open3.host.restore();
+            if (open3.mode === MODE.RUN) editRules.takeOutEmpty(open3.blocks);
+            hidePlaceholder();
             hideFrame();
             if (outcome.kind === "unchanged" && open3.wasNew) finder.forget(open3.itemId);
             else {
               finder.remember(
                 open3.itemId,
-                open3.block,
-                (open3.run || []).flatMap(function(r) {
-                  return r.el.parentNode ? [r.el] : [];
+                open3.blocks.anchor(),
+                open3.blocks.added().flatMap(function(block) {
+                  return block.element.parentNode ? [block.element] : [];
                 })
               );
             }
             records.retry();
             if (outcome.kind === "committed" && open3.mode === MODE.RUN) announce(ANNOUNCE.COMMIT);
-            protect.release(open3.block);
+            protect.release(open3.blocks.anchor());
             return outcome.kind === "committed" ? outcome.item : null;
-          }
-          function removeEmptyBlocks(open3) {
-            epoch2.write("editing.run:tidy", function() {
-              open3.run.forEach(function(r) {
-                if (!r.el.parentNode) return;
-                if (LIST_TAGS4[tagOf4(r.el)]) {
-                  unitsOf(r.el).forEach(function(li) {
-                    if (tagOf4(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
-                  });
-                }
-                if (r.stored === null) r.el.parentNode.removeChild(r.el);
-              });
-            });
           }
           function deleteBlock(block) {
             if (!block && isRun()) {
-              var range = liveRange();
-              var unit = range ? unitOf(range.startContainer) : session.caretUnit;
-              var item = deletableItemAt(range ? range.startContainer : unit);
+              var range = liveRange2();
+              var unit = caretUnit();
+              var item = session.blocks.itemToDelete(range && unitAt(range.startContainer) ? range.startContainer : unit);
               if (item) {
-                pushHistory();
-                var nested = tagOf4(item) !== "li";
-                var above = nested ? item.parentNode : item.previousElementSibling;
-                var below = nested ? null : item.nextElementSibling;
-                structural("delete_item", function() {
-                  item.parentNode.removeChild(item);
-                });
-                var tail = above ? textNodes(above).pop() : null;
-                if (tail) setCaret(tail, tail.nodeValue.length);
-                else if (above) setCaret(above, above.childNodes.length);
-                else if (below) setCaret(below, 0);
-                var after = liveRange();
-                session.caretUnit = after && unitOf(after.startContainer) || session.caretUnit;
+                session.history.change();
+                editRules.deleteItem(session.at, item);
+                noteCaretUnit();
+                afterWrite();
                 return null;
               }
-              var target = unit ? blockOf(unit) : null;
-              if (target && target !== session.anchor) {
-                pushHistory();
-                var prev = sessionBlocks()[sessionBlocks().indexOf(target) - 1];
-                structural("delete_block", function() {
-                  removeRunBlock(target);
-                });
-                var last2 = prev ? textNodes(prev).pop() : null;
-                if (last2) setCaret(last2, last2.nodeValue.length);
-                else if (prev) setCaret(prev, 0);
+              var target = session.blocks.blockAt(unit);
+              if (target && target !== openBlock()) {
+                session.history.change();
+                editRules.deleteAdded(session.at, target);
+                afterWrite();
                 return null;
               }
-              if (session.run.length || session.container) return null;
+              if (session.blocks.added().length || session.blocks.isContainer) return null;
             }
             if (!reviewId) return null;
-            var el = block || (session ? session.block : null);
+            var el = block || (session ? openBlock() : null);
             if (!el) return null;
-            if (session && session.block === el) {
-              if (isRun() && (session.run.length || session.container)) return null;
+            if (session && openBlock() === el) {
+              if (session.blocks.added().length || session.blocks.isContainer) return null;
               if (session.draft) session.draft.flush();
               return takeBack.deleteBlock(el, records.current(session.itemId) || session.record.item());
             }
             return takeBack.deleteBlock(el, itemFor(el));
           }
-          function format(command, value) {
-            if (!Object.prototype.hasOwnProperty.call(COMMANDS, command)) {
-              throw new Error("editing.format: " + String(command) + " is not one of the commands R24 allows");
-            }
-            if (!doc || typeof doc.execCommand !== "function") {
-              return { command, applied: false, reason: "no execCommand in this environment" };
-            }
-            bootCommands();
-            var intent = gestures.formatIntentFor({ command, active: commandActive(command) });
-            var applied = epoch2.write("editing.format:" + command, function() {
-              if (intent === gestures.FORMAT.REMOVE) return removeFormat(command, value);
-              return applyFormat(command, value);
-            });
-            if (isRun()) {
-              markAllDirty();
-              if (protect && typeof protect.snapshot === "function") protect.snapshot();
-            }
-            captureTyping();
-            return { command, applied: applied === true, intent };
-          }
-          function formatScope() {
+          function format(command) {
             if (!session) return null;
-            if (!isRun()) return session.block;
-            var range = liveRange();
-            return range && unitOf(range.startContainer) || session.caretUnit || session.anchor;
-          }
-          function commandActive(command) {
-            if (!doc || typeof doc.queryCommandState !== "function") return false;
-            try {
-              return doc.queryCommandState(command) === true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function applyFormat(command, value) {
-            if (unwrapResets(command)) return true;
-            return doc.execCommand(command, false, value === void 0 ? null : value) === true;
-          }
-          function unwrapResets(command) {
-            var tag = formatShapeFor(command, gestures.FORMAT.REMOVE);
-            var block = formatScope();
-            if (!tag || !block || typeof block.querySelectorAll !== "function") return false;
-            var range = selectionRange(block);
-            if (!range) return false;
-            var found = block.querySelectorAll(tag);
-            var changed = false;
-            for (var i = found.length - 1; i >= 0; i -= 1) {
-              if (!coversContents(range, found[i])) continue;
-              if (unwrap(found[i])) changed = true;
-            }
-            return changed;
-          }
-          function coversContents(range, el) {
-            if (typeof range.compareBoundaryPoints !== "function") return false;
-            var contents = doc.createRange();
-            contents.selectNodeContents(el);
-            var first = edgeNode(el, "firstChild");
-            var last2 = edgeNode(el, "lastChild");
-            if (first) contents.setStart(first, 0);
-            if (last2) contents.setEnd(last2, endOffsetOf(last2));
-            try {
-              return range.compareBoundaryPoints(range.START_TO_START, contents) <= 0 && range.compareBoundaryPoints(range.END_TO_END, contents) >= 0;
-            } catch (err) {
-              return false;
-            }
-          }
-          function edgeNode(el, which) {
-            var node = el;
-            while (node && node[which]) node = node[which];
-            return node === el ? null : node;
-          }
-          function endOffsetOf(node) {
-            if (node.nodeType === 3 || node.nodeType === 4) return String(node.nodeValue || "").length;
-            return node.childNodes ? node.childNodes.length : 0;
-          }
-          function selectionRange(block) {
-            if (!win || typeof win.getSelection !== "function") return null;
-            var sel = win.getSelection();
-            if (!sel || sel.rangeCount === 0) return null;
-            var range = sel.getRangeAt(0);
-            var inside = range.commonAncestorContainer;
-            if (inside !== block && !(typeof block.contains === "function" && block.contains(inside))) return null;
-            return range;
-          }
-          function removeFormat(command, value) {
-            var authors = resetStyled(command);
-            var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted37 = convertResets(command, authors);
-            if (converted37) return true;
-            if (!commandActive(command)) return ran;
-            return wrapSelection(command) || ran;
-          }
-          function convertResets(command, skip) {
-            var tag = formatShapeFor(command, gestures.FORMAT.REMOVE);
-            var block = formatScope();
-            if (!tag) return 0;
-            var styled = resetStyled(command);
-            var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted37 = 0;
-            var last2 = null;
-            for (var i = 0; i < styled.length; i += 1) {
-              var el = styled[i];
-              if (skip && skip.indexOf(el) !== -1) continue;
-              el.style.removeProperty(property);
-              if (!String(el.getAttribute("style") || "").trim()) el.removeAttribute("style");
-              var marker3 = doc.createElement(tag);
-              el.parentNode.insertBefore(marker3, el);
-              if (el.tagName.toLowerCase() === "span" && el.attributes.length === 0) {
-                while (el.firstChild) marker3.appendChild(el.firstChild);
-                el.parentNode.removeChild(el);
-              } else {
-                marker3.appendChild(el);
-              }
-              converted37 += 1;
-              last2 = marker3;
-            }
-            if (last2) selectContents(last2);
-            return converted37;
-          }
-          function resetStyled(command) {
-            var block = formatScope();
-            if (!block || typeof block.querySelectorAll !== "function") return [];
-            var styled = block.querySelectorAll("[style]");
-            var out = [];
-            for (var i = 0; i < styled.length; i += 1) {
-              if (declaresReset(styled[i], command)) out.push(styled[i]);
-            }
-            return out;
-          }
-          function declaresReset(el, command) {
-            if (!el || !el.style) return false;
-            if (command === COMMANDS.bold) return normalize.isNotBoldWeight(el.style.fontWeight);
-            return normalize.isNotItalicStyle(el.style.fontStyle);
-          }
-          function wrapSelection(command) {
-            var tag = formatShapeFor(command, gestures.FORMAT.REMOVE);
-            var block = formatScope();
-            if (!tag || !block || !doc) return false;
-            var range = selectionRange(block);
-            if (!range || range.collapsed) return false;
-            if (closestTag(range.commonAncestorContainer, tag, block)) return false;
-            var marker3 = doc.createElement(tag);
-            marker3.appendChild(range.extractContents());
-            range.insertNode(marker3);
-            selectContents(marker3);
-            return true;
-          }
-          function closestTag(node, tag, block) {
-            var el = node && node.nodeType === 1 ? node : node ? node.parentNode : null;
-            while (el) {
-              if (typeof el.tagName === "string" && el.tagName.toLowerCase() === tag) return el;
-              if (el === block) return null;
-              el = el.parentNode;
-            }
-            return null;
-          }
-          function unwrap(el) {
-            if (!el || !el.parentNode) return false;
-            var parent = el.parentNode;
-            while (el.firstChild) parent.insertBefore(el.firstChild, el);
-            parent.removeChild(el);
-            if (typeof parent.normalize === "function") parent.normalize();
-            return true;
-          }
-          function selectContents(el) {
-            if (!win || !doc || typeof win.getSelection !== "function") return false;
-            var sel = win.getSelection();
-            if (!sel) return false;
-            var range = doc.createRange();
-            range.selectNodeContents(el);
-            sel.removeAllRanges();
-            sel.addRange(range);
-            return true;
+            var range = liveRange2();
+            if (range && !range.collapsed) session.history.change();
+            touchSelected();
+            session.isFormatting = true;
+            var result = editRules.writeFormat(win, caretUnit() || openBlock(), command);
+            session.isFormatting = false;
+            touchSelected();
+            afterWrite();
+            return result;
           }
           function dropSession() {
             if (!session) return null;
             var open3 = session;
             session = null;
-            closeBurstOf(open3);
+            open3.history.endBurst();
             if (open3.draft) open3.draft.cancel();
             unbindBlock();
-            if (open3.mode === MODE.RUN) clearHostAttrs(open3);
-            else clearEditableAttrs(open3.block);
-            protect.release(open3.block);
+            open3.host.restore();
+            protect.release(open3.blocks.anchor());
             hideFrame();
             hidePlaceholder();
             return open3;
@@ -2441,19 +1402,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             if (!block || !block.isConnected) return null;
             var info = editBlock(block);
             if (!info || !isRun()) return info;
-            var holder = inSession(block) ? blockOf(block) : session.anchor;
-            pushHistory();
-            var p = newParagraph();
-            structural("write_here", function() {
-              insertAfterBlock(holder, p);
-              setCaret(p, 0);
-            });
-            setCaret(p, 0);
-            refreshBar();
+            var holder = session.blocks.blockAt(block) || openBlock();
+            session.history.change();
+            session.caretUnit = editRules.addParagraphAfter(session.at, holder);
+            afterWrite();
             return sessionInfo();
           }
           function updatePlaceholder(unit) {
-            var show3 = !!session && isRun() && !!unit && unit !== session.anchor && blockOf(unit) !== session.anchor && isEmptyUnit(unit);
+            var show3 = !!unit && session.blocks.blockAt(unit) !== openBlock() && !editRules.hasWords(unit);
             if (!show3) return hidePlaceholder();
             var host = surface();
             if (!host) return;
@@ -2503,12 +1459,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function openAtStart(container) {
             openRun(container, { placement: record.PLACEMENT.START_OF_CONTAINER });
-            var p = newParagraph();
-            structural("start_of_page", function() {
-              insertAfterBlock(container, p);
-            });
-            setCaret(p, 0);
-            refreshBar();
+            session.caretUnit = editRules.addParagraphAfter(session.at, container);
+            afterWrite();
             return sessionInfo();
           }
           function scheduleEmptyPage() {
@@ -2592,7 +1544,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               row2.addEventListener("click", function() {
                 if (row2.getAttribute("aria-disabled") === "true") return;
                 closeMenu(true);
-                typeActions[t.tag]();
+                setBlockType(t.tag);
               });
               menu.appendChild(row2);
               return row2;
@@ -2617,7 +1569,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             var typeSep = separator();
             bar.appendChild(typeSep);
             var formatButtons = [];
-            Object.keys(COMMANDS).forEach(function(command) {
+            gestures.FORMAT_COMMANDS.forEach(function(command) {
               var button = doc.createElement("button");
               button.type = "button";
               button.className = "lahe-edit-bar__btn";
@@ -2687,13 +1639,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             var oneItem = false;
             if (run) {
               var t = typeState();
+              var isOther = t.allowed.size === 0;
               barParts.typeBtn.textContent = t.label;
-              barParts.typeBtn.disabled = t.other;
-              barParts.typeBtn.setAttribute("aria-disabled", t.other ? "true" : "false");
+              barParts.typeBtn.disabled = isOther;
+              barParts.typeBtn.setAttribute("aria-disabled", isOther ? "true" : "false");
               barParts.rows.forEach(function(row2) {
                 var tag = row2.getAttribute("data-lahe-type");
-                var on2 = !!t.enabled[tag];
-                row2.setAttribute("aria-disabled", on2 ? "false" : "true");
+                row2.setAttribute("aria-disabled", t.allowed.has(tag) ? "false" : "true");
                 row2.setAttribute("aria-checked", tag === t.tag ? "true" : "false");
               });
               var ratio = session.size.ratio();
@@ -2704,11 +1656,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 hintText = CEILING_WARN;
                 notice = true;
               }
-              var range = liveRange();
-              var unit = range ? unitOf(range.startContainer) : null;
-              var inAnchor = unit && blockOf(unit) === session.anchor;
-              oneItem = !!deletableItemAt(range ? range.startContainer : null);
-              barParts.remove.disabled = !!inAnchor && session.run.length > 0 && !oneItem;
+              var range = liveRange2();
+              var unit = range ? unitAt(range.startContainer) : null;
+              var inAnchor = unit && session.blocks.blockAt(unit) === openBlock();
+              oneItem = !!session.blocks.itemToDelete(range ? range.startContainer : null);
+              barParts.remove.disabled = !!inAnchor && session.blocks.added().length > 0 && !oneItem;
               updatePlaceholder(unit);
             }
             var removeLabel = oneItem ? DELETE_ITEM_LABEL : DELETE_BLOCK_LABEL;
@@ -2719,7 +1671,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function openMenu(index) {
             if (!barParts || menuOpen || barParts.typeBtn.disabled) return false;
-            var range = liveRange();
+            var range = liveRange2();
             if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
             menuOpen = true;
             barParts.menu.hidden = false;
@@ -2748,7 +1700,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function returnFocusToCaret() {
             if (!session || !isRun()) return false;
-            var host = session.host;
+            var host = session.host.element;
             if (host && typeof host.focus === "function") {
               try {
                 host.focus({ preventScroll: true });
@@ -2765,7 +1717,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function focusMenuButton() {
             if (!barParts || barParts.typeBtn.disabled) return false;
-            var range = liveRange();
+            var range = liveRange2();
             if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
             barParts.typeBtn.focus();
             return true;
@@ -2798,33 +1750,50 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function framedElements() {
             if (!session) return [];
-            if (!isRun()) return [session.block];
-            var out = [];
-            var anchorChanged = !session.container && (tagOf4(session.anchor) !== session.anchorTag || anchorVersion().html !== session.openedAnchorHtml);
-            if (anchorChanged) out.push(session.anchor);
-            session.run.forEach(function(r) {
-              out.push(r.el);
-            });
-            var range = liveRange();
-            var unit = range ? unitOf(range.startContainer) : null;
-            var caretBlock = unit ? blockOf(unit) : null;
-            if (!caretBlock && !out.length && !session.container) caretBlock = session.anchor;
-            if (caretBlock && out.indexOf(caretBlock) === -1) out.push(caretBlock);
-            return out;
+            var added = addedElements();
+            if (session.blocks.isContainer) return added;
+            var range = liveRange2();
+            var isFramed = !added.length || !!range && session.blocks.blockAt(range.startContainer) === openBlock() || isAnchorChanged();
+            return isFramed ? [openBlock()].concat(added) : added;
+          }
+          function isAnchorChanged() {
+            var sitting = session.reader.read();
+            return sitting.anchorTagAfter !== null || sitting.anchor.html !== session.openedAnchorHtml;
           }
           function unionRect(list) {
-            var box2 = null;
-            list.forEach(function(el) {
-              if (!el || typeof el.getBoundingClientRect !== "function") return;
-              var r = el.getBoundingClientRect();
-              if (!box2) box2 = { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
-              else {
-                box2.top = Math.min(box2.top, r.top);
-                box2.left = Math.min(box2.left, r.left);
-                box2.right = Math.max(box2.right, r.right);
-                box2.bottom = Math.max(box2.bottom, r.bottom);
-              }
+            if (!list.length) return null;
+            var first = list[0].getBoundingClientRect();
+            var last2 = list[list.length - 1].getBoundingClientRect();
+            if (!session.extent || !extentStands(session.extent, list, first, last2)) session.extent = measureExtent(list, first, last2);
+            var kept2 = session.extent;
+            if (!kept2.isStacked) return kept2;
+            var range = liveRange2();
+            var typedIn = range ? session.blocks.blockAt(range.startContainer) : null;
+            var own = typedIn ? typedIn.getBoundingClientRect() : first;
+            return { top: first.top, bottom: last2.bottom, left: Math.min(kept2.left, own.left), right: Math.max(kept2.right, own.right) };
+          }
+          function extentStands(kept2, list, first, last2) {
+            if (!kept2.isStacked || kept2.list.length !== list.length) return false;
+            if (kept2.first.left !== first.left || kept2.first.right !== first.right) return false;
+            if (kept2.last.left !== last2.left || kept2.last.right !== last2.right) return false;
+            return kept2.list.every(function(el, i) {
+              return el === list[i];
             });
+          }
+          function measureExtent(list, first, last2) {
+            var boxes = [first, last2].concat(
+              list.slice(1, -1).map(function(el) {
+                return el.getBoundingClientRect();
+              })
+            );
+            var box2 = { list, first, last: last2, top: Infinity, left: Infinity, right: -Infinity, bottom: -Infinity };
+            boxes.forEach(function(each) {
+              box2.top = Math.min(box2.top, each.top);
+              box2.left = Math.min(box2.left, each.left);
+              box2.right = Math.max(box2.right, each.right);
+              box2.bottom = Math.max(box2.bottom, each.bottom);
+            });
+            box2.isStacked = box2.top === first.top && box2.bottom === last2.bottom;
             return box2;
           }
           function positionFrame() {
@@ -2839,7 +1808,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               revealPending = false;
               revealCaret();
             }
-            var rect = unionRect(framedElements()) || session.block.getBoundingClientRect();
+            var framed = framedElements();
+            var rect = unionRect(framed) || openBlock().getBoundingClientRect();
             var pad = 6;
             frameNode.style.top = rect.top - pad + "px";
             frameNode.style.left = rect.left - pad + "px";
@@ -2849,7 +1819,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             var barHeight = barNode.getBoundingClientRect().height || BAR_ROOM;
             var frameTop = rect.top - pad;
             var frameBottom = rect.bottom + pad;
-            var above = contentBottomAbove(framedElements(), frameTop);
+            var above = contentBottomAbove(framed, frameTop);
             var ceiling = Math.max(0, above === null ? 0 : above);
             var room = frameTop - ceiling;
             var left = Math.round(Math.max(8, rect.left - pad));
@@ -2859,7 +1829,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               barNode.style.top = "auto";
               barNode.setAttribute("data-lahe-bar-side", "above");
             } else {
-              var below = contentTopBelow(framedElements(), frameBottom);
+              var below = contentTopBelow(framed, frameBottom);
               var spaceBelow = below === null ? Infinity : below - frameBottom;
               var skip = spaceBelow >= LINE_HALF * 2 + barHeight + BAR_GAP * 3 ? LINE_HALF * 2 + BAR_GAP : 0;
               var barTop = Math.max(0, Math.min(frameBottom + BAR_GAP + skip, viewport - barHeight - BAR_GAP));
@@ -2919,7 +1889,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function caretLineRect() {
             if (!session || !win) return null;
-            var range = liveRange();
+            var range = liveRange2();
             if (!range || !inSession(range.startContainer)) return null;
             var rects = range.getClientRects();
             for (var i = rects.length - 1; i >= 0; i -= 1) {
@@ -2961,9 +1931,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function contentBottomAbove(list, top) {
             if (!doc || !doc.body || !list.length) return null;
             var first = list[0];
-            for (var i = 1; i < list.length; i += 1) {
-              if (list[i] && first.compareDocumentPosition(list[i]) & 2) first = list[i];
-            }
             var walker = doc.createTreeWalker(doc.body, 4, null);
             walker.currentNode = first;
             var looked = 0;
@@ -2987,10 +1954,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function contentTopBelow(list, bottom) {
             if (!doc || !doc.body || !list.length) return null;
-            var last2 = list[0];
-            for (var i = 1; i < list.length; i += 1) {
-              if (list[i] && last2.compareDocumentPosition(list[i]) & 4) last2 = list[i];
-            }
+            var last2 = list[list.length - 1];
             var walker = doc.createTreeWalker(doc.body, 4, null);
             walker.currentNode = last2;
             var looked = 0;
@@ -3136,7 +2100,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               listenerHandles.push(listeners2.on(win, "pagehide", onUnload, false, LISTENER_GROUP));
               listenerHandles.push(listeners2.on(win, "beforeunload", onUnload, false, LISTENER_GROUP));
             }
-            if (session && session.block) bindBlock(isRun() ? session.host : session.block);
+            if (session) bindBlock(session.host.element);
             records.retry();
             scheduleEmptyPage();
             return { bound: true, listeners: listenerHandles.length };
@@ -3193,12 +2157,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               editState: !!editState && !session,
               blockMenuOpen: menuOpen,
               inBlock: event.type === "keydown" && !session ? caretInBlock() : void 0,
-              inEditedBlock: !!session && !!event.target && (isRun() ? inSession(event.target) : session.block === event.target || session.block.contains(event.target))
+              inEditedBlock: inSession(event.target)
             };
           }
           var lastPageCaret = null;
           function notePageCaret() {
-            var range = liveRange();
+            var range = liveRange2();
             if (!range) return;
             var node = range.startContainer;
             var el = node && node.nodeType === 1 ? node : node && node.parentElement;
@@ -3219,8 +2183,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               sel.addRange(lastPageCaret.cloneRange());
             }
             if (session) {
-              if (session.host && typeof session.host.focus === "function") session.host.focus({ preventScroll: true });
-              else if (session.block && typeof session.block.focus === "function") session.block.focus({ preventScroll: true });
+              session.host.element.focus({ preventScroll: true });
               return true;
             }
             if (caretInBlock()) {
@@ -3237,14 +2200,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             return !!selection.blockFor(el);
           }
           function onKeydown(event) {
-            if (event.isComposing || event.keyCode === 229) return;
+            if (editRules.isInputMethodKey(event)) return;
             if (markers.isInsideOverlay(event.target)) {
               chordFromRail(event);
               return;
             }
             if (session) session.lastKey = { key: event.key, shiftKey: event.shiftKey === true };
             if (session && !event.metaKey && !event.ctrlKey && !event.altKey) askReveal();
-            if (isRun() && onRunKeydown(event)) return;
+            if (session && onEditKeydown(event)) return;
             var got = gestures.gestureFor(describe3(event));
             if (got.gesture === gestures.GESTURE.EDIT_BLOCK) {
               if (got.preventDefault) event.preventDefault();
@@ -3373,8 +2336,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             BAR_CLASS,
             LABEL_EDITING,
             HINT_FINISH,
-            EDITABLE_ATTRS,
-            COMMANDS,
             setPage,
             setNotes,
             isNotes: function() {
@@ -3396,7 +2357,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             },
             retire: takeBack.retire,
             recoverWithdrawn,
-            capture,
             itemFor,
             elementFor: finder.placeOf,
             isEditing: function() {
@@ -3430,25 +2390,16 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               return openMenu(0);
             },
             closeMenu,
-            setBlockType: function(tag) {
-              return typeActions[tag] ? typeActions[tag]() : false;
-            },
-            typeActions,
-            historyStep,
-            counters: counters3,
+            setBlockType,
             items: function() {
               return store.read(reviewId);
             }
           };
         }
         return {
-          FORMATTING_MECHANISM,
           FRAME_CLASS,
           BAR_CLASS,
           FRAME_STYLE,
-          COMMANDS,
-          BOOT_COMMANDS,
-          EDITABLE_ATTRS,
           LABEL_EDITING,
           HINT_FINISH,
           MODE,
@@ -3459,16 +2410,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           CEILING_FULL,
           ANNOUNCE,
           FIRST_WORDS: FIRST_WORDS3,
-          SESSION_HISTORY_MAX,
-          TYPING_BURST_IDLE_MS,
-          SESSION_HISTORY_MAX_CHARS,
-          counters: counters3,
           TOOL_ATTR: markers.TOOL_ATTR,
-          BREAK_SHAPE,
-          breakShapeFor,
-          FORMAT_SHAPE,
-          formatShapeFor,
-          capture,
           createEditing
         };
       });
@@ -3517,7 +2459,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+ada497033f29";
+        var VERSION = "0.4.0+8b99ac95d9d0";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -5699,11 +4641,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement17 = type === NODE_TYPE.ELEMENT;
-    if (!isElement17 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement21 = type === NODE_TYPE.ELEMENT;
+    if (!isElement21 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement17) {
+    if (isElement21) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -6292,7 +5234,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const blockTag = typeof tag === "string" ? tag.toLowerCase() : "";
     if (!isWritableBlockTag(blockTag)) return refuse("tag " + String(tag) + " is not writable");
     if (typeof html !== "string") return refuse("html must be a string");
-    const isList3 = blockTag === "ul" || blockTag === "ol";
+    const isList4 = blockTag === "ul" || blockTag === "ol";
     const root = { kind: "root", name: blockTag, children: [] };
     const stack = [root];
     let i = 0;
@@ -6302,7 +5244,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       const top = stack[stack.length - 1] ?? root;
       if (textEnd > i) {
         const chunk = cleanText(html.slice(i, textEnd));
-        if (isList3 && top === root) {
+        if (isList4 && top === root) {
           if (chunk.trim() !== "") return refuse("words outside an item in a list block");
         } else if (chunk !== "") {
           top.children.push({ kind: "text", text: chunk });
@@ -6312,7 +5254,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (skipDeclaration(html, lt) !== null) return refuse("a comment or declaration in a block");
       const parsed2 = readTag(html, lt);
       if (parsed2 === null) {
-        if (isList3 && top === root) return refuse("words outside an item in a list block");
+        if (isList4 && top === root) return refuse("words outside an item in a list block");
         top.children.push({ kind: "text", text: "<" });
         i = lt + 1;
         continue;
@@ -6329,12 +5271,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         continue;
       }
       if (parsed2.name === "br") {
-        if (isList3 && top === root) return refuse("a break outside an item in a list block");
+        if (isList4 && top === root) return refuse("a break outside an item in a list block");
         top.children.push({ kind: "break" });
         continue;
       }
       if (parsed2.name === "li") {
-        if (!isList3) return refuse("li inside a " + blockTag + " block");
+        if (!isList4) return refuse("li inside a " + blockTag + " block");
         if (top !== root) return refuse("a nested item");
         const item = { kind: "element", name: "li", children: [] };
         root.children.push(item);
@@ -6344,14 +5286,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       }
       const inline = inlineTagFor(parsed2.name);
       if (inline === null) return refuse("element " + parsed2.name + " is not allowed in a block");
-      if (isList3 && top === root) return refuse("formatting outside an item in a list block");
+      if (isList4 && top === root) return refuse("formatting outside an item in a list block");
       const element = { kind: "element", name: inline, children: [] };
       top.children.push(element);
       if (parsed2.selfClosing) continue;
       if (stack.length > MAX_BLOCK_NESTING) return refuse("nesting deeper than " + String(MAX_BLOCK_NESTING));
       stack.push(element);
     }
-    if (!isList3) {
+    if (!isList4) {
       const out = finishInline(root.children);
       return out === "" ? refuse("a block with no words") : { html: out };
     }
@@ -14352,11 +13294,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function addEdgeSpaces(block, text2) {
     const doc = block.ownerDocument;
-    const isList3 = block.tagName === "UL" || block.tagName === "OL";
+    const isList4 = block.tagName === "UL" || block.tagName === "OL";
     const lead = /^\s*/.exec(text2)?.[0] ?? "";
     const tail = /\s*$/.exec(text2.slice(lead.length))?.[0] ?? "";
-    if (lead !== "") (isList3 && block.firstElementChild || block).prepend(doc.createTextNode(lead));
-    if (tail !== "") (isList3 && block.lastElementChild || block).append(doc.createTextNode(tail));
+    if (lead !== "") (isList4 && block.firstElementChild || block).prepend(doc.createTextNode(lead));
+    if (tail !== "") (isList4 && block.lastElementChild || block).append(doc.createTextNode(tail));
   }
   function rebuildBlock(entry, doc) {
     const block = builtBlock(entry, doc);
@@ -20050,7 +18992,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
 
   // src/browser/review-layer/rail/tab-strip.ts
   var LABEL4 = { [TAB.ACTIVE]: "Active", [TAB.DONE]: "Done" };
-  function createTabStrip(doc, select) {
+  function createTabStrip(doc, select2) {
     const make = maker(doc);
     const node = make("div", "tabs");
     node.setAttribute("role", "tablist");
@@ -20064,7 +19006,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       badge.hidden = true;
       button.append(make("span", void 0, LABEL4[name]), count3, badge);
       button.addEventListener("click", () => {
-        select(name);
+        select2(name);
       });
       node.appendChild(button);
       return { name, button, count: count3, badge };
@@ -21572,8 +20514,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       else refresh.batch(() => cards.setCardsCollapsed(view.currentTab(), choice === FOLD_ALL.COLLAPSE));
     }
     function rowsOf(page) {
-      const writeText3 = (text2) => clipboard()?.writeText(text2) ?? Promise.reject(new Error("no clipboard"));
-      return createChipRows(page, { writeText: writeText3 }, { act, dismiss: (code) => failures.dismiss(code) });
+      const writeText4 = (text2) => clipboard()?.writeText(text2) ?? Promise.reject(new Error("no clipboard"));
+      return createChipRows(page, { writeText: writeText4 }, { act, dismiss: (code) => failures.dismiss(code) });
     }
     function build2(page, into) {
       chips ??= rowsOf(page);
@@ -23034,7 +21976,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       held.set(id, made);
       return made;
     }
-    function takeOff2(id, part) {
+    function takeOff4(id, part) {
       if (part && !rail.detachCardNode(id, part.node)) part.node.remove();
       return null;
     }
@@ -23068,7 +22010,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     function drawThread(id, view, day, mine, build2) {
       if (!view) {
-        mine.thread = takeOff2(id, mine.thread);
+        mine.thread = takeOff4(id, mine.thread);
         return;
       }
       if (!mine.thread) {
@@ -23085,7 +22027,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         });
         rail.attachCardNode(item.id, mine.question.node);
       }
-      if (!isAsking) mine.question = takeOff2(item.id, mine.question);
+      if (!isAsking) mine.question = takeOff4(item.id, mine.question);
       mine.question?.draw(item);
       mine.question?.lock(port.isReadOnly());
       markAsking(item.id, isAsking);
@@ -23119,12 +22061,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       putBack2(id, mine);
       if (make) drawThread(id, thread, day, mine, make);
       sayWhatItAsks(item);
-      if (!item.reply) mine.box = takeOff2(id, mine.box);
+      if (!item.reply) mine.box = takeOff4(id, mine.box);
       else if (make && toolRoundOf(item) === null) boxFor(id, make);
       if (make) drawQuestion(item, mine, make);
       drawAgentMessage(item);
       if (!isHandled) {
-        mine.row = takeOff2(id, mine.row);
+        mine.row = takeOff4(id, mine.row);
         return;
       }
       port.unpaint(id);
@@ -23164,7 +22106,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         for (const [id, mine] of held) {
           if (live.has(id)) continue;
           memory2.forget(id);
-          mine.row = takeOff2(id, mine.row);
+          mine.row = takeOff4(id, mine.row);
           if (rail.cardNode(id) === null && !mine.box?.field.value.trim()) held.delete(id);
         }
       },
@@ -23181,7 +22123,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       clear: () => {
         for (const [id, mine] of held) {
-          for (const part of [mine.row, mine.question, mine.thread, mine.box]) takeOff2(id, part);
+          for (const part of [mine.row, mine.question, mine.thread, mine.box]) takeOff4(id, part);
           markAsking(id, false);
         }
         held.clear();
@@ -30146,6 +29088,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var run_fields_exports = {};
   __export(run_fields_exports, {
     compareVersions: () => compareVersions,
+    escaped: () => escaped,
     isSameSitting: () => isSameSitting,
     shapeOf: () => shapeOf,
     sittingIn: () => sittingIn,
@@ -30388,7 +29331,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var CEILING_WARN_RATIO = 0.9;
   var RUN_BYTES_FACTOR = 8;
   var RUN_BLOCK_OVERHEAD = 96;
-  var NOTHING4 = { blocks: 0, bytes: 0 };
+  var NOTHING4 = { blocks: 0, bytes: 0, anchorBytes: 0 };
   function createSizeLimit(measure) {
     let size = NOTHING4;
     let measured = null;
@@ -30400,7 +29343,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const estimate = () => {
       if (!measured) return measureNow();
       const { at, record } = measured;
-      const bytes = Math.max(0, size.bytes - at.bytes);
+      const bytes = Math.max(0, size.bytes - at.bytes) + Math.max(0, size.anchorBytes - at.anchorBytes);
       const blocks = Math.max(0, size.blocks - at.blocks);
       const guess = record + bytes * RUN_BYTES_FACTOR + blocks * RUN_BLOCK_OVERHEAD;
       const passesWarning = guess >= RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO && record < RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO;
@@ -32870,7 +31813,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function createTakeBack(options) {
     const { reviewId, records, finder, undone, originOf: originOf2, leaveSession, replay } = options;
-    const spotOf = (item) => {
+    const spotOf2 = (item) => {
       if (item.kind === KIND.DELETE) {
         const taken3 = takenBlock(item.id);
         if (!taken3) return { kind: "missing", reason: "nothing is remembered about where this block was" };
@@ -32940,7 +31883,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           return { reverted: false, kind, reason: UNDO_ALREADY_TAKEN_BACK, revert: null };
         }
         leaveSession(id);
-        const spot = spotOf(item);
+        const spot = spotOf2(item);
         if (spot.kind === "missing") return { reverted: false, kind, reason: spot.reason };
         const revert = drops ? null : askBack(item, spot);
         if (drops ? !dropEdit(item, spot) : revert === null) return { reverted: false, kind, reason: STORAGE_FULL };
@@ -32974,8 +31917,997 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
+  // src/browser/review-layer/editing/key-rules.ts
+  var key_rules_exports = {};
+  __export(key_rules_exports, {
+    allowedTypes: () => allowedTypes,
+    decideInput: () => decideInput,
+    enterFor: () => enterFor,
+    growsEdit: () => growsEdit,
+    isInputMethodKey: () => isInputMethodKey,
+    plainPieces: () => plainPieces,
+    tailTagFor: () => tailTagFor
+  });
+  var BROWSER = { kind: "browser" };
+  var TYPING = { kind: "typing" };
+  var REFUSE = { kind: "refuse" };
+  var PLAIN_TEXT_INPUTS = /* @__PURE__ */ new Set(["insertFromPaste", "insertFromDrop", "insertFromPasteAsQuotation", "insertFromYank"]);
+  var TEXT_INPUTS = /* @__PURE__ */ new Set(["insertText", "insertReplacementText"]);
+  var BROWSER_FORMATS = /* @__PURE__ */ new Set(["formatBold", "formatItalic"]);
+  var LIST_TAGS4 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var INPUT_METHOD_KEY_CODE2 = 229;
+  function edgeKeyOf(inputType) {
+    if (inputType.endsWith("Backward")) return "Backspace";
+    return inputType.endsWith("Forward") ? "Delete" : void 0;
+  }
+  function decideDelete(facts) {
+    if (facts.spansUnits) return { kind: "delete span" };
+    const key = edgeKeyOf(facts.inputType);
+    const edge = edgeDeleteFor({
+      ...key && { key },
+      collapsed: facts.isCollapsed,
+      atBlockStart: facts.atUnitStart,
+      atBlockEnd: facts.atUnitEnd,
+      firstBlock: facts.isFirstUnit,
+      lastBlock: facts.isLastUnit
+    });
+    if (edge === EDGE.REFUSE) return REFUSE;
+    if (edge === EDGE.MERGE_PREVIOUS) return { kind: "merge", with: "previous" };
+    return edge === EDGE.MERGE_NEXT ? { kind: "merge", with: "next" } : TYPING;
+  }
+  function decideInput(facts) {
+    const { inputType } = facts;
+    if (facts.isComposing || inputType === "insertCompositionText") return BROWSER;
+    if (!facts.isInSession) return REFUSE;
+    const step = historyIntentFor({ inputType, editing: true });
+    if (step) return { kind: "history", step };
+    const pressed = breakIntentFor({ inputType, shiftKey: facts.isShiftEnter });
+    if (pressed) return { kind: "enter", isLine: pressed === "line" };
+    if (inputType.startsWith("delete")) return decideDelete(facts);
+    if (PLAIN_TEXT_INPUTS.has(inputType)) return { kind: "insert plain" };
+    if (inputType.startsWith("format")) return BROWSER_FORMATS.has(inputType) ? BROWSER : REFUSE;
+    if (TEXT_INPUTS.has(inputType)) return facts.spansUnits ? { kind: "type over" } : TYPING;
+    return inputType.startsWith("insert") ? REFUSE : BROWSER;
+  }
+  function enterFor(facts) {
+    const { tag, isLine, atStart, atEnd } = facts;
+    const isItem2 = tag === "li";
+    const intent = enterIntentFor({
+      shiftKey: isLine,
+      atEnd,
+      inListItem: isItem2,
+      itemEmpty: isItem2 && facts.isEmpty,
+      lastItem: isItem2 && facts.isLastItem,
+      runAllowed: true
+    });
+    return intent === ENTER.SPLIT && atStart && !isWritableBlockTag(tag) ? null : intent;
+  }
+  function growsEdit(intent) {
+    return intent === ENTER.SIBLING || intent === ENTER.SPLIT || intent === ENTER.END_LIST;
+  }
+  function tailTagFor(tag) {
+    return isWritableBlockTag(tag) ? tag : "p";
+  }
+  function allowedTypes(facts) {
+    const { blockTag, isItem: isItem2, isLastItem } = facts;
+    const types = BLOCK_TYPES.map(({ tag }) => tag);
+    if (!isWritableBlockTag(blockTag)) return /* @__PURE__ */ new Set();
+    if (!LIST_TAGS4.has(blockTag)) return new Set(types);
+    return new Set(types.filter((tag) => LIST_TAGS4.has(tag) || tag === "p" && isItem2 && isLastItem));
+  }
+  function plainPieces(text2) {
+    return text2.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((piece) => piece.split("\n"));
+  }
+  function isInputMethodKey(event) {
+    return event.isComposing === true || event.keyCode === INPUT_METHOD_KEY_CODE2;
+  }
+
+  // src/browser/review-layer/editing/step-history.ts
+  var step_history_exports = {};
+  __export(step_history_exports, {
+    SESSION_HISTORY_MAX: () => SESSION_HISTORY_MAX,
+    SESSION_HISTORY_MAX_CHARS: () => SESSION_HISTORY_MAX_CHARS,
+    TYPING_BURST_IDLE_MS: () => TYPING_BURST_IDLE_MS,
+    createStepHistory: () => createStepHistory
+  });
+  var SESSION_HISTORY_MAX = 100;
+  var SESSION_HISTORY_MAX_CHARS = 4e6;
+  var TYPING_BURST_IDLE_MS = 1e3;
+  function stringsOf2({ anchor, blocks }) {
+    return [...anchor ? [anchor] : [], ...blocks].map(({ html }) => html);
+  }
+  function createStepHistory(options) {
+    const { clock, take, put } = options;
+    const undoable = [];
+    const redoable = [];
+    const holders = /* @__PURE__ */ new Map();
+    let chars = 0;
+    let burst = null;
+    const hold = (step) => {
+      for (const html of stringsOf2(step)) {
+        const held = holders.get(html) ?? 0;
+        if (held === 0) chars += html.length;
+        holders.set(html, held + 1);
+      }
+    };
+    const letGo3 = (step) => {
+      for (const html of step ? stringsOf2(step) : []) {
+        const held = holders.get(html) ?? 0;
+        if (held > 1) {
+          holders.set(html, held - 1);
+          continue;
+        }
+        holders.delete(html);
+        chars -= html.length;
+      }
+    };
+    const endBurst = () => {
+      if (burst !== null) clock.clearTimeout(burst);
+      burst = null;
+    };
+    const add = () => {
+      const step = take();
+      hold(step);
+      undoable.push(step);
+      for (const undone of redoable.splice(0)) letGo3(undone);
+      while (undoable.length > 1 && (undoable.length > SESSION_HISTORY_MAX || chars > SESSION_HISTORY_MAX_CHARS)) {
+        letGo3(undoable.shift());
+      }
+    };
+    const walk = (from, to) => {
+      endBurst();
+      const target = from.pop();
+      if (!target) return false;
+      const now = take();
+      hold(now);
+      to.push(now);
+      letGo3(target);
+      put(target);
+      return true;
+    };
+    return {
+      change: () => {
+        endBurst();
+        add();
+      },
+      key: () => {
+        if (burst === null) add();
+        else clock.clearTimeout(burst);
+        burst = clock.setTimeout(() => {
+          burst = null;
+        }, TYPING_BURST_IDLE_MS);
+      },
+      endBurst,
+      undo: () => walk(undoable, redoable),
+      redo: () => walk(redoable, undoable),
+      report: () => ({ undo: undoable.length, redo: redoable.length, chars })
+    };
+  }
+
+  // src/browser/review-layer/editing/open-blocks.ts
+  var open_blocks_exports = {};
+  __export(open_blocks_exports, {
+    anchorBlockFor: () => anchorBlockFor,
+    createOpenBlocks: () => createOpenBlocks,
+    unitsOf: () => unitsOf
+  });
+  var ELEMENT_NODE14 = 1;
+  var LIST_TAGS5 = /* @__PURE__ */ new Set(["UL", "OL"]);
+  function isElement15(node) {
+    return node.nodeType === ELEMENT_NODE14;
+  }
+  function isItem(node) {
+    return node !== null && isElement15(node) && node.tagName === "LI";
+  }
+  function isList3(node) {
+    return node !== null && isElement15(node) && LIST_TAGS5.has(node.tagName);
+  }
+  function unitsOf(block) {
+    if (!isList3(block)) return [block];
+    const items = [];
+    for (let child = block.firstElementChild; child; child = child.nextElementSibling) if (isItem(child)) items.push(child);
+    return items.length > 0 ? items : [block];
+  }
+  function anchorBlockFor(element) {
+    let node = element;
+    while (isItem(node)) node = node.parentElement;
+    return isList3(node) ? node : element;
+  }
+  function createOpenBlocks(options) {
+    const { placement } = options;
+    const isContainer = placement === PLACEMENT.START_OF_CONTAINER;
+    const touched = /* @__PURE__ */ new Set();
+    let anchor = options.anchor;
+    let run = options.added.map((block) => ({ ...block }));
+    const all = () => [...isContainer ? [] : [anchor], ...run.map(({ element }) => element)];
+    const isOwn = (node) => node === anchor && !isContainer || run.some(({ element }) => element === node);
+    const blockAt = (from) => {
+      for (let node = from; node; node = node.parentNode) if (isElement15(node) && isOwn(node)) return node;
+      return null;
+    };
+    const unitAt = (from) => {
+      const block = blockAt(from);
+      if (!isList3(block)) return block;
+      for (let node = from; node && node !== block; node = node.parentNode) if (node.parentNode === block && isItem(node)) return node;
+      return unitsOf(block)[0] === block ? block : null;
+    };
+    const touchAll = () => {
+      for (const block of all()) touched.add(block);
+    };
+    touchAll();
+    return {
+      placement,
+      isContainer,
+      anchor: () => anchor,
+      added: () => run,
+      all,
+      blockAt,
+      unitAt,
+      unitBeside: (unit, side) => {
+        const block = blockAt(unit);
+        if (!block) return null;
+        const step = side === "next" ? 1 : -1;
+        const units = unitsOf(block);
+        const sibling = units[units.indexOf(unit) + step];
+        if (sibling) return sibling;
+        const blocks = all();
+        const beside2 = blocks[blocks.indexOf(block) + step];
+        return (beside2 && unitsOf(beside2).at(side === "next" ? 0 : -1)) ?? null;
+      },
+      unitsBetween: (first, last2) => {
+        const units = all().flatMap(unitsOf);
+        return units.slice(units.indexOf(first) + 1, units.indexOf(last2));
+      },
+      itemToDelete: (from) => {
+        let item = from;
+        while (item && !isItem(item)) {
+          if (isOwn(item)) return null;
+          item = item.parentNode;
+        }
+        if (!isItem(item) || !blockAt(item)) return null;
+        const list = item.parentNode;
+        if (!isList3(list)) return null;
+        if (unitsOf(list).length > 1) return item;
+        return !isOwn(list) && isItem(list.parentNode) ? list : null;
+      },
+      host: () => {
+        const host = hostFor(anchor, placement);
+        return host && isElement15(host) ? host : null;
+      },
+      insertAfter: (block, element, moved) => {
+        const index = block === anchor ? 0 : run.findIndex((own) => own.element === block) + 1;
+        run.splice(index, 0, { element, moved });
+        touched.add(element);
+      },
+      replace: (old, next) => {
+        if (old === anchor) anchor = next;
+        for (const own of run) if (own.element === old) own.element = next;
+        touched.delete(old);
+        touched.add(next);
+      },
+      remove: (block) => {
+        run = run.filter(({ element }) => element !== block);
+        touched.delete(block);
+      },
+      adopt: (next, added) => {
+        anchor = next;
+        run = added.map((element, index) => ({ element, moved: run[index]?.moved ?? null }));
+        touched.clear();
+        touchAll();
+      },
+      touched: () => touched,
+      touch: (node) => {
+        const block = blockAt(node);
+        if (block) touched.add(block);
+      },
+      touchAll,
+      settle: () => {
+        touched.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-caret.ts
+  var edit_caret_exports = {};
+  __export(edit_caret_exports, {
+    caretIn: () => caretIn,
+    caretTo: () => caretTo,
+    caretToEnd: () => caretToEnd2,
+    isAtEnd: () => isAtEnd,
+    isAtStart: () => isAtStart,
+    liveRange: () => liveRange,
+    placeCaretIn: () => placeCaretIn,
+    selectFrom: () => selectFrom,
+    textsIn: () => textsIn
+  });
+  var TEXT_NODE3 = 3;
+  function isText(node) {
+    return node.nodeType === TEXT_NODE3;
+  }
+  function textsIn(node) {
+    return isText(node) ? [node] : [...node.childNodes].flatMap(textsIn);
+  }
+  function liveRange(view) {
+    const selection = view.getSelection();
+    return selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  }
+  function select(view, range) {
+    const selection = view.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }
+  function caretTo(view, node, offset) {
+    const range = view.document.createRange();
+    range.setStart(node, offset);
+    range.collapse(true);
+    select(view, range);
+  }
+  function selectFrom(view, first, last2) {
+    const range = view.document.createRange();
+    range.setStart(first, 0);
+    range.setEnd(last2, last2.childNodes.length);
+    select(view, range);
+  }
+  function caretToEnd2(view, element) {
+    const last2 = textsIn(element).at(-1);
+    caretTo(view, last2 ?? element, last2?.data.length ?? 0);
+  }
+  function isAtStart(range, unit) {
+    const before = unit.ownerDocument.createRange();
+    before.setStart(unit, 0);
+    before.setEnd(range.startContainer, range.startOffset);
+    return before.toString() === "";
+  }
+  function isAtEnd(range, unit) {
+    const after = unit.ownerDocument.createRange();
+    after.setStart(range.endContainer, range.endOffset);
+    after.setEnd(unit, unit.childNodes.length);
+    return after.toString() === "";
+  }
+  function spotOf(blocks, units, node, offset) {
+    const unit = blocks.unitAt(node);
+    if (!unit) return null;
+    const before = unit.ownerDocument.createRange();
+    before.setStart(unit, 0);
+    before.setEnd(node, offset);
+    return { unit: units.indexOf(unit), offset: before.toString().length };
+  }
+  function caretIn(blocks, range) {
+    if (!range) return null;
+    const units = blocks.all().flatMap(unitsOf);
+    const start = spotOf(blocks, units, range.startContainer, range.startOffset);
+    return start && { start, end: spotOf(blocks, units, range.endContainer, range.endOffset) ?? start };
+  }
+  function pointAt2(units, { unit: index, offset }) {
+    const unit = units[Math.min(units.length - 1, index)];
+    if (!unit) return null;
+    let left = offset;
+    let last2 = { node: unit, offset: 0 };
+    for (const text2 of textsIn(unit)) {
+      const { length } = text2.data;
+      if (left <= length) return { node: text2, offset: left };
+      left -= length;
+      last2 = { node: text2, offset: length };
+    }
+    return last2;
+  }
+  function placeCaretIn(blocks, caret, view) {
+    const units = blocks.all().flatMap(unitsOf);
+    const start = pointAt2(units, caret.start);
+    const end = pointAt2(units, caret.end);
+    if (!start || !end) return false;
+    const range = view.document.createRange();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset);
+    select(view, range);
+    return true;
+  }
+
+  // src/browser/review-layer/editing/block-reading.ts
+  var block_reading_exports = {};
+  __export(block_reading_exports, {
+    createSittingReader: () => createSittingReader,
+    hasWords: () => hasWords3,
+    versionOf: () => versionOf3,
+    writtenBlock: () => writtenBlock
+  });
+  var ELEMENT_NODE15 = 1;
+  var TEXT_NODE4 = 3;
+  var NOTHING5 = { text: "", html: "" };
+  function isElement16(node) {
+    return node.nodeType === ELEMENT_NODE15;
+  }
+  function tagOf3(element) {
+    return element.tagName.toLowerCase();
+  }
+  function mapWords(node, text2, element) {
+    return [...node.childNodes].map((child) => {
+      if (child.nodeType === TEXT_NODE4) return text2(child.nodeValue ?? "");
+      if (!isElement16(child) || isInsideOverlay(child) || isDroppedSubtreeTag(tagOf3(child))) return "";
+      return element(child, tagOf3(child));
+    }).join("");
+  }
+  function inlineMarkup(node) {
+    return mapWords(node, escaped, (child, tag) => {
+      if (tag === "br") return "<br>";
+      const kept2 = tag === "li" ? tag : inlineTagFor(tag);
+      const inner = inlineMarkup(child);
+      return kept2 === null ? inner : "<" + kept2 + ">" + inner + "</" + kept2 + ">";
+    });
+  }
+  function wordsIn(node) {
+    return mapWords(
+      node,
+      (data) => data.replace(/\s+/g, " "),
+      (child, tag) => {
+        if (tag === "br") return "\n";
+        return isBlockTag(tag) ? "\n" + wordsIn(child) + "\n" : wordsIn(child);
+      }
+    );
+  }
+  function versionOf3(element) {
+    return versionOfMarkup(element.innerHTML);
+  }
+  function writtenBlock(element, moved) {
+    return { tag: tagOf3(element), markup: inlineMarkup(element), words: wordsIn(element), moved };
+  }
+  function hasWords3(element) {
+    return /[^\s\u200b]/.test(element.textContent);
+  }
+  function createSittingReader(blocks, anchorTag) {
+    const markups = /* @__PURE__ */ new WeakMap();
+    const written = /* @__PURE__ */ new WeakMap();
+    const versions = /* @__PURE__ */ new WeakMap();
+    const forgetTouched = () => {
+      for (const block of blocks.touched()) for (const kept2 of [markups, written, versions]) kept2.delete(block);
+      blocks.settle();
+    };
+    const markupOf = (element) => {
+      const markup = markups.get(element) ?? element.innerHTML;
+      markups.set(element, markup);
+      return markup;
+    };
+    const anchorVersion = () => {
+      if (blocks.isContainer) return NOTHING5;
+      const anchor = blocks.anchor();
+      const version = versions.get(anchor) ?? versionOfMarkup(markupOf(anchor));
+      versions.set(anchor, version);
+      return version;
+    };
+    const writtenOf = ({ element, moved }) => {
+      const known2 = written.get(element);
+      if (known2) return known2;
+      const stored = storedBlock(writtenBlock(element, moved));
+      const now = { stored, bytes: blocksBytes([stored]) };
+      written.set(element, now);
+      return now;
+    };
+    return {
+      read: () => {
+        forgetTouched();
+        const tag = tagOf3(blocks.anchor());
+        return {
+          anchor: anchorVersion(),
+          anchorTagAfter: blocks.isContainer || tag === anchorTag ? null : tag,
+          blocks: blocks.added().flatMap((block) => writtenOf(block).stored ?? []),
+          placement: blocks.placement
+        };
+      },
+      size: () => {
+        forgetTouched();
+        const kept2 = blocks.added().map(writtenOf).filter(({ stored }) => stored !== null);
+        return {
+          blocks: kept2.length,
+          bytes: kept2.reduce((total, { bytes }) => total + bytes, 0),
+          anchorBytes: blocksBytes([anchorVersion()])
+        };
+      },
+      markup: () => {
+        forgetTouched();
+        const stepOf = (element, moved) => ({ tag: tagOf3(element), html: markupOf(element), moved });
+        return {
+          anchor: blocks.isContainer ? null : stepOf(blocks.anchor(), null),
+          blocks: blocks.added().map(({ element, moved }) => stepOf(element, moved))
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/block-writes.ts
+  var block_writes_exports = {};
+  __export(block_writes_exports, {
+    addParagraphAfter: () => addParagraphAfter,
+    deleteAdded: () => deleteAdded,
+    deleteItem: () => deleteItem,
+    deleteSpan: () => deleteSpan,
+    ensureLine: () => ensureLine,
+    mergeUnits: () => mergeUnits,
+    placeSplit: () => placeSplit,
+    takeOutEmpty: () => takeOutEmpty,
+    writeBreakIn: () => writeBreakIn,
+    writeEnter: () => writeEnter,
+    writeStep: () => writeStep,
+    writeText: () => writeText3
+  });
+  var ELEMENT_NODE16 = 1;
+  var TEXT_NODE5 = 3;
+  var EDGE_SPACE = { start: /^[ \u00a0]+/, end: /[ \u00a0]+$/ };
+  function isElement17(node) {
+    return node.nodeType === ELEMENT_NODE16;
+  }
+  function isBreak(node) {
+    return node !== null && isElement17(node) && node.tagName === "BR";
+  }
+  function isEmptyText(node) {
+    return node.nodeType === TEXT_NODE5 && node.nodeValue === "";
+  }
+  function isContent2(node) {
+    return isElement17(node) || node.nodeType === TEXT_NODE5 && node.nodeValue !== "";
+  }
+  function ensureLine(element) {
+    if (![...element.childNodes].some(isContent2)) element.append(element.ownerDocument.createElement("br"));
+  }
+  function newParagraph(page) {
+    const paragraph = page.createElement("p");
+    ensureLine(paragraph);
+    return paragraph;
+  }
+  function placeAfter({ blocks }, block, added, moved) {
+    const { parent, before } = block !== blocks.anchor() ? { parent: block.parentNode, before: block.nextSibling } : blocks.isContainer ? startPointIn(block) : insertPointAfter(block);
+    parent?.insertBefore(added, before);
+    blocks.insertAfter(block, added, moved);
+  }
+  function takeOff2(blocks, block) {
+    blocks.remove(block);
+    block.remove();
+  }
+  function trimEdge(element, edge) {
+    const text2 = textsIn(element).at(edge === "start" ? 0 : -1);
+    if (text2) text2.data = text2.data.replace(EDGE_SPACE[edge], "");
+  }
+  function cutTail(range, unit, tag) {
+    const page = unit.ownerDocument;
+    const tail = page.createElement(tag);
+    const rest = page.createRange();
+    rest.setStart(range.endContainer, range.endOffset);
+    rest.setEnd(unit, unit.childNodes.length);
+    tail.append(rest.extractContents());
+    trimEdge(unit, "end");
+    trimEdge(tail, "start");
+    ensureLine(tail);
+    ensureLine(unit);
+    return tail;
+  }
+  function placeSplit(at, block, tail) {
+    const { blocks, anchorBefore } = at;
+    const own = blocks.added().find(({ element }) => element === block);
+    if (!own) {
+      placeAfter(at, block, tail, movedOffAnchor(anchorBefore, tail.textContent));
+      return;
+    }
+    const halves = movedOnSplit(own.moved, block.textContent, tail.textContent);
+    own.moved = halves.head;
+    placeAfter(at, block, tail, halves.tail);
+  }
+  function endsUnit(node, unit) {
+    for (let at = node; at && at !== unit; at = at.parentNode) {
+      for (let next = at.nextSibling; next; next = next.nextSibling) if (isContent2(next)) return false;
+    }
+    return true;
+  }
+  function writeLine(range, unit, view) {
+    const line = unit.ownerDocument.createElement("br");
+    range.insertNode(line);
+    if (endsUnit(line, unit)) line.after(unit.ownerDocument.createElement("br"));
+    range.setStartAfter(line);
+    caretTo(view, range.startContainer, range.startOffset);
+  }
+  function endList(at, list, item) {
+    const { blocks } = at;
+    const paragraph = newParagraph(list.ownerDocument);
+    item.remove();
+    if (list.firstElementChild || list === blocks.anchor()) {
+      placeAfter(at, list, paragraph, null);
+      return paragraph;
+    }
+    list.replaceWith(paragraph);
+    blocks.replace(list, paragraph);
+    for (const own of blocks.added()) if (own.element === paragraph) own.moved = null;
+    return paragraph;
+  }
+  function writeNewUnit(at, range, unit, block, intent) {
+    if (intent === ENTER.NEW_ITEM) {
+      const item = cutTail(range, unit, "li");
+      unit.after(item);
+      return item;
+    }
+    if (intent === ENTER.END_LIST) return endList(at, block, unit);
+    if (intent === ENTER.SIBLING) {
+      const paragraph = newParagraph(unit.ownerDocument);
+      placeAfter(at, block, paragraph, null);
+      return paragraph;
+    }
+    const tail = cutTail(range, unit, tailTagFor(unit.tagName.toLowerCase()));
+    placeSplit(at, block, tail);
+    return tail;
+  }
+  function writeEnter(at, range, intent) {
+    const { blocks, view } = at;
+    const unit = blocks.unitAt(range.startContainer);
+    const block = blocks.blockAt(unit);
+    if (!unit || !block) return;
+    write("editing.enter_key", () => {
+      range.deleteContents();
+      blocks.touch(block);
+      if (intent === ENTER.LINE) writeLine(range, unit, view);
+      else caretTo(view, writeNewUnit(at, range, unit, block, intent), 0);
+    });
+  }
+  function innerBlockOf(node, cell) {
+    for (let at = node; at && at !== cell; at = at.parentNode) {
+      if (isElement17(at) && isBlockTag(at.tagName.toLowerCase())) return at;
+    }
+    return cell;
+  }
+  function writeBreakIn(cell, range, isLine, view) {
+    write("editing.enter_key", () => {
+      range.deleteContents();
+      if (isLine) {
+        writeLine(range, cell, view);
+        return;
+      }
+      const inner = innerBlockOf(range.startContainer, cell);
+      const page = cell.ownerDocument;
+      const rest = page.createRange();
+      rest.setStart(range.startContainer, range.startOffset);
+      rest.setEnd(inner, inner.childNodes.length);
+      const tail = page.createElement("p");
+      tail.append(rest.extractContents());
+      tail.normalize();
+      ensureLine(tail);
+      ensureLine(inner);
+      if (inner === cell) cell.append(tail);
+      else inner.after(tail);
+      caretTo(view, tail, 0);
+    });
+  }
+  function dropUnit(blocks, unit) {
+    const block = blocks.blockAt(unit);
+    if (!block || block === unit) {
+      takeOff2(blocks, unit);
+      return;
+    }
+    blocks.touch(block);
+    unit.remove();
+    if (!block.firstElementChild && block !== blocks.anchor()) takeOff2(blocks, block);
+  }
+  function lastShown(element) {
+    let last2 = element.lastChild;
+    while (last2 && isEmptyText(last2)) last2 = last2.previousSibling;
+    return last2;
+  }
+  function mergeUnits(at, first, second) {
+    const { blocks, view } = at;
+    write("editing.join", () => {
+      const before = textsIn(first).at(-1);
+      const offset = before?.data.length ?? 0;
+      const line = lastShown(first);
+      if (isBreak(line)) line.remove();
+      if (isBreak(second.lastChild)) second.lastChild.remove();
+      first.append(...second.childNodes);
+      dropUnit(blocks, second);
+      blocks.touch(first);
+      ensureLine(first);
+      caretTo(view, before ?? first, offset);
+    });
+  }
+  function deleteSpan(at, range) {
+    const { blocks } = at;
+    const first = blocks.unitAt(range.startContainer);
+    const last2 = blocks.unitAt(range.endContainer);
+    if (!first || !last2) return;
+    write("editing.delete_span", () => {
+      blocks.touch(first);
+      if (first === last2) {
+        range.deleteContents();
+        ensureLine(first);
+        return;
+      }
+      const between = blocks.unitsBetween(first, last2);
+      const head = first.ownerDocument.createRange();
+      head.setStart(range.startContainer, range.startOffset);
+      head.setEnd(first, first.childNodes.length);
+      const tail = first.ownerDocument.createRange();
+      tail.setStart(last2, 0);
+      tail.setEnd(range.endContainer, range.endOffset);
+      head.deleteContents();
+      tail.deleteContents();
+      for (const unit of between) dropUnit(blocks, unit);
+      mergeUnits(at, first, last2);
+    });
+  }
+  function writeText3({ blocks, view }, range, words2) {
+    write("editing.plain_text", () => {
+      const text2 = view.document.createTextNode(words2);
+      range.deleteContents();
+      range.insertNode(text2);
+      if (isBreak(text2.nextSibling) && !text2.nextSibling.nextSibling) text2.nextSibling.remove();
+      blocks.touch(text2);
+      caretTo(view, text2, words2.length);
+    });
+  }
+  function deleteItem({ blocks, view }, item) {
+    const { nextElementSibling: below } = item;
+    const above = item.tagName === "LI" ? item.previousElementSibling : item.parentElement;
+    write("editing.delete_item", () => {
+      blocks.touch(item);
+      item.remove();
+      if (above) caretToEnd2(view, above);
+      else if (below) caretTo(view, below, 0);
+    });
+  }
+  function deleteAdded({ blocks, view }, block) {
+    const list = blocks.all();
+    const above = list[list.indexOf(block) - 1];
+    write("editing.delete_new_block", () => {
+      takeOff2(blocks, block);
+      if (above) caretToEnd2(view, above);
+    });
+  }
+  function addParagraphAfter(at, block) {
+    const paragraph = newParagraph(block.ownerDocument);
+    write("editing.write_here", () => {
+      placeAfter(at, block, paragraph, null);
+      caretTo(at.view, paragraph, 0);
+    });
+    return paragraph;
+  }
+  function takeOutEmpty(blocks) {
+    write("editing.tidy", () => {
+      for (const { element, moved } of [...blocks.added()]) {
+        for (const unit of unitsOf(element)) if (unit !== element && !hasWords3(unit)) unit.remove();
+        if (!storedBlock(writtenBlock(element, moved))) takeOff2(blocks, element);
+      }
+    });
+  }
+  function isSameStep(own, wanted) {
+    return own !== void 0 && own.tag === wanted?.tag && own.html === wanted.html;
+  }
+  function putAnchor(blocks, now, wanted) {
+    if (isSameStep(now, wanted)) return;
+    const anchor = blocks.anchor();
+    const shown = swapTag(anchor, wanted.tag) ?? anchor;
+    if (shown !== anchor) blocks.replace(anchor, shown);
+    shown.innerHTML = wanted.html;
+    blocks.touch(shown);
+  }
+  function putAdded(at, now, wanted) {
+    const { blocks } = at;
+    const shared6 = Math.min(now.length, wanted.length);
+    let head = 0;
+    while (head < shared6 && isSameStep(now[head], wanted[head])) head += 1;
+    let tail = 0;
+    while (tail < shared6 - head && isSameStep(now.at(-1 - tail), wanted.at(-1 - tail))) tail += 1;
+    for (const { element } of blocks.added().slice(head, now.length - tail)) takeOff2(blocks, element);
+    let last2 = blocks.added()[head - 1]?.element ?? blocks.anchor();
+    for (const { tag, html, moved } of wanted.slice(head, wanted.length - tail)) {
+      const block = blocks.anchor().ownerDocument.createElement(tag);
+      block.innerHTML = html;
+      placeAfter(at, last2, block, moved);
+      last2 = block;
+    }
+    for (const [index, own] of blocks.added().entries()) putMoved(blocks, own, wanted[index]?.moved ?? null);
+  }
+  function putMoved(blocks, own, moved) {
+    if (own.moved === moved) return;
+    own.moved = moved;
+    blocks.touch(own.element);
+  }
+  function writeStep(at, now, wanted) {
+    write("editing.history", () => {
+      if (now.anchor && wanted.anchor) putAnchor(at.blocks, now.anchor, wanted.anchor);
+      putAdded(at, now.blocks, wanted.blocks);
+      if (wanted.caret) placeCaretIn(at.blocks, wanted.caret, at.view);
+    });
+  }
+
+  // src/browser/review-layer/editing/block-types.ts
+  var block_types_exports = {};
+  __export(block_types_exports, {
+    typeStateAt: () => typeStateAt,
+    writeType: () => writeType
+  });
+  var LIST_TAGS6 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  function tagOf4(element) {
+    return element.tagName.toLowerCase();
+  }
+  function typeStateAt({ blocks }, unit) {
+    const block = blocks.blockAt(unit);
+    if (!unit || !block) return { label: OTHER_BLOCK_LABEL, tag: null, allowed: /* @__PURE__ */ new Set() };
+    const blockTag = tagOf4(block);
+    const allowed = allowedTypes({ blockTag, isItem: tagOf4(unit) === "li", isLastItem: !unit.nextElementSibling });
+    return { label: blockTypeLabel(blockTag) ?? OTHER_BLOCK_LABEL, tag: blockTag, allowed };
+  }
+  function retag(blocks, block, tag) {
+    const next = swapTag(block, tag) ?? block;
+    blocks.replace(block, next);
+    return next;
+  }
+  function wrapInItem(list) {
+    const item = list.ownerDocument.createElement("li");
+    item.append(...list.childNodes);
+    ensureLine(item);
+    list.append(item);
+  }
+  function takeItemOut(at, list, item) {
+    if (unitsOf(list).length === 1) {
+      const paragraph2 = retag(at.blocks, list, "p");
+      item.replaceWith(...item.childNodes);
+      ensureLine(paragraph2);
+      return paragraph2;
+    }
+    const paragraph = list.ownerDocument.createElement("p");
+    paragraph.append(...item.childNodes);
+    ensureLine(paragraph);
+    item.remove();
+    at.blocks.touch(list);
+    placeSplit(at, list, paragraph);
+    return paragraph;
+  }
+  function writeType(at, unit, tag) {
+    const { blocks, view } = at;
+    const block = blocks.blockAt(unit);
+    if (!block) return;
+    const caret = caretIn(blocks, liveRange(view));
+    write("editing.type", () => {
+      const wasList = LIST_TAGS6.has(tagOf4(block));
+      if (wasList && tag === "p") {
+        const isAlone = unitsOf(block).length === 1;
+        const paragraph = takeItemOut(at, block, unit);
+        if (!isAlone) {
+          caretTo(view, paragraph, 0);
+          return;
+        }
+      } else {
+        const next = retag(blocks, block, tag);
+        if (!wasList && LIST_TAGS6.has(tag)) wrapInItem(next);
+      }
+      if (caret) placeCaretIn(blocks, caret, view);
+    });
+  }
+
+  // src/browser/review-layer/editing/format-words.ts
+  var format_words_exports = {};
+  __export(format_words_exports, {
+    EDITABLE_ATTRS: () => EDITABLE_ATTRS,
+    makeEditable: () => makeEditable,
+    prepareCommands: () => prepareCommands,
+    writeFormat: () => writeFormat
+  });
+  var EDITABLE_ATTRS = {
+    contenteditable: "true",
+    spellcheck: "false",
+    autocorrect: "off",
+    autocapitalize: "off",
+    "data-gramm": "false"
+  };
+  var ELEMENT_NODE17 = 1;
+  var STYLE_PROPERTY = { bold: "font-weight", italic: "font-style" };
+  var SAYS_NOT = { bold: isNotBoldWeight, italic: isNotItalicStyle };
+  function makeEditable(element, options) {
+    const attributes = { ...EDITABLE_ATTRS, ...options.isRunHost && { [EDIT_HOST_ATTR]: "true" } };
+    const before = Object.keys(attributes).map((name) => [name, element.getAttribute(name)]);
+    write("editing.enter", () => {
+      for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    });
+    return {
+      element,
+      restore: () => {
+        write("editing.leave", () => {
+          for (const [name, value] of before) {
+            if (value === null) element.removeAttribute(name);
+            else element.setAttribute(name, value);
+          }
+        });
+      }
+    };
+  }
+  function prepareCommands(page) {
+    page.execCommand("styleWithCSS", false, "false");
+    page.execCommand("defaultParagraphSeparator", false, "p");
+  }
+  function isElement18(node) {
+    return node.nodeType === ELEMENT_NODE17;
+  }
+  function isStyled(element) {
+    return "style" in element;
+  }
+  function saysNot(element, command) {
+    return isStyled(element) && SAYS_NOT[command](element.style.getPropertyValue(STYLE_PROPERTY[command]));
+  }
+  function styledNot(scope, command) {
+    return [...scope.querySelectorAll("[style]")].filter((element) => saysNot(element, command));
+  }
+  function selectionIn(scope, view) {
+    const range = liveRange(view);
+    return range && scope.contains(range.commonAncestorContainer) ? range : null;
+  }
+  function deepest(element, edge) {
+    let node = element;
+    for (let next = node[edge]; next; next = node[edge]) node = next;
+    return node;
+  }
+  function lengthOf2(node) {
+    return isElement18(node) ? node.childNodes.length : (node.nodeValue ?? "").length;
+  }
+  function coversWordsOf(range, element) {
+    const words2 = element.ownerDocument.createRange();
+    const last2 = deepest(element, "lastChild");
+    words2.setStart(deepest(element, "firstChild"), 0);
+    words2.setEnd(last2, lengthOf2(last2));
+    return range.compareBoundaryPoints(range.START_TO_START, words2) <= 0 && range.compareBoundaryPoints(range.END_TO_END, words2) >= 0;
+  }
+  function takeBackResets(scope, command, view) {
+    const range = selectionIn(scope, view);
+    if (!range) return false;
+    const covered = [...scope.querySelectorAll(RESET_TAGS[command])].filter((reset) => coversWordsOf(range, reset));
+    for (const reset of covered.reverse()) {
+      const { parentElement: around } = reset;
+      while (reset.firstChild) reset.before(reset.firstChild);
+      reset.remove();
+      around?.normalize();
+    }
+    return covered.length > 0;
+  }
+  function markReset(styled, command) {
+    const reset = styled.ownerDocument.createElement(RESET_TAGS[command]);
+    if (isStyled(styled)) styled.style.removeProperty(STYLE_PROPERTY[command]);
+    if ((styled.getAttribute("style") ?? "").trim() === "") styled.removeAttribute("style");
+    styled.before(reset);
+    if (styled.tagName === "SPAN" && styled.attributes.length === 0) {
+      reset.append(...styled.childNodes);
+      styled.remove();
+    } else {
+      reset.append(styled);
+    }
+    return reset;
+  }
+  function wrapSelection(scope, command, view) {
+    const range = selectionIn(scope, view);
+    if (!range || range.collapsed) return false;
+    const { commonAncestorContainer: around } = range;
+    const holder = isElement18(around) ? around : around.parentElement;
+    const outer = holder?.closest(RESET_TAGS[command]);
+    if (outer && scope.contains(outer)) return false;
+    const reset = scope.ownerDocument.createElement(RESET_TAGS[command]);
+    reset.append(range.extractContents());
+    range.insertNode(reset);
+    selectFrom(view, reset, reset);
+    return true;
+  }
+  function takeOff3(page, scope, command, view) {
+    const authors = new Set(styledNot(scope, command));
+    const didRun = page.execCommand(command, false);
+    const resets = styledNot(scope, command).filter((element) => !authors.has(element)).map((element) => markReset(element, command));
+    const last2 = resets.at(-1);
+    if (last2) {
+      selectFrom(view, last2, last2);
+      return true;
+    }
+    return page.queryCommandState(command) ? wrapSelection(scope, command, view) || didRun : didRun;
+  }
+  function writeFormat(view, scope, command) {
+    const page = view.document;
+    const intent = formatIntentFor({ command, active: page.queryCommandState(command) }) ?? FORMAT.APPLY;
+    const applied = write("editing.format", () => {
+      if (intent === FORMAT.REMOVE) return takeOff3(page, scope, command, view);
+      return takeBackResets(scope, command, view) || page.execCommand(command, false);
+    });
+    return { command, applied, intent };
+  }
+
   // lahe-register:src/browser/review-layer/editing/edit-records.ts
-  var converted33 = Object.assign({}, edit_records_exports, edit_session_exports, edit_record_exports, run_fields_exports, moved_words_exports, size_limit_exports, draft_clock_exports, edit_origin_exports, record_finder_exports, take_back_exports);
+  var converted33 = Object.assign({}, edit_records_exports, edit_session_exports, edit_record_exports, run_fields_exports, moved_words_exports, size_limit_exports, draft_clock_exports, edit_origin_exports, record_finder_exports, take_back_exports, key_rules_exports, step_history_exports, open_blocks_exports, edit_caret_exports, block_reading_exports, block_writes_exports, block_types_exports, format_words_exports);
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.editRules = converted33;
 
@@ -33207,10 +33139,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   // src/browser/review-layer/rail/zoom-picture.ts
   var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
   var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
-  var tagOf3 = (element) => element.tagName.toLowerCase();
-  var isElement15 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var tagOf5 = (element) => element.tagName.toLowerCase();
+  var isElement19 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var isSvg2 = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
-  var isImage = (element) => tagOf3(element) === "img";
+  var isImage = (element) => tagOf5(element) === "img";
   function pxOf(svg, name) {
     const found = svg.getAttribute(name)?.trim().match(PX);
     return found ? Number(found[1]) : 0;
@@ -33231,7 +33163,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return box2 === null ? null : { ...box2, viewBox: true };
   }
   function pictureOf(node) {
-    if (!isElement15(node) || isInsideOverlay(node)) return null;
+    if (!isElement19(node) || isInsideOverlay(node)) return null;
     if (isImage(node)) return node;
     let found = null;
     for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
@@ -33569,7 +33501,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/rail/zoom.ts
-  var isElement16 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement20 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var canFocus3 = (node) => "focus" in node;
   function createZoom(options) {
     const page = options.document;
@@ -33687,7 +33619,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
     const onFocusIn = (event) => {
       const node = event.target;
-      if (isViewing() || isBlocked() || !isElement16(node) || isInsideOverlay(node)) return;
+      if (isViewing() || isBlocked() || !isElement20(node) || isInsideOverlay(node)) return;
       const own = pictureOf(node);
       const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
       waiting = null;

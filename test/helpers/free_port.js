@@ -17,8 +17,11 @@ read-when: A test that starts a helper on its own port, or a start fails because
 
 "use strict";
 
+const fs = require("node:fs");
 const net = require("node:net");
+const path = require("node:path");
 const protocol = require("../../src/shared/protocol.js");
+const service = require("../../src/service/index.js");
 
 const FIRST_PORT = 20000;
 const LAST_PORT = 31999;
@@ -71,4 +74,23 @@ async function onFreePort(start, failed) {
   throw lastError;
 }
 
-module.exports = { freePort, portInUse, onFreePort };
+/**
+ * The health of the helper that runs on this state folder and port, or null.
+ *
+ * Two tests can pick one port. The helper of the other one then answers for a
+ * moment, and a test that takes the first answer goes on with a folder no
+ * helper has written to. service.json in the test's own folder says whose
+ * answer it is.
+ */
+async function ownHelper(dir, port) {
+  let ready;
+  try {
+    ready = JSON.parse(fs.readFileSync(path.join(dir, "service.json"), "utf8"));
+  } catch (err) {
+    return null;
+  }
+  const live = ready.port === port ? await service.probeHealth("127.0.0.1", port) : null;
+  return live && live.started_at === ready.started_at ? live : null;
+}
+
+module.exports = { freePort, portInUse, onFreePort, ownHelper };

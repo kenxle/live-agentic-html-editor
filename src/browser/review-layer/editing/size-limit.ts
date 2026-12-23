@@ -12,17 +12,20 @@ export interface RunSize {
   readonly blocks: number;
   readonly bytes: number;
 }
+export interface EditSize extends RunSize {
+  readonly anchorBytes: number;
+}
 export interface SizeLimit {
-  note: (size: RunSize) => void;
+  note: (size: EditSize) => void;
   allows: (more: RunSize) => boolean;
   ratio: () => number;
 }
 
-const NOTHING: RunSize = { blocks: 0, bytes: 0 };
+const NOTHING: EditSize = { blocks: 0, bytes: 0, anchorBytes: 0 };
 
 export function createSizeLimit(measure: () => number): SizeLimit {
   let size = NOTHING;
-  let measured: { readonly at: RunSize; readonly record: number } | null = null;
+  let measured: { readonly at: EditSize; readonly record: number } | null = null;
 
   const measureNow = (): number => {
     const record = measure();
@@ -32,7 +35,7 @@ export function createSizeLimit(measure: () => number): SizeLimit {
   const estimate = (): number => {
     if (!measured) return measureNow();
     const { at, record } = measured;
-    const bytes = Math.max(0, size.bytes - at.bytes);
+    const bytes = Math.max(0, size.bytes - at.bytes) + Math.max(0, size.anchorBytes - at.anchorBytes);
     const blocks = Math.max(0, size.blocks - at.blocks);
     const guess = record + bytes * RUN_BYTES_FACTOR + blocks * RUN_BLOCK_OVERHEAD;
     const passesWarning = guess >= RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO && record < RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO;

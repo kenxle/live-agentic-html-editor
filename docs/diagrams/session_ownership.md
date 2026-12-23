@@ -156,7 +156,7 @@ flowchart TD
     Owns -->|"yes"| Leave["leave it open"]
     Owns -->|"no"| Quiet{"30 minutes with no<br/>lahe command from its agent?"}
     Quiet -->|"no"| Leave
-    Quiet -->|"yes"| CloseQuiet["mark it closed.<br/>The helper stays up"]
+    Quiet -->|"yes"| CloseQuiet["mark it closed, and when it was<br/>the last open one, ask to stop once quiet"]
 ```
 
 - A last close that leaves the helper up asks it to stop once quiet
@@ -171,7 +171,8 @@ flowchart TD
 - The sweep closes a session that bare `lahe library` started, once it
   owns no reviews and its agent has been quiet for 30 minutes. A session
   reopened with `lahe session reopen` was not started that way, so the sweep
-  never closes it.
+  never closes it. When it closes the last open session it writes
+  `stop-when-quiet.json`, unless the helper always runs.
 - Open from the Library names the document's site and opens its address. It
   does not reopen a closed session or start anything, so a review of a closed
   session opens as it is.

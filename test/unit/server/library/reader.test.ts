@@ -97,8 +97,8 @@ test("a list over a reviews folder that has never been listed is an error, and t
     throw Object.assign(new Error("EMFILE"), { code: "EMFILE" });
   });
   await assert.rejects(reader.list(NOW));
-  assert.throws(() => reader.reviewIds());
-  assert.throws(() => reader.sessionIds());
+  assert.equal(reader.reviewIds(), null);
+  assert.equal(reader.sessionIds(), null);
   refused.mock.restore();
   assert.equal((await reader.list(NOW)).sessions.length, 1);
   assert.deepEqual(reader.reviewIds(), ["r1"]);
@@ -116,10 +116,46 @@ test("a list that cannot list the reviews again shows what it listed", async (t)
   refused.mock.restore();
 });
 
-test("until SV6c, one review's part carries its unread replies", (t) => {
+test("a part says whether one of its review's own files could not be read, or only another thing it is placed by", (t) => {
   const w = world(t);
-  w.review("r1", {}, 2);
-  const part = createReader({ dir: w.dir }).reviewPart("r1", { since: Infinity });
-  assert.deepEqual(part, { ...part, unread: { count: 0, questions: 0, newest_at: null }, notRead: false, partial: false });
-  assert.equal(part.info.summary.total, 2);
+  w.session("s1");
+  w.review("r1", { agent_session_id: "s1" }, 2);
+  const servers = path.join(w.dir, "agent-sessions", "s1", "static-servers");
+  const log = path.join(w.dir, "reviews", "r1", "review.json");
+  fs.mkdirSync(servers);
+  let refused = "";
+  const { readdirSync, openSync, readFileSync } = fs;
+  const refuse = (file: unknown): void => {
+    if (refused !== "" && String(file) === refused) throw Object.assign(new Error("EMFILE"), { code: "EMFILE" });
+  };
+  t.mock.method(fs, "readdirSync", (...args: Parameters<typeof readdirSync>) => {
+    refuse(args[0]);
+    return readdirSync(...args);
+  });
+  t.mock.method(fs, "openSync", (...args: Parameters<typeof openSync>) => {
+    refuse(args[0]);
+    return openSync(...args);
+  });
+  t.mock.method(fs, "readFileSync", (...args: Parameters<typeof readFileSync>) => {
+    refuse(args[0]);
+    return readFileSync(...args);
+  });
+  const said = (blocked: string): object => {
+    refused = blocked;
+    const { notRead, partial, info } = createReader({ dir: w.dir }).reviewPart("r1");
+    return { notRead, partial, total: info.summary.total };
+  };
+  assert.deepEqual(said(""), { notRead: false, partial: false, total: 2 });
+  assert.deepEqual(said(servers), { notRead: false, partial: true, total: 2 });
+  assert.deepEqual(said(log), { notRead: true, partial: true, total: 0 });
+  const reader = createReader({ dir: w.dir });
+  refused = "";
+  reader.reviewPart("r1");
+  w.review("r1", { agent_session_id: "s1" }, 13);
+  refused = log;
+  const missed = reader.reviewPart("r1");
+  assert.deepEqual([missed.notRead, missed.partial, missed.info.summary.total], [true, true, 2]);
+  refused = "";
+  const read = reader.reviewPart("r1");
+  assert.deepEqual([read.notRead, read.partial, read.info.summary.total], [false, false, 13]);
 });

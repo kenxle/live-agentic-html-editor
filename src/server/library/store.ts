@@ -41,8 +41,8 @@ export interface CatalogStoreOptions {
 
 export interface CatalogStore {
   read(): CatalogRead;
-  setStar(reviewId: string, starred: boolean, at: string): CatalogRead;
-  setName(reviewId: string, name: string): NameWritten;
+  setStars(reviewIds: readonly string[], starred: boolean, at: string): CatalogRead;
+  setNames(reviewIds: readonly string[], name: string): NameWritten;
   setSessionName(sessionId: string, name: string): NameWritten;
 }
 
@@ -72,9 +72,10 @@ function shaped(parsed: unknown): CatalogData | null {
   return { schema: SCHEMA, stars, names, session_names: sessionNames };
 }
 
-function changed(entries: ById, id: string, value: string | null): ById {
-  if (value !== null) return { ...entries, [id]: value };
-  return Object.fromEntries(Object.entries(entries).filter(([key]) => key !== id));
+function changed(entries: ById, ids: readonly string[], value: string | null): ById {
+  if (value !== null) return { ...entries, ...Object.fromEntries(ids.map((id) => [id, value])) };
+  const gone = new Set(ids);
+  return Object.fromEntries(Object.entries(entries).filter(([key]) => !gone.has(key)));
 }
 
 function assertSafe(kind: "review" | "session", id: string): void {
@@ -105,34 +106,34 @@ export function createCatalogStore(options: CatalogStoreOptions): CatalogStore {
     return data === null ? unreadable("not the catalog.json shape (schema " + String(SCHEMA) + ")") : { ok: true, data };
   }
 
-  function update(map: "stars" | "names" | "session_names", id: string, value: string | null): CatalogRead {
+  function update(map: "stars" | "names" | "session_names", ids: readonly string[], value: string | null): CatalogRead {
     const current = read();
     if (!current.ok) return current;
-    const data: CatalogData = { ...current.data, [map]: changed(current.data[map], id, value) };
+    const data: CatalogData = { ...current.data, [map]: changed(current.data[map], ids, value) };
     ensureDir(dir);
     writeAtomic(catalogPath(dir), JSON.stringify(data, null, 2) + "\n");
     return { ok: true, data };
   }
 
-  function rename(map: "names" | "session_names", id: string, name: string): NameWritten {
+  function rename(map: "names" | "session_names", ids: readonly string[], name: string): NameWritten {
     const kept = cleanName(name);
-    const out = update(map, id, kept);
+    const out = update(map, ids, kept);
     return out.ok ? { ...out, name: kept } : out;
   }
 
   return {
     read,
-    setStar(reviewId, starred, at) {
-      assertSafe("review", reviewId);
-      return update("stars", reviewId, starred ? at : null);
+    setStars(reviewIds, starred, at) {
+      for (const reviewId of reviewIds) assertSafe("review", reviewId);
+      return update("stars", reviewIds, starred ? at : null);
     },
-    setName(reviewId, name) {
-      assertSafe("review", reviewId);
-      return rename("names", reviewId, name);
+    setNames(reviewIds, name) {
+      for (const reviewId of reviewIds) assertSafe("review", reviewId);
+      return rename("names", reviewIds, name);
     },
     setSessionName(sessionId, name) {
       assertSafe("session", sessionId);
-      return rename("session_names", sessionId, name);
+      return rename("session_names", [sessionId], name);
     }
   };
 }

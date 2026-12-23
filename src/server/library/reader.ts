@@ -12,7 +12,6 @@ import { ownScriptLineFile } from "./document-checks.ts";
 import { foldRows } from "./fold-rows.ts";
 import type { DescribedReview, FoldedRows, PlacedReview, SessionNow } from "./listed-parts.ts";
 import { createOldServers } from "./old-servers.ts";
-import { createUnreadFolds, MENU_PATH_HINT_MAX, MENU_TITLE_MAX, menuText } from "./old-summary-reads.ts";
 import { createOwnPages } from "./own-page.ts";
 import { createPlacedReviews } from "./placed-reviews.ts";
 import { createProjects } from "./projects.ts";
@@ -23,13 +22,16 @@ import { readOnly } from "./sites.ts";
 import type { LibrarySites } from "./sites.ts";
 import { createCatalogStore } from "./store.ts";
 
-export { MENU_PATH_HINT_MAX, MENU_TITLE_MAX, menuText };
+export type ReadPart = PlacedReview & {
+  readonly notRead: boolean;
+  readonly partial: boolean;
+};
 
 export interface LibraryReader extends Catalog {
   describeReview(reviewId: string, nowMs?: number): DescribedReview | null;
   touched(reviewId: string): void;
   reviewIds(): readonly string[] | null;
-  reviewPart(reviewId: string, options?: { readonly since?: number }): PlacedReview;
+  reviewPart(reviewId: string): ReadPart;
   foldParts<Part extends PlacedReview>(parts: readonly Part[]): FoldedRows<Part>;
   sessionIds(): readonly string[] | null;
   sessionAt(sessionId: string, nowMs: number): SessionNow;
@@ -68,7 +70,6 @@ export function createReader(options: LibraryReaderOptions): LibraryReader {
   const store = createCatalogStore({ dir, readFile: options.readFile });
   const reviews = createReviewReader({ dir, ownPages: createOwnPages(), readFile: options.readFile });
   const placed = createPlacedReviews({ dir, reader: reviews, sessions, servers, sites });
-  const unreadOf = createUnreadFolds(dir);
   const catalog = createCatalog({ placed, sessions, projects, names: () => store.read(), queue: options.queue ?? NO_QUEUE });
 
   function foldParts<Part extends PlacedReview>(parts: readonly Part[]): FoldedRows<Part> {
@@ -82,10 +83,9 @@ export function createReader(options: LibraryReaderOptions): LibraryReader {
     return typeof owner === "string" && isSafeId(owner) ? owner : LEGACY;
   }
 
-  function listedNow(): readonly string[] {
+  function listedNow(): readonly string[] | null {
     const ids = placed.ids();
-    if (ids === null || placed.listFailed()) throw new Error("the reviews folder could not be listed");
-    return ids;
+    return placed.listFailed() ? null : ids;
   }
 
   function described(reviewId: string, nowMs: number): DescribedReview | null {
@@ -145,16 +145,14 @@ export function createReader(options: LibraryReaderOptions): LibraryReader {
       placed.touched(reviewId);
     },
     reviewIds: listedNow,
-    reviewPart(reviewId, since) {
+    reviewPart(reviewId) {
       const part = placed.now(reviewId);
-      const extra = { unread: unreadOf(reviewId, since?.since), notRead: !placed.certain(reviewId), partial: !placed.certain(reviewId) };
-      return { ...part, ...extra };
+      return { ...part, notRead: !placed.filesRead(reviewId), partial: !placed.certain(reviewId) };
     },
     foldParts,
     sessionIds() {
       const ids = sessions.ids();
-      if (ids === null || sessions.failed()) throw new Error("the sessions folder could not be listed");
-      return ids;
+      return sessions.failed() ? null : ids;
     },
     sessionAt: (sessionId, nowMs) => sessions.sessionAt(sessionId, nowMs),
     sessionKey: (sessionId) => sessions.keyOf(sessionId)
