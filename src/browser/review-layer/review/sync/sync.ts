@@ -3,6 +3,7 @@
  */
 
 import type { WireEvent } from "../../../../contract/events.ts";
+import { tolerateStorageQuota } from "../../../../contract/failures.ts";
 import type { FailureName } from "../../../../contract/failures.ts";
 import { FLUSH } from "../../../../contract/flush.ts";
 import type { ImmediateFlushReason } from "../../../../contract/flush.ts";
@@ -16,6 +17,7 @@ import { blocksLahe, createConnection } from "./connection.ts";
 import type { AskedBy } from "./connection.ts";
 import { createRecordsReader } from "./held-records.ts";
 import { createItemEvents } from "./item-events.ts";
+import { createSecondTry } from "./never-queued.ts";
 import { createPageLeaving } from "./page-leaving.ts";
 import { createPostPlanner } from "./post-plan.ts";
 import { createPoster } from "./poster.ts";
@@ -150,6 +152,12 @@ export function createSync(options: SyncOptions): Sync {
     },
     onFailure
   });
+  const secondTry = createSecondTry({
+    review,
+    store,
+    isReadOnly: () => hold.isReadOnly(),
+    queue: (item) => recordItem(item, { immediate: "ready" }) !== null
+  });
   const records = createRecordsReader({ review, pagePath, requests });
   const reloader = createPageReloader({
     review,
@@ -196,6 +204,7 @@ export function createSync(options: SyncOptions): Sync {
     onRefused: guarded(options.onRefused),
     onHeld: () => {
       onHeld();
+      secondTry.atStart();
       poster.pollAnswered();
     },
     onFailure,
@@ -231,7 +240,10 @@ export function createSync(options: SyncOptions): Sync {
 
   async function heard(answer: Answer, sentAt: number, from: AskedBy): Promise<void> {
     const told = connection.answered(answer, sentAt, from);
-    if (answer.kind === "ok") hold.serverIsBack();
+    if (answer.kind === "ok") {
+      hold.serverIsBack();
+      secondTry.now();
+    }
     await told;
   }
 
@@ -248,26 +260,32 @@ export function createSync(options: SyncOptions): Sync {
     return poster.flushNow(reason);
   }
 
-  function queue(event: WireEvent): WireEvent {
-    store.queueEvent(review, event);
-    poster.noteWrite();
-    return event;
+  function isQueued(event: WireEvent): boolean {
+    const refused = tolerateStorageQuota(() => {
+      store.queueEvent(review, event);
+    }, onFailure);
+    if (refused === null) poster.noteWrite();
+    return refused === null;
   }
 
   function queueNow(make: (item: Item) => WireEvent | null, item: Item | null): WireEvent | null {
     if (item === null || hold.isReadOnly()) return null;
     const event = make(item);
-    if (event === null) return null;
-    queue(event);
+    if (event === null || !isQueued(event)) return null;
     poster.schedule(0);
     statusLine.refresh();
+    secondTry.now();
     return event;
   }
 
   function recordItem(item: Item, how: RecordOptions = {}): WireEvent | null {
     if (hold.isReadOnly()) return null;
     const { immediate } = how;
-    const event = queue(itemEvents.written(item, how.existing === true));
+    const event = itemEvents.written(item, how.existing === true);
+    if (!isQueued(event)) {
+      secondTry.keep(item.id);
+      return null;
+    }
     const withdrawn = how.withdrawnFromReady === true && immediate === undefined && isDraft(item);
     planner.noteWrite(item, { press: how.press === true, withdrawn });
     if (immediate === undefined) {
@@ -279,6 +297,7 @@ export function createSync(options: SyncOptions): Sync {
       poster.schedule(0, immediate === "ready" ? "ordinary" : "leaving_box");
     }
     statusLine.refresh();
+    secondTry.now();
     return event;
   }
 
@@ -314,7 +333,10 @@ export function createSync(options: SyncOptions): Sync {
       leaving.start();
       watch.start();
       poll.start();
-      starting = hold.start();
+      starting = hold.start().then((lock) => {
+        if (lock.acquired === true) secondTry.atStart();
+        return lock;
+      });
       return starting;
     },
     stop: () => {

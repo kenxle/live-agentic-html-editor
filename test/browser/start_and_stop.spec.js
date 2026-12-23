@@ -21,6 +21,7 @@ const { layerBundle } = require("./support/bundles");
 const { scriptTagFor, BUNDLE_ROUTE } = require("./support/with_layer");
 const protocol = require("../../src/shared/protocol.js");
 const { createFixtures } = require("../../src/shared/record_fixtures.js");
+const stateDirModule = require("../../src/service/state_dir.js");
 
 const NO_SERVER = "http://127.0.0.1:1";
 const API = protocol.route("events.append").path.replace(/\/events$/, "");
@@ -99,7 +100,7 @@ function booted(page) {
 }
 
 function settled(page) {
-  return pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the page to settle", timeout: 20000 });
+  return pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the page to settle", timeoutMs: 20000 });
 }
 
 async function open(page, options) {
@@ -346,7 +347,7 @@ test.describe("moving inside an app", () => {
     await open(page);
     const done = await comment(page, "#p1", "Name the week.");
     await page.evaluate((event) => window.__server.events.push(event), answered(done));
-    await pollPage(page, () => window.__lahe.rail.countFor("done") === 1, undefined, { message: "the answer", timeout: 40000 });
+    await pollPage(page, () => window.__lahe.rail.countFor("done") === 1, undefined, { message: "the answer", timeoutMs: 40000 });
     const open1 = await comment(page, "#p2", "Say who.");
     const edited = await edit(page, "#p3", "Honestly. ");
     await page.evaluate(() => window.__lahe.replayNow());
@@ -533,7 +534,7 @@ test.describe("what a load says", () => {
     );
     await page.goto(doc.url);
     await booted(page);
-    await pollPage(page, () => window.__lahe.handle.sync.isReadOnly(), undefined, { message: "the refusal", timeout: 20000 });
+    await pollPage(page, () => window.__lahe.handle.sync.isReadOnly(), undefined, { message: "the refusal", timeoutMs: 20000 });
     await settled(page);
     // The server says only now that the source can hold an id.
     await page.evaluate(() => {
@@ -563,6 +564,122 @@ test.describe("what a load says", () => {
     expect(left).toBe(1);
     const edited = await edit(page, "#p3", "Honestly. ");
     expect(await page.evaluate((id) => window.__lahe.rail.getCard(id).state, edited)).toBe("held");
+  });
+});
+
+// The real server, on a port and in a state folder of its own, stopped by the
+// process that was started here.
+test.describe("a change that a full storage kept from the queue", () => {
+  const REVIEW = "never-queued-review";
+  const SESSION = "s_never_queued";
+  let server = null;
+
+  test.beforeEach(async () => {
+    server = await startService({
+      entry: SERVICE_ENTRY,
+      args: ["--port", "0"],
+      reviews: [REVIEW],
+      reviewSessions: { [REVIEW]: SESSION },
+      allowedOrigins: [site.origin]
+    });
+  });
+
+  test.afterEach(async () => {
+    await server.stop();
+  });
+
+  const linesOf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
+  const inReview = (name) => path.join(server.stateDir, "reviews", REVIEW, name);
+  const readyPosts = (id) => linesOf(inReview("events.jsonl")).filter((event) => event.event === "item.ready" && event.item === id);
+  const wakes = (id) => linesOf(stateDirModule.wakeLogPath(server.stateDir, SESSION)).filter((line) => line.item === id);
+  const onServer = (id) => {
+    if (!fs.existsSync(inReview("review.json"))) return null;
+    const { pages } = JSON.parse(fs.readFileSync(inReview("review.json"), "utf8"));
+    return pages.flatMap((one) => one.items).find((item) => item.id === id) || null;
+  };
+
+  /** The page, with a queue that a test can fill: `window.__full` refuses the next write of it. */
+  async function openReal(page) {
+    await page.addInitScript(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (window.__full && String(key).startsWith("lahe.outbox.v1:")) throw new DOMException("full", "QuotaExceededError");
+        return write.call(this, key, value);
+      };
+    });
+    await open(page, { config: { review: REVIEW, token: server.tokenFor(REVIEW), helper: server.url } });
+    await pollPage(page, () => window.__lahe.status() === "stored", undefined, { message: "the server to answer" });
+  }
+
+  const fill = (page, full) =>
+    page.evaluate((on) => {
+      window.__full = on;
+    }, full);
+  const chips = (page) => page.evaluate(() => window.__lahe.failures().map((chip) => chip.code));
+
+  test("is sent after the next answer, once", async ({ page }) => {
+    const errors = errorsOn(page);
+    await openReal(page);
+    await fill(page, true);
+    const id = await comment(page, "#p1", "Name the week.");
+    expect(await chips(page)).toContain("STORAGE_QUOTA");
+    expect(onServer(id)).toBe(null);
+    await fill(page, false);
+    await pollUntil(() => onServer(id), { message: "the comment to reach the server" });
+    expect(onServer(id).state).toBe("ready");
+    await pollUntil(() => wakes(id).length > 0, { message: "the agent to be woken" });
+    expect(readyPosts(id)).toHaveLength(1);
+    expect(wakes(id)).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("is sent after a reload", async ({ page }) => {
+    await openReal(page);
+    await fill(page, true);
+    const id = await comment(page, "#p1", "Name the week.");
+    await page.reload();
+    await booted(page);
+    await pollUntil(() => onServer(id), { message: "the comment to reach the server" });
+    await pollUntil(() => wakes(id).length > 0, { message: "the agent to be woken" });
+    expect(wakes(id)).toHaveLength(1);
+  });
+
+  test("records without a mark that the server has them are sent once more, wake nobody again, and reopen nothing", async ({ page }) => {
+    await openReal(page);
+    const waiting = await comment(page, "#p1", "Name the week.");
+    const done = await comment(page, "#p2", "Say who.");
+    await pollUntil(() => wakes(waiting).length === 1 && wakes(done).length === 1, { message: "the agent to be woken for both" });
+    const answer = { item: done, rev: 1, status: "handled", agent: "claude", text: "Done." };
+    fs.appendFileSync(inReview("replies-claude.jsonl"), JSON.stringify(answer) + "\n");
+    await pollPage(page, (id) => window.__lahe.itemById(id).state === "handled", done, { message: "the answer", timeoutMs: 40000 });
+
+    // What a page from before the marks left behind, in a browser that never
+    // heard the answer.
+    await page.evaluate(
+      ({ review, id }) => {
+        const key = "lahe.item.v2:" + review + ":" + id;
+        const item = JSON.parse(localStorage.getItem(key));
+        localStorage.setItem(key, JSON.stringify(Object.assign(item, { state: "ready", reply: null })));
+        localStorage.removeItem("lahe.acked.v1:" + review);
+      },
+      { review: REVIEW, id: done }
+    );
+    await page.reload();
+    await booted(page);
+    await pollUntil(() => readyPosts(waiting).length === 2 && readyPosts(done).length === 2, { message: "both to be sent again" });
+    await pollPage(page, (id) => window.__lahe.itemById(id).state === "handled", done, {
+      message: "the answer to be heard again",
+      timeoutMs: 40000
+    });
+    expect(wakes(waiting)).toHaveLength(1);
+    expect(wakes(done)).toHaveLength(1);
+    expect(onServer(done).state).toBe("handled");
+    expect(onServer(waiting).state).toBe("ready");
+
+    await page.reload();
+    await booted(page);
+    await page.evaluate(() => window.__lahe.handle.sync.poll());
+    expect(readyPosts(waiting), "and never a third time").toHaveLength(2);
   });
 });
 

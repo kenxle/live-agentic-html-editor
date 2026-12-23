@@ -21,6 +21,8 @@ import type { BeatAnswer, LockState, RefusedBy, TakeoverAnswer } from "./window-
 export type SyncStore = Pick<
   Store,
   | "windowId"
+  | "read"
+  | "readItem"
   | "pendingEvents"
   | "pendingCount"
   | "queueEvent"
