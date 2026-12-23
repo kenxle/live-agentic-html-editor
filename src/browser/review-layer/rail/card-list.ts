@@ -5,6 +5,7 @@
 import type { Failure } from "../../../contract/failures.ts";
 import { validateItem } from "../../../contract/item-check.ts";
 import { isItemState } from "../../../contract/record.ts";
+import type { Item } from "../../../contract/record.ts";
 import { attach, attachAfter, detach, prepend, putBack } from "./card-attach.ts";
 import { NO_CARDS, factsOf, followsTheAgent, messageOf, newCard, recount, shareOf, stateOf } from "./card-facts.ts";
 import type { Card, CardTally } from "./card-facts.ts";
@@ -42,6 +43,7 @@ export interface CardListHost {
 }
 export interface CardList extends Omit<RailCards, "batchCards" | "revealCard"> {
   tally(): CardTally;
+  coming(): CardTally;
   redraw(): void;
   drawWaiting(): void;
   mount(shadow: ShadowRoot, panes: Readonly<Record<TabName, HTMLElement>>, popovers: PopoverGroup): void;
@@ -51,6 +53,11 @@ export interface CardList extends Omit<RailCards, "batchCards" | "revealCard"> {
   readonly widthChanged: () => void;
 }
 
+interface Coming {
+  readonly item: Item;
+  readonly sequence: number;
+  readonly share: CardTally;
+}
 interface Frame {
   readonly shadow: ShadowRoot;
   readonly orders: Readonly<Record<TabName, PaneOrder>>;
@@ -63,9 +70,11 @@ const NOT_WAITING: CardWait = { overdue: false, waitedMs: null, text: "" };
 
 export function createCardList(host: CardListHost): CardList {
   const cards = new Map<string, Card>();
+  const coming = new Map<string, Coming>();
   const following = new Set<Card>();
   const moves = new Set<Card>();
   let tally = NO_CARDS;
+  let comingTally = NO_CARDS;
   let sequence = 0;
   let askRefusal: ((id: string) => Failure | null) | null = null;
   let frame: Frame | null = null;
@@ -99,6 +108,14 @@ export function createCardList(host: CardListHost): CardList {
   function count(card: Card, share: CardTally): void {
     tally = recount(tally, card.share, share);
     card.share = share;
+  }
+
+  function comesNoMore(id: string): Coming | null {
+    const known = coming.get(id);
+    if (!known) return null;
+    coming.delete(id);
+    comingTally = recount(comingTally, known.share, NO_CARDS);
+    return known;
   }
 
   function settle(card: Card): void {
@@ -175,21 +192,24 @@ export function createCardList(host: CardListHost): CardList {
   function fold(id: string, folded: boolean): CardHandle | null {
     const card = cards.get(id);
     if (!card) return null;
-    if (isFolded(id) !== folded) foldAll([card], folded);
+    if (isFolded(id) !== folded) foldAll([id], folded);
     return handle(card);
   }
 
-  function foldAll(changed: readonly Card[], folded: boolean): void {
+  function foldAll(changed: readonly string[], folded: boolean): void {
     if (changed.length === 0) return;
     const kept = { ...host.memory.read().cards };
-    const ids = new Set(changed.map((card) => card.id));
+    const ids = new Set(changed);
     const rest = Object.entries(kept).filter(([id]) => !ids.has(id));
     const added = folded ? [...ids].map((id) => [id, true] as const) : [];
     host.memory.change({ cards: Object.fromEntries([...rest, ...added]) });
-    changed.forEach(draw);
+    for (const id of changed) {
+      const card = cards.get(id);
+      if (card) draw(card);
+    }
     if (!folded) frame?.quotes.shown();
-    changed.forEach((card, at) => {
-      host.folded(card.id, folded, at < changed.length - 1);
+    changed.forEach((id, at) => {
+      host.folded(id, folded, at < changed.length - 1);
     });
   }
 
@@ -215,11 +235,27 @@ export function createCardList(host: CardListHost): CardList {
 
   return {
     paneForItem,
-    tally: () => tally,
+    tally: () => recount(tally, NO_CARDS, comingTally),
+    coming: () => comingTally,
+    expectCards: (items) => {
+      const before = new Map(coming);
+      coming.clear();
+      comingTally = NO_CARDS;
+      const fresh = items.filter(({ id }) => !cards.has(id) && !before.has(id)).length;
+      let next = (sequence += fresh);
+      for (const item of items) {
+        if (cards.has(item.id)) continue;
+        const share = shareOf(newCard(item, 0));
+        coming.set(item.id, { item, share, sequence: before.get(item.id)?.sequence ?? next-- });
+        comingTally = recount(comingTally, NO_CARDS, share);
+      }
+      host.changed("tally");
+    },
     upsertCard: (item) => {
       validateItem(item);
       const known = cards.get(item.id);
-      const card = known ?? newCard(item, (sequence += 1));
+      const expected = comesNoMore(item.id);
+      const card = known ?? newCard(item, expected?.sequence ?? (sequence += 1));
       cards.set(item.id, card);
       card.item = item;
       card.named = null;
@@ -247,7 +283,9 @@ export function createCardList(host: CardListHost): CardList {
     },
     removeCard: (id) => {
       const card = cards.get(id);
-      return card !== undefined && remove(card);
+      if (card) return remove(card);
+      if (comesNoMore(id)) host.changed("tally");
+      return false;
     },
     releaseCard: (id, tab) => {
       if (!isTabName(tab)) throw new Error("releaseCard: unknown tab " + String(tab));
@@ -327,9 +365,11 @@ export function createCardList(host: CardListHost): CardList {
     collapsedCardIds: () => Object.keys(host.memory.read().cards),
     setCardCollapsed: fold,
     setCardsCollapsed: (tab, folded) => {
-      const changed = [...cards.values()].filter((card) => paneForItem(card.item) === tab && isFolded(card.id) !== folded);
+      const changed = [...cards.values(), ...coming.values()]
+        .filter(({ item }) => paneForItem(item) === tab && isFolded(item.id) !== folded)
+        .map(({ item }) => item.id);
       foldAll(changed, folded);
-      return changed.map((card) => card.id);
+      return changed;
     },
     redraw: () => {
       cards.forEach(draw);

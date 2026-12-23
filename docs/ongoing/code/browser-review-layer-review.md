@@ -172,7 +172,7 @@ After the agent answers, the page is the file. The check asks for one thing, a l
 
 Three honest answers: the mark that is on the page; the element, when nothing is painted; or no, and the card says the words are not on the page. The passage goes to the middle of the window, because at the edge a heading that sticks to the top covers it.
 
-`repaintOpen` puts the highlight stylesheet in first: put in during the painting, it threw away the reading of the page all the marks share. A record whose repaint fails is said once and does not stop the others. What a repaint may cover is under `repaint-range.ts`.
+`repaintOpen` puts the highlight stylesheet in first: put in during the painting, it threw away the reading of the page all the marks share. A record whose repaint fails is said once and does not stop the others. During a load it stops when its time is up and says how many records it went over; the next piece goes on after them. It always goes over one, or a slow machine would stand still. What a repaint may cover is under `repaint-range.ts`.
 
 ## `check-once.ts`: the page check
 

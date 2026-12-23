@@ -5,26 +5,33 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createAccess, mayWrite } from "../../../../../src/browser/review-layer/boot/access.ts";
+import { createAccess, mayComment, mayEdit } from "../../../../../src/browser/review-layer/boot/access.ts";
 import type { Access, AccessFacts } from "../../../../../src/browser/review-layer/boot/access.ts";
 
+const keysFor = (facts: AccessFacts) => ({ comments: mayComment(facts), edits: mayEdit(facts) });
+const keysOf = ({ page }: ReturnType<typeof world>) => ({ comments: page.comments, edits: page.edits });
 const REFUSED = { reason: "another window has it" };
 
 function world() {
   const calls: string[] = [];
-  const page = { bound: false, presenting: false };
+  const page = { comments: false, edits: false, presenting: false };
   const note = (what: string) => (): void => {
     calls.push(what);
   };
   const access: Access = createAccess({
     isPresenting: () => page.presenting,
-    armGestures: () => {
-      calls.push("arm");
-      page.bound = true;
+    armComments: () => {
+      calls.push("comments");
+      page.comments = true;
+    },
+    armEdits: () => {
+      calls.push("edits");
+      page.edits = true;
     },
     disarmGestures: () => {
       calls.push("disarm");
-      page.bound = false;
+      page.comments = false;
+      page.edits = false;
     },
     lockCards: () => {
       calls.push(access.isReadOnly() ? "lock" : "unlock");
@@ -51,25 +58,27 @@ const STATES: readonly AccessFacts[] = YES_NO.flatMap((isPlaced) =>
 
 function reach(facts: AccessFacts) {
   const it = world();
+  it.access.arm();
   if (facts.isPlaced) it.access.placed();
   if (facts.isReadOnly) it.access.lost(REFUSED);
   if (facts.isPresenting) it.present(true);
   return it;
 }
 
-test("a window may write when the page is placed, it holds the review, and nobody is presenting", () => {
+test("a window may comment when it holds the review and nobody is presenting, and edit when the page is placed too", () => {
   for (const facts of STATES) {
-    const only = facts.isPlaced && !facts.isReadOnly && !facts.isPresenting;
-    assert.equal(mayWrite(facts), only, JSON.stringify(facts));
+    const only = !facts.isReadOnly && !facts.isPresenting;
+    assert.equal(mayComment(facts), only, JSON.stringify(facts));
+    assert.equal(mayEdit(facts), only && facts.isPlaced, JSON.stringify(facts));
   }
 });
 
-test("in every state, and after every change from it, keys are bound exactly when the window may write", () => {
+test("in every state, and after every change from it, keys are bound exactly when the window may use them", () => {
   assert.equal(STATES.length, 8);
   let changes = 0;
   for (const facts of STATES) {
     const start = reach(facts);
-    assert.equal(start.page.bound, mayWrite(facts), "reached " + JSON.stringify(facts));
+    assert.deepEqual(keysOf(start), keysFor(facts), "reached " + JSON.stringify(facts));
     const place: Turn = [{ ...facts, isPlaced: true }, (it) => { it.access.placed(); }];
     const turned: readonly Turn[] = [
       ...(facts.isPlaced ? [] : [place]),
@@ -86,8 +95,7 @@ test("in every state, and after every change from it, keys are bound exactly whe
       const it = reach(facts);
       turn(it);
       changes += 1;
-      assert.equal(it.page.bound, mayWrite(next), JSON.stringify(facts) + " to " + JSON.stringify(next));
-      assert.equal(it.access.mayWrite(), mayWrite(next));
+      assert.deepEqual(keysOf(it), keysFor(next), JSON.stringify(facts) + " to " + JSON.stringify(next));
       assert.equal(it.access.isReadOnly(), next.isReadOnly);
     }
   }
@@ -99,7 +107,7 @@ test("a remount binds again when it may, and does nothing at all when it may not
     const { access, calls } = reach(facts);
     calls.length = 0;
     access.arm();
-    assert.deepEqual(calls, mayWrite(facts) ? ["arm"] : [], JSON.stringify(facts));
+    assert.deepEqual(calls, [...(mayComment(facts) ? ["comments"] : []), ...(mayEdit(facts) ? ["edits"] : [])], JSON.stringify(facts));
   }
 });
 
@@ -121,7 +129,7 @@ test("getting the review back: keys, controls, the panel, and last what waited f
   const { access, calls } = reach({ isPlaced: true, isReadOnly: true, isPresenting: false });
   calls.length = 0;
   access.held();
-  assert.deepEqual(calls, ["arm", "unlock", "panel away", "held again"]);
+  assert.deepEqual(calls, ["comments", "edits", "unlock", "panel away", "held again"]);
   calls.length = 0;
   access.held();
   assert.deepEqual(calls, [], "a window that holds the review is not given it again");
@@ -131,7 +139,8 @@ test("what waited for the review asks a window that is no longer read-only", () 
   let asked: boolean | null = null;
   const access: Access = createAccess({
     isPresenting: () => false,
-    armGestures: () => undefined,
+    armComments: () => undefined,
+    armEdits: () => undefined,
     disarmGestures: () => undefined,
     lockCards: () => undefined,
     showRefusal: () => undefined,
@@ -150,14 +159,33 @@ test("getting the review back while presenting unlocks the controls and binds no
   calls.length = 0;
   access.held();
   assert.deepEqual(calls, ["unlock", "panel away", "held again"]);
-  assert.equal(page.bound, false);
+  assert.deepEqual([page.comments, page.edits], [false, false]);
 });
 
 test("a page that starts hidden never binds its keys until it is shown", () => {
   const { access, calls, present } = world();
   present(true);
+  access.arm();
   access.placed();
-  assert.equal(calls.includes("arm"), false);
+  assert.deepEqual(calls, ["disarm"]);
   present(false);
-  assert.equal(calls.at(-1), "arm");
+  assert.deepEqual(calls, ["disarm", "comments", "edits"]);
+});
+
+test("the page being placed brings the edit keys and does not bind the comment keys again", () => {
+  const { access, calls } = world();
+  access.arm();
+  assert.deepEqual(calls, ["comments"]);
+  access.placed();
+  assert.deepEqual(calls, ["comments", "edits"]);
+});
+
+test("a window that lost the review before the page was placed gets both kinds of key with it", () => {
+  const it = world();
+  it.access.arm();
+  it.access.lost(REFUSED);
+  it.access.placed();
+  assert.deepEqual(keysOf(it), { comments: false, edits: false });
+  it.access.held();
+  assert.deepEqual(keysOf(it), { comments: true, edits: true });
 });

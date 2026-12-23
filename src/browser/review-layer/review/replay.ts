@@ -6,7 +6,9 @@ import { hasRunFields, isChoice } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
 import type { ResolveOptions } from "../anchoring/anchor.ts";
 import { keepPageReading, pageStampOf } from "../anchoring/kept-reading.ts";
-import { withPageReading } from "../anchoring/reading-session.ts";
+import type { PageElement } from "../anchoring/page-element.ts";
+import { scopeOf } from "../anchoring/page-tree.ts";
+import { pageReadingOf, withPageReading } from "../anchoring/reading-session.ts";
 import { readReference } from "../anchoring/reference.ts";
 import { epoch, isWriting, noteExternalMutation, onIdle, takePendingExternal } from "../editing/write-epoch.ts";
 import { onRelease, openEditTest } from "../protection/protect.ts";
@@ -224,6 +226,13 @@ export function runPass(reason: PassReason, overrides: ReplayOverrides = {}): Pa
 function runLayerPass(reason: PassReason, overrides?: ReplayOverrides): void {
   runPass(reason, overrides);
   if (isTornDown) stopWatching();
+}
+
+export function beginReading(): void {
+  const { root } = replaying();
+  changesOf(root);
+  const scope = scopeOf<PageElement>(root);
+  if (scope) pageReadingOf(scope).words(scope);
 }
 
 export function schedule(reason: PassReason, options: { readonly immediate?: boolean } = {}): boolean {

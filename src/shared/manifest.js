@@ -468,7 +468,10 @@ var LAYER_FILES = [
       "src/browser/review-layer/review/check-once.ts",
       "src/browser/review-layer/boot/old-address.ts",
       "src/browser/review-layer/boot/reader-place.ts",
-      "src/browser/review-layer/boot/surface-keeper.ts"
+      "src/browser/review-layer/boot/surface-keeper.ts",
+      "src/browser/review-layer/boot/loading.ts",
+      "src/browser/review-layer/boot/page-breath.ts",
+      "src/browser/review-layer/rail/cards-by-name.ts"
     ],
     why: "the rules index.js follows as it starts and joins the parts, registered as one name. Read by index.js only"
   },

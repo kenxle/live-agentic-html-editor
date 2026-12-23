@@ -10,7 +10,7 @@ import { STATE } from "../../../../../../src/contract/record.ts";
 import type { FoldedReply, Item } from "../../../../../../src/contract/record.ts";
 import { followUp } from "../../../../../../src/domain/thread.ts";
 import { createDoneTab } from "../../../../../../src/browser/review-layer/rail/tabs/done.ts";
-import type { DoneStore } from "../../../../../../src/browser/review-layer/rail/tabs/done-types.ts";
+import type { CardsComing, DoneStore } from "../../../../../../src/browser/review-layer/rail/tabs/done-types.ts";
 import { forgetPageLife } from "../../../../../../src/browser/review-layer/rail/tabs/reply-toasts.ts";
 import { asDocument, asElement, asFake, fakePage } from "../support/fake-dom.ts";
 import type { FakeNode } from "../support/fake-dom.ts";
@@ -21,7 +21,7 @@ class StorageFull extends Error {
   readonly failure = failure("STORAGE_QUOTA");
 }
 
-function world(records: readonly Item[]) {
+function world(records: readonly Item[], coming?: CardsComing) {
   forgetPageLife();
   const page = fakePage();
   const rail = fakeDoneRail(page);
@@ -79,7 +79,8 @@ function world(records: readonly Item[]) {
       },
       markReplySeen: () => null
     }),
-    isReadOnly: () => state.readOnly
+    isReadOnly: () => state.readOnly,
+    ...(coming ? { coming } : {})
   });
 
   const inCard = (id: string, selector: string): FakeNode | null => rail.card(id)?.querySelector(selector) ?? null;
@@ -435,4 +436,73 @@ test("the node handed out for a box is the one on the card", () => {
   assert.equal(asElement(w.field(item.id)), box);
   w.state.readOnly = true;
   assert.equal(w.tab.focusFollowup(item.id), null);
+});
+
+const unread = (): Item => done({ text: "Made it, but elsewhere.", user_needs_to_see_reply: true });
+
+function comingIn(...first: readonly string[]) {
+  const isIn = new Set(first);
+  const named: string[] = [];
+  return {
+    named,
+    isIn: (id: string) => isIn.has(id),
+    letIn: (ids: readonly string[]) => {
+      for (const id of ids) {
+        if (!isIn.has(id)) named.push(id);
+        isIn.add(id);
+      }
+    }
+  };
+}
+
+test("while cards are coming, only those that are in are drawn, and the badge counts every new answer", () => {
+  const [first, second, third] = [unread(), unread(), done()];
+  const coming = comingIn(first.id);
+  const w = world([first, second, third], coming);
+  w.tab.mount();
+  assert.equal(w.tab.rowCount(), 1);
+  assert.deepEqual(w.tab.unseenByTab().done, [first.id, second.id]);
+  coming.letIn([second.id, third.id]);
+  w.tab.refresh();
+  assert.equal(w.tab.rowCount(), 3);
+});
+
+test("a visit while cards are coming marks every answer of the tab as read, and drops no mark", () => {
+  const items = [unread(), unread()];
+  const w = world(items, comingIn());
+  w.tab.mount();
+  assert.equal(w.tab.unseenIds().length, 2);
+  w.rail.select("done");
+  assert.deepEqual(w.tab.unseenIds(), []);
+  w.tab.refresh();
+  assert.deepEqual(w.tab.unseenIds(), []);
+});
+
+test("known answers name nobody; a new one, and one to an old revision, name their record before they are folded", () => {
+  const known = Array.from({ length: 20 }, () => done());
+  const [fresh, stale] = [comment({ state: STATE.READY }), comment({ state: STATE.READY, rev: 3 })];
+  const coming = comingIn();
+  const w = world([...known, fresh, stale], coming);
+  w.tab.mount();
+  const again = known.map((item) => polled(item, answer(), STATE.HANDLED));
+  w.tab.applyReplies(again);
+  assert.deepEqual(coming.named, []);
+  w.tab.applyReplies([...again, polled(fresh, answer(), STATE.HANDLED), { ...polled(stale, answer(), STATE.HANDLED), rev: 2 }]);
+  assert.deepEqual(coming.named, [fresh.id, stale.id]);
+  assert.ok(w.rail.facts(stale.id)?.notice, "the notice about the old revision is on its card");
+});
+
+test("cards that come in during a load are drawn alone; the list is read only when one may wear a new mark", () => {
+  const records = [done(), done(), unread(), done()];
+  const coming = comingIn();
+  const w = world(records, coming);
+  w.tab.mount();
+  w.state.lists = 0;
+  w.tab.drawNew(records.slice(0, 2));
+  assert.equal(w.tab.rowCount(), 2);
+  assert.equal(w.state.lists, 0);
+  w.tab.drawNew(records.slice(2, 3));
+  assert.equal(w.tab.rowCount(), 3);
+  assert.equal(w.state.lists, 1);
+  assert.deepEqual(w.tab.markedIds(), [records[2]?.id]);
 });

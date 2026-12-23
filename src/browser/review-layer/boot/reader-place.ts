@@ -2,10 +2,13 @@
  * read-when: A reload with a style preview, or without one, puts the reader in the wrong place.
  */
 
+import type { Rail, RailState } from "../rail/rail-types.ts";
 import type { StyleSwitch } from "../rail/style-switch.ts";
 import { dropReadingPlace, lastReloadRestore, restoreViewportAfterReload } from "../review/reload/reading-place.ts";
+import type { RestoredRail } from "../review/reload/rail-marker.ts";
 import { steadyAfterReload } from "../review/reload/steady-page.ts";
 import { SETTLE_MS } from "../review/settling.ts";
+import type { Loading } from "./loading.ts";
 
 const ACTS = ["keydown", "pointerdown", "wheel", "touchstart"] as const;
 const DRIFT_PX = 1;
@@ -47,4 +50,26 @@ export function putReaderBack(
     else restore(win, reviewId);
   };
   landed.then(settled, settled);
+}
+
+export function putRailBack(
+  kept: RestoredRail | null,
+  on: {
+    readonly rail: Pick<Rail, "applyRailState" | "railState">;
+    readonly loading: Pick<Loading, "coming" | "whenIn">;
+    readonly hasActed: () => boolean;
+  }
+): () => RailState {
+  const { rail, loading, hasActed } = on;
+  let owed = kept;
+  const put = (): void => {
+    if (owed && !hasActed()) rail.applyRailState({ scroll: owed.scroll, focused: owed.focused });
+    owed = null;
+  };
+  if (kept) {
+    rail.applyRailState({ collapsed: kept.collapsed, ...(kept.tab === null ? {} : { tab: kept.tab }) });
+    if (loading.coming().length === 0) put();
+    else loading.whenIn(put);
+  }
+  return () => (owed && !hasActed() ? { ...rail.railState(), scroll: owed.scroll, focused: owed.focused } : rail.railState());
 }

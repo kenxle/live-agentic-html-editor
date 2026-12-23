@@ -17,6 +17,7 @@ import { createActiveRow } from "./active-row.ts";
 import type { ActiveRow } from "./active-row.ts";
 import type { ActiveRail, DraftStore, NoteHandle, RowPort, TabComments } from "./active-types.ts";
 import { createChoiceRow } from "./choice-row.ts";
+import { createDrawEach } from "./draw-each.ts";
 import { createFiledElsewhere } from "./filed-elsewhere.ts";
 import type { FiledElsewhere } from "./filed-elsewhere.ts";
 import { mayBeHeld } from "./held-chip.ts";
@@ -35,6 +36,7 @@ export interface ActiveTab {
   mount: () => void;
   unmount: () => void;
   refresh: () => void;
+  drawNew: (items: readonly Item[]) => void;
   setReadOnly: () => void;
   ensureNoteBox: () => NoteHandle | null;
   noteBox: () => NoteHandle | null;
@@ -59,6 +61,7 @@ export function createActiveTab(options: ActiveTabOptions): ActiveTab {
   const isReadOnly = options.isReadOnly ?? ((): boolean => false);
   const rows = new Map<string, ActiveRow>();
   const memory = createRecordMemory();
+  const drawEach = createDrawEach();
   let port: RowPort | null = null;
   let foot: HTMLElement | null = null;
   let others: FiledElsewhere | null = null;
@@ -116,14 +119,14 @@ export function createActiveTab(options: ActiveTabOptions): ActiveTab {
     ensureSheet();
     const held = rail.isHeld();
     const seen = new Set<string>();
-    for (const item of comments.outstanding().filter(drawnHere)) {
+    drawEach(comments.outstanding().filter(drawnHere), (item) => {
       seen.add(item.id);
       const fact = besides(item);
       const row = rows.get(item.id);
       const card = rail.cardNode(item.id);
       if (row && memory.isDrawn(item, card, fact) && !mayBeHeld(held, card)) row.lock();
       else draw(item, fact);
-    }
+    });
     for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
   }
 
@@ -182,6 +185,12 @@ export function createActiveTab(options: ActiveTabOptions): ActiveTab {
       noteHandle = null;
     },
     refresh,
+    drawNew: (items) => {
+      if (!mounted || !port) return;
+      drawEach(items.filter((item) => item.state !== STATE.HANDLED && drawnHere(item)), (item) => {
+        draw(item, besides(item));
+      });
+    },
     setReadOnly: () => {
       for (const row of rows.values()) row.lock();
     },
