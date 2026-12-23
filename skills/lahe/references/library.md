@@ -38,7 +38,7 @@ open <the URL it printed>
 
 **Requests arrive in the drain**, in the `catalog_requests` list on the summary
 line. A new one wakes your monitor once. It stays listed until you answer it or
-it expires.
+it expires. Answer it even if it expired.
 
 - `request`, `action`, `review`, `session`, `kind`, `origin`, `moves_with`, and
   `at` are ids and values the helper set. `origin` is a dev-server row's

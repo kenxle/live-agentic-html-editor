@@ -92,6 +92,7 @@ The flows are "Key Flows" in the architecture doc; the hand-over picture is the 
   - the attached agent's session is closed, or it is not listening: no heartbeat with a live process, however old, and no lahe command in 10 minutes;
   - 30 minutes pass.
 - A launch the helper runs itself expires only by the 30 minutes.
+- The session a request was for may still answer after it expired. The row then shows the answer in place of "Not picked up.". The expired request confirms no takeover and adopts nothing.
 - At most five requests wait across the whole Library. Past that, Open still opens and says no agent was asked.
 - The drain lists pending requests as `catalog_requests` on its last line, with the document's name, path and hand-off message added and marked as data.
 

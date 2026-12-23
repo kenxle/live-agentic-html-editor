@@ -64,6 +64,18 @@ test("one entry for each request, in the order asked; the first request, answer 
   assert.deepEqual(found[1], { request: line("cq_a"), answer: ANSWER, expired: null });
 });
 
+test("an answer and an expiry stand side by side, whichever line came first", () => {
+  for (const order of [
+    [EXPIRY, ANSWER],
+    [ANSWER, EXPIRY]
+  ]) {
+    const w = opened();
+    w.file.append(line("cq_a"));
+    for (const entry of order) w.file.append(entry);
+    assert.deepEqual(w.file.read(), [{ request: line("cq_a"), answer: ANSWER, expired: EXPIRY }]);
+  }
+});
+
 test("a line with an id and no known shape is passed over in silence", () => {
   const w = opened();
   const lines = [

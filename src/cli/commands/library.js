@@ -289,10 +289,6 @@ var ANSWER_REFUSAL = {
   not_for: function (args, result) {
     return "request " + args.id + " is for agent session " + result.request.for + ", not " + args.session;
   },
-  expired: function (args, result) {
-    var reason = result.expired && result.expired.reason ? " (" + result.expired.reason + ")" : "";
-    return "request " + args.id + " has expired" + reason + "; the Library row already says nobody answered";
-  },
   answered: function (args, result) {
     return "request " + args.id + " was already answered at " + result.first.answered_at + ": " +
       result.first.status + ": " + result.first.text;

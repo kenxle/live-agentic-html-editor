@@ -250,11 +250,14 @@ test("lahe library answer refuses a --session that is not the request's `for`", 
   assert.equal(w.queue.requestFor("r_doc", Date.now()).state, "waiting");
 });
 
-test("lahe library answer refuses an expired request", async () => {
+test("lahe library answer takes an answer to an expired request, and the row shows it", async () => {
   const w = answerWorld();
-  const out = await run(answerArgs(w, w.request.id), { now: Date.parse(w.request.at) + C.REQUEST_EXPIRY_MS });
-  assert.equal(out.code, protocol.CLI_EXIT.BAD_USAGE);
-  assert.match(out.stderr, /has expired/);
+  const late = Date.parse(w.request.at) + C.REQUEST_EXPIRY_MS;
+  const out = await run(answerArgs(w, w.request.id), { now: late });
+  assert.equal(out.code, protocol.CLI_EXIT.OK, out.stderr);
+  const state = w.queue.requestFor("r_doc", late + 1);
+  assert.equal(state.state, "done");
+  assert.equal(state.text, "watching it");
 });
 
 test("lahe library answer refuses a second answer and prints the first", async () => {

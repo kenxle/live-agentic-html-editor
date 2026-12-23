@@ -318,12 +318,23 @@ test("answer refuses a bad status, an unknown id, another session and a second a
   assert.equal(second.first.status, "refused");
 });
 
-test("answer refuses an expired request", () => {
-  const w = world();
+test("an expired request is still answered, once, by the session it was for, and the answer shows", () => {
+  const w = world({ writeExpired: true });
   const id = ask(w.queue, "r_two", T0);
-  const out = answer(w, id, T0 + CATALOG.REQUEST_EXPIRY_MS, "");
-  assert.ok(!out.ok && out.reason === "expired");
-  assert.equal(out.expired.reason, "timeout");
+  const late = T0 + CATALOG.REQUEST_EXPIRY_MS + 60000;
+  assert.deepEqual(pendingIds(w, late), []);
+  assert.equal(w.queue.requestFor("r_two", late)?.state, "expired");
+  const wrong = answer(w, id, late, "", "done", "s_other");
+  assert.ok(!wrong.ok && wrong.reason === "not_for");
+  assert.equal(answer(w, id, late, "served it").ok, true);
+  const row = w.queue.requestFor("r_two", late + 1);
+  assert.equal(row?.state, "done");
+  assert.equal(row.text, "served it");
+  assert.equal(row.reason, null);
+  assert.deepEqual(pendingIds(w, late + 1), []);
+  assert.equal(w.queue.confirms(id, "s_doc", late + 1), false);
+  const again = answer(w, id, late + 2);
+  assert.ok(!again.ok && again.reason === "answered");
 });
 
 test("answer text: the limit is counted in code points, and one more is refused", () => {

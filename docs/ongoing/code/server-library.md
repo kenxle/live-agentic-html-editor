@@ -15,9 +15,11 @@ Source files carry no comments except their `read-when` header. The why, the tra
 
 **Ids only.** No text from a page reaches this file. `append` takes the action and three ids and builds the line itself. The drain looks the document up and marks what it adds as data.
 
-**Three kinds of line,** and a key order for each: `{id, at, action, review, session, for}`, `{id, answered_at, by, status, text}`, `{id, expired_at, reason}`. For one id the first request wins, and the first answer or expiry wins. A line that is not a JSON object with an id is logged once and passed over. A line with an id and no known shape is passed over in silence.
+**Three kinds of line,** and a key order for each: `{id, at, action, review, session, for}`, `{id, answered_at, by, status, text}`, `{id, expired_at, reason}`. For one id the first request wins, the first answer wins and the first expiry wins. A line that is not a JSON object with an id is logged once and passed over. A line with an id and no known shape is passed over in silence.
 
 **Expiry is worked out on every read.** The server writes it down once, so the file stays the one record. The CLI computes the same answer and writes nothing. An expiry that cannot be written, on a full disk, is logged once and the read still answers.
+
+**An answer outranks an expiry.** Two processes write the file with no lock, so an expiry can land just before an answer. And an agent can need longer than 30 minutes. What it says it did is true whenever it says it. An expired request still confirms no takeover and adopts nothing, so the fold keeps both lines and the rules read the answer first.
 
 **Slow is not gone.** The queue used to believe a heartbeat for 45 seconds. A monitor writes one each loop, and a loop on a busy machine takes longer. The request was then marked dead for good while the agent sat waiting for it. A live process counts now, however old its heartbeat, by the one rule in `sessions/liveness.ts`.
 

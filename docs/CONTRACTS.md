@@ -1968,7 +1968,7 @@ lahe library answer <request-id> --session <id> --status done|refused --text "..
   used to tell agents to paste the path into a quoted `lahe review` argument; a quote in a file name broke out.
 - **`lahe library answer`** appends the one answer line to `<state>/catalog-requests.jsonl`
   (`{id, answered_at, by, status, text}`) and stamps the session's activity. It refuses, with `4`:
-  an unknown id, a request whose `for` is not `--session`, an expired request, a second answer
+  an unknown id, a request whose `for` is not `--session`, a second answer
   (printing the first), a status other than `done` or `refused`, and text over
   `CATALOG.ANSWER_TEXT_MAX` characters.
 - **The queue file** is append-only with three line shapes: the request (`{id, at, action, review,
@@ -1978,7 +1978,9 @@ lahe library answer <request-id> --session <id> --status done|refused --text "..
   `monitor_dead` when the `for` session is closed or not listening (no heartbeat with a live process,
   however old, and no `lahe` command in ten minutes), or `timeout` after `CATALOG.REQUEST_EXPIRY_MS`.
   A request `for` `helper`, a launch the server runs itself, expires only by the last. The CLI works expiry out on each read
-  and writes no expiry line.
+  and writes no expiry line. An expired request can still be answered, once, by the session it was
+  for, and the answer outranks the expiry line in whichever order the two were written. An expired
+  request confirms no takeover and adopts nothing.
 
 `lahe session name <id> --from-review <review>` names a session after that review's display name, as
 the Library shows it. The CLI reads the name itself, so a page-set title never passes through a shell

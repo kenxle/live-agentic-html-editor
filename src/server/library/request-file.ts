@@ -109,9 +109,9 @@ function foldLine(byId: Map<string, Fold>, found: JsonObject & { readonly id: st
     if (entry === undefined && request !== null) byId.set(found.id, { request, answer: null, expired: null });
     return;
   }
-  if (entry === undefined || entry.answer !== null || entry.expired !== null) return;
-  entry.answer = answerLine(found.id, found);
-  if (entry.answer === null) entry.expired = expiryLine(found.id, found);
+  if (entry === undefined) return;
+  entry.answer ??= answerLine(found.id, found);
+  entry.expired ??= expiryLine(found.id, found);
 }
 
 interface Kept {

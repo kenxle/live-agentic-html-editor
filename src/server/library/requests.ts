@@ -62,8 +62,7 @@ export type Answered =
   | { readonly ok: true; readonly answer: AnswerLine; readonly request: RequestLine }
   | { readonly ok: false; readonly reason: "bad_status" | "too_long" | "unknown" }
   | { readonly ok: false; readonly reason: "not_for"; readonly request: RequestLine }
-  | { readonly ok: false; readonly reason: "answered"; readonly request: RequestLine; readonly first: AnswerLine }
-  | { readonly ok: false; readonly reason: "expired"; readonly request: RequestLine; readonly expired: ExpiryLine };
+  | { readonly ok: false; readonly reason: "answered"; readonly request: RequestLine; readonly first: AnswerLine };
 
 export type RequestLookup = (reviewId: string) => ListedRequest | null;
 
@@ -202,12 +201,11 @@ export function createQueue(options: QueueOptions): RequestQueue {
     if (!isAnswerStatus(status)) return { ok: false, reason: "bad_status" };
     const text = typeof input.text === "string" ? input.text : "";
     if (Array.from(text).length > CATALOG.ANSWER_TEXT_MAX) return { ok: false, reason: "too_long" };
-    const entry = found(id, nowMs);
+    const entry = file.read().find((stored) => stored.request.id === id);
     if (entry === undefined) return { ok: false, reason: "unknown" };
     const { request } = entry;
     if (request.for !== by) return { ok: false, reason: "not_for", request };
     if (entry.answer !== null) return { ok: false, reason: "answered", request, first: entry.answer };
-    if (entry.expired !== null) return { ok: false, reason: "expired", request, expired: entry.expired };
     const line: AnswerLine = { id: request.id, answered_at: new Date(nowMs).toISOString(), by: request.for, status, text };
     file.append(line);
     return { ok: true, answer: line, request };
