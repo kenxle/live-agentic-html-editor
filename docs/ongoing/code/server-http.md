@@ -83,7 +83,7 @@ Any website can make its own name point at this computer. What tells its request
 
 A page's name is not answered on the API port. The page would run there under a second origin.
 
-The dispatch exists before the ports do, because the server listens before it reads. `ready()` hands it the parts, and only it knows the two states. `ListenerKind` is declared here until the listeners have a module of their own.
+The dispatch exists before the ports do, because the server listens before it reads. `ready()` hands it the parts, and only it knows the two states.
 
 An address that is no address (`//`, `http://[/x`) is a 400. It used to be a fault: a 500 and a log line for each.
 
@@ -93,7 +93,11 @@ Every JSON answer is `no-store` and varies by origin. A CORS header is written o
 
 ## `page-addresses.ts`
 
-A browser hides every refusal from a page. `health` is the one place where a page can find out why nothing works. So it must not guess. A retired review is named only to the address it would answer at.
+A browser hides every refusal from a page. `health` is the one place where a page can find out why nothing works. So it must not guess: while `.lahe` is set up and not proved, nobody can tell whether a `.lahe` address is good, so the answer is left out and the page goes on waiting. A retired review is named only to the address it would answer at.
+
+## `layer-script.ts`
+
+The review layer's built file. A server without one would give every page a 404 that looks like a broken page, so it does not start, and says which command builds it. After that it follows the file, with one look a request, so a rebuilt layer needs no restart during a review. A file that is gone for a moment, as in a rebuild, leaves the last good bytes. The look comes before the read: a file that changes in between is then read again, and not taken for the one that was read.
 
 ## `library-requests.ts`
 

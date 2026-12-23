@@ -493,9 +493,9 @@ everything else does.
 ### 5. The service entry (`service.js`)
 
 `test/helpers/service.js` exports `SERVICE_ENTRY` (the real one) and
-`STUB_SERVICE_ENTRY` (the stand-in). Tests currently pass the stub. Once
-`src/service/index.js` is a real helper, switch them: that is 1A's one-constant
-change, and nothing else in the harness moves.
+`STUB_SERVICE_ENTRY` (the stand-in). The real one is `src/server/direct-start.ts`,
+which starts a helper from its environment. `src/service/index.js` only hands
+names on: running it starts nothing.
 
 **The readiness contract it depends on:** the helper writes
 `<stateDir>/service.json`, mode `0600`, and the harness waits for that file

@@ -88,7 +88,7 @@ The file types that count as a page or as Markdown are spelled here too, because
 
 **Slow is not no.** A Mac at a load average of 60 can take longer than any limit. A port 80 that was proved stays proved through two silent checks, because the cost of being wrong is one address that does not load, and the cost of a flap is every address changing. A check that got no answer runs again in 30 seconds, then 1, 2 and 4 minutes.
 
-**`.lahe` is the other way round, on purpose.** It is off after any check that did not prove it. While it is on, requests for `.lahe` hosts are answered; if some other resolver answers those names, a web page can point one at this computer and talk to Lahe as if from inside (DNS rebinding). For the same reason the two test settings count only for a state folder under the temp folder.
+**`.lahe` works the same way.** While it is on, requests for `.lahe` hosts are answered; if some other resolver answers those names, a web page can point one at this computer and talk to Lahe as if from inside (DNS rebinding). So a check that is refuted turns it off at once. A silence refutes nothing. One used to turn it off too, and every open `.lahe` page then said that it was not registered, because the computer was busy. Three in a row turn it off. The two test settings count only for a state folder under the temp folder.
 
 **A lookup cannot be cancelled,** and it runs on one of Node's four worker threads. So while one that ran out of time is still going, no second one is started: four stuck lookups would stop every file read in the server.
 
