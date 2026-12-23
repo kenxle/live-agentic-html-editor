@@ -130,7 +130,7 @@ Lahe calls no network service. Everything it touches is on the reviewer's own co
 
 | What | Why Lahe touches it |
 | --- | --- |
-| The browser | Runs the review layer and the Library page. The one capability floor is the CSS Custom Highlight API |
+| The browser | Runs the review layer and the Library page. The marks on the page need the CSS Custom Highlight API; without it Lahe works and says in one chip that it cannot mark |
 | Agent hosts (Claude Code, Codex, Antigravity, others) | Run the agent. Each wakes it differently on the wake feed. Claude Code also runs `lahe hook stop` as a Stop hook |
 | The system's service manager | The login item: launchd on macOS, systemd user services on Linux, Task Scheduler on Windows |
 | macOS extras | `/etc/resolver/lahe` for `.lahe` names, the port 80 forward, `osascript` to open a Terminal window for a new agent, `xcrun` to build the menu bar app |

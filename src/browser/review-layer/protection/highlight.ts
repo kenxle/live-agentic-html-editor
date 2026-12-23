@@ -16,6 +16,7 @@ import { refusesWholePaint } from "./whole-paint.ts";
 
 export interface Highlights {
   supported(): boolean;
+  whenUnsupported(tell: () => void): void;
   ensureStylesheet(): HTMLStyleElement | null;
   setPageRoom(px: number): number;
   pageRoom(): number;
@@ -73,18 +74,19 @@ export function createHighlights(options?: { readonly document?: Document | null
   const stylesheet = createPageStylesheet(doc);
   const layer = createSurface(doc, win);
 
+  let tellUnsupported: (() => void) | null = null;
+
   const supported = (): boolean => doc !== null && hasHighlights(win);
 
   const paint = (id: string, range: Range, name: HighlightName = NAME.COMMENT, quote?: string | null): Range | null => {
-    if (!supported()) {
-      throw new Error(
-        "highlight: this browser has no CSS Custom Highlight API (CSS.highlights and Highlight). " +
-          "Comment highlights need it, and wrapping the range in an element instead is exactly what D8 forbids. " +
-          "Current Chrome, Edge, Safari, and Firefox all have it."
-      );
-    }
     if (!id) throw new TypeError("highlight.paint: an item id is required");
     if (!isRange(range)) throw new TypeError("highlight.paint: a live Range is required");
+    if (!supported()) {
+      const tell = tellUnsupported;
+      tellUnsupported = null;
+      tell?.();
+      return null;
+    }
     if (refusesWholePaint(range, quote)) {
       painted.clear(id);
       return null;
@@ -96,6 +98,9 @@ export function createHighlights(options?: { readonly document?: Document | null
 
   return {
     supported,
+    whenUnsupported: (tell) => {
+      tellUnsupported = tell;
+    },
     ensureStylesheet: stylesheet.ensure,
     setPageRoom: stylesheet.setPageRoom,
     pageRoom: stylesheet.pageRoom,

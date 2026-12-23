@@ -291,6 +291,13 @@
         }
       });
 
+    // A browser with no Highlight API: said once, and everything else works.
+    if (comments.highlights) {
+      comments.highlights.whenUnsupported(function () {
+        rail.failures.add(failures.failure("HIGHLIGHTS_UNSUPPORTED"));
+      });
+    }
+
     // Whether someone just touched the page, which holds a reload off.
     var activity = rules.createReaderActivity({
       document: doc,

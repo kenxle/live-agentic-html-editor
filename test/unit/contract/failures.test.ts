@@ -84,7 +84,8 @@ const ORDER: readonly string[] = [
   "PROTO_SERVER_ERROR",
   "CLI_PATH_REFUSED",
   "COPY_FAILED",
-  "EXPORT_FAILED"
+  "EXPORT_FAILED",
+  "HIGHLIGHTS_UNSUPPORTED"
 ];
 
 const WORDS: Readonly<Record<FailureCode, Words>> = {
@@ -444,6 +445,13 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     surface: "failures_list",
     message: "The review could not be saved as a file.",
     remedy: "Use Copy to put it on the clipboard instead."
+  },
+  HIGHLIGHTS_UNSUPPORTED: {
+    severity: "warning",
+    persistent: true,
+    surface: "failures_list",
+    message: "This browser can't mark your comments on the page. They are saved and sent as usual.",
+    remedy: "A newer browser shows the marks."
   }
 };
 
@@ -475,7 +483,7 @@ const CONNECTION_CODES: readonly string[] = [
   "SECOND_WINDOW_REFUSED"
 ];
 
-const STANDING_CODES: readonly string[] = [...CONNECTION_CODES, "HELPER_CONTRACT_OLDER", "CHOICE_GROUP_INERT"];
+const STANDING_CODES: readonly string[] = [...CONNECTION_CODES, "HELPER_CONTRACT_OLDER", "CHOICE_GROUP_INERT", "HIGHLIGHTS_UNSUPPORTED"];
 
 const COPYABLE_CODES: readonly string[] = [
   "SYNC_ORIGIN_NOT_ALLOWED",
@@ -515,8 +523,8 @@ function quotaError(): Error & { readonly failure: Failure } {
   return Object.assign(new Error("browser storage is full"), { failure: failure("STORAGE_QUOTA", "writeChips") });
 }
 
-test("the code list is exactly these 51 codes, in this order", () => {
-  assert.equal(ORDER.length, 51);
+test("the code list is exactly these 52 codes, in this order", () => {
+  assert.equal(ORDER.length, 52);
   assert.deepEqual([...CODE_NAMES], ORDER);
 });
 

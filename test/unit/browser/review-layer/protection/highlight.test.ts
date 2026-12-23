@@ -69,7 +69,7 @@ test("the surface hides for print, and while hidden, by rules against its own ho
   );
 });
 
-test("with no document there is no support: paint throws and names the API, the rest answers quietly", () => {
+test("with no document there is no support, and all of it answers quietly", () => {
   for (const highlights of [createHighlights({ document: null }), shared]) {
     assert.equal(highlights.supported(), false);
     assert.equal(highlights.ensureStylesheet(), null);
@@ -89,4 +89,18 @@ test("with no document there is no support: paint throws and names the API, the 
     assert.equal(highlights.refreshScheme(), "light");
     highlights.teardown();
   }
+});
+
+test("a browser with no support is told of once, at the first mark, and every mark answers null", () => {
+  const highlights = createHighlights({ document: null });
+  const paintIt = (range: never): Range | null => highlights.paint("a", range);
+  const paint = (): unknown => Reflect.apply(paintIt, undefined, [{ cloneRange: () => null }]);
+  let told = 0;
+  highlights.whenUnsupported(() => {
+    told += 1;
+  });
+  assert.equal(told, 0);
+  assert.equal(paint(), null);
+  assert.equal(paint(), null);
+  assert.equal(told, 1);
 });

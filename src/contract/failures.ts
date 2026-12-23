@@ -59,7 +59,8 @@ export const CODE_NAMES = [
   "PROTO_SERVER_ERROR",
   "CLI_PATH_REFUSED",
   "COPY_FAILED",
-  "EXPORT_FAILED"
+  "EXPORT_FAILED",
+  "HIGHLIGHTS_UNSUPPORTED"
 ] as const;
 export type FailureCode = (typeof CODE_NAMES)[number];
 
@@ -523,6 +524,14 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     SURFACE.FAILURES_LIST,
     "The review could not be saved as a file.",
     "Use Copy to put it on the clipboard instead."
+  ),
+  HIGHLIGHTS_UNSUPPORTED: row(
+    SEVERITY.WARNING,
+    true,
+    SURFACE.FAILURES_LIST,
+    "This browser can't mark your comments on the page. They are saved and sent as usual.",
+    "A newer browser shows the marks.",
+    { standing: true }
   )
 };
 

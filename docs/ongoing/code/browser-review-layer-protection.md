@@ -49,7 +49,7 @@ A run block counts as damaged when its markup changed, not only its words: a red
 
 One stylesheet, one host element, and names in the browser's highlight registry. No page element is ever wrapped, given a class or changed to draw something: a wrapper is a change the agent would find in its source and replay would find in its way. `::highlight()` rules work only from a stylesheet of the page, which is why there is one. It also says what `<not-bold>` and `<not-italic>` mean, which only an element Lahe put there can match, and hides the focus ring of the element a writing session made editable.
 
-A browser with no CSS Custom Highlight API fails loud: `paint` throws and names the API rather than leaving comments silently unpainted. `teardown` removes the names from the registry too, so nothing is left behind.
+A browser with no CSS Custom Highlight API gets everything but the marks: `paint` answers null and tells once, and one chip says that comments are saved and sent but not marked (`HIGHLIGHTS_UNSUPPORTED`). It once threw, and after the first comment every load left a rail that did nothing and sent nothing. `teardown` removes the names from the registry too, so nothing is left behind.
 
 ## `highlight.ts`, `highlight-names.ts`, `surface-names.ts`
 
