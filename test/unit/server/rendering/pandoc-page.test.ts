@@ -389,3 +389,20 @@ test("pandoc's headings get the same ids as marked's", { skip: NEEDS_PANDOC }, (
   assert.ok(viaPandoc.indexOf("<h3 id=\"inside-a-callout\">") !== -1, JSON.stringify(viaPandoc));
   assert.deepEqual(viaPandoc.filter((h) => h !== "<h3 id=\"inside-a-callout\">"), viaMarked.filter((h: string) => h !== "<h3 id=\"inside-a-callout\">"));
 });
+
+test("the rail's notice names why the page is plain: missing, or failed", { skip: POSIX }, () => {
+  const text = "::: callout-req\nR1\n:::\n";
+  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: failingPandoc() }, () => {
+    const page = renderWith(text);
+    assert.ok(page.html.indexOf('<meta name="' + RENDER_NOTE_NAME + '" content="failed">') !== -1);
+    assert.equal(page.askAgainAt, null);
+    assert.match(page.note ?? "", /pandoc could not render a page/);
+  });
+});
+
+test("a source handed over as already read is drawn from those words, and the file is not read", () => {
+  const root = folder();
+  const source = path.join(root, "gone.md");
+  const page = renderPage(source, { engine: "marked", parts: { frontmatter: null, body: "# Held\n\nFrom memory.\n" } });
+  assert.match(page.html, /From memory\./);
+});

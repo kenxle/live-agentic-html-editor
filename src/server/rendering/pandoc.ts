@@ -38,7 +38,8 @@ const RENDER_ARGS: readonly string[] = [
 export type RenderOutcome =
   | { readonly html: string; readonly reason: null; readonly note: null }
   | { readonly html: null; readonly reason: "forced"; readonly note: null }
-  | { readonly html: null; readonly reason: "missing" | "unreadable" | "too-old" | "failed"; readonly note: string };
+  | { readonly html: null; readonly reason: "missing" | "unreadable" | "too-old" | "failed"; readonly note: string }
+  | { readonly html: null; readonly reason: "slow"; readonly note: string; readonly askAgainAt: number };
 
 export interface RenderOptions extends AskOptions {
   readonly ignoreEnv?: boolean | undefined;
@@ -75,6 +76,20 @@ function failed(detail: string): RenderOutcome {
       "pandoc could not render a page (" +
       detail +
       "), so it was drawn with marked and its ::: blocks show as plain text."
+  };
+}
+
+function slow(tries: number, askAgainAt: number): RenderOutcome {
+  return {
+    html: null,
+    reason: "slow",
+    note:
+      "pandoc did not finish a page in time, " +
+      String(tries) +
+      " times, so it is drawn plain for now. It is tried again after " +
+      new Date(askAgainAt).toISOString() +
+      ".",
+    askAgainAt
   };
 }
 
@@ -152,7 +167,7 @@ function recall(key: string): RenderOutcome | null {
   if (entry.kind === "answer") return entry.outcome;
   if (Date.now() >= entry.askAgainAt) return null;
   if (entry.tries < MAX_TRIES) throw new PandocPendingError(Promise.resolve(), true);
-  return failed("it did not finish in time, " + String(entry.tries) + " times");
+  return slow(entry.tries, entry.askAgainAt);
 }
 
 function renderBeside(key: string, file: string, text: string, page: string, timeoutMs: number | undefined): Promise<void> {
