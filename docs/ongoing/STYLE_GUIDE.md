@@ -334,7 +334,6 @@ An installed style loads after the house style and overrides its tokens. It does
 
 These are places where the code does not follow the rules above. They are recorded, not fixed.
 
-- `src/layer/tab_active.js` has a standalone panel stylesheet (`PANEL_STYLE`) with literal colors (`#ffffff`, `#111111`, an amber quote bar `rgba(255,178,26,.9)`) instead of rail tokens. It draws only when the tab is used outside the rail.
 - `src/layer/comments.js` draws the comment box on the page with its own literal indigo (`rgba(60,86,165,.75)` bar, `rgba(147,167,234,.8)` in dark) rather than rail tokens.
 - `src/server/library/page-style.ts` copies the rail's accent by value, since the server may not import browser code. A unit test (`rail-theme.test.ts`) fails when the two differ.
 - `README.md` in the style folder says the renderer's dark palette is gone. That is true of documents. The Library page does keep a dark palette.

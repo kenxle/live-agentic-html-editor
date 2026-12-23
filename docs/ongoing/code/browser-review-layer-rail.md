@@ -79,3 +79,20 @@ The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../..
 **`turn.ts`.** The one builder for every turn on every card, so the reviewer's words and the agent's look the same everywhere.
 
 **`toast-swipe.ts`.** A flick is a shortcut past the full throw, not a way to lose a message with a twitch. Speed is read over 12 ms, because WebKit and Firefox deliver several moves in one millisecond.
+
+## The tabs
+
+**The tabs draw what changed.** Every event of a review ends in a refresh of a tab, and every load delivers every answer again. Drawing all cards each time cost 0.4 s for the Done tab with 400 handled records, and 2 s for a load's answers. So a card remembers the record it shows (`record-memory.ts`). The store hands out one-level copies, so comparing the top-level fields is enough: a record nobody wrote keeps its nested objects. Whoever changes a nested object in place breaks this.
+
+**What the rail works out for itself.** A card's "held" chip is not in its record: it comes from the outbox. The comment and edit listeners of the tabs run before the event is queued, and the status line repaints only when it changes. So while Hold is on, a tab draws again any card whose chip still says ready (`held-chip.ts`).
+
+**`message-box.ts`.** What is in the field is the truth, and the stored draft is a copy of it. The old boxes were filled from storage at each refresh, so a full storage emptied them. A card has one box: before an answer it adds to the comment, after one it continues the thread. When the answer lands under the reviewer's hands, the caret goes along. A box that disappears sends the next keys to the page, and the page may have shortcuts.
+
+**`active-row.ts`.** The note is the field: "do we really need a button for 'reword'?" The node the reviewer reads and the node they type in are one, since swapping them on click is a row rebuilt under a caret. The words of "Add another message" join the comment and open no round, because a round is a finished exchange. Whether a note can be typed in is said again at every refresh, not only when the record changed: binding the comments again turns every note back on, answered ones too.
+
+**`active.ts`.** Taking a row away ends its note session, and ending a session can save, which tells the tab. The row is forgotten first. When it was not, an answer that crossed a rewording recursed until the stack was full.
+
+**`edit-view.ts`.** Three kinds, three readings. A long paragraph with its change at the end read as two equal lines once the card cut them to three, so the pair is cut around the change. The two reset tags are Lahe's own, because HTML has no element for "not bold", and are said in words.
+
+**`edits.ts`.** Undo gives up the focus first, because the rail does not remove a card that holds it, and an empty card stayed behind. Every edit can be undone, a handled one too: the undo then asks the agent to take the change out. A row the undo made is drawn again once the undo has returned, because it was first drawn before its event was queued.
+

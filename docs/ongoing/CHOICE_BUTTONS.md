@@ -83,6 +83,6 @@ The contract paragraph in review.json, the skill's component table and COMPONENT
 | The rung | `src/browser/review-layer/anchoring/anchor.ts` |
 | The hold | `src/layer/sync.js`, `splitForFloor` |
 | The paint | `src/layer/replay.js` |
-| The cards | `src/layer/tab_active.js`, `tab_done.js`, `overlay.js` |
+| The cards | `src/browser/review-layer/rail/tabs/choice-row.ts`, `src/layer/tab_done.js`, `overlay.js` |
 | The look and the catalog | `vendor/stclair-doc-style/document.css`, `COMPONENTS.md` |
 | What agents are told | `skills/lahe/SKILL.md`, the contract array |

@@ -89,8 +89,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    record, or reads the text of the whole page.
 2. **Know which paths are hot.** These run constantly:
    - every keystroke in an edit or a comment box (`editing` and `comments`
-     emit `typed`; `index.js`, `tab_active.js`, `tab_edits.js` and
-     `tab_done.js` listen);
+     emit `typed`; `index.js`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
+     and `tab_done.js` listen);
    - every page change the observer sees (`replay.noteMutations`);
    - every poll tick (`sync.js`);
    - mouse movement and hover.
@@ -136,7 +136,9 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   highlight registry each. It repaints 300 comments whose words changed, at
   most ten child nodes read for each, and makes one comment over three sections,
   at most two attribute reads an element. A key in an edit of forty blocks reads
-  the markup of one. A new hot path gets a case here.
+  the markup of one. Opening, sending and closing a comment draws that one
+  card, and a refresh of the Active tab and the edit rows with nothing changed
+  calls the rail for no card. A new hot path gets a case here.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,
