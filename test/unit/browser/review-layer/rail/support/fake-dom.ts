@@ -110,6 +110,10 @@ export class FakeNode {
     this.parentNode?.removeChild(this);
   }
 
+  getElementsByTagName(tag: string): FakeNode[] {
+    return this.all().filter((node) => node.tagName === tag.toUpperCase());
+  }
+
   all(): FakeNode[] {
     return this.childNodes.flatMap((child) => [child, ...child.all()]);
   }

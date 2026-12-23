@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, highlight, conflict toast, rail, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, highlight, conflict toast, rail, Active tab, edit rows, choices, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -13,6 +13,7 @@ const manifest = require("../../src/shared/manifest.js");
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
 const EXPORTS = {
+  tabActive: ["createActiveTab"],
   tabEdits: ["createEditsTab"],
   anchor: [
     "NEAR_MAX", "NOT_UNIQUE", "PROBE", "SKIP_TAGS", "STAMP_REASON", "authorNameOf", "descriptorFor", "eachElement",
@@ -68,6 +69,7 @@ const EXPORTS = {
 };
 
 const FORWARDED = {
+  tabActive: "tab_active",
   tabEdits: "tab_edits",
   anchor: "anchor",
   pointing: "pointing",

@@ -290,8 +290,9 @@ var LAYER_FILES = [
     why: "the rail chrome only: tab shell, status line, failure chips, card API. Tab contents live elsewhere"
   },
   {
-    path: "src/layer/tab_active.js",
-    owner: "1D",
+    path: "src/browser/review-layer/rail/tabs/active.ts",
+    owner: "TypeScript B7b",
+    registers: ["tabActive"],
     why: "Active tab contents"
   },
   {
@@ -462,6 +463,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/tab_active.js",
+    owner: "TypeScript B7b",
+    why: "forwards to rail/tabs/active.ts for index.js in Node"
+  },
   {
     path: "src/layer/tab_edits.js",
     owner: "TypeScript B7b",
