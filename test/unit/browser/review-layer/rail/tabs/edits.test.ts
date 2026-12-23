@@ -176,6 +176,54 @@ test("an undo with no reason says so, and the line goes at the next press", () =
   assert.equal(said(), "");
 });
 
+test("a row the undo made is drawn again once the undo has returned, and no other", () => {
+  const item = fixtures.edit({ id: "it_a" });
+  const other = fixtures.edit({ id: "it_b" });
+  const revert = fixtures.edit({ id: "it_revert" });
+  const page = fakePage();
+  const rail = fakeRail(page);
+  const state = { items: [item, other] };
+  let listener: ((made: Item, event: string) => void) | null = null;
+  const tab = createEditsTab({
+    document: asDocument(page),
+    store: { read: () => state.items },
+    reviewId: "rev_edits",
+    overlay: rail.rail,
+    host: asElement(rail.pane),
+    editing: {
+      onChange: (run) => {
+        listener = run;
+        return () => {};
+      },
+      undo: () => {
+        state.items = [item, other, revert];
+        listener?.(revert, "reverted");
+        rail.calls.push("queued");
+        return { reverted: true };
+      }
+    },
+    washModules: NO_WASH
+  });
+  tab.mount();
+  rail.calls.length = 0;
+  rail.card("it_a")?.querySelector("[data-lahe-act='undo']")?.fire("click");
+  const after = rail.calls.slice(rail.calls.indexOf("queued") + 1);
+  assert.deepEqual(upserts(after), ["upsert it_revert"]);
+});
+
+test("with Hold on, a card still saying ready is drawn again, so its chip can say held", () => {
+  const w = world([fixtures.edit({ id: "it_a" }), fixtures.edit({ id: "it_b" })]);
+  w.tab.mount();
+  w.rail.card("it_a")?.setAttribute("data-state", "ready");
+  w.rail.card("it_b")?.setAttribute("data-state", "held");
+  w.rail.calls.length = 0;
+  w.tab.refresh();
+  assert.deepEqual(upserts(w.rail.calls), []);
+  w.rail.held = true;
+  w.tab.refresh();
+  assert.deepEqual(upserts(w.rail.calls), ["upsert it_a"]);
+});
+
 test("rows() gives what the rows say, newest first, with the pair uncut", () => {
   const older = fixtures.edit({ id: "it_old", created_at: "2026-01-01T00:00:00.000Z" });
   const newer = fixtures.edit({ id: "it_new", created_at: "2026-02-01T00:00:00.000Z" });

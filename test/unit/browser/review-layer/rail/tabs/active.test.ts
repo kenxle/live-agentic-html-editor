@@ -228,6 +228,17 @@ test("an answered comment locks its note, hides the cross and the box, but never
   assert.equal(w.editable.get("it_a"), false);
 });
 
+test("with Hold on, a card still saying ready is drawn again, so its chip can say held", () => {
+  const w = world([ready("it_a"), ready("it_b")]);
+  w.tab.mount();
+  w.rail.card("it_a")?.setAttribute("data-state", "ready");
+  w.rail.card("it_b")?.setAttribute("data-state", "held");
+  w.rail.calls.length = 0;
+  w.rail.held = true;
+  w.tab.refresh();
+  assert.deepEqual(cardCalls(w.rail.calls), ["upsert it_a"]);
+});
+
 test("an answered note is locked again after something turned every note back on", () => {
   const reply = { status: "question" as const, agent: "a", reason: null, text: "?", files: [], at: null, user_needs_to_see_reply: true };
   const w = world([ready("it_a", { reply })]);

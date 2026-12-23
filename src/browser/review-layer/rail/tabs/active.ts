@@ -19,6 +19,7 @@ import type { ActiveRail, DraftStore, NoteHandle, RowPort, TabComments } from ".
 import { createChoiceRow } from "./choice-row.ts";
 import { createFiledElsewhere } from "./filed-elsewhere.ts";
 import type { FiledElsewhere } from "./filed-elsewhere.ts";
+import { mayBeHeld } from "./held-chip.ts";
 import { createRecordMemory } from "./record-memory.ts";
 
 export interface ActiveTabOptions {
@@ -113,12 +114,14 @@ export function createActiveTab(options: ActiveTabOptions): ActiveTab {
   function refreshNow(): void {
     if (!mounted || !port) return;
     ensureSheet();
+    const held = rail.isHeld();
     const seen = new Set<string>();
     for (const item of comments.outstanding().filter(drawnHere)) {
       seen.add(item.id);
       const fact = besides(item);
       const row = rows.get(item.id);
-      if (row && memory.isDrawn(item, rail.cardNode(item.id), fact)) row.lock();
+      const card = rail.cardNode(item.id);
+      if (row && memory.isDrawn(item, card, fact) && !mayBeHeld(held, card)) row.lock();
       else draw(item, fact);
     }
     for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);

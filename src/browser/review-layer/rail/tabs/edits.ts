@@ -17,6 +17,7 @@ import type { EditRow } from "./edit-row.ts";
 import { editView, wholePair } from "./edit-view.ts";
 import { washRun } from "./edit-wash.ts";
 import type { WashModules } from "./edit-wash.ts";
+import { mayBeHeld } from "./held-chip.ts";
 import { createRecordMemory } from "./record-memory.ts";
 
 export interface UndoAnswer {
@@ -49,7 +50,7 @@ export interface EditsTabOptions {
   readonly reviewId: string;
   readonly overlay: Pick<
     Rail,
-    "batchCards" | "upsertCard" | "attachCardNode" | "detachCardNode" | "cardNode" | "ensureStyleSheet"
+    "batchCards" | "upsertCard" | "attachCardNode" | "detachCardNode" | "cardNode" | "isHeld" | "ensureStyleSheet"
   >;
   readonly host: HTMLElement | null;
   readonly editing: EditingSurface;
@@ -91,8 +92,10 @@ export function createEditsTab(options: EditsTabOptions): EditsTab {
     const row = rows.get(id);
     row?.release();
     row?.say("");
+    const before = new Set(rows.keys());
     const answer = editing.undo?.(id) ?? { reverted: false, reason: "undo answered nothing" };
     if (!answer.reverted) row?.say("Could not undo this: " + (answer.reason || "no reason given"));
+    for (const made of rows.keys()) if (!before.has(made)) memory.forget(made);
     refresh();
   }
 
@@ -124,11 +127,13 @@ export function createEditsTab(options: EditsTabOptions): EditsTab {
     if (!mounted || !page || !host) return;
     overlay.ensureStyleSheet("tab_edits", EDIT_CSS);
     const day = today();
+    const held = overlay.isHeld();
     const seen = new Set<string>();
     for (const item of handEdits()) {
       seen.add(item.id);
       const row = rows.get(item.id);
-      if (row?.node.parentNode && memory.isDrawn(item, overlay.cardNode(item.id), day)) continue;
+      const card = overlay.cardNode(item.id);
+      if (row?.node.parentNode && memory.isDrawn(item, card, day) && !mayBeHeld(held, card)) continue;
       draw(page, item);
     }
     for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
