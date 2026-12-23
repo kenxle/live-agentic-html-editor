@@ -54,7 +54,7 @@ const REASONS: readonly PassReason[] = Object.values(REASON);
 const passes = createPassSchedule(pageClock, () => {
   const reason = waitingFor ?? REASON.MUTATION;
   waitingFor = null;
-  runPass(reason);
+  runLayerPass(reason);
 });
 const settling = createSettling(quietClock, () => {
   schedule(REASON.SETTLE, { immediate: true });
@@ -69,6 +69,7 @@ const gate = createMutationGate<Node>({
 });
 const errorsSaid = new Set<string>();
 
+let isTornDown = false;
 let waitingFor: PassReason | null = null;
 let watched: { readonly root: Document | Element; readonly changes: PageChanges | null } | null = null;
 let detachedAskedAt: object | null = null;
@@ -217,18 +218,26 @@ export function runPass(reason: PassReason, overrides: ReplayOverrides = {}): Pa
   }
 }
 
+function runLayerPass(reason: PassReason, overrides?: ReplayOverrides): void {
+  runPass(reason, overrides);
+  if (isTornDown) stopWatching();
+}
+
 export function schedule(reason: PassReason, options: { readonly immediate?: boolean } = {}): boolean {
   if (!REASONS.includes(reason)) {
     throw new Error("replay.schedule: reason must be one of " + REASONS.join(", ") + ", got " + reason);
   }
-  if (reason === REASON.BOOT || reason === REASON.REMOUNT) settling.open();
+  if (reason === REASON.BOOT || reason === REASON.REMOUNT) {
+    isTornDown = false;
+    settling.open();
+  }
   if (isWriting()) {
     noteExternalMutation();
     return false;
   }
   if (options.immediate) {
     dropWaitingPass();
-    runPass(reason);
+    runLayerPass(reason);
     return true;
   }
   waitingFor ??= reason;
@@ -286,6 +295,7 @@ export function cancelQuietPass(): void {
   dropWaitingPass();
   settling.cancel();
   stopWatching();
+  isTornDown = true;
 }
 
 export function noteSettling(ms?: number): number {
@@ -305,5 +315,5 @@ onIdle(runOwedPass);
 onRelease((released) => {
   watched?.changes?.bump();
   dropWaitingPass();
-  runPass(REASON.COMMIT, { commit: released });
+  runLayerPass(REASON.COMMIT, { commit: released });
 });

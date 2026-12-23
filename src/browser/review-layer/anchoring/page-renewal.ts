@@ -2,7 +2,6 @@
  * read-when: The anchor engine answers from before a change to the page, or a change makes it read more than it touched.
  */
 
-import { CHOICE_MARKUP } from "../../../contract/choice.ts";
 import { isBlockTag } from "../../../domain/html-syntax.ts";
 import type { FoundPlaces } from "./found-places.ts";
 import { countsAsChange, isElementNode, isSvg, useOfAttribute } from "./page-change.ts";
@@ -205,7 +204,7 @@ export function forgetChanged(
       forgetSignature(element);
       forgetDrawing(element);
     }
-    if (name === "class" && element.getAttribute(CHOICE_MARKUP.NAME_ATTR) !== null) namesChanged(element);
+    if (name === "class" && facts.known(element)?.names?.mayBeGroup) namesChanged(element);
   };
 
   for (const change of changes) {

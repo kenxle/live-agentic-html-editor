@@ -43,6 +43,7 @@ export interface Names {
   readonly stamp: string | null;
   readonly author: string | null;
   readonly group: string | null;
+  readonly mayBeGroup: boolean;
 }
 
 export class NodeFacts {

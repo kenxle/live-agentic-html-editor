@@ -23,14 +23,20 @@ export interface NamesSource {
 type Index = ReadonlyMap<string, readonly PageElement[]>;
 interface Indexes {
   readonly from: readonly PageElement[];
-  readonly by: { readonly [Name in keyof Names]: Index };
+  readonly by: { readonly [Name in "stamp" | "author" | "group"]: Index };
 }
 
 const NOBODY: readonly PageElement[] = [];
 
-function groupOf(element: PageElement): string | null {
+function readNames(element: PageElement): Names {
   const name = element.getAttribute(CHOICE_MARKUP.NAME_ATTR);
-  return name !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS) ? name : null;
+  const isGroup = name !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS);
+  return {
+    stamp: element.getAttribute(STAMP_ATTR) || null,
+    author: element.getAttribute(AUTHOR_REGION_ATTR),
+    group: isGroup ? name : null,
+    mayBeGroup: name !== null
+  };
 }
 
 export function createNames({ scope, facts, children, skipped, drawing }: NamesSource): PageNames {
@@ -38,11 +44,7 @@ export function createNames({ scope, facts, children, skipped, drawing }: NamesS
 
   const namesOf = (element: PageElement): Names => {
     const known = facts.of(element);
-    known.names ??= {
-      stamp: element.getAttribute(STAMP_ATTR) || null,
-      author: element.getAttribute(AUTHOR_REGION_ATTR),
-      group: groupOf(element)
-    };
+    known.names ??= readNames(element);
     return known.names;
   };
 
