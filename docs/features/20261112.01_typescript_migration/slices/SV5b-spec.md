@@ -188,8 +188,10 @@ module.exports = Object.assign({}, require("../server/http/routes.ts"), require(
   | No `meta.json`, and no log | none | nothing is said: the folder is being made. **New (D10)** | unknown |
   | `meta.json` is there and cannot be read: any error but "no such file" | unreadable | not held, one loud line, **nothing is written. New (D9)** | looked at again, at most every 3 s |
   | `meta.json` was read and is no JSON, or has no token | damaged | V4 | unknown; one log line |
-  | No `meta.json`, but a log with events | missing | V4 | unknown |
+  | No `meta.json`, but a log written to in the last minute | none, as above | nothing is said | unknown |
+  | No `meta.json`, but an older log with events | missing | V4 | unknown |
 
+  The minute is there because of C1: a command writes the log first, and a server that starts in between must not write that review's `meta.json` beside it.
 - **V4. Made again from the log.** Token, session, origins in order, the notes mark (**new, D12**) and the time come from the log. The damaged bytes are kept beside it as `meta.json.damaged` first (**new, D9**). Then `meta.json` is written. The log cannot give the pages, the source, `--only` or a retirement: the loud line says so. Such a review answers on no page until a command records one. With no token in the log it is not held, and the loud line is today's.
 - **V5. Never on a request.** Only a start, and `load(id)` in a command, makes a review again from its log. An unproven request cannot cause it. (security)
 - **V6. Asked about a review it does not hold,** the server looks on disk once in 3 s for each id, and remembers 64 ids. The id must be safe, no link may be on the way, and the folder must be owner-only. (security)
@@ -282,7 +284,7 @@ The review's id is read from the address first, then from the body. Handlers use
 - **E3. Codes of a rejection.** `CHOICE_REFUSED` and the run's codes are today's. **New (D17):** `EVENT_NOT_AN_OBJECT`, `EVENT_ID_MISSING`, `EVENT_TYPE_UNKNOWN`, `READ_MARK_REFUSED`. An event without an id has none to name.
 - **E4. When the write fails** the answer is 500 and no event is claimed as stored. Whole lines that did land are found at the next post and come back as duplicates. A half line is ended there and never counts.
 - **E5.** Then the review is folded and `review.json` written, then the wake lines. An agent that wakes reads `review.json`, so the order stays. A fold that fails does not fail the post (B131 **[SV4c]**).
-- **E6. Limits.** No limit on the number of events: tabs with an older script send their whole queue. The body's limit is step 3. The page sends at most 200 events and 1 MiB, and one event of up to 8,000,000 bytes, which leaves 388,608 bytes for the rest. *Ran:* one of 8,000,000 is stored. Over the limit the page sees a cut connection; SV7 should answer 413.
+- **E6. Limits.** No limit on the number of events: tabs with an older script send their whole queue. The body's limit is step 3. The page sends at most 200 events and 1 MiB, and one event of up to 8,000,000 bytes, which leaves 388,608 bytes for the rest. *Ran:* one of about 8,000,000 is stored, and a body over the limit is cut off. Over the limit the page sees a cut connection; SV7 should answer 413.
 - **K1.** `item.ready` and `item.reopened` add one line to the feed of the owning session. `legacy` has no feed.
 - **K2.** An event stored now adds its line. An event stored **before** adds one only when `awaitsAnswer` **[SV4c]** says that the item still waits at that revision. The feed refuses a second line for the same item and revision. **New (D15).**
 - **K3.** A line that could not be written is owed. It is tried again, before any other, at the next post, poll or read of a review of that session. **New (D15).** The page was told "accepted" and never sends the event again. What is owed is in memory: after a restart `lahe monitor` still finds the work.
@@ -361,7 +363,7 @@ Every use of every export in `src` and `scripts`, found by script and read. All 
 | `status.js:310` | `siteFor(plan)`, `urlPathOf(plan)`, `addressOf` | **Edit:** `urlPathOf(plan, found)` (D24) |
 | `catalog_actions.js:208-308` | `bindPlan`, `holderOf`, `stamp(id, nowMs)`, `recordMoved(id, d.site)`, `pathUnder(bound, file)`, `addressOf` | `d.site` is the reader's row, which has more fields than a plan |
 
-`claimWindow` and `releaseWindow` keep their names on `createReviews`'s object. So do `liveHolders` and `holderOf`: 14 test files call them.
+`claimWindow` and `releaseWindow` keep their names on `createReviews`'s object. So do `liveHolders` and `holderOf`: 12 files under `test/` and `scripts/` call them.
 
 **Who else reads the files.** `service.json`'s `reviews`: `add.js` 570 and 1237 (does the server hold it, with which token and origins) and `status.js` 1231, 1236 and 1300 (a hint, and tokens). `windows.json`: `readLiveHolders` only.
 
@@ -1124,7 +1126,7 @@ D20 is a commit of its own. Nothing else rests on it.
 | Retired takes no events | a review its owner closed | `review_retire` 60 | skip it |
 | Retired takes no write (D19) | the same | **new** | skip it |
 | `events` is a list | one log line that is no event | **new**: an object is a 400 | drop it |
-| The stored review is the checked one | writing into another review | `run_refusal_real_route` 70 | keep the event's |
+| The stored review is the checked one | writing into another review | `event-log.test.ts` 76 | keep the event's |
 | Origins that may be registered | the token working from any site | `review_write_hardening` 68, 85 | take any |
 | 16 origins | the same | `review_write_hardening` 92 | drop it |
 | Adoption needs a waiting pick-up | a page moving itself into an agent's work | `review_adopt` 80, 88 | drop it |
@@ -1138,9 +1140,9 @@ D20 is a commit of its own. Nothing else rests on it.
 | A line only for what is stored | an agent woken for refused words | **new**: a rejected ready event | drop it |
 | Only ready events wake | an agent's turns | `wake_feed` 75 | all |
 | `presence` is not the rail's | | `agent_liveness` 127 | leave it in |
-| An asset is a name in a list | any file | `catalog_auth` 489 | decode it, take the last part |
+| An asset is a name in a list | any file | `catalog_auth` 469 | decode it, take the last part |
 | The Library's path is matched raw | an asset name that becomes a route | **new**: `/catalog/assets/../../lahe/v1/catalog/list` is an unknown asset | parse it first |
-| Seen only by a real list | a server kept up by a page | `catalog_routes` 389 | mark first |
+| "Seen" is the time of a real list | a server kept up by a page | `catalog_routes` 373, 389 | mark another time |
 | Only the owner retires | another agent's review | `review_retire` 49 | drop it |
 | The session id is safe | | **new** | drop it |
 | `site.bind`: absolute root, real path, mode, no hidden entry, absolute links | a folder nobody meant | **new**, one for each. `sites.bind` holds behind some | drop each |
@@ -1180,7 +1182,7 @@ D20 is a commit of its own. Nothing else rests on it.
 
 ### Old cases, accounted for
 
-286 cases in 28 files use the three old files for more than a fixture. 94 move, 2 are dropped, 190 stay. New files are under `test/unit/server/`, `.test.ts`.
+286 cases in 30 files use the three old files for more than a fixture. 94 move, 2 are dropped, 190 stay. New files are under `test/unit/server/`, `.test.ts`.
 
 | Old file (cases) | Moves | Stays |
 | --- | --- | --- |
@@ -1245,7 +1247,7 @@ The rows marked **new** in section 5, the counts of section 6, and:
 | `system/stall-clock` | Late by 1,999 ms and by 2,000; two in a row; `stop` |
 | `store/ready-file` | A new review: written before `commit` returns. Two origins in a second: one write. `ENOSPC`: one log line, and the next change writes it |
 | `library/site-plan` | Each row of L1; each of the four reasons of L3 alone |
-| `store/review-reading` | `EMFILE`, `EACCES`, `EIO`, no such file, half a file, no token, a folder being made. The file's bytes afterwards (D9, D10) |
+| `store/review-reading` | `EMFILE`, `EACCES`, `EIO`, no such file, half a file, no token, a folder being made, a log 59 s and 61 s old with no `meta.json`. The file's bytes afterwards (D9, D10) |
 | `store/review-shelf` | Unreadable at the start, readable later: the next request finds it. The bytes of `meta.json` never moved |
 | `store/review-changes` | For each change: `ENOSPC` at the log, at `meta.json`, at `service.json`; what is held; the same request again; a new process (D8). An id with an unreadable file: refused (D11) |
 | `http/wake-lines` | Stored before and still waiting: a line. Answered since: none. Adopted by a new session with answered work: none. The feed failing once, then a poll: the line, once (D15) |
@@ -1321,7 +1323,7 @@ A script outside the repo, for each part. It loads the old side from a copy of t
 | D21 | Ending a review does not read its log | No | |
 | D23 | The right origin in the sentence about 16 | By an agent | |
 
-There is no D6: it became part of D17.
+D6 is not used.
 
 ### Wording that changes, for the owner
 
@@ -1351,6 +1353,7 @@ The sentences about another window stay. The first says "wait 30 seconds after i
 | 3 s, 64 ids | a look for an unknown review | "Unknown" is said for up to 3 s after a first miss. `lahe review` writes the review before it asks, and waits 3.1 s | Kept |
 | 120 s | "somebody is reviewing", for a command that would replace the server | A tab without focus speaks every 300 s and reads as nobody. The replacement costs it nothing now (D2) | Kept |
 | 500 ms | T5, and the wait for a drawing | The next poll has it | Kept |
+| 1 min | a log with no `meta.json` is a review in the making | A command that needs longer between its two writes meets a server that makes the review again without its pages. The command's own file then replaces it | New |
 | 50 reviews | a slice of the start | More turns, nothing dropped | Kept |
 | 16 origins, 128 characters, 8 MiB | sizes | Not time | Kept |
 | none | a retry | Nothing in these files retries, but the owed wake lines (K3): once with each request, never in a loop | |
@@ -1381,3 +1384,239 @@ Nothing here throws away finished work and starts over.
 | 18 | The Library's Open puts the rail of the wrong review on a page | `holderOf` failed, and "no holder" is taken as an answer | Yes, seldom. Read, not run | Stands. SV6: tell "none" from "cannot tell" |
 | 19 | Accepted, and no agent woken | The feed failed once (*ran*) | No | Gone (D15) |
 
+## 11. Order of work, and the cut
+
+**Three parts, one after the other. Each merges on its own.** 3,322 lines are too many for one builder, and the three have different risks.
+
+| | SV5b1 | SV5b2 | SV5b3 |
+| --- | --- | --- | --- |
+| Holds | windows, `service.json`, the Library's addresses | the reviews and what is written of them | the routes |
+| Old code | about 1,040 lines | about 1,160 | 1,123 |
+| New modules | 6 | 6 | 11 |
+| Needs | SV4a, which is here. **It can start now** | SV5b1 and SV4b | SV5b2 and SV4c |
+| Risk | the rules of W1 to W5 | C1's order, D9 | the order of the checks |
+| Builder | Sonnet | Sonnet | Sonnet |
+
+SV5b1 is the part to read line by line. Its two window modules and the stall clock were written and run for this spec, so the builder has the rules of section 4 and a comparison that is known to work.
+
+SV4b edits three places in `reviews.js` (section 3 of its spec). None is in SV5b1's part. If both are open at once, merge SV4b first.
+
+Each step is test first, and committed when its own tests pass.
+
+**SV5b1**
+
+1. `event-log.ts` (D5), with `helper_full_disk.test.js`. Unless it is on main by then (question 1)
+2. `window-table.ts`, then `window-holders.ts` with today's rules; the comparison
+3. D3 and D4, then `stall-clock.ts` with D1 and D2, and the edits in `index.js`
+4. `ready-file.ts` (D7)
+5. `site-plan.ts`, `library/sites.ts`, the forwarder, `status.js` (D24), its comparison
+6. `reviews.js` over the new modules; section 5's rows; docs; browser specs; hand-back
+
+*In between:* `reviews.js` holds the reviews and calls the new modules. `routes.js` is untouched.
+
+**SV5b2**
+
+1. `review-record.ts`, `review-reading.ts` (D9, D10, D12)
+2. `review-shelf.ts` with `commit` (D8), then `review-changes.ts` (D11, D13)
+3. `page-times.ts`, carrying SV4b's edits
+4. `reviews.ts`, the forwarder, `add.js` (D14), `review-fold.ts` (D22); the comparison
+5. Section 5's rows; docs; browser specs; hand-back
+
+*In between:* `routes.js` reaches the reviews through the forwarder. Its `typeof` tests are all true.
+
+**SV5b3**
+
+1. `route-match.ts`, `route-types.ts`, `request-bodies.ts`, `test/helpers/route_deps.js`
+2. `wake-lines.ts` (D15), `agent-answer.ts`
+3. `failures.ts`, `event-log.ts`'s codes (D17); `review-routes.ts` (D21), `read-routes.ts`, `write-route.ts` (D19, D23)
+4. `cli-routes.ts`, `library-routes.ts`, `routes.ts`, the forwarder; `index.js` (D16, D17, D18); the comparison
+5. Section 5's rows; docs; browser specs
+6. D20, alone, as the last code commit; hand-back
+
+**Linux with Chromium is enough to build all three.** For the Mac, at the checkpoint: Firefox and WebKit, `check:menubar`, and one look at a page after the computer slept, which a test clock only imitates.
+
+**Security review:** `window-holders`, `site-plan`, `review-reading`, `write-route`, `cli-routes`, and the edit in `auth.ts`.
+
+## 12. Docs, what was carried in, and the board
+
+### File headers
+
+| File | `read-when` |
+| --- | --- |
+| `window-table.ts` | Changing windows.json, the file that remembers which window holds each review, or how a command tells that somebody is reviewing. |
+| `window-holders.ts` | Changing which window holds a review, when a holder counts as gone, or what a refused window is told. |
+| `stall-clock.ts` | Changing how the server notices that it stood still itself, or what it forgives afterwards. |
+| `ready-file.ts` | Changing service.json, how commands find the running server, or when it is written. |
+| `site-plan.ts` | Changing where the Library would serve a document from, or what may vouch for a folder. |
+| `library/sites.ts` | Changing how the Library's Open picks a site and address for a review's document. |
+| `review-record.ts` | Adding or changing a field of a review's meta.json. |
+| `review-reading.ts` | Changing how a review is read off the disk, or what happens when its meta.json is damaged or missing. |
+| `review-shelf.ts` | Changing which reviews the server holds, how it finds a new one, or the order in which a change is written. |
+| `review-changes.ts` | Changing how a review is made, adopted, narrowed, stamped, ended or retired. |
+| `page-times.ts` | Changing what makes an open page reload, or when a reload does not come. |
+| `reviews.ts` | Changing what the server's other parts may ask of the reviews. |
+| `route-match.ts` | Changing how an address is matched to a route. |
+| `route-types.ts` | Changing what a route handler is given or may answer. |
+| `request-bodies.ts` | Changing what a request's body may hold. |
+| `wake-lines.ts` | Changing what wakes an agent, or when a comment woke nobody. |
+| `agent-answer.ts` | Changing what the rail hears about waiting work or the agent. |
+| `review-routes.ts` | Changing health, or how events are posted, a window claimed or a review ended. |
+| `read-routes.ts` | Changing what a page or a command reads of a review, or the reply poll. |
+| `write-route.ts` | Changing what `lahe add` may change on a review the server holds. |
+| `cli-routes.ts` | Changing how a command binds a review to an address or retires it. |
+| `library-routes.ts` | Changing a route of the Library or the menu bar. |
+| `routes.ts` | Adding a route handler, or when a route answers wrongly or not at all. |
+
+### Where the why goes
+
+Drafts. Adjust them to the code as built.
+
+**`docs/ongoing/code/server-store.md`**
+
+> ## `window-holders.ts`: which window holds a review
+>
+> Two windows writing one review lose each other's words, so one holds it. **The secret is the proof.** It was the window's id once. Any window that read the id in a refusal could send it back and be taken for the holder. So a refusal names nothing.
+>
+> A grant can be lost: a server that stood still answers after the page gave up. The page asks again with nothing, and was told that its own review was open elsewhere. The tag it makes for each load finds that grant. Once the secret has come back, the tag is forgotten.
+>
+> **Taking over needs no secret.** The window that takes over never had it. The review's token is the trust, and a person pressed the button.
+>
+> **The server's own time does not count.** A holder used to be judged by the clock on the wall. A server that stood still for 31 seconds then gave the review to whoever asked first, and refused the page that had never left. A timer that fires late says how long the server was away. That time is taken off, and everyone gets 30 seconds, because the claims that waited are still to be read. The timer runs before them: a request waits one more turn at the door.
+>
+> A restart is the same thing, longer. The table says when it was last written. A holder that was fine then is fine now.
+>
+> The limit of 390 seconds of working time is there because a server that is late every few seconds would otherwise keep a dead window for ever.
+>
+> A page that reloads says goodbye, and a claim it sent before can be read after. It used to be granted with a new secret that nobody alive had. So the secret given back is known for a minute.
+>
+> `windows.json` was written with every beat of every page. A plain beat waits up to five seconds for others.
+>
+> ## `ready-file.ts`
+>
+> `lahe add` asks this file whether the server holds a review, before it dares to write that review's log. So a review the server has just learned is in the file before the request is answered. Everything else in it may be a second late.
+>
+> ## `review-reading.ts`: not there, not readable, damaged
+>
+> These three used to be one case, "make it again from the log". The log does not know the pages, the source, `--only` or a retirement. One moment without file handles was enough to lose them for good. Only a file that was read and makes no sense is made again, and its bytes are kept.
+>
+> A folder with no `meta.json` and no log is a review that a command is making right now.
+>
+> A request never repairs anything. It has proved nothing yet.
+>
+> ## `review-shelf.ts` and `review-changes.ts`: one order
+>
+> The log, then `meta.json`, then memory. With memory first, a change that the disk refused was believed: asked again, the server said "done already", and after a restart it was gone. The log comes first because it can be added to twice without harm, and because a review with a log line and no `meta.json` is made whole at the next start. The other way round it could not be.
+>
+> `--only` and the notes mark go one way. A script on the page can read the token, and widening is what it would ask for.
+>
+> A retired review is ended first and marked second, so a stop between them is mended by running the command again.
+
+**`docs/ongoing/code/server-sites.md`**: `page-times.ts`. Why a file is looked at when a page asks and not watched; why a folder's own time says nothing; why a linked page and a page in a folder never get a script line written; why `null` means "say nothing". All from `reviews.js:936-1183`.
+
+**`docs/ongoing/code/server-library.md`**: `site-plan.ts` and `library/sites.ts`. Open serves nothing new, because a page can write any path into a review; what vouches; the site is chosen as `lahe review` chooses it. From `catalog_sites.js:5-30`.
+
+**`docs/ongoing/code/server-http.md`**
+
+> ## The handlers
+>
+> A handler gets the id that was checked. It never reads one from the body.
+>
+> **A stored comment must wake somebody.** The page takes "accepted" as the end of it, so a line the feed could not take is the server's debt. It is kept and tried again. An event stored before gets a line only when its item still waits: a review adopted by a new session has a feed that never had the old lines, and that agent would wake for finished work.
+>
+> The review is folded before the line is written, because the agent that wakes reads `review.json` at once.
+>
+> **`review.write` is for commands.** Its token is one that any script on the page can read. A browser marks every request to this computer with `Sec-Fetch-Site`, and no script can take that off. So the mark is the refusal.
+>
+> **A fault is not a refusal.** A page that hears "malformed" gives its words up; one that hears "could not do this just now" sends them again.
+
+Also there: transitions and not typing wake an agent; the count is kept by `seq`; the oldest item is dated from its last change; a held item is dated from its reply. From `routes.js:551-825`.
+
+**Other docs**
+
+| Where | Edit | Part |
+| --- | --- | --- |
+| `docs/CONTRACTS.md` 1022 to 1080 | The allowance for a standstill and a restart; 60 s; when `windows.json` is written | 1 |
+| `docs/CONTRACTS.md` 892, 920, 969 to 1010 | `review.write` refuses browsers and retired reviews | 3 |
+| `docs/CONTRACTS.md`, `health`, `events.append`, the error table | `review_retired`; the codes; `PROTO_SERVER_ERROR` | 3 |
+| `docs/CONTRACTS.md` 1394; `docs/ongoing/LIBRARY.md` 23, 25, 76; `docs/ongoing/ARCHITECTURE.md` 93; `docs/ongoing/OUTBOX_COALESCING.md` 44 | The new paths | 1, 3 |
+| `docs/ongoing/code/server-store.md` 89 | The quirk is gone (D22) | 2 |
+| `docs/ongoing/PERFORMANCE.md` | Section 6's rows for beats, `service.json` and `lahe add` | 1, 2 |
+| `docs/diagrams/review_round_trip.md`, `session_ownership.md` | Paths, if they name one. No arrow changes | 3 |
+| `parts/target_layout.md` | The 23 modules for the three rows | each |
+
+`quiet_tab_polling` 899, `target_mtime` 255 and `agent_liveness` 629 read the route table in the docs. Run `npm run docs:tests` at the end of each part.
+
+Left out as history: task owners, dates and names, spec numbers, and the notes about a `wait` route and the page servers.
+
+### What was carried in
+
+| Carried in | Settled |
+| --- | --- |
+| A stored ready event with no wake line gets one | K2 and K3 (D15). Duplicates alone are not enough: when only the feed fails, the page hears "accepted" and never sends the event again. Shown |
+| `typeof wake.appendReviewEnded` | Dropped, with the 26 other tests of that kind |
+| The server's own standstill | W5, W6, W15 (D1, D2) |
+| Health says that a review is retired | H1 (D16). It is the only way a page on a stable address can hear it: the origin check refuses its posts before the 410 |
+| A fault that a page can read | F1 to F3. A handler's 500 could be read already. Not readable were a fault outside one and a body that is too large. The second is SV7's |
+| 200 events, 1 MiB, 8,000,000 bytes | E6 |
+| A refusal with no code | E3, W7, F1. Every HTTP refusal had one, but the refused claim. Four rejections of an event had none |
+| A record with no `rev`, posted twice | It can still happen, through a post too: the server does not ask for a `rev`. Shown. D22 ends it in the fold. It is not refused at the door: that would drop somebody's words |
+
+### The board
+
+| Row | This slice |
+| --- | --- |
+| `LAHE-wake-line-lost-on-full-disk` | Settles it (D15) |
+| `LAHE-limits-under-load-rest`, part 2 | Settles it (D1, D2) |
+| `LAHE-status-address-without-folder` | Settles it (D24). Reproduced |
+| `LAHE-page-sets-target-path` | Settles it, if D20 is a yes |
+| `LAHE-work-per-review-on-disk` | Settles the share of repeated writes of `service.json`. A new review still writes it whole |
+| `LAHE-helper-boot-storm` | Leaves it. A start reads each `meta.json` once and no log. The orchestrator can close the row |
+| `LAHE-window-goodbye-firefox-flake`, `LAHE-reload-claim-chip-flake` | Help a little (D3). B9c has the likely cure |
+| `LAHE-heal-half-written-page` | Leaves it. `heal.ts` |
+| `LAHE-cli-secret-signed-proof` | Leaves it. After SV5b3 the two routes are in one file |
+| `LAHE-library-quiet-close-no-self-stop`, `LAHE-library-dismiss-and-hide`, `LAHE-library-sweep-cost` | Leaves them: SV6 |
+| `LAHE-plain-status-takes-minutes` | Leaves it. One request for all reviews would be a new handler in `read-routes.ts` |
+| `LAHE-title-recorded-late` | Leaves it. `review.read` could record a title when a page first asks |
+| `LAHE-idle-battery-cost` | Adds one small timer, 12 times a minute |
+| `LAHE-menubar-connection-reuse`, `LAHE-static-site-folder-port-race`, `LAHE-stable-addresses-small-followups`, `LAHE-linked-files-rebuild` | Leaves them |
+| `LAHE-tests-reach-the-real-helper` | Leaves it. New tests here use port 0 and their own folder |
+
+**Rows to add:** question 4 (a review that was ended and goes on); `holderOf` tells "none" from "cannot tell" (SV6); a body that is too large is answered 413 (SV7); `lahe add` reads every review to match a path (CLI).
+
+### What the next slices must do
+
+- **SV6:** `holderOf`; drop `readOnly(dir)`'s use inside the reader if nothing needs it.
+- **SV7:** answer 413; `index.js`'s four calls of `handlerFor`; the name check just after a start (row 11 of section 10).
+- **B9b or B9c:** read `review_retired` in the answer of `health`, and say `PROTO_REVIEW_RETIRED`. Until then the flag does nothing.
+
+## 13. Open questions
+
+The spec is written as if each recommendation were accepted.
+
+1. **Fix D5 on main now?** A full disk and one refused window end the server today. The fix is one function in `event-log.ts`. *Tried:* with it, 60 refused claims on a full disk were all answered and the server lived. D9 loses what a review knows and is a few lines more in `loadEntry`. **Recommend yes for both, as one small pull request.**
+2. **Who reads `review_retired`?** Recommend B9c, which has the chips. One field and one branch.
+3. **D20: `review.write` refuses browsers.** The owner's word. **Recommend yes.** It closes a board row, and no command and no page is touched by it.
+4. **Should a review that was ended, and gets a new comment, stop being "ended"?** Today the mark stays for ever, the menu bar leaves the review out, and ending it a second time wakes nobody. It is a change of the fold and of the domain. Recommend a slice of its own.
+5. **S4: a window that died can block another for up to 30 s more,** after a standstill or a start. Recommend yes. "Review here" takes it at once, as today.
+6. **The words of section 9.** Recommend them. The owner sees old beside new.
+7. **A review made again from its log has no `--only`.** It answers on no page until a command records one, so nothing is opened by it. Recommend no more than the log line. The other way is a new event for each narrowing.
+8. **Should `service.json` stop listing every review?** Recommend yes, with the CLI slice: it needs two commands changed first.
+
+## 14. What was run for this spec
+
+One Linux machine, 4 cores, Node 24.24, Chromium. The scripts are outside the repository. Every server had its own state folder and port 0.
+
+| Run | Result |
+| --- | --- |
+| 14 probes of `reviews.js`, 11 of a real server over HTTP | the "shown" and "ran" marks above |
+| A real server on a file system of 400 KB, filled | it exited with code 1 at the 43rd refused claim; with D5 it answered all 60 |
+| 64 changes to the checks, against 36 unit files | 31 caught, 33 not |
+| 37 unit files, unchanged | 0 failed |
+| Counts of file calls at 100, 1,000, 3,000 and 7,300 reviews | section 6 |
+| The window modules and the stall clock, written whole | compile, pass ESLint; ten old unit files give three failures: the two edits of section 7, and one that reads a doc left out of the copy |
+| Old holders against new | 445 runs, 26,700 steps, equal; one planted fault stopped it |
+| D20 and D22 on a copy | 11 unit files: one failure, the pinned list of routes |
+| All signatures of section 4, with the calls of section 3 | compile |
+| `Sec-Fetch-Site` from three kinds of page in Chromium | always sent; a script could not clear it |
+
+No body was written for SV5b2's and SV5b3's modules. No browser spec, no full suite, nothing in Firefox, in WebKit or on a Mac was run.
