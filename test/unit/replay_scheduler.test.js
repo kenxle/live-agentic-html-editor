@@ -23,7 +23,7 @@ const assert = require("node:assert/strict");
 
 const replay = require("../../src/layer/replay.js");
 const epoch = require("../../src/shared/epoch.js");
-const { nextTask } = require("../helpers/poll.js");
+const { pollUntil } = require("../helpers/poll.js");
 
 test("finding 9: a repaint that owed a pass during replay's own write actually gets that pass", async () => {
   // The seam is written and never consumed. During a tool write the observer
@@ -47,10 +47,8 @@ test("finding 9: a repaint that owed a pass during replay's own write actually g
       items: [],
       cards: null,
       document: null,
-      hooks: {
-        update_rail: function (ctx, summary) {
-          ranReasons.push(summary.reason);
-        }
+      onPass: function (summary) {
+        ranReasons.push(summary.reason);
       }
     });
 
@@ -61,9 +59,9 @@ test("finding 9: a repaint that owed a pass during replay's own write actually g
     // A pass runs; its end must notice the owed flag and schedule the follow-up.
     replay.runPass(replay.REASON.BOOT);
 
-    // Drain the microtask queue and the one task boundary the deferred pass
-    // rides on. nextTask is the harness's sanctioned wait (see helpers/poll.js).
-    await nextTask();
+    // The owed pass is a page-change pass, so it rests in proportion to the one
+    // before it: wait for it, however long this machine took.
+    await pollUntil(() => ranReasons.includes(replay.REASON.MUTATION), { message: "the owed pass" });
 
     assert.ok(
       ranReasons.indexOf(replay.REASON.MUTATION) !== -1,
@@ -75,7 +73,7 @@ test("finding 9: a repaint that owed a pass during replay's own write actually g
       "and the owed flag was consumed, not left set forever"
     );
   } finally {
-    replay.configure({ items: null, hooks: null });
+    replay.configure({ items: null, onPass: null });
     if (originalRaf === undefined) delete global.requestAnimationFrame;
     else global.requestAnimationFrame = originalRaf;
     if (originalCancel === undefined) delete global.cancelAnimationFrame;
@@ -107,12 +105,9 @@ test("a deferred pass still runs when the frame never comes", async () => {
       items: [],
       cards: null,
       document: null,
-      hooks: {
-        // Any step replay does not own is a fine witness: it runs once per pass
-        // and the pass counter is asserted alongside it.
-        update_rail: function (ctx, summary) {
-          resolveRan(summary.reason);
-        }
+      // It runs once per pass, and the pass counter is asserted alongside it.
+      onPass: function (summary) {
+        resolveRan(summary.reason);
       }
     });
 
@@ -123,7 +118,7 @@ test("a deferred pass still runs when the frame never comes", async () => {
     assert.equal(reason, replay.REASON.MUTATION, "the pass that ran is the one that was scheduled");
     assert.equal(replay.counters.passes, passesBefore + 1, "exactly one pass ran, not two");
   } finally {
-    replay.configure({ items: null, hooks: null });
+    replay.configure({ items: null, onPass: null });
     if (originalRaf === undefined) delete global.requestAnimationFrame;
     else global.requestAnimationFrame = originalRaf;
     if (originalCancel === undefined) delete global.cancelAnimationFrame;
@@ -158,10 +153,8 @@ test("the frame wins when there is one, and the pass still runs exactly once", a
       items: [],
       cards: null,
       document: null,
-      hooks: {
-        update_rail: function () {
-          resolveRan(true);
-        }
+      onPass: function () {
+        resolveRan(true);
       }
     });
 
@@ -170,7 +163,7 @@ test("the frame wins when there is one, and the pass still runs exactly once", a
     assert.equal(replay.counters.passes, passesBefore + 1, "one pass, not one per timer");
     assert.equal(cancelled, 1, "the losing frame was cancelled rather than left to fire");
   } finally {
-    replay.configure({ items: null, hooks: null });
+    replay.configure({ items: null, onPass: null });
     if (originalRaf === undefined) delete global.requestAnimationFrame;
     else global.requestAnimationFrame = originalRaf;
     if (originalCancel === undefined) delete global.cancelAnimationFrame;
@@ -208,10 +201,8 @@ test("a repaint refused during someone else's write epoch still gets its pass", 
       items: [],
       cards: null,
       document: null,
-      hooks: {
-        update_rail: function (ctx, summary) {
-          ranReasons.push(summary.reason);
-        }
+      onPass: function (summary) {
+        ranReasons.push(summary.reason);
       }
     });
 
@@ -228,7 +219,7 @@ test("a repaint refused during someone else's write epoch still gets its pass", 
       );
     });
 
-    await nextTask();
+    await pollUntil(() => ranReasons.includes(replay.REASON.MUTATION), { message: "the owed pass" });
 
     assert.ok(
       ranReasons.indexOf(replay.REASON.MUTATION) !== -1,
@@ -240,7 +231,7 @@ test("a repaint refused during someone else's write epoch still gets its pass", 
       "and the owed flag was consumed, not left set forever"
     );
   } finally {
-    replay.configure({ items: null, hooks: null });
+    replay.configure({ items: null, onPass: null });
     if (originalRaf === undefined) delete global.requestAnimationFrame;
     else global.requestAnimationFrame = originalRaf;
     if (originalCancel === undefined) delete global.cancelAnimationFrame;

@@ -360,9 +360,22 @@ var LAYER_FILES = [
     why: "the magnifier button on graphs and large images, and the full-screen zoom and pan view it opens. Needs listeners, markers and highlight's surface; index.js hands it the editing, pick mode and presenting gates"
   },
   {
-    path: "src/layer/replay.js",
-    owner: "2C",
-    why: "the four-branch history-aware compare. Needs everything above it"
+    path: "src/browser/review-layer/review/replay.ts",
+    owner: "TypeScript B5",
+    registers: ["replay"],
+    modules: [
+      "src/browser/review-layer/review/replay.ts",
+      "src/browser/review-layer/review/replay-context.ts",
+      "src/browser/review-layer/review/settling.ts",
+      "src/browser/review-layer/review/mutation-gate.ts",
+      "src/browser/review-layer/review/record-compare.ts",
+      "src/browser/review-layer/review/split-region.ts",
+      "src/browser/review-layer/review/conflicts.ts",
+      "src/browser/review-layer/review/conflict-answer.ts",
+      "src/browser/review-layer/review/apply-record.ts",
+      "src/browser/review-layer/review/page-check.ts"
+    ],
+    why: "putting the reviewer's words back after a redraw: when a pass runs, the four-way compare, conflicts and the page check, in ten modules registered as one name. Subscribes to protect's releases"
   },
   {
     path: "src/layer/inject.js",
@@ -386,13 +399,11 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
-  { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
   { path: "src/service/replies.js", owner: "3A", why: "reply file discovery, byte-offset reading, folding, the conflict rule" },
-  { path: "src/service/rebuild.js", owner: "3A", why: "re-renders a Markdown review's page when the source moves, so no agent has to remember to" },
   { path: "src/service/handled_check.js", owner: "3A", why: "is a handled claim true on the built page; the one thing that stops an item retiring on a claim" },
 
   // --- the Library (docs/features/20260922.02_lahe_library).
@@ -522,6 +533,11 @@ var FORWARDERS = [
     path: "src/layer/protect.js",
     owner: "TypeScript B5",
     why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
+  },
+  {
+    path: "src/layer/replay.js",
+    owner: "TypeScript B5",
+    why: "forwards to the ten registered modules of review/ that make up replay, for the layer's Node branches and tests"
   },
   {
     path: "src/layer/highlight.js",
@@ -732,6 +748,16 @@ var FORWARDERS = [
     path: "src/service/review_files.js",
     owner: "TypeScript SV4",
     why: "forwards to src/server/store/review-files.ts, for the service and tests"
+  },
+  {
+    path: "src/service/page_routes.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the site modules of src/server/sites/, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/rebuild.js",
+    owner: "TypeScript SV4",
+    why: "forwards to src/server/sites/rebuild.ts, for the service and tests"
   },
   {
     path: "src/service/catalog_requests.js",
