@@ -71,7 +71,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `site_index.js` | `server/sites/site-index.ts` | SV3 |
 | `replies.js` | `server/store/replies.ts` | SV4 (import cycle, converted together) |
 | `projection.js` | `server/store/review-fold.ts` (SV4a), `projection.ts`, `projector.ts`, `review-projection.ts` | SV4 |
-| `page_routes.js` | `server/sites/site-registry.ts`, `page-paths.ts`, `recorded-files.ts`, `gone-worktree.ts`, `moved-page.ts`, `old-origins.ts`, `page-files.ts`, `file-review.ts`, `page-records.ts`, `named-files.ts` (SV4a), `page-routes.ts` and the drawing modules (SV4b) | SV4 |
+| `page_routes.js` | `server/sites/site-registry.ts`, `page-paths.ts`, `recorded-files.ts`, `gone-worktree.ts`, `moved-page.ts`, `old-origins.ts`, `page-files.ts`, `file-review.ts`, `page-records.ts`, `named-files.ts` (SV4a), `page-routes.ts`, `own-address.ts`, `page-render.ts`, `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` (SV4b) | SV4 |
 | `real_paths.js` | `server/store/real-paths.ts` | SV4a |
 | `review_files.js` | `server/store/review-files.ts` | SV4a |
 | `rebuild.js` | `server/sites/rebuild.ts` | SV4 |
