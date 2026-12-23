@@ -26,6 +26,7 @@ const agentSessions = require("../../src/service/agent_sessions.js");
 const { pollUntil } = require("../helpers/poll.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { sitesWorld, writeFile, getPage, raw, tempRoot } = require("../helpers/sites_world.js");
+const { freePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -154,10 +155,7 @@ test("V37: lahe review with no helper running names a pages port another program
   await new Promise((r) => holder.listen(0, "127.0.0.1", r));
   t.after(() => new Promise((r) => holder.close(() => r())));
   const taken = holder.address().port;
-  const apiPort = await new Promise((resolve) => {
-    const s = net.createServer();
-    s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); });
-  });
+  const apiPort = await freePort();
   t.after(() => stopTempHelpers(state));
   const out = await new Promise((resolve) => {
     execFile(process.execPath, [BIN, "review", page, "--port", String(apiPort), "--state-dir", state], {

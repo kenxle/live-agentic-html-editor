@@ -61,3 +61,26 @@ test("another folder's helper on the same port is not taken for the test's own",
   assert.equal(await ownHelper(mine, running.port), null, "an earlier helper's file in my folder");
   assert.ok(await ownHelper(theirs, running.port));
 });
+
+test("no file under test/ but the shared helper has a port picker of its own", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const tests = path.join(__dirname, "..");
+  // Run by nothing: the record of how a bug was first reproduced.
+  const neverRun = path.join("fixtures", "free_writing", "r14_repro_reference.js");
+  const shared = path.join("helpers", "free_port.js");
+  // A function named as a picker, or a listener on port 0 that is closed to
+  // hand its port on. A server on port 0 that stays open is neither.
+  const picker = [
+    /\bfunction\s+free(Udp|Tcp)?Port\b/,
+    /\b(listen|bind)\(0\b[\s\S]{0,300}?\.close\(\s*(resolve\b|function\b|\(\)\s*=>)[\s\S]{0,80}?\b(resolve\((port|p)\)|return (\w+\.)?port\b)/
+  ];
+  const found = fs.readdirSync(tests, { recursive: true })
+    .filter((name) => /\.[cm]?[jt]s$/.test(name) && name !== shared && name !== neverRun)
+    .filter((name) => {
+      const text = fs.readFileSync(path.join(tests, name), "utf8");
+      return picker.some((shape) => shape.test(text));
+    })
+    .sort();
+  assert.deepEqual(found, [], "use test/helpers/free_port.js in:\n" + found.join("\n"));
+});

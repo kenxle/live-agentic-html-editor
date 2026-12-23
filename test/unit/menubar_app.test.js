@@ -24,6 +24,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn, execFileSync } = require("node:child_process");
 const { pollUntil } = require("../helpers/poll.js");
+const { freePort } = require("../helpers/free_port.js");
 
 const APP = process.env.LAHE_MENUBAR_APP || "";
 const FAKE = path.join(__dirname, "..", "fixtures", "menubar", "fake_helper.js");
@@ -246,16 +247,6 @@ test("Hide exits with status 0 (V31)", { skip }, async (t) => {
   t.after(() => app.stop());
   assert.equal(await app.closed, 0);
 });
-
-function freePort() {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const port = server.address().port;
-      server.close(() => resolve(port));
-    });
-  });
-}
 
 function launchctl(args) {
   try {

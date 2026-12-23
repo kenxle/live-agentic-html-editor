@@ -24,22 +24,12 @@ const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, pollUntil } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
+const { freePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
 const PAGE = "<!doctype html><html><head><meta charset=utf-8><title>Lifetime</title></head>" +
   "<body><main><h1 id=edition>The document</h1><p id=body>A paragraph the reviewer will comment on.</p></main></body></html>";
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const port = server.address().port;
-      server.close(() => resolve(port));
-    });
-  });
-}
 
 function labelled(output, label) {
   const m = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);

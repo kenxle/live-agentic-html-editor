@@ -140,6 +140,10 @@ Anything above the starting count is a leak to fix before pushing. Never kill by
 - `test/helpers/` is the shared browser harness. Specs import it once: `require("../helpers")`. Its [README](../../test/helpers/README.md) explains the two enforced rules: no jsdom, and no arbitrary sleeps.
 - `test/fixtures/` holds the static pages, servers and sample data the tests review. Fixtures use made-up styles; the paid Lahe Styles never enter the repo.
 
+## Ports
+
+A test that needs a port for something it starts takes it from [free_port.js](../../test/helpers/free_port.js) (`freePort`, or `freeUdpPort` for UDP), and starts through `onFreePort` where the start is one call that can be done again whole. A port got by listening on 0 and closing can go to another test before it is used, so `test/unit/free_port.test.js` fails on any other picker under `test/`; a server on port 0 that stays open is fine.
+
 ## Reading the result
 
 Run the suite as its own command, read the pass and fail counts, then push as a separate step. Never chain a push behind a test run. Put the counts in a pull request body, for example "npm run gate: N passed, 0 failed", with the numbers the run printed.

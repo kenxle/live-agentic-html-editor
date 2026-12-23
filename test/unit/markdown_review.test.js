@@ -6,27 +6,16 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
-const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 
 const markdown = require("../../src/service/markdown.js");
 const reviewCommand = require("../../src/cli/commands/review.js");
 const sessionCommand = require("../../src/cli/commands/session.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-async function freePort() {
-  const server = net.createServer();
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const port = server.address().port;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
 }
 
 async function capture(run) {
@@ -59,9 +48,7 @@ test("lahe review renders Markdown without touching it, serves assets, and reuse
   fs.writeFileSync(path.join(assets, "pixel.txt"), "asset bytes");
   fs.writeFileSync(source, "# Guide\n\n- One\n\nA separate paragraph.\n\n![Asset](assets/pixel.txt)\n\n```mermaid\nflowchart TD\n  A --> B\n```\n");
   const original = fs.readFileSync(source, "utf8");
-  const port = await freePort();
-
-  const first = await capture(() => reviewCommand.run([source, "--state-dir", state, "--port", String(port)]));
+  const { port, result: first } = await onFreePort((p) => capture(() => reviewCommand.run([source, "--state-dir", state, "--port", String(p)])), (run) => run.code !== 0);
   assert.equal(first.code, 0, first.stderr);
   const sessionId = first.stdout.match(/^\s*session\s+(s_[a-f0-9]+)/m)[1];
   const reviewId = first.stdout.match(/^\s*review\s+(r[a-f0-9]+)/m)[1];

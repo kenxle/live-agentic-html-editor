@@ -24,6 +24,7 @@ const requestDoor = require("../../src/service/request_door.js");
 const service = require("../../src/service/index.js");
 const record = require("../../src/shared/record.js");
 const sitesModule = require("../../src/service/sites.js");
+const { freePort } = require("../helpers/free_port.js");
 
 const PAGE = "<!doctype html><html><head><title>p</title></head><body><p>x</p></body></html>";
 const path1 = (name) => protocol.route(name).path;
@@ -51,18 +52,6 @@ function builtWorld(count) {
   }
   fs.writeFileSync(path.join(state, "sites.json"), JSON.stringify({ version: 1, sites }));
   return { root, home, state, session };
-}
-
-/** A port nobody holds now. The helper is told it, so a test can ask before serve() resolves. */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = http.createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const port = probe.address().port;
-      probe.close(() => resolve(port));
-    });
-  });
 }
 
 async function starting(t, world, options) {

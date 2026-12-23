@@ -6,27 +6,16 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
-const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 
 const reviewCommand = require("../../src/cli/commands/review.js");
 const sessionCommand = require("../../src/cli/commands/session.js");
 const scriptLine = require("../../src/shared/script_line.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 function tempDir(prefix) {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
-}
-
-async function freePort() {
-  const server = net.createServer();
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const port = server.address().port;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
 }
 
 async function capture(run) {
@@ -81,8 +70,7 @@ test("a nested index links every sibling document already inside its review site
   }
   const index = write(path.join(project, "docs", "index.md"), lines.join("\n"));
   const original = fs.readFileSync(index, "utf8");
-  const port = await freePort();
-  const first = await capture(() => reviewCommand.run([root, "--state-dir", state, "--port", String(port)]));
+  const { port, result: first } = await onFreePort((p) => capture(() => reviewCommand.run([root, "--state-dir", state, "--port", String(p)])), (run) => run.code !== 0);
   assert.equal(first.code, 0, first.stderr);
   const sessionId = first.stdout.match(/^\s*session\s+(s_[a-f0-9]+)/m)[1];
   const open = first.stdout.match(/^\s*open\s+(http:\/\/\S+)/m)[1];
@@ -137,8 +125,7 @@ test("a reviewed Markdown document's local links serve rendered documents with i
   write(path.join(skills, "crucible", "unlinked.txt"), "NO PAGE NAMES THIS");
   write(path.join(skills, "templates", "SUB.md"), "# Sub\n\nThe third hop.\n");
 
-  const port = await freePort();
-  const first = await capture(() => reviewCommand.run([source, "--state-dir", state, "--port", String(port)]));
+  const { port, result: first } = await onFreePort((p) => capture(() => reviewCommand.run([source, "--state-dir", state, "--port", String(p)])), (run) => run.code !== 0);
   assert.equal(first.code, 0, first.stderr);
   const sessionId = first.stdout.match(/^\s*session\s+(s_[a-f0-9]+)/m)[1];
   const open = first.stdout.match(/^\s*open\s+(http:\/\/\S+)/m)[1];
