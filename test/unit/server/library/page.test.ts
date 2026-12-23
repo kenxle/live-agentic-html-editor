@@ -71,7 +71,7 @@ test("the token is escaped where it is written", () => {
 test("only an exact name of the fixed list is a file", () => {
   assert.equal(readAsset("lahe-library.js")?.contentType, "application/javascript; charset=utf-8");
   assert.equal(readAsset(".lahe-doc-style.css")?.contentType, "text/css; charset=utf-8");
-  for (const name of ["constructor", "__proto__", "../page.ts", "%2e%2e/package.json", "dist/lahe-library.js", "", null, 1]) {
+  for (const name of ["constructor", "__proto__", "../page.ts", "../package.json", "%2e%2e/package.json", "dist/lahe-library.js", "", null, 1]) {
     assert.equal(readAsset(name), null, String(name));
   }
 });
