@@ -80,6 +80,32 @@ The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../..
 
 **`toast-swipe.ts`.** A flick is a shortcut past the full throw, not a way to lose a message with a twitch. Speed is read over 12 ms, because WebKit and Firefox deliver several moves in one millisecond.
 
+## The pieces that stand alone
+
+The second part moved everything on the rail that is not a card into modules that each draw one thing: the head's five controls, the search and filter, the problem chips, the two questions in the footer, the toasts, the grip, the pill and the move between it and the rail. `overlay.js` makes each one when it mounts, hands it what to draw, and keeps the facts that outlive a remount. The third part moves the cards and the frame.
+
+**`elements.ts`.** A write that changes nothing is not made. Losing the focus happens between a press and its release; writing the same words into a button at that moment swaps its text node, and WebKit then drops the click.
+
+**`popover.ts`.** One thing hangs over the rail at a time, and nothing is listened for on the page while nothing is open. There are two listeners, because the root is closed: the document sees a press inside the rail as one on the host, so with that listener alone the menu closed before its item was clicked and Export did nothing. The filter, the menu, the shortcuts, the PDF tray, the style list and a card's menu all share the one rule. A new scheme closes whatever is open except the style list, whose own preview is what changed the scheme.
+
+**`head-menu.ts`.** A group opens on hover and shuts a moment after the pointer leaves, unless the pointer is back on it by then: a busy page can run the timer before it has handled the return.
+
+**`pane-search.ts`, `pane-head.ts`.** CSS cannot match text, so a search marks the cards that do not hold the words. While something is typed, only a card that changed is read again, and only by the pane it is in now: a card that changed and then moved tab was once judged by the search of the tab it had left.
+
+**`failure-list.ts`, `chip-rows.ts`.** A standing problem says how things are now, so it is not read back after a reload, and raising it again never counts. Clearing a code with no chip must write nothing: sync does it on each good poll. A chip that did not change is not drawn again, so a "Copied" answer, an opened Details and a press in progress survive another chip coming or going. The raw error of a failure waits behind Details, except the list of broken choices, whose remedy introduces it.
+
+**`toast-stack.ts`, `toast-screen.ts`.** The reviewer works with the rail closed, so an answer behind it is one nobody reads. The clock starts at the first frame that drew the toast: a hidden tab has no frames, so the clock waits for the reviewer. A toast takes no focus, binds nothing on the page, and is removed at the end of its fade, because a clear box over someone's page eats clicks. A swipe's speed is read from the events' own times; moves delivered together on a busy machine read as a throw.
+
+**`end-panel.ts`.** The focus lands on the way back and not on the door. A rebuild of the page drops the question, since a reviewer who cannot see it cannot answer it.
+
+**`refusal-panel.ts`.** A refusal is a fact, not one drawing: an app that navigates builds the rail again, and the chip told the reviewer to press a button that was gone. So the rail keeps the fact and draws it again. Hiding the panel takes the focus off it, because WebKit keeps the focus on a hidden button until it next draws, and every key until then counts as the rail's own.
+
+**`pill.ts`.** A corner and two offsets, not a point: a phone turns and an address bar slides away. `touch-action: none`, or the browser takes a finger's drag as a scroll.
+
+**`rail-grip.ts`.** Nothing moves with a transition: a rail that eases toward the pointer feels broken. The chosen width is kept as chosen and cut to the window when drawn. A double press is read from the presses' own times, so two slow presses delivered together do not reset a width.
+
+**`rail-morph.ts`.** The state changes at once and a copy moves. The copy holds the frame and the cards a pane can show, from its top: a copy of every card was about 15,000 nodes on a large review, twice per toggle.
+
 ## `tabs/`: the Done tab's rules
 
 What an agent's answer does, says and marks, with no page behind it ([B7 and B8 spec](../../features/20261112.01_typescript_migration/slices/B7-B8-spec.md), part B8a). `src/layer/tab_done.js` calls these modules as `LAHE.doneWords`, or by path in Node, and still makes and writes every node. Part B8b moves the cards here.

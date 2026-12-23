@@ -1255,7 +1255,7 @@
           return sync.endReview().then(function (result) {
             var words = ns.overlay.END_REVIEW;
             if (!result.ok) {
-              return { ok: false, message: words.FAILED + (result.reason || "the helper could not be reached") };
+              return { ok: false, message: words.FAILED, detail: result.reason };
             }
             return surfaceHandEdits().then(function (surfaced) {
               var message = surfaced.count === 0 ? words.ENDED_NO_EDITS : surfaced.saved ? words.ENDED_WITH_LIST : words.ENDED;
