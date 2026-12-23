@@ -892,3 +892,23 @@ test("a helper that needs 31 seconds for every answer is heard in the end", asyn
   assert.equal(r.sync.status().queued, 0);
   assert.ok(r.helper.asked["/events"] <= 3, "asked " + r.helper.asked["/events"]);
 });
+
+test("a beat still answers in the shape its callers read", async (t) => {
+  const r = rig(t);
+  await r.start();
+  let held = null;
+  r.sync.heartbeat().then((answer) => {
+    held = answer;
+  });
+  await r.advance(200);
+  assert.equal(held.granted, true);
+  assert.equal(held.refused, false);
+  assert.equal(held.body.session_secret, "s");
+  r.helper.mode = "down";
+  let missed = null;
+  r.sync.heartbeat().then((answer) => {
+    missed = answer;
+  });
+  await r.advance(200);
+  assert.deepEqual([missed.granted, missed.refused], [false, false]);
+});

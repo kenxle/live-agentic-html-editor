@@ -1762,9 +1762,14 @@
     }
 
     // What the answer says (review/sync/claim-answer.ts), and what it proves
-    // about the connection.
+    // about the connection. heartbeat() hands this to its callers, which read
+    // `granted`, `refused` and the raw `body`.
     function readClaim(answer) {
       var claim = syncParts.parseClaimAnswer(answer);
+      claim = Object.assign(
+        { granted: claim.kind === "granted", refused: claim.kind === "refused", body: answer.body || {} },
+        claim
+      );
       if (claim.kind === "granted") {
         // A granted claim or heartbeat is an acknowledged exchange, so it is
         // proof of reachability just like a reply poll is.
