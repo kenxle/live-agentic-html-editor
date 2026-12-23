@@ -11,6 +11,7 @@ import type { Standing } from "./status-words.ts";
 
 export interface FailureBook extends FailureList {
   standing(): Standing | null;
+  reload(): void;
 }
 
 function restored(stored: JsonObject): Chip | null {
@@ -18,24 +19,33 @@ function restored(stored: JsonObject): Chip | null {
   if (typeof code !== "string" || !isFailureName(code) || isStanding(code)) return null;
   const { message, remedy, detail, at, count } = stored;
   const base = failure(code);
-  return {
+  const chip = {
     ...base,
     message: typeof message === "string" ? message : base.message,
     remedy: typeof remedy === "string" ? remedy : base.remedy,
     detail: typeof detail === "string" || typeof detail === "number" || typeof detail === "boolean" ? detail : null,
     at: typeof at === "string" ? at : base.at,
-    count: typeof count === "number" && count > 0 ? count : 1
+    count: typeof count === "number" && count > 0 ? count : 1,
+    dismissed: false
   };
+  return chip;
 }
 
 export function createFailureList(
   storage: { readonly store: ChipStore; readonly reviewId: string } | null,
   changed: { chips(): void; standing(): void }
 ): FailureBook {
-  const stored = storage ? storage.store.readChips(storage.reviewId) : { chips: [], dismissed: [] };
-  let chips: Chip[] = stored.chips.map(restored).filter((chip) => chip !== null);
-  const dismissed = new Set<string>(stored.dismissed);
+  let chips: Chip[] = [];
+  let dismissed = new Set<string>();
   let refused: Failure | null = null;
+
+  function reload(): void {
+    if (!storage) return;
+    const stored = storage.store.readChips(storage.reviewId);
+    const kept = stored.chips.map(restored).filter((chip) => chip !== null);
+    chips = chips.filter((chip) => isStanding(chip.code)).concat(kept);
+    dismissed = new Set(stored.dismissed);
+  }
 
   function setRefused(next: Failure | null): void {
     if (next === refused) return;
@@ -52,7 +62,10 @@ export function createFailureList(
     changed.chips();
   }
 
+  reload();
+
   return {
+    reload,
     add: (raised) => {
       if (isFolded(raised.code) && isCopyable(raised.code)) setRefused(raised);
       if (dismissed.has(raised.code)) return null;

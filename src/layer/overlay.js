@@ -578,6 +578,7 @@
         return { rootId: markers.OVERLAY_ROOT_ID, remounted: false };
       }
       mounted = true;
+      failures.reload();
       if (!doc || !doc.body) return { rootId: markers.OVERLAY_ROOT_ID, headless: true };
 
       // The page-level host is highlight.js's, created once, id

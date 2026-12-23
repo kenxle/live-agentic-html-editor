@@ -138,3 +138,12 @@ test("a refusal of the page stands until it is cleared, also when its chip is di
   book.clear("SYNC_ORIGIN_NOT_ALLOWED");
   assert.equal(book.standing(), null);
 });
+
+test("a remount reads the stored chips again, after the standing ones it already holds", () => {
+  const { book } = world();
+  book.add(failure("COPY_FAILED"));
+  book.add(failure("HELPER_UNREACHABLE"));
+  assert.deepEqual(codes(book), ["COPY_FAILED", "HELPER_UNREACHABLE"]);
+  book.reload();
+  assert.deepEqual(codes(book), ["HELPER_UNREACHABLE", "COPY_FAILED"]);
+});

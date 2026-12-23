@@ -645,4 +645,21 @@ test.describe("a large review stays responsive", () => {
     expect(read.held, "the Done tab is full").toBeGreaterThanOrEqual(DONE_COMMENTS);
     expect(read.cards, "cards whose words were read").toBe(1);
   });
+
+  test("a card that changes and moves tab is judged by the search of the tab it is now in", async ({ page }) => {
+    await seedLargeReview(page, "large-search-move", pages);
+    const hidden = await page.evaluate(async () => {
+      const rail = window.__lahe.rail;
+      const id = rail.tabBody("done").querySelector(".card").getAttribute("data-card-id");
+      rail.setSearch("done", "no card says this");
+      rail.setSearch("active", "here now");
+      rail.batchCards(() => {
+        rail.setCardNotice(id, "here now");
+        rail.setCardState(id, "ready");
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return rail.tabBody("active").querySelector('[data-card-id="' + id + '"]').getAttribute("data-lahe-search-miss");
+    });
+    expect(hidden, "it matches the Active search, so it shows").toBe(null);
+  });
 });

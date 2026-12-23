@@ -69,12 +69,12 @@ export function createPaneSearch(win: Window & typeof globalThis, says: (words: 
     for (const record of records) {
       const at = isElement(record.target) ? record.target : record.target.parentElement;
       const card = at?.closest(LISTED);
-      if (card) {
+      if (card && pane?.contains(card)) {
         changed.add(card);
         continue;
       }
       for (const added of record.addedNodes) {
-        if (!isElement(added)) continue;
+        if (!isElement(added) || !pane?.contains(added)) continue;
         if (added.matches(LISTED)) changed.add(added);
         for (const inside of added.querySelectorAll(LISTED)) changed.add(inside);
       }
