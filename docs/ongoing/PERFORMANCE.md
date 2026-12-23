@@ -239,8 +239,12 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   of CPU in the command and 7 s in the helper. Asking about several at once, or
   one request for all of them, would shorten it.
 - **Writes that grow with the machine.** `service.json` is written whole for
-  each new review or address, and `sites.json` for each new site, which also
+  each new review, and at most once a second for new or removed addresses
+  (it was once for each), and `sites.json` for each new site, which also
   rebuilds the site index.
+- **Window heartbeats** are no longer in this list: every beat of every page
+  wrote every holder (250 pages: 250 writes, 21 million characters, every 10
+  seconds). Beats now wait up to 5 seconds for each other: one write of 84,000.
 - **Turns that still grow.** `sites.load` reads the registry in one turn at a
   start. A page load and `records.read` still loop over every review in memory.
   Describing a review of the legacy session looks at every legacy review.
