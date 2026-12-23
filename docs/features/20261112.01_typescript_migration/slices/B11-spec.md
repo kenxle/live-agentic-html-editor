@@ -1412,7 +1412,7 @@ export declare function createOwedScan(options: {
 
 **`take-back.ts`.** Undo in this order: find the record; decide drop or take back; close an open edit of it without a commit; find the block; make the take-back or ask for the removal, and **save**; then write the page in one `write`; then `replay("undo")` in a microtask, after the write has closed. What is dropped and may have reached the helper goes to `keepUndone` first. "May have reached": it was committed at least once (`wasCommitted`).
 
-- Restoring a plain edit writes `before_html` as it is today: it is the page's own markup, taken before the edit and cleaned then (R8). A run's anchor goes through `writeBlock` or `cleanMarkup`.
+- Restoring a plain edit writes `cleanMarkup(before_html, { keepWhitespace: true })`. The markup was cleaned when it was taken (R8), so for a true record nothing changes (D24). A run's anchor goes through `writeBlock` or `cleanMarkup`, as today.
 - A deletion's place is `takenBlock(id)`, kept both by `deleteBlock` here and by replay's `writeRegion`. It goes when the record goes.
 
 **`undone-edits.ts`.** One stored list per review, key `lahe.undone.v1:<review>`, newest last, `{ item, region, context }`. Reading keeps only entries whose item passes `isValidItem` and whose region and context are objects. A write refused by a full storage keeps the entry in memory and is not an error: the undo itself has worked.
@@ -1577,6 +1577,7 @@ The first two lists, 327 cases, took 5.7 minutes with four workers here.
 | D21 | A second copy of the script stopped replay. Shown | J8. Tried by hand on two pages, not with the specs | **yes**, on such a page |
 | D22 | Hovering read the page each frame; so did an open edit its blocks | Section 4. In 5 of 7,500 points at a column's edge the line shows elsewhere or not | as speed |
 | D23 | Names nobody reads | gone | no |
+| D24 | **Undo wrote a record's stored markup into the page as it was,** so a changed record could run code. Shown | It is cleaned first (section 8) | no |
 
 **If one is refused,** keep the old outcome by leaving out: D1 nothing, it cannot be kept; D3 the texts in `editOn`; D4 the "refused" branch of `commit`; D6 the first-draft branch of `recoveredEdit` and the commit in `teardown`; D9 the paste rule of `cell-edit.ts`; D10 to D12, D17 and D18 one line each in `key-rules.ts` or the session; D16 the two lines in `protection/`; D19 the comparison in `inject.ts`; D21 the guard. The rest are repairs with no other side.
 
@@ -1590,3 +1591,113 @@ The first two lists, 327 cases, took 5.7 minutes with four workers here.
 | Undo, block not found | "the region this record points at is not on the page", "the anchor this record points at is not on the page" | "its passage is not on this page" |
 
 No other word changes. The panel's line can also be made true by drawing the outline; that is a feature and not here.
+
+## 8. Security
+
+### Whom this code can and cannot stop
+
+The reviewed page's own scripts run in the same window as Lahe. They can read and write `localStorage`, call `window.__lahe`, change the page and send any event. So a page can put words into an open edit, end it, or change a record, and nothing here can prevent that. What the checks below protect is (1) the page against markup that came from somewhere else: the clipboard, a drop, a stored record, the server; and (2) the agent against markup posing as Lahe's or as instructions. Page text in a record stays data (`before`, `after`, `new_blocks`), as `CONTRACTS.md` has it.
+
+### What becomes markup, and what stays text
+
+| Input | Becomes |
+| --- | --- |
+| paste, drop | text nodes, `br` and new paragraphs. Never markup |
+| page text read back | an anchor: `cleanMarkup`. A new block: `cleanBlock`, an allowlist |
+| a record's `before_html`, on undo | `writeBlock`, which builds only the allowlist; else `cleanMarkup` |
+| undo and redo steps | the edit's own `innerHTML`, from memory, never from storage |
+| agent text | none. This code shows no agent text |
+| the first words of a block, in the screen reader line | `textContent` |
+
+### The checks
+
+No check is left out, moved behind another, or merged. "Fails when" is how to show that the test can fail.
+
+| Check | Protects | Test | Fails when |
+| --- | --- | --- | --- |
+| `beforeinput` refuses a change that reaches outside the edit (K13) | the page's other blocks | `free_writing_host`, "every block outside keeps its outerHTML", ten cases | the target range is not asked |
+| Only `text/plain` is taken from a paste or drop (P1, P2) | the page: no scripts, no remote pictures | `free_writing_host`, "a paste of formatted HTML", "a rich drop"; case 12 of the new spec | `text/html` is read |
+| `cleanBlock` on each new block, at capture | the record, the agent | `free_writing_capture`; the domain's `run-blocks` tests | the raw markup is stored |
+| R4's fallback stores **words only,** and goes through `cleanBlock` again | the same | `run-fields.test.ts`: a refused block with a script, a handler and an `li` in it | the refused markup is stored |
+| `cleanMarkup` on the anchor (R8) | the record | `editing_undo`, "no record carries anything the library added" | the raw markup is stored |
+| Undo writes cleaned markup (T4, **D24**) | the page, from a changed record | `f1_editing_fixes`, "a before_html the run allowlist refuses"; a new one for a plain edit with `onerror` | the raw string is written |
+| `rebuildBlock` adds edge spaces as text nodes (Q5) | the page | `f1_editing_fixes`, "the restore rebuilds run blocks through the allowlist" | the entry's markup is set |
+| Undone edits from storage pass `isValidItem` | the queue, from broken values | `undone-edits.test.ts` | the check is taken out |
+| A take-back is made only for the undone revision, accepted, and not "not handled" (T7) | the source, from a wrong removal | `take-back.test.ts`, `free_writing_seams` | the revision is not compared |
+| Every Lahe node is marked, and events on it are not page events | the page's edit from the rail's keys | `rail_focus`, `page_hotkeys_fenced` | `isInsideOverlay` is not asked |
+| The size limits before a write (P7) | storage, the server | `free_writing_types`, "at 90 percent", "multibyte" | `allows` answers true |
+
+### What `inject` trusts
+
+| Input | What is trusted | If the page forges it |
+| --- | --- | --- |
+| morph, `turbo:load`, `popstate`, `pageshow` events | that something changed | a remount: work, no loss |
+| `history.pushState` and `replaceState` | the address the browser then shows, not the arguments | the page may move among its own paths, as it can anyway |
+| `securitypolicyviolation` | the directive and the start of the blocked address, for a count | a wrong count |
+| the id of the surface host | that the host is there | a page element with this id makes Lahe think it is there, as today. Compare the node, not the id: `index.js` holds it; **carry to B12** |
+| `window.__lahe.booted`, for the one-copy guard (J8) | that a copy runs | a page can keep Lahe from starting. It can do that today in other ways |
+
+### For the owner
+
+1. **D24** and the plain paste in cells (D9) close two ways for outside markup to reach the page. No check gets weaker.
+2. **Replay has the same hole and is not in this slice:** `page-write.ts` 75 writes `after_html` of a plain edit without cleaning it. Shown: a stored record with an `onerror` ran its code at the next load. The fix is one call to `cleanMarkup(..., { keepWhitespace: true })`. Whoever can change a stored record is mostly the page itself, so the danger is small; a record that came from the server or another address is the case that matters. **Recommended: do it in part a,** with its own test, since that part touches the file.
+3. **The one-copy guard** trusts a name on `window`. Recommended: accept.
+
+## 9. Words on screen and in no record, and the reverse
+
+Every state found, by walking each exit of the old file and by the runs of section 14.
+
+| State | Reached today? | New |
+| --- | --- | --- |
+| **On screen, in no record** | | |
+| Storage full at the open; everything typed after | yes, shown | held, tried again (S5, S7) |
+| Storage full for the last keys, then any ending | yes, shown | stays open, or held in memory (E4, E5) |
+| After a client-side move | yes, shown | saved for its page |
+| The second half of a split, before the ending; after it, nowhere | yes, shown | stored (R4) |
+| An input method's unfinished word | yes, shown | stored in the browser |
+| A long edit's last 300 to 1,500 ms | yes, shown; lost only in a crash | the same, by choice |
+| Two edits on one block in one window | no: opening a second one ends the first | |
+| The same review in two tabs | no: the second is read-only. The one that loses the review ends its edit (E5) | |
+| A comment box over the edit | no words lost, but letters after it go nowhere: shown | K12 |
+| A key while the block is off the page | the key does nothing, so no word is on screen. Shown | the same |
+| The page rewrites its own markup with `innerHTML +=` during an edit | **the reverse:** the new blocks stand twice on the page, once in the record. Shown | left: protection's. A board row |
+| Words the page itself puts into the open block | they are taken as the reviewer's. Shown | left: nobody can tell them apart |
+| **In a record, not on screen** | | |
+| A first edit after Present mode, a crash or a lost review, reloaded | yes, shown | committed, and replay shows it |
+| An undo that storage refused after the page was changed | by reading | T6 |
+| A deletion that storage refused | the reverse: the block is gone, no record. Shown | T6 |
+| The answer to an undone edit, after a reload | the source keeps the words, no card. Shown | T7 |
+| Replay cannot find the anchor | the card says "lost": B5's | |
+| A `not_handled` edit | on purpose: the page is the file | |
+| A picture or link in a split's second half | the link's words stay; its address and the picture are in no record, until the page loads again. Shown | left (open question 4) |
+
+## 10. The old file against the new
+
+The builder keeps the scripts outside the repository and writes the totals in `B11a.md` to `B11e.md`. The old side of each part is the bundle before that part, so only its own changes can differ. **D-numbers of a part are checked on the new side alone.**
+
+- **Part a, in Node.** Random `Sitting`s, 20,000: the record of `draftEdit`, `committedEdit`, `recoveredEdit` against the old file run over a fake element. Then lists of 60 steps, 400 of them: open, key, typed back, commit, reopen, answer, undo, late answer, delete. Equal: stored records, queued posts with their options, events. Then the new side alone with storage refusing, taking again, and reloads, 600 lists: after each step the last words typed are in storage or in `waiting()`, and no revision was sent with two wordings.
+- **Part b, in Chromium.** One operation at a time on random blocks (bold, `br`, links, nested lists, blank text): split, join, delete a span, insert, each type, bold and italic. Equal: the page's markup and the caret as unit and offset.
+- **Part c, pictures.** Bar in its five states, menu down and up, frame with one and three blocks, line, placeholder, a narrow window; light and dark: byte for byte, before colors move to tokens. Then once more with tokens, looked at by a person. `gapAt`: 7,500 points on five pages, at most 5 different, each looked at. `barSpotFor` against the old numbers on 10,000 random facts.
+- **Part d, a walk,** on `blog.html`, `lists.html`, `md_render.html`, `edits-tab-doc.html` and `formatting-doc.html`; old bundle and new, real boot, no server; 8 seeds of 300 steps a page:
+  - open by chord, by click in edit state, by a gap, by the line; click in, out, on a link, on the rail;
+  - letters, space, the shortcuts, Enter, Shift-Enter, Backspace, Delete, word deletes, arrows with and without Shift, Home, End, Tab, Escape, Cmd-A, B, I, Z, Y, the six hotkeys;
+  - paste of one line, three blocks, markup; a drop; cut; a composition through the protocol;
+  - each bar button, the menu by keys;
+  - the page: replace the block, its parent, all of `main`; change its words, tag or a neighbor; put a block above; remove it; a morph event;
+  - undo from the row; delete; Present mode; blur; scroll; resize; a client-side move and back; storage refusing and taking; a reload.
+
+  | Must be equal after each step | Except |
+  | --- | --- |
+  | records in the order they were made, without ids and times | D1 to D7, D12, D14 |
+  | posts: state, `rev`, options, order for each item | D15 |
+  | events told | D15 |
+  | `main`'s markup without Lahe's own attributes | D1, D9, D17, D18 |
+  | caret, focus, open or not, the state report | D4, D8, D10, D11 |
+  | bar, line, placeholder, screen reader line | D22 |
+  | words on screen in no record | the new side: only while storage refuses |
+
+- **Part e.** 100 remounts of each kind; equal: the listener count by group, the order of the five steps, the log. D19 and D21 alone.
+
+**Keeping the walk steady,** from `B5b.md` and `B10b.md`: replace ids by order; leave a region's `lost` out of the immediate look, as replay stamps it on its own time; look again after a longer wait before calling a settled difference; run old against old on each seed first, and put aside a seed that differs from itself; no slide deck. New here: stop the 1,000 ms burst timer from deciding (mock the page's clock, or wait 1,100 ms before each undo); put the pointer off the page unless the step is about it, or the line's loop changes what is drawn; keep the outbox short, the write of a long one moves timers.
+
+**Show that it can fail** first: save a key on a 50 ms timer; leave `moved` out of a split; read the stored record at the commit in place of the edit's own; drop one touched block from the reader. Each must be reported.
