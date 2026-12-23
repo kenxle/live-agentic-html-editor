@@ -59,7 +59,7 @@ test("catalog.list carries the state dir only when it is not the default, and th
     reader: { list: async () => JSON.parse(JSON.stringify(LIST)) },
     queue: {}, store: {}, ops: {}, sessions: {}, log: () => {}
   });
-  const listed = (await actions.list(T0)).body;
+  const listed = JSON.parse((await actions.list(T0, null)).catalogRaw.bytes.toString("utf8"));
   assert.equal(listed.state_dir, stateDir.flagFor(dir));
   listed.attached = null;
   const view = vm.build(vm.readLibrary(listed), vm.withPanel(vm.withFetch(vm.initialState(), { ok: true }), "r_mounted", "no_agent"), T0, {

@@ -188,6 +188,25 @@ function addressOf(w, file) {
   return "http://" + found.name + ".lahe.localhost:" + w.helper.pagesPort + "/" + file;
 }
 
+test("the list's address carries the stamp the page holds, and the answer is then only the changes", async (t) => {
+  const w = await world(t);
+  const whole = await api(w, "catalog.list");
+  assert.equal(whole.status, 200, whole.text);
+  assert.ok(whole.json.sessions.length > 0);
+  const route = protocol.route("catalog.list");
+  const ask = (since) =>
+    raw(w.helper.port, {
+      method: route.method,
+      path: route.path + "?since=" + encodeURIComponent(since),
+      headers: { host: "127.0.0.1:" + w.helper.port, "sec-fetch-site": "same-origin", [protocol.HEADER.CLIENT]: protocol.CLIENT_CATALOG, [protocol.HEADER.TOKEN]: w.token }
+    });
+  const changes = await ask(whole.json.stamp);
+  assert.equal(changes.status, 200, changes.text);
+  assert.equal(changes.json.since, whole.json.stamp);
+  assert.deepEqual(changes.json.sessions, []);
+  assert.equal((await ask("../x")).json.sessions.length, whole.json.sessions.length);
+});
+
 // ---------------------------------------------------------------------------
 // Open
 // ---------------------------------------------------------------------------
