@@ -1620,3 +1620,46 @@ One Linux machine, 4 cores, Node 24.24, Chromium. The scripts are outside the re
 | `Sec-Fetch-Site` from three kinds of page in Chromium | always sent; a script could not clear it |
 
 No body was written for SV5b2's and SV5b3's modules. No browser spec, no full suite, nothing in Firefox, in WebKit or on a Mac was run.
+
+## Hand-back
+
+**Size.** 87 statements. 23 modules for three files (3,322 lines). 286 old cases in 30 files: 94 move, 190 stay, 2 dropped.
+
+**What someone would notice**
+
+- A full disk no longer ends the server (D5).
+- No "open in another window" because the server stood still or restarted (D1, D2). A window that died can block another for up to 30 s longer.
+- A retirement or an origin the disk refused is not believed (D8).
+- One failed read at a start no longer erases a review's pages, source and `--only` (D9).
+- A comment whose wake line failed still wakes the agent (D15).
+- A retired review's page can be told so (D16), once the page reads it.
+- A fault inside the server says so, not "malformed" (D17).
+- `lahe status` prints whole addresses (D24).
+
+**Security, for the owner.** One new check: `review.write` refuses browsers (D20). It stops a page from recording any file as its own. Its own commit. D18 and D19 tighten. D1 to D3 loosen in time only, and D16 tells a page one more fact. Yes to each. No check is weakened, moved or merged. Of 64 checks broken on purpose, 33 failed no test in 36 files; each gets one.
+
+**Work that grew too fast**
+
+- Each beat wrote every holder: 21 million characters every 10 s with 250 pages. Now one write in 5 s.
+- One stamp wrote `service.json` (1.57 MB) once for each old port. Now once a second at most.
+- `lahe add` read all 7,300 reviews twice. Now once. The rest is the CLI slice's.
+- Left: a new review writes `service.json` whole.
+
+**Limits changed.** The 30 s and 390 s leave out the server's own time. A secret given back: 60 s, was 5. New: a 5 s stall clock, 5 s for beats, 1 s for `service.json`, 1 minute for a review being made.
+
+**Open questions, with my recommendation**
+
+1. D5 and D9 on main now, as one small pull request: yes.
+2. `review_retired` is read by B9c: yes.
+3. D20: yes, the owner's word.
+4. An ended review that gets a new comment: a slice of its own.
+5. 30 s more for a dead window: yes.
+6. The new words: yes, shown beside the old.
+7. A review made again from its log lacks `--only`: a log line is enough.
+8. `service.json` without the list of reviews: with the CLI slice.
+
+**The cut.** SV5b1, windows, `service.json` and Library addresses: can start now. SV5b2, reviews: after SV4b. SV5b3, routes: after SV4c. One Sonnet builder each, on Linux with Chromium. Read SV5b1's window rules line by line.
+
+**Proved by running.** The faults marked "shown" or "ran", on today's code. The crash, on a file system that was really full. The counts at 7,300 reviews. The new window modules: written, compiled, equal to the old over 26,700 random steps, and stopped by a planted fault. D20 and D22 on a copy. What Chromium sends. That every signature compiles.
+
+**Only read.** Row 18 of the false statements, the cases with a reordered goodbye, SV4b's and SV4c's names, and what the callers do with an answer. SV5b2 and SV5b3 have no trial version. D8 to D19 were not built. No browser spec, no full suite, nothing on a Mac.
