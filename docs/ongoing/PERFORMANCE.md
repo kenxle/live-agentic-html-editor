@@ -49,7 +49,7 @@ How the helper keeps to it:
   first. Then the reviews, the old page-server records, the sites and the window
   table are read, the reviews and records 50 at a time. Until that is done a
   command's plain `health` hears `starting: true`, and every other request waits
-  at the door (`src/service/request_door.js`), so a start makes an answer late,
+  at the door (`src/server/http/request-door.ts`), so a start makes an answer late,
   never wrong.
 - **One request a turn, and no read for a caller who left.** After a stall the
   queue is mostly retries of callers who gave up. A GET or HEAD whose connection

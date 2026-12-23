@@ -64,3 +64,41 @@ An agent is woken by a transition and never by typing: `item.ready`, and `item.r
 **A fault is not a refusal.** A page that hears "malformed" gives its words up; one that hears "could not do this just now" sends them again. A 500 says nothing of what failed, because the reason can name the state folder.
 
 **What the rail hears** (`agent-answer.ts`). What waits is counted once for each `seq` of a log, not once for each poll. The oldest item is dated from when it last became work, not from when the card was made, and a comment held in the browser from its release. An item the page check holds open is dated from the agent's reply: the agent answered, so nobody has been silent. A review with no session is never told that no agent is listening.
+
+# The request, before and around the handler
+
+## `request-door.ts`: before anything is handled
+
+The server listens before it has read anything. A server that is not on its port looks dead: commands start another one, and every open page says it cannot be reached. But until all is read, every answer would be wrong: "unknown review", "not registered", a second window. So a request waits at the door, and only `health` says that it is starting.
+
+After a stall the requests of callers who gave up stand in front of the live ones, and doing each of them makes the next stall. Node reads a goodbye on the turn after it reads the request. So a request waits that one turn, and a read whose caller has left is dropped. A post is always carried out: a page sends the reviewer's last words as its tab closes. Node throws away a body that nobody was reading when the connection closed, so reading begins as the request arrives. `empty()` is for the stop: it answers once everything that waited has been carried out.
+
+## `bodies.ts`
+
+A body is one of three answers, read, too large or broken, and never a thrown error with a flag on it. A request is read once, however often it is asked for. The menu bar's routes have a limit of 4 KiB and answer their own 413, so no caller can make the server hold more. Past the limit the rest is thrown away unread, and a caller still sending 8 MiB beyond it is cut off.
+
+## `dispatch.ts`: the Host first
+
+Any website can make its own name point at this computer. What tells its request from ours is the Host it carries. So the Host is looked at before a preflight and before a route. A refused Host is one log line, and 256 in all: any page can send random ones.
+
+A page's name is not answered on the API port. The page would run there under a second origin.
+
+The dispatch exists before the ports do, because the server listens before it reads. `ready()` hands it the parts, and only it knows the two states. `ListenerKind` is declared here until the listeners have a module of their own.
+
+An address that is no address (`//`, `http://[/x`) is a 400. It used to be a fault: a 500 and a log line for each.
+
+## `answers.ts`
+
+Every JSON answer is `no-store` and varies by origin. A CORS header is written only for an origin that was checked, never `*`, except for the layer's script, which is public code. A Library answer carries the page's policies and no CORS header. A signed answer is signed over the bytes sent.
+
+## `page-addresses.ts`
+
+A browser hides every refusal from a page. `health` is the one place where a page can find out why nothing works. So it must not guess. A retired review is named only to the address it would answer at.
+
+## `library-requests.ts`
+
+"Seen" keeps the server up for two minutes. It is stamped when the answer has gone, so a page that left does not count. An answer that says nothing changed is a look too.
+
+## `review-requests.ts`, `command-requests.ts`, `signed-requests.ts`
+
+Each reads, checks and answers its own kind, so what a kind of route may be told stands in one place. A body that is no JSON is `null` and is refused after the checks, so a hostile page never learns the difference between bad JSON and a bad token. The review id comes from the address, then from the body; the origin only ever from its header, which a page cannot forge. A signed request's headers are checked before its body is read.

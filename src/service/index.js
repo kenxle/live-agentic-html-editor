@@ -14,29 +14,15 @@
 // port makes the reconnect promise false the first time the helper restarts: the
 // page has a port baked into its script tag and no way to learn a new one.
 //
-// EVERY REQUEST GOES THROUGH auth.check. There is one call site below and no
-// branch around it. Two routes ask for no credential, health and library.get
-// (the built library, which is public code with no review data in it), and both
-// exemptions are protocol.js's (AUTH.NONE), not this file's.
-//
-// ORDER OF WORK IN A REQUEST:
-//
-//   1. Match the method and path to a route on the wire. No match, 404.
-//   2. OPTIONS is answered as a preflight, and it is allowed only for an origin
-//      some review has registered. A preflight gates the browser and nothing
-//      else, so the real request behind it is still fully checked.
-//   3. Read the body, under a hard cap.
-//   4. Resolve the review id from the query string, falling back to the body.
-//   5. ONE call to auth.check. It either passed or the request is refused with a
-//      line in the helper log naming the check that failed.
-//   6. Dispatch to the handler, which receives the VERIFIED review id.
+// A REQUEST is handled by src/server/http/: dispatch.ts decides which kind of
+// route it is, and every kind goes through the one auth.check. This file
+// starts the server, keeps its timers and stops it.
 //
 // Node-only.
 
 "use strict";
 
 var http = require("node:http");
-var crypto = require("node:crypto");
 var fs = require("node:fs");
 var path = require("node:path");
 
@@ -46,12 +32,13 @@ var stateDirModule = require("./state_dir.js");
 var logModule = require("./log.js");
 var reviewsModule = require("./reviews.js");
 var reviewFiles = require("./review_files.js");
-var requestDoor = require("./request_door.js");
+var dispatchModule = require("../server/http/dispatch.ts");
+var bodiesModule = require("../server/http/bodies.ts");
+var pageAddressesModule = require("../server/http/page-addresses.ts");
+var cliSecretModule = require("../server/sites/cli-secret.ts");
 var authModule = require("./auth.js");
-var routes = require("./routes.js");
 var projection = require("./projection.js");
 var agentSessionsModule = require("./agent_sessions.js");
-var catalogPage = require("./catalog_page.js");
 var catalogReader = require("./catalog_reader.js");
 var catalogStore = require("./catalog_store.js");
 var catalogRequests = require("./catalog_requests.js");
@@ -70,16 +57,6 @@ var pageRoutesModule = require("./page_routes.js");
 // Read from package.json rather than restated here, so the version the helper
 // reports cannot drift from the version the repo ships.
 var VERSION = require("../../package.json").version;
-
-// A body larger than this is refused before it is parsed. The library's own
-// largest post is an unload flush, which the browser already caps near 64KB
-// (protocol.FLUSH.KEEPALIVE_MAX_BYTES); a megabyte is generous for a re-post
-// backlog and still bounded.
-var MAX_BODY_BYTES = 8 * 1024 * 1024;
-
-// summary.open's body is {review, summary_version}: a few dozen bytes. Its cap
-// is small so no caller, a page included, can make the helper hold more.
-var SUMMARY_BODY_MAX_BYTES = 4 * 1024;
 
 // The built library, which the helper serves at GET /lahe-layer.js so the
 // script line on a page can be one absolute URL rather than a relative path
@@ -155,31 +132,6 @@ function loadLibrary(bundlePath) {
 function envMs(name) {
   var value = Number(process.env[name]);
   return Number.isFinite(value) && value > 0 ? value : undefined;
-}
-
-function readBody(req, limit) {
-  return new Promise(function (resolve, reject) {
-    var chunks = [];
-    var size = 0;
-    var done = false;
-    req.on("data", function (chunk) {
-      if (done) return;
-      size += chunk.length;
-      if (size > limit) {
-        done = true;
-        reject(Object.assign(new Error("body too large"), { code: "BODY_TOO_LARGE" }));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("end", function () {
-      if (!done) resolve(Buffer.concat(chunks).toString("utf8"));
-    });
-    req.on("error", function (err) {
-      if (!done) reject(err);
-    });
-  });
 }
 
 /**
@@ -311,135 +263,16 @@ async function start(opts, took) {
   // waits at the door until everything an answer needs has been read.
   //
   // A port that is taken is also found out before anything is touched.
-  var door = requestDoor.createDoor({
-    whileStarting: function (req, res) {
-      var health = protocol.route("health");
-      var plain = req.method === health.method && req.url === health.path && req.headers[protocol.HEADER.ORIGIN] === undefined;
-      if (!plain || protocol.classifyHost(req.headers[protocol.HEADER.HOST], { pagesPort: boundPagesPort, laheNames: false }).family !== protocol.HOST_FAMILY.API) return false;
-      respond(res, 200, {
-        ok: true,
-        starting: true,
-        version: VERSION,
-        api: protocol.API_VERSION,
-        service_contract: protocol.SERVICE_CONTRACT,
-        started_at: startedAt,
-        catalog_seen_at: null,
-        always_on: alwaysOn,
-        state_id: stateId
-      }, null, null);
-      return true;
-    },
-    arriving: function (req) { startReading(req); }
-  });
-
-  // HOST DISPATCH COMES FIRST, on every listener, before the preflight and
-  // before any route is matched. Each family answers a closed set of Hosts:
-  //
-  //   api      loopback names, on either port: today's handling, unchanged
-  //   library  library.lahe.localhost: the Library's routes only
-  //   page     a registered name, on the pages port only
-  //   anything else is a 400, and a page name on the API port is too
   var stallClock = stallClockModule.createStallClock({ onStall: function (late) { reviews.stalled(late); } });
-  function dispatch(listener) {
-    return function (req, res) {
-      door.admit(req, res, function () {
-        stallClock.look();
-        route(listener, req, res);
-      });
-    };
-  }
-
-  function familyOf(req) {
-    return protocol.classifyHost(req.headers[protocol.HEADER.HOST], {
-      pagesPort: boundPagesPort,
-      laheNames: !!addresses && addresses.laheNamesVerified()
-    });
-  }
-
-  /** Do the API's routes answer this Host, for this path? */
-  function isForTheApi(family, req) {
-    return family.family === protocol.HOST_FAMILY.API ||
-      (family.family === protocol.HOST_FAMILY.LIBRARY && routes.isCatalogPath(req.url));
-  }
-
-  // How many summary bodies were read: a test's proof that a refused post is
-  // turned away before its body is.
-  var summaryCounters = { bodiesRead: 0 };
-
-  // A POST's body, being read since the request arrived: request -> a promise.
-  // It waits in memory until the request's turn, under the cap its route has.
-  var bodies = new WeakMap();
-
-  /**
-   * Read the body of a request now, if its route will want it. A Host nothing
-   * answers, a path with no route, and a menu bar post its headers alone refuse
-   * are not read.
-   */
-  function startReading(req) {
-    if (req.method !== "POST" || !isForTheApi(familyOf(req), req)) return;
-    var pathname;
-    try { pathname = new URL(req.url, "http://" + protocol.DEFAULT_HOST).pathname; } catch (err) { return; }
-    var summaryRoute = routes.matchSummaryRoute(req.method, pathname);
-    if (!summaryRoute && !routes.matchSiteRoute(req.method, pathname) && !routes.matchCatalogRoute(req.method, req.url) &&
-        !routes.matchRoute(req.method, pathname)) return;
-    if (summaryRoute && !authModule.checkProofRequest({ routeName: summaryRoute.name, headers: req.headers, headersOnly: true }).ok) return;
-    var body = summaryRoute ? readCappedBody(req, SUMMARY_BODY_MAX_BYTES) : readBody(req, MAX_BODY_BYTES);
-    // A body that breaks off is answered on its turn, by whoever asks for it.
-    body.catch(function () {});
-    bodies.set(req, body);
-  }
-
-  /** The body startReading began, or begins now for a Host it could not place when the request came. */
-  function bodyOf(req) {
-    if (!bodies.has(req) && req.destroyed) return Promise.reject(new Error("the connection closed before the body was read"));
-    if (!bodies.has(req)) startReading(req);
-    return bodies.get(req);
-  }
-
-  /** A 500 says nothing of what failed: the reason can name a path, and it is in the log. */
-  function serverError(requestId) {
-    return protocol.errorBody("PROTO_SERVER_ERROR", null, requestId, null);
-  }
-
-  /** The origin that may read a fault: the one the preflight would let ask. */
-  function readableBy(req) {
-    var origin = req.headers[protocol.HEADER.ORIGIN];
-    if (routes.isCatalogPath(req.url)) return null;
-    try {
-      return anyReviewRegistered(origin) ? String(origin) : null;
-    } catch (err) {
-      return null;
-    }
-  }
-
-  function route(listener, req, res) {
-    var host = req.headers[protocol.HEADER.HOST];
-    var family = familyOf(req);
-    if (isForTheApi(family, req)) {
-      handle(req, res).catch(function (err) {
-        log.helperLog("unhandled error serving " + req.method + " " + req.url + ": " + err.message);
-        if (res.headersSent) return res.end();
-        respond(res, 500, serverError(null), readableBy(req));
-      });
-      return;
-    }
-    if (family.family === protocol.HOST_FAMILY.PAGE && listener === "pages") {
-      try {
-        pageRoutes.handle(req, res, family.name);
-      } catch (err) {
-        log.helperLog("unhandled error serving a page of " + family.name + ": " + err.message);
-        if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
-        res.end("could not serve this page\n");
-      }
-      return;
-    }
-    refuseHost(req, res, host, listener);
-  }
-
-  // One line per refusal, naming the Host and the port it came in on and
-  // nothing about the page asked for.
-  // One line per distinct Host, capped: any web page can send random Hosts.
-  var refusedHosts = logModule.createNoteOnce(log, "further refused Hosts are not logged until the helper restarts");
+  function laheNamesVerified() { return !!addresses && addresses.laheNamesVerified(); }
+  var dispatch = dispatchModule.createDispatch({
+    log: log,
+    starting: { version: VERSION, startedAt: startedAt, alwaysOn: alwaysOn, stateId: stateId },
+    pagesPort: function () { return boundPagesPort; },
+    laheNames: laheNamesVerified,
+    beforeEach: function () { stallClock.look(); }
+  });
+  var door = dispatch.door;
 
   var listeners = [];
 
@@ -458,7 +291,7 @@ async function start(opts, took) {
    * other failure.
    */
   function listenOn(kind, listenPort, listenHost, required) {
-    var created = http.createServer(dispatch(kind));
+    var created = http.createServer(dispatch.answer(kind));
     return new Promise(function (resolve, reject) {
       created.once("error", function (err) {
         if (required) return reject(err);
@@ -554,42 +387,13 @@ async function start(opts, took) {
     printedPort: function () { return addresses ? addresses.printedPort() : boundPagesPort; }
   });
 
-  /** A page's request to the API: is its site origin good for this review? */
-  function siteOriginAllowed(reviewId, origin) {
-    if (boundPagesPort === null) return false;
-    var name = protocol.siteNameFromOrigin(origin, boundPagesPort, !!addresses && addresses.laheNamesVerified());
-    var site = name ? sites.get(name) : null;
-    var review = site ? reviews.get(reviewId) : null;
-    return !!review && answersOn(site, review);
-  }
-
-  // A review that followed its document out of a removed worktree answers at
-  // the main copy (spec 20261015.01 R6); the moves are read only when the
-  // direct match fails.
-  function answersOn(site, review) {
-    return pageRoutesModule.reviewAnswersOnSite(site, review, function () { return pageRoutesModule.registryFor(dir); });
-  }
-
-  /**
-   * Is this retired review asked about from an address that would be good but
-   * for the retirement? Only that page is told, so another website learns
-   * nothing about which ids are real.
-   */
-  function retiredAtItsAddress(reviewId, origin, known) {
-    if (!reviews.isRetired(reviewId)) return false;
-    if (known) return true;
-    if (boundPagesPort === null) return false;
-    var name = protocol.siteNameFromOrigin(origin, boundPagesPort, !!addresses && addresses.laheNamesVerified());
-    var site = name ? sites.get(name) : null;
-    return !!site && answersOn(site, Object.assign({}, reviews.get(reviewId), { retired_at: undefined }));
-  }
-
-  /** The preflight's question for a site origin: is it a registered site? */
-  function siteOriginKnown(origin) {
-    if (boundPagesPort === null) return false;
-    var name = protocol.siteNameFromOrigin(origin, boundPagesPort, !!addresses && addresses.laheNamesVerified());
-    return !!name && !!sites.get(name);
-  }
+  var pageAddresses = pageAddressesModule.createPageAddresses({
+    dir: dir,
+    reviews: reviews,
+    sites: sites,
+    pagesPort: boundPagesPort,
+    addresses: { laheNamesVerified: laheNamesVerified }
+  });
   // The Library token (the D11 amendment), minted in memory for this helper's
   // life only. library.lahe.localhost answers at the pages port.
   var catalog = authModule.createCatalogState();
@@ -598,24 +402,14 @@ async function start(opts, took) {
   // The clock every Library action, the sweep and the CLI proof's window read.
   var now = typeof opts.now === "function" ? opts.now : function () { return Date.now(); };
   // The CLI secret, read again only when its file moved. The menu bar signs
-  // every poll with it and every answer is signed back, so an open, a read
-  // and a close twice a poll become one stat each; a replaced file is read at
-  // once, which is how the app recovers from a new secret.
-  var secretFile = sitesModule.secretPath(dir);
-  var secretHeld = { key: null, value: null };
-  function cliSecret() {
-    var stat = fs.statSync(secretFile, { throwIfNoEntry: false });
-    var key = stat ? stat.size + ":" + stat.mtimeMs + ":" + stat.ino : null;
-    if (key === null) return null;
-    if (key !== secretHeld.key) secretHeld = { key: key, value: sitesModule.readCliSecret(dir) };
-    return secretHeld.value;
-  }
+  // every poll with it and every answer is signed back.
+  var cliSecret = cliSecretModule.createHeldSecret(dir);
   var auth = authModule.createAuth({
     log: log,
     reviews: reviews,
     catalog: catalog,
     cliSecret: cliSecret,
-    siteOriginAllowed: siteOriginAllowed,
+    siteOriginAllowed: pageAddresses.siteOriginAllowed,
     now: now
   });
   // Created here rather than down with the rest of `deps` (below) because the
@@ -736,28 +530,25 @@ async function start(opts, took) {
     // The port a printed address carries (80 once the forward is proved), and
     // whether .lahe Hosts are answered. Both from addresses.js.
     printedPort: function () { return addresses ? addresses.printedPort() : boundPagesPort; },
-    laheNamesVerified: function () { return !!addresses && addresses.laheNamesVerified(); }
+    laheNamesVerified: laheNamesVerified
   };
+
+  dispatch.ready({
+    auth: auth,
+    addresses: pageAddresses,
+    deps: deps,
+    log: log,
+    cliSecret: cliSecret,
+    alwaysOn: alwaysOn,
+    stateId: stateId,
+    pages: pageRoutes
+  });
 
   // 3A's projector: it folds every review's reply files on protocol.REPLY_POLL's
   // interval and rewrites review.json whenever a review's log moves. One line,
   // here, because the agent loop has to run for the life of the helper rather
   // than only while a page happens to be asking something.
   projection.startWatching(deps);
-
-  function refuseHost(req, res, host, listener) {
-    var requestId = crypto.randomBytes(8).toString("hex");
-    var shown = JSON.stringify(String(host === undefined ? "none" : host).slice(0, 200));
-    refusedHosts.say(listener + "\u0000" + shown,
-      "refused Host " + shown + " on the " + listener + " port: check " + protocol.CHECK.HOST +
-        " failed [request " + requestId + "]");
-    var body = protocol.errorBody("PROTO_BAD_HOST", null, requestId, protocol.CHECK.HOST);
-    if (routes.isCatalogPath(req.url)) {
-      respondCatalogJson(res, protocol.statusFor("PROTO_BAD_HOST"), body, requestId);
-      return;
-    }
-    respond(res, protocol.statusFor("PROTO_BAD_HOST"), body, null, requestId);
-  }
 
   /** What service.json says about pages, for the CLI to follow. */
   function pagesReport() {
@@ -771,499 +562,6 @@ async function start(opts, took) {
       // The port `lahe review` prints: 80 once the forward is proved.
       printed_port: addresses ? addresses.printedPort() : boundPagesPort
     };
-  }
-
-  function respond(res, status, body, origin, requestId) {
-    var headers = {
-      "Content-Type": protocol.JSON_CONTENT_TYPE,
-      "Cache-Control": "no-store",
-      Vary: "Origin"
-    };
-    if (requestId) headers[protocol.HEADER.REQUEST_ID] = requestId;
-    if (origin) {
-      // The exact origin, echoed. No wildcard and no reflection of whatever
-      // asked: this is only ever set from an origin the check block already
-      // matched against the review's registered set. The literal string "null"
-      // is what a page opened from disk sends, and it is a legitimate value here
-      // (see the 1A file:// spike, architecture D11).
-      headers["Access-Control-Allow-Origin"] = origin;
-    }
-    res.writeHead(status, headers);
-    res.end(body === null || body === undefined ? "" : JSON.stringify(body));
-  }
-
-  // A handler that answers with bytes rather than JSON (the library route).
-  // Separate from respond() so the JSON content type stays the one thing every
-  // other route can count on. Any origin may load it: it is a script tag on a
-  // page, it carries no review data, and a browser loading a <script> does not
-  // send an Origin header at all.
-  function respondRaw(res, status, raw, requestId) {
-    var headers = {
-      "Content-Type": raw.contentType,
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*"
-    };
-    if (requestId) headers[protocol.HEADER.REQUEST_ID] = requestId;
-    res.writeHead(status, headers);
-    res.end(raw.text);
-  }
-
-  // Every catalog response, refusals included: the page's policies, and no CORS
-  // header of any kind. The Library is same-origin only.
-  function respondCatalog(res, status, contentType, bytes, requestId) {
-    var headers = catalogPage.securityHeaders();
-    headers["Content-Type"] = contentType;
-    if (requestId) headers[protocol.HEADER.REQUEST_ID] = requestId;
-    res.writeHead(status, headers);
-    res.end(bytes);
-  }
-
-  function respondCatalogJson(res, status, body, requestId) {
-    respondCatalog(
-      res,
-      status,
-      protocol.JSON_CONTENT_TYPE,
-      body === null || body === undefined ? "" : JSON.stringify(body),
-      requestId
-    );
-  }
-
-  /** Every origin any review has registered, for the preflight answer. */
-  function anyReviewRegistered(origin) {
-    if (!origin) return false;
-    return siteOriginKnown(origin) || reviews.originHeld(origin);
-  }
-
-  async function handle(req, res) {
-    var requestId = crypto.randomBytes(8).toString("hex");
-    var url = new URL(req.url, "http://" + protocol.DEFAULT_HOST);
-    var origin = req.headers[protocol.HEADER.ORIGIN];
-    var effectiveOrigin = origin === undefined || origin === null || origin === "" ? "null" : String(origin);
-
-    // The preflight. It carries no token and names no review by design, so the
-    // only thing it can be judged on is whether some review registered the
-    // origin. It grants the browser permission to SEND the real request; the
-    // real request is then checked in full, which is where a refusal happens.
-    if (req.method === "OPTIONS") {
-      // Nor a summary route: a program the person runs never preflights.
-      if (routes.isSummaryPath(url.pathname)) {
-        respondSigned(res, protocol.statusFor("AUTH_REFUSED"), { error: { code: "AUTH_REFUSED", detail: "a preflight is refused" } }, "", requestId);
-        return;
-      }
-      // The preflight never approves a catalog route, whatever origin asks. The
-      // Library's own page is same-origin and never preflights; anything that
-      // does is another page, including a document on another loopback port
-      // whose origin a review registered.
-      if (routes.isCatalogPath(req.url)) {
-        log.helperLog(
-          "refused preflight: catalog path, origin " + JSON.stringify(effectiveOrigin.slice(0, 200)) + " [request " + requestId + "]"
-        );
-        respondCatalogJson(
-          res,
-          protocol.statusFor("PROTO_CROSS_SITE"),
-          protocol.errorBody("PROTO_CROSS_SITE", null, requestId, protocol.CHECK.SEC_FETCH_SITE),
-          requestId
-        );
-        return;
-      }
-      if (!anyReviewRegistered(effectiveOrigin)) {
-        log.helperLog(
-          "refused preflight: origin " + effectiveOrigin + " is registered on no review [request " + requestId + "]"
-        );
-        respond(res, protocol.statusFor("PROTO_FORBIDDEN_ORIGIN"), protocol.errorBody("PROTO_FORBIDDEN_ORIGIN", effectiveOrigin, requestId, protocol.CHECK.ORIGIN), null, requestId);
-        return;
-      }
-      res.writeHead(204, {
-        "Access-Control-Allow-Origin": effectiveOrigin,
-        "Access-Control-Allow-Headers": [
-          protocol.HEADER.CONTENT_TYPE,
-          protocol.HEADER.CLIENT,
-          protocol.HEADER.TOKEN
-        ].join(","),
-        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-        "Access-Control-Max-Age": "600",
-        Vary: "Origin"
-      });
-      res.end();
-      return;
-    }
-
-    // The menu bar's summary: a signed request, and a signed answer.
-    var summaryRoute = routes.matchSummaryRoute(req.method, url.pathname);
-    if (summaryRoute) {
-      await handleSummary(req, res, summaryRoute, url, requestId);
-      return;
-    }
-
-    // site.bind: the CLI secret and no Origin, checked by the one call site.
-    var siteRoute = routes.matchSiteRoute(req.method, url.pathname);
-    if (siteRoute) {
-      await handleSite(req, res, siteRoute, url, requestId);
-      return;
-    }
-
-    // The Library's routes match on the RAW path, before URL normalization, so a
-    // `../` in an asset name stays inside the asset name (see matchCatalogRoute).
-    var catalogMatch = routes.matchCatalogRoute(req.method, req.url);
-    if (catalogMatch) {
-      await handleCatalog(req, res, catalogMatch, url, requestId);
-      return;
-    }
-
-    var route = routes.matchRoute(req.method, url.pathname);
-    if (!route) {
-      respond(res, 404, protocol.errorBody("PROTO_BAD_REQUEST", "no route for " + req.method + " " + url.pathname, requestId, null), null, requestId);
-      return;
-    }
-
-    var rawBody = "";
-    if (req.method === "POST") {
-      try {
-        rawBody = await bodyOf(req);
-      } catch (err) {
-        auth.refuse({ routeName: route.name, requestId: requestId }, "PROTO_BAD_REQUEST", err.message);
-        respond(res, 400, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), null, requestId);
-        return;
-      }
-    }
-
-    var body = null;
-    if (rawBody) {
-      try {
-        body = JSON.parse(rawBody);
-      } catch (err) {
-        // Left as null. The check block runs first either way, so a hostile page
-        // never learns the difference between bad JSON and a bad token.
-        body = null;
-      }
-    }
-
-    // The review id: the query string, then the body. The ORIGIN is never read
-    // from either one; it comes from the request's own header, which a page
-    // cannot forge, and that is what makes the allowlist the real control.
-    var reviewId = url.searchParams.get("review");
-    if (!reviewId && body && typeof body.review === "string") reviewId = body.review;
-
-    // THE ONE CALL SITE.
-    var checked = auth.check({
-      routeName: route.name,
-      headers: req.headers,
-      review: reviewId,
-      method: req.method,
-      path: url.pathname,
-      requestId: requestId
-    });
-
-    if (!checked.ok) {
-      respond(
-        res,
-        checked.status,
-        protocol.errorBody(checked.code, null, requestId, checked.check),
-        null,
-        requestId
-      );
-      return;
-    }
-
-    // The page checked in. Any authenticated route from the LIBRARY counts (a
-    // read, an event post, a reply poll), which is what lets `lahe status` tell
-    // an agent truthfully whether the reviewer's page is connected. A CLI
-    // request never counts; see reviews.touch.
-    if (checked.review) reviews.touch(checked.review, req.headers[protocol.HEADER.CLIENT]);
-
-    var query = {};
-    url.searchParams.forEach(function (value, key) {
-      query[key] = value;
-    });
-
-    var handler = routes.handlerFor(route.name);
-    var outcome;
-    try {
-      outcome = await handler(
-        {
-          routeName: route.name,
-          review: checked.review,
-          origin: checked.origin,
-          query: query,
-          body: body,
-          requestId: requestId
-        },
-        deps
-      );
-    } catch (err) {
-      log.helperLog("route " + route.name + " failed: " + err.message + " [request " + requestId + "]");
-      respond(res, 500, serverError(requestId), checked.origin, requestId);
-      return;
-    }
-
-    if (route.name === "health" && outcome && outcome.body) {
-      outcome.body.always_on = alwaysOn;
-      // The state-folder id goes only to a caller with no Origin: the CLI.
-      // /health answers any page, and a permanent random value every website
-      // can read is a tracking ID (security review S1).
-      if (origin === undefined) outcome.body.state_id = stateId;
-      // A page that names its review is told whether its own address is good
-      // for it. The browser hides every refusal from a page, so this is the
-      // one place it can find out (sync.js, "What a failed request means").
-      else if (reviewId) {
-        var known = auth.addressKnown(reviewId, origin);
-        outcome.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN] = known;
-        if (retiredAtItsAddress(reviewId, origin, known)) outcome.body[protocol.HEALTH_FIELD.REVIEW_RETIRED] = true;
-      }
-    }
-
-    if (outcome && outcome.raw) {
-      respondRaw(res, outcome.status || 200, outcome.raw, requestId);
-      return;
-    }
-
-    if (outcome && outcome.error) {
-      respond(
-        res,
-        outcome.status || protocol.statusFor(outcome.error.code),
-        protocol.errorBody(outcome.error.code, outcome.error.detail, requestId, null),
-        checked.origin,
-        requestId
-      );
-      return;
-    }
-    respond(res, (outcome && outcome.status) || 200, outcome ? outcome.body : null, checked.origin, requestId);
-  }
-
-  // One site.bind request. Its response carries no CORS header: no page may
-  // read it, and the check block refuses any request with an Origin anyway.
-  async function handleSite(req, res, route, url, requestId) {
-    var body = null;
-    try {
-      var rawBody = await bodyOf(req);
-      body = rawBody ? JSON.parse(rawBody) : null;
-    } catch (err) {
-      body = null;
-    }
-    var checked = auth.check({
-      routeName: route.name,
-      headers: req.headers,
-      review: null,
-      method: req.method,
-      path: url.pathname,
-      requestId: requestId
-    });
-    if (!checked.ok) {
-      respond(res, checked.status, protocol.errorBody(checked.code, null, requestId, checked.check), null, requestId);
-      return;
-    }
-    var outcome;
-    try {
-      outcome = await routes.handlerFor(route.name)(
-        { routeName: route.name, review: null, origin: null, query: {}, body: body, requestId: requestId },
-        deps
-      );
-    } catch (err) {
-      log.helperLog("route " + route.name + " failed: " + err.message + " [request " + requestId + "]");
-      respond(res, 500, serverError(requestId), null, requestId);
-      return;
-    }
-    if (outcome && outcome.error) {
-      respond(res, outcome.status || protocol.statusFor(outcome.error.code), protocol.errorBody(outcome.error.code, outcome.error.detail, requestId, null), null, requestId);
-      return;
-    }
-    respond(res, (outcome && outcome.status) || 200, outcome ? outcome.body : null, null, requestId);
-  }
-
-  /**
-   * A summary answer, always signed: x-lahe-proof-reply over the request's
-   * nonce, the status and the body, keyed by the CLI secret, so the app can
-   * tell the helper's answer (a 409 included) from a squatter's. No CORS
-   * header: no page may read it.
-   */
-  function respondSigned(res, status, body, nonce, requestId) {
-    var bytes = Buffer.from(JSON.stringify(body), "utf8");
-    var headers = { "Content-Type": protocol.JSON_CONTENT_TYPE, "Cache-Control": "no-store" };
-    if (requestId) headers[protocol.HEADER.REQUEST_ID] = requestId;
-    var secret = cliSecret();
-    if (secret) headers[protocol.HEADER.PROOF_REPLY] = authModule.replyProof(secret, nonce, status, bytes);
-    res.writeHead(status, headers);
-    res.end(bytes);
-  }
-
-  /**
-   * At most `cap` bytes of a summary request's body: {bytes}, or {tooLarge}
-   * without buffering more than the cap. A declared length past it is refused
-   * unread; a longer stream is read to its end and dropped, so the answer
-   * still reaches the caller on the same connection.
-   */
-  function readCappedBody(req, cap) {
-    summaryCounters.bodiesRead += 1;
-    var declared = Number(req.headers["content-length"]);
-    if (Number.isFinite(declared) && declared > cap) return Promise.resolve({ tooLarge: true });
-    return new Promise(function (resolve, reject) {
-      var chunks = [];
-      var size = 0;
-      var over = false;
-      req.on("data", function (chunk) {
-        if (over) return;
-        size += chunk.length;
-        if (size > cap) {
-          over = true;
-          chunks = null;
-          resolve({ tooLarge: true });
-          return;
-        }
-        chunks.push(chunk);
-      });
-      req.on("end", function () {
-        if (!over) resolve({ bytes: Buffer.concat(chunks) });
-      });
-      req.on("error", function (err) {
-        if (!over) reject(err);
-      });
-    });
-  }
-
-  // One summary request. The header checks run before the body is read, so a
-  // page's post is refused without the helper buffering a byte of it; then
-  // the body, capped (the proof covers its bytes); then the whole check,
-  // proof included, at the one auth.check call site; then the handler. Every
-  // answer goes out through respondSigned, refusals included, and a 5xx says
-  // only that it failed: the reason, which can name a path, stays in the log.
-  async function handleSummary(req, res, route, url, requestId) {
-    var given = req.headers[protocol.HEADER.PROOF_NONCE];
-    var nonce = typeof given === "string" && protocol.PROOF.NONCE_PATTERN.test(given) ? given : "";
-    var request = {
-      routeName: route.name,
-      headers: req.headers,
-      review: null,
-      method: req.method,
-      path: url.pathname,
-      target: req.url,
-      body: Buffer.alloc(0),
-      requestId: requestId
-    };
-    function refused(checked) {
-      respondSigned(
-        res,
-        protocol.statusFor("AUTH_REFUSED"),
-        { error: { code: "AUTH_REFUSED", detail: checked.check === protocol.CHECK.PROOF ? "the proof did not check" : "check " + checked.check + " failed" } },
-        nonce,
-        requestId
-      );
-    }
-    function failed(err) {
-      log.helperLog("route " + route.name + " failed: " + err.message + " [request " + requestId + "]");
-      respondSigned(res, 500, { error: { code: "PROTO_SERVER_ERROR", detail: "the helper could not answer; its log says why" } }, nonce, requestId);
-    }
-    var headersChecked = auth.check(Object.assign({}, request, { headersOnly: true }));
-    if (!headersChecked.ok) return refused(headersChecked);
-    if (req.method === "POST") {
-      var read;
-      try {
-        read = await bodyOf(req);
-      } catch (err) {
-        return failed(err);
-      }
-      if (read.tooLarge) {
-        auth.refuse({ routeName: route.name, requestId: requestId }, "BODY_TOO_LARGE", "over " + SUMMARY_BODY_MAX_BYTES + " bytes");
-        respondSigned(res, 413, { error: { code: "BODY_TOO_LARGE", detail: "the body is over " + SUMMARY_BODY_MAX_BYTES + " bytes" } }, nonce, requestId);
-        return;
-      }
-      request.body = read.bytes;
-    }
-    var checked = auth.check(request);
-    if (!checked.ok) return refused(checked);
-    var body = null;
-    if (request.body.length) {
-      try {
-        body = JSON.parse(request.body.toString("utf8"));
-      } catch (err) {
-        body = null;
-      }
-    }
-    var query = {};
-    url.searchParams.forEach(function (value, key) {
-      query[key] = value;
-    });
-    var outcome;
-    try {
-      outcome = await routes.handlerFor(route.name)(
-        { routeName: route.name, review: null, origin: null, query: query, body: body, requestId: requestId },
-        deps
-      );
-    } catch (err) {
-      return failed(err);
-    }
-    if (outcome && outcome.error) {
-      respondSigned(res, outcome.status || protocol.statusFor(outcome.error.code), { error: { code: outcome.error.code, detail: outcome.error.detail } }, nonce, requestId);
-      return;
-    }
-    respondSigned(res, (outcome && outcome.status) || 200, outcome ? outcome.body : null, nonce, requestId);
-  }
-
-  // One catalog request: body, the one auth.check call site's catalog branch,
-  // then the handler. Every response goes out through respondCatalog, so no
-  // path here can send a CORS header or leave off the page's policies.
-  async function handleCatalog(req, res, match, url, requestId) {
-    var route = match.route;
-    var body = null;
-    if (req.method === "POST") {
-      var rawBody;
-      try {
-        rawBody = await bodyOf(req);
-      } catch (err) {
-        auth.refuse({ routeName: route.name, requestId: requestId }, "PROTO_BAD_REQUEST", err.message);
-        respondCatalogJson(res, 400, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), requestId);
-        return;
-      }
-      try {
-        body = rawBody ? JSON.parse(rawBody) : null;
-      } catch (err) {
-        body = null;
-      }
-    }
-
-    var checked = auth.check({
-      routeName: route.name,
-      headers: req.headers,
-      review: null,
-      method: req.method,
-      path: url.pathname,
-      requestId: requestId
-    });
-    if (!checked.ok) {
-      respondCatalogJson(res, checked.status, protocol.errorBody(checked.code, null, requestId, checked.check), requestId);
-      return;
-    }
-
-    var query = {};
-    url.searchParams.forEach(function (value, key) {
-      query[key] = value;
-    });
-
-    var outcome;
-    try {
-      outcome = await routes.handlerFor(route.name)(
-        { routeName: route.name, review: null, origin: null, query: query, assetName: match.assetName, body: body, requestId: requestId },
-        deps
-      );
-    } catch (err) {
-      log.helperLog("route " + route.name + " failed: " + err.message + " [request " + requestId + "]");
-      respondCatalogJson(res, 500, serverError(requestId), requestId);
-      return;
-    }
-
-    if (outcome && outcome.catalogRaw) {
-      respondCatalog(res, outcome.status || 200, outcome.catalogRaw.contentType, outcome.catalogRaw.bytes, requestId);
-      return;
-    }
-    if (outcome && outcome.error) {
-      respondCatalogJson(
-        res,
-        outcome.status || protocol.statusFor(outcome.error.code),
-        protocol.errorBody(outcome.error.code, outcome.error.detail, requestId, null),
-        requestId
-      );
-      return;
-    }
-    respondCatalogJson(res, (outcome && outcome.status) || 200, outcome ? outcome.body : null, requestId);
   }
 
   // The two optional checks: the port-80 forward and the .lahe names
@@ -1292,7 +590,7 @@ async function start(opts, took) {
     sites: sites,
     pagesPort: boundPagesPort,
     printedPort: function () { return addresses ? addresses.printedPort() : boundPagesPort; },
-    laheNames: function () { return !!addresses && addresses.laheNamesVerified(); },
+    laheNames: laheNamesVerified,
     oldServers: oldServersHeld,
     // A review's records off the projector's kept fold, for "which file was
     // this record made on" (page_routes.fileOfItem) without reading the log.
@@ -1443,8 +741,9 @@ async function start(opts, took) {
     // The Library state (token, port, last list). Tests and Task 2.1 reach it
     // here; it is never written anywhere.
     catalog: catalog,
-    // The summary routes' body reads, for tests.
-    summaryCounters: summaryCounters,
+    // Request bodies read so far: a test's proof that a refused post is
+    // turned away before its body is.
+    bodiesBegun: dispatch.bodiesBegun,
     // The sweep, run by hand: the helper runs it every POLL_MS on its own, and
     // tests drive it with the time they choose.
     sweepLibrarySessions: sweepLibrarySessions,
@@ -1583,7 +882,7 @@ if (require.main === module) {
 module.exports = {
   VERSION: VERSION,
   loadLibrary: loadLibrary,
-  MAX_BODY_BYTES: MAX_BODY_BYTES,
+  MAX_BODY_BYTES: bodiesModule.BODY_MAX_BYTES,
   serve: serve,
   pagesPortFrom: pagesPortFrom,
   probeHealth: probeHealth,
