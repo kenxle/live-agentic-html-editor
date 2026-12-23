@@ -2580,3 +2580,17 @@ No body was written for the other modules. The new numbers for the list (4,000 l
 **Proved by running.** The faults marked "shown" or "ran", on today's code. SV6-0's fix for failed reads: 618 old cases pass on it. The counts at three sizes, and a real server at 7,300 reviews. The sweep, written whole: 13 of 14 old cases pass, and the other one is an edit. The change answers, written whole: 54,000 random steps, equal; one fault found and mended, one planted and caught. All signatures compile.
 
 **Only read.** The Swift app's reading of a new field, the timer whose flag can stay up, and what SV5b3 will export. The new list's 4,000 looks are worked out, not counted. No body was written for the other modules. No browser spec, no full suite, nothing on a Mac.
+
+## 15. Settled by the orchestrator
+
+This section wins over earlier ones.
+
+1. **SV6-0 goes first,** as a pull request of its own: yes.
+2. **D6, ten minutes and not two:** yes, as a commit of its own. The header and the card then say the same.
+3. **The app while `still_reading`:** SV6c adds the field, and no Swift changes with it. The orchestrator makes the app's change afterwards, on a Mac. Its words and its icon are the owner's.
+4. D16, the server may stop itself: yes. An installed server never does.
+5. D7, up to ten minutes for an old deleted document: yes.
+6. **D12's sentence is the owner's.** Until there is an answer the page says what it says today for a hand-over that nobody was asked for. The sentence is SV6d's last code commit, alone.
+7. Stars of reviews that are gone: leave them.
+8. **D4 holds from the first look.** When the server has never been able to read a review's `meta.json`, nobody knows whose review it is. No session is closed while that is so. The change in section 11 keeps an owner that was read once, and does not cover one that never was: SV6-0 covers both.
+9. **The cut stands:** SV6-0; then SV6a, SV6b and SV6c side by side, SV6b from the merge of SV5b3; SV6b and SV6c merge before SV6a; then SV6d.
