@@ -22,13 +22,13 @@ type Sent = "sent" | "new" | "unknown";
 
 export function createCommentSession(options: {
   readonly item: Item;
-  readonly records: Pick<CommentRecords, "current" | "save" | "neverSent">;
+  readonly records: Pick<CommentRecords, "current" | "save" | "revisionUnsent">;
   readonly slide: (() => SlideContext | null) | null;
 }): CommentSession {
   const { records } = options;
   let last = options.item;
   let committed = last.note ?? "";
-  let sent: Sent = !isDraft(last) ? "sent" : records.neverSent(last.id) ? "new" : "unknown";
+  let sent: Sent = !isDraft(last) ? "sent" : records.revisionUnsent(last.id) ? "new" : "unknown";
   let wasReady = isReady(last);
   let kept: Kept = "saved";
   let slide: SlideContext | null | undefined;

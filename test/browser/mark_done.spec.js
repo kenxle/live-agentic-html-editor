@@ -410,6 +410,36 @@ test.describe("the reviewer can mark any outstanding card done", () => {
     await expectClosedByReviewer(page, item.id);
   });
 
+  // A reply that arrives while the menu is open re-places the card, and that
+  // waits for the chip to lose focus. The press on the menu's item is what takes
+  // the focus, so the card was taken out and put back in the middle of the
+  // press, and a browser sends no click to a button that left the page.
+  test("a press on Mark as done survives a card that was waiting to be placed", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(world.open);
+    await booted(page);
+    const item = await commentOn(page, INTRO_P, COMMENT);
+
+    const open = await clickChip(page, item.id);
+    expect(open.focused, "the chip has focus, so its card holds still").toBe(true);
+    reply({ item: item.id, rev: item.rev, status: "not_handled", reason: "Which number do you want there?" });
+    await pollPage(
+      page,
+      (id) => window.__lahe.items().some((each) => each.id === id && each.state === "not_handled"),
+      item.id,
+      { message: "the reply to fold onto the card", timeoutMs: 30000 }
+    );
+
+    const ready = await chip(page, item.id);
+    expect(ready.open, "the menu is still open").toBe(true);
+    const at = ready.items[0].rect;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.mouse.up();
+    await expectClosedByReviewer(page, item.id);
+  });
+
   test("the chip says Question while the agent is asking, and Open once the reviewer answers", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(world.open);

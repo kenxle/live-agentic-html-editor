@@ -50,7 +50,7 @@ test("a draft left by a reload is sent at a new revision", () => {
   session.type("new words");
   const reloaded = createCommentSession({
     item: { ...item, note: "new words" },
-    records: { ...rigged.records, neverSent: () => false },
+    records: { ...rigged.records, revisionUnsent: () => false },
     slide: null
   });
   reloaded.send();
@@ -77,6 +77,28 @@ test("one rewording is one revision, ended by send or by settling", () => {
   closed.settle();
   assert.equal(rigged.stored(id)?.rev, 3);
   assert.equal(rigged.stored(id)?.state, STATE.DRAFT);
+});
+
+test("a rewording left unsent and then sent from its card is still one revision", () => {
+  const rigged = rig();
+  const { session, id } = opened(rigged.records);
+  session.type("say this instead");
+  session.send();
+  const reword = again(rigged, id);
+  reword.type("no, say this instead");
+  reword.settle();
+  assert.equal(rigged.stored(id)?.rev, 2);
+  assert.equal(rigged.stored(id)?.state, STATE.DRAFT);
+
+  const card = again(rigged, id);
+  assert.equal(card.send()?.state, STATE.READY);
+  assert.equal(rigged.stored(id)?.rev, 2);
+
+  const third = again(rigged, id);
+  third.type("third wording");
+  third.settle();
+  again(rigged, id).send();
+  assert.equal(rigged.stored(id)?.rev, 3);
 });
 
 test("rewording a sent comment takes it back once, and typing the words back returns it", () => {

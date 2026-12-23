@@ -2389,6 +2389,10 @@
     // Cards whose pane changed while they held focus. Re-parenting a focused
     // element blurs it, so the move waits for focus to leave.
     var pendingPlacement = Object.create(null);
+    // Set while a mouse button or finger is down on a card, and the listener
+    // that hears it come up. See placeCard.
+    var press = null;
+    var pressWatch = null;
 
     // -------------------------------------------------------------------------
     // Mount
@@ -3163,10 +3167,12 @@
         pillView.addEventListener("orientationchange", viewportClamp.handler);
       }
 
-      // A held pane move lands the moment focus leaves the card.
+      // A held pane move lands the moment focus leaves the card, unless a press
+      // is what moved the focus: then it lands when the press is over.
       shadow.addEventListener("focusout", function () {
         flushPendingPlacements();
       });
+      watchCardPresses(shadow);
 
       dom = {
         host: host,
@@ -3665,6 +3671,7 @@
       // The viewport clamp is about a pill that is about to stop existing, and
       // mount binds it again for the pill that replaces it.
       releaseViewportClamp();
+      releasePressWatch();
       if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
       Object.keys(cards).forEach(function (id) {
         cards[id].node = null;
@@ -4631,13 +4638,19 @@
     // focus is NEVER re-parented: moving a focused element blurs it in every
     // engine, which would be this file's own law broken by its own tidying.
     //
-    // There is no early return for a card already in its pane: newest activity
-    // sits on top, and a reply or a reworded note changes a card's place inside
-    // a pane it never left.
+    // Nor does any card move while a press is down on one. A browser sends no
+    // click to a button whose card left the page between the press and the
+    // release, and putting a node back where it already is counts as leaving. A
+    // neighbor that moves slides the button out from under the pointer, which
+    // loses the click just the same. Only a card not on the page yet goes in.
+    //
+    // Being in the right pane is not enough to stay put: newest activity sits
+    // on top, and a reply or a reworded note changes a card's place inside a
+    // pane it never left. A card already in its exact place is not written.
     function placeCard(card) {
       if (!dom || !card.node) return;
       var pane = dom.panes[card.pane];
-      if (holdsFocus(card.id)) {
+      if ((press && card.node.parentNode) || holdsFocus(card.id)) {
         pendingPlacement[card.id] = true;
         return;
       }
@@ -4656,8 +4669,40 @@
         }
         return false;
       });
-      if (before !== card.node) pane.insertBefore(card.node, before);
+      if (card.node.parentNode !== pane || card.node.nextSibling !== before) pane.insertBefore(card.node, before);
       delete pendingPlacement[card.id];
+    }
+
+    // The release is heard on the document, because a press can end anywhere.
+    // The click follows it in the same turn of the event loop, so the held move
+    // waits for the next one.
+    function watchCardPresses(shadow) {
+      shadow.addEventListener("pointerdown", function (event) {
+        var onCard = event.button === 0 && event.target.closest && event.target.closest("[data-card-id]");
+        press = onCard ? {} : null;
+      }, true);
+      if (!doc) return;
+      var released = function () {
+        var ended = press;
+        if (!ended) return;
+        setTimeout(function () {
+          // A second press may already be down on a slow machine; it is its own.
+          if (press !== ended) return;
+          press = null;
+          if (dom) flushPendingPlacements();
+        }, 0);
+      };
+      pressWatch = released;
+      doc.addEventListener("pointerup", released, true);
+      doc.addEventListener("pointercancel", released, true);
+    }
+
+    function releasePressWatch() {
+      if (!pressWatch) return;
+      doc.removeEventListener("pointerup", pressWatch, true);
+      doc.removeEventListener("pointercancel", pressWatch, true);
+      pressWatch = null;
+      press = null;
     }
 
     function activityAt(item) {
@@ -4668,6 +4713,7 @@
     }
 
     function flushPendingPlacements() {
+      if (press) return;
       Object.keys(pendingPlacement).forEach(function (id) {
         if (!cards[id]) {
           delete pendingPlacement[id];
@@ -6174,6 +6220,12 @@
       refusalInfo = null;
       dismissedRefusal = null;
       if (!dom) return false;
+      // The button that was just pressed still has focus, and a browser takes
+      // focus off a hidden control only at its next drawing. Until then every
+      // key counts as the rail's own, so Cmd-Shift-C on words the reviewer had
+      // selected was dropped.
+      var active = dom.shadow.activeElement;
+      if (active && dom.refusal.contains(active)) active.blur();
       dom.refusal.removeAttribute("data-shown");
       dom.refusalMore.open = false;
       // Reset the button out of its "Moving the review here…" pending state,

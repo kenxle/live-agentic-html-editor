@@ -813,6 +813,11 @@
         exitReadOnly();
       },
       onReplies: function (events) {
+        // An answer to a change the reviewer undid before this page heard it.
+        events.forEach(function (event) {
+          if (event.event !== ns.protocol.EVENT.REPLY_FOLDED || event.accepted !== true) return;
+          editing.replyAfterUndo(event.item, event.rev, event.reply && event.reply.status);
+        });
         // 1B's poll loop brings folded replies and rejected lines back; 3A's
         // file decides what each one does to a card.
         done.applyReplies(events);

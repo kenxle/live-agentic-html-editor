@@ -35,6 +35,7 @@ const { spawn } = require("node:child_process");
 const { test, expect } = require("@playwright/test");
 const { pollUntil, pollPage } = require("../helpers/poll");
 const { buildWorld, REPO_ROOT, CLI } = require("./support/catalog_world");
+const { gotoLibrary, openedTabHeading } = require("./support/library_page");
 
 const protocol = require("../../src/shared/protocol.js");
 
@@ -83,7 +84,7 @@ function shotsWanted(browserName) {
 }
 
 async function openLibrary(page) {
-  await page.goto(world.libraryUrl);
+  await gotoLibrary(page, world.libraryUrl);
   await pollPage(page, () => !!document.querySelector("#lahe-catalog-main .lib-section"), undefined, {
     message: "the Library to render its first list from the real helper"
   });
@@ -198,7 +199,7 @@ test.describe("the Library, end to end, with a stub agent on the real CLI", () =
       message: "the rail to boot in the opened document",
       timeoutMs: 20000
     });
-    await expect(tab.locator("h1")).toHaveText("Closed Brief");
+    await openedTabHeading(tab, "Closed Brief");
 
     // Open reopens nothing: the session is still closed, and the helper serves
     // the page at its stable address.
