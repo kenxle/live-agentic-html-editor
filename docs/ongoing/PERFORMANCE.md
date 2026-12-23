@@ -38,9 +38,10 @@ Work on a request or a timer never grows with the number of reviews, sessions
 or sites; a page polls several times a second, and the sites table alone held
 4,554 names. Work over every review or every session never runs as one task. It is a queue
 worked off in slices with a time budget, yielding between slices so requests
-are answered in between. The menu bar's summary (`src/service/summary.js`) is
-the model: `warm()` looks at every review once from helper start, about 30 ms
-at a time, and each `read()` finishes what is left under the same budget.
+are answered in between. The menu bar's summary
+(`src/server/menu-bar/summary.ts`) is the model: `warm()` looks at every review
+once from helper start, about 30 ms at a time, each `read()` does at most
+30 ms of what is left, and the rest goes on between other work.
 
 How the helper keeps to it:
 
@@ -285,6 +286,17 @@ In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 | `review.read`, on every page's poll: the alias map over every site | about 46 ms a call, most of the helper's time live (8.4 s of a 10 s profile) | about 0.5 ms; no file system call once built |
 | The Library's session sweep, every 15 s | about 85 ms reading 624 session files, about 0.6 s more for every review's meta.json while a Library session is open | reads only files that moved |
 | The queue's part of the Library's poll, at 3,000 requests ever and 300 sessions | (Generated data.) About 24,000 file calls and 1.6 MB, growing with every request ever made | about 110 calls and 4 KB with nothing changed; `requests.test.ts` pins that 300 old requests cost what 10 do |
+
+The menu bar's summary, on made-up state folders of 200 and 5,000 reviews of
+one comment each, one in twelve with a question waiting, on Linux, December
+2026. "Calls" are synchronous file system calls in one poll.
+
+| Poll | Before, 200 | After, 200 | Before, 5,000 | After, 5,000 |
+| --- | --- | --- | --- | --- |
+| Nothing changed | 151 | 151 | 3,751 | 3,751 |
+| A beat | 252 | 252 | 5,867 | 5,827 |
+| One review written to | 208 | 186 | 3,883 | 3,786; 41 ms of work in one turn before, 26 ms after |
+| The whole first look, all polls together | 8,435 | 8,835 | 201,710 | 211,710, newest log first, in 30 ms pieces |
 
 On a generated state folder of 7,300 reviews, 4,500 sites and 640 sessions, on
 a Mac at a load average of 50 to 75. CPU is the main thread's. "Calls" are

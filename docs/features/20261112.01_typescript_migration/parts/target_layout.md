@@ -87,7 +87,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `catalog_actions.js` | `server/library/actions.ts` | SV6 |
 | (new, under the old files) | `server/store/found-file.ts` | SV6-0 |
 | `catalog_reader.js` | `server/library/catalog.ts` | SV6 |
-| `summary.js` | `server/menu-bar/summary.ts` | SV6 |
+| `summary.js` | `server/menu-bar/`: `summary.ts`, `kept-parts.ts`, `kept-sessions.ts`, `reply-watch.ts`, `unread.ts`, `cutoff.ts`, `sections.ts`, `menu-text.ts`; `contract/menu-summary.ts`; `server/library/listed-parts.ts` | SV6 |
 | `index.js` | `server/main.ts` | SV7 |
 
 ## `src/layer/` to `src/browser/` (browser chain)

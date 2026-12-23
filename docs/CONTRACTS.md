@@ -1275,6 +1275,7 @@ compares nested key paths and value types with the fixture in both directions.
 | --- | --- | --- |
 | `summary_version` | integer | `1` |
 | `generated_at` | ISO time | when this answer was built |
+| `still_reading` | boolean | the server has not looked at everything yet: a review has not had its first look since the start, one known to have changed is not read yet, or a listing could not be read. The counts are then too low, or old. Added without a new `summary_version`: an app that does not know the field passes over it |
 | `helper` | `{version, started_at, always_on}` | the helper's version string, its start time, and whether it runs from a login item |
 | `waiting_on_you` | `{count, documents}` | `count` is `documents.length`, never capped. Each document: `review`, `title`, `path_hint`, `open` (a window holder is current), `questions` (unread replies whose status is `question`), `unread` (every unread reply, questions included), `newest_at` (the newest unread reply's time). Open documents first, then newest first |
 | `waiting_on_agents` | `{count, more, documents}` | `count` is the sum of `waiting` over every document not retired, the Library's own total less retired reviews (a retired review is in no section); `documents` is at most 8, newest first, with `more` the rest. Each: `review`, `title`, `path_hint`, `waiting` |
