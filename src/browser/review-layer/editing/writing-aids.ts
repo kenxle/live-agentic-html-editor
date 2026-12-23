@@ -8,6 +8,7 @@ import { PLACEHOLDER } from "./edit-words.ts";
 
 export interface WritingAids {
   placeholderOn: (unit: Element | null) => void;
+  follow: () => void;
   say: (words: string) => void;
   forget: () => void;
   placeholder: () => { readonly text: string; readonly rect: PixelRect } | null;
@@ -26,42 +27,49 @@ export function createWritingAids(options: {
   let live: HTMLDivElement | null = null;
   let empty: HTMLDivElement | null = null;
 
-  const drawn = (kept: HTMLDivElement | null, className: string, fill: (node: HTMLDivElement) => void): HTMLDivElement | null => {
+  let blank: Element | null = null;
+
+  const attach = (node: HTMLDivElement): void => {
     const root = surface();
-    if (kept || !root) return kept;
-    const made = page.createElement("div");
-    made.className = className;
-    markChrome(made);
-    fill(made);
-    root.append(made);
-    return made;
+    if (root && node.getRootNode() !== root) root.append(node);
   };
-  const hidePlaceholder = (): void => {
-    if (empty) empty.style.display = "none";
+  const drawn = (kept: HTMLDivElement | null, className: string, fill: (node: HTMLDivElement) => void): HTMLDivElement => {
+    const node = kept ?? page.createElement("div");
+    if (!kept) {
+      node.className = className;
+      markChrome(node);
+      fill(node);
+    }
+    attach(node);
+    return node;
+  };
+  const placeOver = (unit: Element): void => {
+    empty = drawn(empty, "lahe-edit-placeholder", (node) => {
+      node.setAttribute("aria-hidden", "true");
+      node.textContent = PLACEHOLDER;
+    });
+    const box = unit.getBoundingClientRect();
+    const type = view.getComputedStyle(unit);
+    Object.assign(empty.style, {
+      top: String(box.top) + "px",
+      left: String(box.left + (parseFloat(type.paddingLeft) || 0)) + "px",
+      height: String(box.height) + "px",
+      fontSize: type.fontSize,
+      lineHeight: type.lineHeight,
+      fontFamily: type.fontFamily,
+      display: "block"
+    });
   };
 
   return {
     placeholderOn: (unit) => {
-      if (!unit) {
-        hidePlaceholder();
-        return;
-      }
-      empty = drawn(empty, "lahe-edit-placeholder", (node) => {
-        node.setAttribute("aria-hidden", "true");
-        node.textContent = PLACEHOLDER;
-      });
-      if (!empty) return;
-      const box = unit.getBoundingClientRect();
-      const type = view.getComputedStyle(unit);
-      Object.assign(empty.style, {
-        top: String(box.top) + "px",
-        left: String(box.left + (parseFloat(type.paddingLeft) || 0)) + "px",
-        height: String(box.height) + "px",
-        fontSize: type.fontSize,
-        lineHeight: type.lineHeight,
-        fontFamily: type.fontFamily,
-        display: "block"
-      });
+      blank = unit;
+      if (unit) placeOver(unit);
+      else if (empty) empty.style.display = "none";
+    },
+    follow: () => {
+      if (live) attach(live);
+      if (blank?.isConnected) placeOver(blank);
     },
     say: (words) => {
       announced.push(words);
@@ -70,7 +78,6 @@ export function createWritingAids(options: {
         node.setAttribute("role", "status");
         node.setAttribute("aria-live", "polite");
       });
-      if (!live) return;
       live.textContent = "";
       live.textContent = words;
     },
@@ -79,6 +86,7 @@ export function createWritingAids(options: {
       empty?.remove();
       live = null;
       empty = null;
+      blank = null;
     },
     placeholder: () => {
       if (!empty || empty.style.display === "none") return null;

@@ -63,12 +63,11 @@ test("the F1 layer files read placement names and block tags from src/shared, no
   const protection = [
     "protect", "page-guard", "morph-frameworks", "region-key", "caret-offset", "block-snapshot", "run-snapshot"
   ].map((name) => "../browser/review-layer/protection/" + name + ".ts");
-  for (const f of [...engine, ...protection, "editing.js"]) {
+  for (const f of [...engine, ...protection]) {
     const code = read(f)
       .split("\n")
       .filter((line) => !/^\s*(\/\/|\*)/.test(line))
       .join("\n");
     assert.equal(/["']start_of_container["']|["']after_anchor["']/.test(code), false, f + " spells a placement");
   }
-  assert.equal(/\(p\|div\|h\[1-6\]/.test(read("editing.js")), false, "isOldShape repeats BLOCK_TAGS");
 });

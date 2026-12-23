@@ -367,54 +367,10 @@ var LAYER_FILES = [
     why: "comment boxes, the pill, element-pick mode, card notes and the untethered note. Needs record, anchor, store and highlight"
   },
   {
-    path: "src/browser/review-layer/editing/edit-records.ts",
-    owner: "TypeScript B11a",
-    registers: ["editRules"],
-    modules: [
-      "src/browser/review-layer/editing/edit-records.ts",
-      "src/browser/review-layer/editing/edit-session.ts",
-      "src/browser/review-layer/editing/edit-record.ts",
-      "src/browser/review-layer/editing/run-fields.ts",
-      "src/browser/review-layer/editing/moved-words.ts",
-      "src/browser/review-layer/editing/size-limit.ts",
-      "src/browser/review-layer/editing/draft-clock.ts",
-      "src/browser/review-layer/editing/edit-origin.ts",
-      "src/browser/review-layer/editing/record-finder.ts",
-      "src/browser/review-layer/editing/take-back.ts",
-      "src/browser/review-layer/editing/key-rules.ts",
-      "src/browser/review-layer/editing/step-history.ts",
-      "src/browser/review-layer/editing/open-blocks.ts",
-      "src/browser/review-layer/editing/edit-caret.ts",
-      "src/browser/review-layer/editing/block-reading.ts",
-      "src/browser/review-layer/editing/block-writes.ts",
-      "src/browser/review-layer/editing/block-types.ts",
-      "src/browser/review-layer/editing/format-words.ts"
-    ],
-    why: "the words and the records of an edit, for editing.js: what is stored, when, where a record is, and taking one back; and writing on the page: what each key means, the edit's own undo, its blocks and caret, and every write to them"
-  },
-  {
-    path: "src/browser/review-layer/editing/edit-bar.ts",
-    owner: "TypeScript B11c",
-    registers: ["editView"],
-    modules: [
-      "src/browser/review-layer/editing/edit-bar.ts",
-      "src/browser/review-layer/editing/edit-words.ts",
-      "src/browser/review-layer/editing/edit-styles.ts",
-      "src/browser/review-layer/editing/bar-place.ts",
-      "src/browser/review-layer/editing/nearby-text.ts",
-      "src/browser/review-layer/editing/page-room.ts",
-      "src/browser/review-layer/editing/type-menu.ts",
-      "src/browser/review-layer/editing/edit-frame.ts",
-      "src/browser/review-layer/editing/gap-finder.ts",
-      "src/browser/review-layer/editing/write-here-line.ts",
-      "src/browser/review-layer/editing/writing-aids.ts"
-    ],
-    why: "what an open edit draws, for editing.js: its words and styles, the bar and its menu, the frame, \"+ Write here\", the placeholder, the screen reader line and the room below the page"
-  },
-  {
-    path: "src/layer/editing.js",
-    owner: "2A",
-    why: "per-block edit state into records. Needs selection, anchor, store, overlay"
+    path: "src/browser/review-layer/editing/editing.ts",
+    owner: "TypeScript B11d",
+    registers: ["editing"],
+    why: "hand editing on the page: opening a block, every key in it, its record, what is drawn round it, and taking an edit back. Needs replay, protect, store and highlight, which it imports"
   },
   {
     path: "src/browser/review-layer/rail/zoom.ts",
@@ -515,6 +471,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/editing.js",
+    owner: "TypeScript B11d",
+    why: "forwards to src/browser/review-layer/editing/editing.ts for index.js in Node"
+  },
   {
     path: "src/layer/inject.js",
     owner: "TypeScript B11e",

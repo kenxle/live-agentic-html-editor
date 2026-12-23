@@ -20,8 +20,8 @@ export interface EditPost {
 export interface EditSync {
   recordItem: (item: Item, options?: EditPost) => unknown;
   deleteItem: (item: Item) => unknown;
-  commitOnUnload?: () => unknown;
-  mayLeave?: () => unknown;
+  sendBeforeLeaving?: () => unknown;
+  isReadOnly?: () => boolean;
 }
 export interface EditStore extends UndoneEdits {
   read: (reviewId: string) => readonly Item[];

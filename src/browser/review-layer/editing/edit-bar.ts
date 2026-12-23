@@ -68,6 +68,8 @@ export interface EditBar {
   report: () => BarReport | null;
 }
 
+const BUTTON_CLASS = "lahe-edit-bar__btn";
+
 function plainRect(element: Element): PixelRect {
   const { x, y, width, height } = element.getBoundingClientRect();
   return { x, y, width, height, cx: x + width / 2, cy: y + height / 2 };
@@ -102,7 +104,7 @@ export function createEditBar(options: {
   const button = (command: string, words: string, press: () => void): HTMLButtonElement => {
     const made = page.createElement("button");
     made.type = "button";
-    made.className = "lahe-edit-bar__btn";
+    made.className = BUTTON_CLASS;
     made.setAttribute("data-lahe-command", command);
     made.textContent = words;
     made.addEventListener("click", press);
@@ -134,6 +136,15 @@ export function createEditBar(options: {
   node.append(label, firstSep, typeWrap, typeSep, ...formats, remove, lastSep, hint);
   node.addEventListener("mousedown", (event) => {
     event.preventDefault();
+  });
+  const firstControl = (): HTMLButtonElement | null =>
+    [...node.querySelectorAll<HTMLButtonElement>("." + BUTTON_CLASS)].find((each) => !each.disabled && each.offsetParent !== null) ?? null;
+  node.addEventListener("keydown", (event) => {
+    const isBackOut = event.key === "Tab" && event.shiftKey && event.target === firstControl();
+    if (event.key !== "Escape" && !isBackOut) return;
+    event.preventDefault();
+    menu.close();
+    actions.backToText();
   });
 
   const isShowing = (): boolean => node.style.display !== "none";
@@ -173,9 +184,10 @@ export function createEditBar(options: {
       }
     },
     focusFirst: () => {
-      if (menu.button.disabled) return false;
+      const first = firstControl();
+      if (!first) return false;
       actions.keepCaret();
-      menu.button.focus();
+      first.focus();
       return true;
     },
     isMenuOpen: menu.isOpen,

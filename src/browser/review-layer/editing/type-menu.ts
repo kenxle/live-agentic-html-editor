@@ -102,9 +102,6 @@ export function createTypeMenu(options: {
     if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
       event.preventDefault();
       open(event.key === "ArrowUp" ? rows.length - 1 : 0);
-    } else if (event.key === "Escape" || (event.key === "Tab" && event.shiftKey)) {
-      event.preventDefault();
-      backToText();
     }
   });
 

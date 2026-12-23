@@ -88,8 +88,9 @@ export function createEditFrame(options: {
   readonly bar: EditBar;
   readonly room: PageRoom;
   readonly subject: () => FrameSubject | null;
+  readonly placed: () => void;
 }): EditFrame {
-  const { document: page, window: view, surface, bar, room, subject } = options;
+  const { document: page, window: view, surface, bar, room, subject, placed } = options;
   const node = page.createElement("div");
   node.className = FRAME_CLASS;
   node.style.display = "none";
@@ -204,13 +205,12 @@ export function createEditFrame(options: {
     const got = subject();
     if (got) placeAround(got);
     else placeStateBar();
+    placed();
   };
 
   const tick = (): void => {
-    loop = null;
-    if (!isShown) return;
-    if (isDirty || hasMoved()) place();
-    loop = view.requestAnimationFrame(tick);
+    loop = isShown ? view.requestAnimationFrame(tick) : null;
+    if (isShown && (isDirty || hasMoved())) place();
   };
 
   const hide = (): void => {
@@ -218,19 +218,20 @@ export function createEditFrame(options: {
     isRevealing = false;
     watch = null;
     extent = null;
-    if (loop !== null) view.cancelAnimationFrame(loop);
-    loop = null;
-    room.release();
-    bar.closeMenu(false);
     node.style.display = "none";
+    bar.closeMenu(false);
     bar.hide();
+    room.release();
+    const waiting = loop;
+    loop = null;
+    if (waiting !== null) view.cancelAnimationFrame(waiting);
   };
 
   return {
     show: () => {
       isShown = true;
-      place();
       loop ??= view.requestAnimationFrame(tick);
+      place();
     },
     hide,
     changed: (request) => {
