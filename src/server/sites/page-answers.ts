@@ -113,6 +113,20 @@ export function answersFor(req: Request, res: http.ServerResponse): PageAnswers 
   };
 }
 
+export function codeOf(error: unknown): string | null {
+  return error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : null;
+}
+
+export function isNotThere(error: unknown): boolean {
+  const code = codeOf(error);
+  return code === "ENOENT" || code === "ENOTDIR";
+}
+
+export function couldNotRead(error: unknown, file: string): boolean {
+  if (codeOf(error)?.startsWith("E") !== true) return false;
+  return !(error instanceof Error && "path" in error && error.path !== file);
+}
+
 export function isPageLoad(req: Request): boolean {
   return req.headers["sec-fetch-dest"] === "document" && req.headers["sec-fetch-mode"] === "navigate";
 }
@@ -137,8 +151,7 @@ export function createPackagedFiles(options: {
     try {
       out = styleAnswer(dir, rest);
     } catch (error) {
-      const code = error instanceof Error && "code" in error ? error.code : undefined;
-      const why = clean(code ?? (error instanceof Error ? error.message : error));
+      const why = clean(codeOf(error) ?? (error instanceof Error ? error.message : error));
       notes.say(
         "style-error\u0000" + rest.join("/") + "\u0000" + why,
         "pages: could not answer " + SEGMENT + "/" + clean(rest.join("/")) + ": " + why

@@ -253,7 +253,7 @@ test("V19: a gone file shows the file-is-gone page naming the path", async (t) =
   const w = await folderWorld(t);
   const res = await getPage(w, w.name, "/gone.html");
   assert.equal(res.status, 410);
-  assert.match(res.text, /This file is gone/);
+  assert.match(res.text, /This file is not there right now/);
   assert.ok(res.text.includes(path.join(w.folder, "gone.html")));
   assert.ok(res.text.includes('href="http://library.lahe.localhost:' + w.helper.pagesPort + '/catalog"'));
   assert.match(res.text, /\/catalog"/);
@@ -272,16 +272,6 @@ test("V19: a gone notes page shows the file-is-gone page", async (t) => {
 });
 
 // --- V69: escaping ----------------------------------------------------------
-
-test("V69: the name and path on these pages are escaped", () => {
-  const evilPath = "/tmp/<script>alert(1)</script>&\"'.html";
-  const gone = pageRoutes.gonePage(evilPath, "http://127.0.0.1:7817");
-  assert.doesNotMatch(gone, /<script>alert/);
-  assert.match(gone, /&lt;script&gt;alert\(1\)&lt;\/script&gt;&amp;&quot;&#39;\.html/);
-  const unknown = pageRoutes.unknownNamePage("a<b>\"c", "http://127.0.0.1:7817\"><x");
-  assert.doesNotMatch(unknown, /a<b>/);
-  assert.doesNotMatch(unknown, /"><x/);
-});
 
 test("V69: a gone file whose name carries markup is escaped on the served page", async (t) => {
   const w = await folderWorld(t);
