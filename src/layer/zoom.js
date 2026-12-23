@@ -51,11 +51,16 @@
   var browser = typeof window !== "undefined" && !!window.document;
   if (browser) {
     root.LAHE = root.LAHE || {};
-    root.LAHE.zoom = factory(root.LAHE.markers, root.LAHE.listeners, root.LAHE.highlight);
+    root.LAHE.zoom = factory(root.LAHE.markers, root.LAHE.listeners, root.LAHE.highlight, root.LAHE.railParts);
   } else {
-    module.exports = factory(require("../shared/markers.js"), require("./listeners.js"), require("./highlight.js"));
+    module.exports = factory(
+      require("../shared/markers.js"),
+      require("./listeners.js"),
+      require("./highlight.js"),
+      require("./rail_parts.js")
+    );
   }
-})(typeof globalThis !== "undefined" ? globalThis : this, function (markers, listeners, highlightModule) {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (markers, listeners, highlightModule, railParts) {
   "use strict";
 
   // ---------------------------------------------------------------------------
@@ -111,11 +116,11 @@
     '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5M10.5 7.75v5.5M7.75 10.5h5.5"/>' +
     "</svg>";
 
-  // The rail's own tokens (overlay.js, the :host block of its CSS), the subset
-  // this file draws with, and the same dark set under the same switch: the
-  // PAGE's scheme, stamped on the host by highlight.js's pageScheme(), never the
-  // OS's. Copied by value because the rail's tokens live inside the rail's own
-  // closed root and cannot be inherited from there. --dim is this file's own.
+  // The rail's own tokens (rail/rail-theme.ts), and the same dark set under the
+  // same switch: the PAGE's scheme, stamped on the host by highlight.js's
+  // pageScheme(), never the OS's. Set again here because the rail's live inside
+  // the rail's own closed root and cannot be inherited from there. --dim is
+  // this file's own.
   var CSS = [
     // Fixed, and one above the rail's own host (overlay.js, z-index
     // 2147483000), so the open view covers the rail and its pill instead of
@@ -123,11 +128,9 @@
     // button and the open view turn it back on.
     ":host{all:initial;position:fixed;inset:0;z-index:2147483001;pointer-events:none;",
     "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
-    "--ink:#15171c;--ink-soft:#565e6d;--paper:#fff;--surface:#f6f7f9;--line:#e2e5eb;--accent:#3c56a5;",
-    "--shadow:0 1px 2px rgba(18,20,26,.06),0 14px 34px rgba(18,20,26,.13);--dim:rgba(18,20,26,.74)}",
+    railParts.RAIL_TOKENS + ";--dim:rgba(18,20,26,.74)}",
     ":host([data-lahe-scheme='dark']){",
-    "--ink:#e9ebf0;--ink-soft:#a8b0be;--paper:#1c2028;--surface:#14171c;--line:#2c313b;--accent:#93a7ea;",
-    "--shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45);--dim:rgba(0,0,0,.8)}",
+    railParts.RAIL_TOKENS_DARK + ";--dim:rgba(0,0,0,.8)}",
     "*{box-sizing:border-box;margin:0;padding:0}",
     "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}",
     ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}",

@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, highlight, conflict toast, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, highlight, conflict toast, rail, choices, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -42,6 +42,21 @@ const EXPORTS = {
     "runElementsFor", "startPointIn", "swapTag", "writeBlock"
   ],
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
+  railParts: [
+    "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
+    "CHEVRON_ICON", "COLLAPSED_LINE_MAX", "DOT_WORDS", "END_REVIEW", "EXIT_ICON", "EXIT_ICON_PATH", "FILTER",
+    "FILTER_ICON", "HAND_EDIT_ATTR", "HELPER_RESTART_MESSAGE", "LIMIT_SEPARATE_STORAGE_NO_HELPER", "MARK_DONE",
+    "PDF", "PDF_ICON", "PDF_ICON_PATH", "PILL_TITLE", "PRESENT", "RAIL_CSS", "RAIL_DEFAULT_CSS_WIDTH",
+    "RAIL_EDGE_GAP", "RAIL_MAX_FRACTION", "RAIL_MAX_MARGIN", "RAIL_MIN_WIDTH", "RAIL_TOKENS", "RAIL_TOKENS_DARK",
+    "STATUS", "STATUS_SHORT", "STATUS_TEXT", "STYLE_ICON", "STYLE_ICON_PATH", "SWIPE_VELOCITY_WINDOW_MS", "TAB",
+    "TABS", "TOAST_FLING_MIN_PX", "TOAST_FLING_SPEED", "TOAST_GONE", "TOAST_MAX", "TOAST_SWIPE_FRACTION",
+    "TOAST_SWIPE_MAX_PX", "TOAST_SWIPE_SLOP", "activityAt", "ageLabel", "agentLine", "bannerView",
+    "captionTimeLabel", "cardWait", "choiceAnswerText", "clampRailWidth", "clipAtWord", "collapsedLineText",
+    "defaultRailWidth", "emptyPageLines", "endReviewCounts", "fillTurn", "fullTime", "isBlankStartDraft",
+    "isQuietDraft", "isTabName", "isUnchangedDraft", "paneForItem", "placeIn", "readAgentAnswer", "runSummary",
+    "sampleSwipeVelocity", "setTurnTime", "shouldDismissSwipe", "standsBefore", "statusView", "timestampLabel",
+    "toastSwipeThreshold", "unfinishedSentence", "waitsOnAgent"
+  ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
   styleSwitch: ["HOUSE_ID", "HOUSE_NAME", "WORDS", "createStyleSwitch", "isHexColour", "isWaiting", "noteWords", "panelView"],
@@ -60,6 +75,7 @@ const FORWARDED = {
   selection: "selection",
   blocks: "blocks",
   conflictToast: "conflict_toast",
+  railParts: "rail_parts",
   store: "store",
   styleSwitch: "style_switch",
   exporter: "export"
