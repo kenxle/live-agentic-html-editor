@@ -50,7 +50,8 @@ export async function answerReviewRoute(parts: RequestParts, request: ServerRequ
   }
   const body = parsedBody(bytes);
   const inBody = isJsonObject(body) && typeof body["review"] === "string" ? body["review"] : null;
-  const review = url.searchParams.get("review") || inBody;
+  let review = url.searchParams.get("review");
+  if ((review === null || review === "") && inBody !== null) review = inBody;
 
   const checked = parts.auth.check({ routeName, headers: req.headers, review, method: req.method, path: url.pathname, requestId });
   if (!checked.ok) {

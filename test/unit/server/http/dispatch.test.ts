@@ -281,3 +281,11 @@ test("a post whose page left before its turn is stored", async (t) => {
   made.ready();
   await until(() => made.deps.reviews.lastSeenAt("r_one") !== null);
 });
+
+test("an empty review in the address reaches the check as it came, not as no review at all", async (t) => {
+  const made = await dispatched(t);
+  await ask(made.api, { path: route("records.read").path + "?review=", headers: fromPage(made) });
+  const line = made.world.lines.find((one) => one.includes("records.read"));
+  assert.ok(line !== undefined);
+  assert.equal(line.includes("(null)"), false, line);
+});
