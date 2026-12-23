@@ -430,3 +430,34 @@ test("no log line and no error holds a token", (t) => {
   assert.ok(r.lines.length > 6);
   for (const line of [...r.lines, ...errors]) assert.equal(line.includes(made.token), false, line);
 });
+
+test("a caller that hands in null for the session names none", (t) => {
+  const r = rig(t);
+  const { changes } = r.start();
+  changes.create({ id: "r1", agent_session_id: "s1" });
+  const fromJavaScript: unknown = { id: "r1", agent_session_id: null, adopt: true };
+  assert.ok(typeof fromJavaScript === "object" && fromJavaScript !== null);
+  assert.equal(changes.create(fromJavaScript).agent_session_id, "s1");
+});
+
+test("the first source given again writes nothing, and an empty one is no source", (t) => {
+  const r = rig(t);
+  const { changes } = r.start();
+  changes.create({ id: "r1", source_path: "/x/first.md" });
+  changes.create({ id: "r2", source_path: "" });
+  const writes = writesTo(t);
+  changes.recordPaths("r1", { source_path: "/x/first.md" });
+  assert.equal(writes("meta.json"), 0);
+  const review = changes.recordPaths("r2", { source_path: "/x/first.md" });
+  assert.equal(review?.source_path, "/x/first.md");
+  assert.deepEqual(review.source_paths, ["/x/first.md"]);
+});
+
+test("an origin that is no text is named as text in the refusal", (t) => {
+  const r = rig(t);
+  const { changes } = r.start();
+  changes.create({ id: "r1" });
+  const none: unknown = null;
+  assert.ok(typeof none === "object");
+  assert.throws(() => changes.removeOrigin("r1", String(none)), { message: "removeOrigin: only a loopback http origin is ever removed, not \"null\"" });
+});

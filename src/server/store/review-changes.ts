@@ -133,7 +133,8 @@ export function createReviewChanges(options: {
     return (change) => {
       const review = change.review;
       if (!isLoopbackPortOrigin(origin)) {
-        throw new Error("removeOrigin: only a loopback http origin is ever removed, not " + JSON.stringify(origin));
+        const asked: unknown = origin;
+        throw new Error("removeOrigin: only a loopback http origin is ever removed, not " + JSON.stringify(String(asked)));
       }
       if (!review.origins.includes(origin)) return change;
       return changed(
@@ -152,7 +153,7 @@ export function createReviewChanges(options: {
 
   function firstSourceMovedTo(review: Review, next: string): boolean {
     const first = review.source_path;
-    if (first === null || first === next) return false;
+    if (!first || first === next) return false;
     const real = realOrNull(next) ?? path.resolve(next);
     if (!fs.existsSync(first) && messageless(() => movedCopyOf(dir, first)) === real) return true;
     return pairedFirstSource(review) === real;
@@ -165,10 +166,9 @@ export function createReviewChanges(options: {
 
   function withSource(review: Review, source: string): Review {
     let next = review;
-    let sources = next.source_paths ?? (next.source_path === null ? [] : [next.source_path]);
-    if (!sources.includes(source)) sources = [...sources, source];
-    if (sources !== next.source_paths) next = { ...next, source_paths: sources };
-    if (next.source_path === null || firstSourceMovedTo(next, source)) next = { ...next, source_path: source };
+    const sources = next.source_paths ?? (next.source_path ? [next.source_path] : []);
+    if (!sources.includes(source)) next = { ...next, source_paths: [...sources, source] };
+    if (!next.source_path || firstSourceMovedTo(next, source)) next = { ...next, source_path: source };
     return next;
   }
 
@@ -257,11 +257,11 @@ export function createReviewChanges(options: {
     const owner = spec.agent_session_id;
     const sameSession: Step = (change) => {
       const held = change.review.agent_session_id;
-      if (owner !== undefined && held !== owner) throw new Error("review " + id + " belongs to agent session " + held + ", not " + owner);
+      if (typeof owner === "string" && held !== owner) throw new Error("review " + id + " belongs to agent session " + held + ", not " + owner);
       return change;
     };
     return apply(existing, [
-      ...(spec.adopt === true && owner !== undefined && existing.agent_session_id === LEGACY_OWNER ? [adopting(owner)] : []),
+      ...(spec.adopt === true && typeof owner === "string" && existing.agent_session_id === LEGACY_OWNER ? [adopting(owner)] : []),
       sameSession,
       ...(spec.origins ?? []).map(registering),
       recording(spec),
