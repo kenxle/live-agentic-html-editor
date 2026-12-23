@@ -570,15 +570,6 @@
     // telling them to press a button that no longer existed (first-real-use
     // finding, 2026-08-14). Mount re-applies it like every other piece of state.
     var refusalInfo = null;
-    // The end-review confirm. Deliberately NOT re-applied by mount, unlike the
-    // refusal above: a rebuild of the page mid-question is the reviewer being
-    // taken somewhere else, and a dialog that survives it is a dialog answering
-    // a question they can no longer see. The button that raises it is chrome and
-    // comes back with every mount.
-    var endPrompt = null;
-    var endResolve = null;
-    var endRun = null;
-    var endRunning = false;
     var actionHandlers = Object.create(null);
     // The Document style button's facts. What is drawn from them is
     // rail/style-dropdown.ts; a remount draws them again.
@@ -880,37 +871,12 @@
         });
       footMain.appendChild(chipRows.node);
 
-      // The refusal panel (D5, finding 12). Hidden until this window is refused;
-      // its button re-claims the review with a takeover.
-      var refusal = el("div", "refusal");
-      refusal.setAttribute("role", "note");
-      var refusalTitle = el("div", "refusal__title");
-      var refusalWords = el("span");
-      refusalTitle.appendChild(refusalWords);
-      var refusalReason = el("div", "refusal__reason", "");
-      var refusalDetails = parts.createDetails(doc);
-      var refusalMore = refusalDetails.node;
-      var refusalBtn = el("button", "refusal__btn", "Review here instead");
-      refusalBtn.setAttribute("type", "button");
-      refusalBtn.addEventListener("click", function () {
-        runAction("takeover");
+      // Hidden until this window is refused.
+      var refusal = parts.createRefusalPanel(doc, {
+        takeover: function () { runAction("takeover"); },
+        dismiss: dismissRefusal
       });
-      // A WAY OUT. hideRefusal used to be reachable only from the way out of
-      // read-only, so a panel painted on a window that was NOT read-only stood
-      // there forever over a page the reviewer could still edit. The reviewer
-      // gets to close it; a real refusal paints it again on the next claim.
-      var refusalDismiss = el("button", "refusal__x", "×");
-      refusalDismiss.setAttribute("type", "button");
-      refusalDismiss.setAttribute("aria-label", "Dismiss");
-      refusalDismiss.addEventListener("click", function () {
-        dismissRefusal();
-      });
-      refusalTitle.appendChild(refusalDismiss);
-      refusal.appendChild(refusalTitle);
-      refusal.appendChild(refusalReason);
-      refusal.appendChild(refusalBtn);
-      refusal.appendChild(refusalMore);
-      footMain.appendChild(refusal);
+      footMain.appendChild(refusal.node);
 
       // ONE ROW. There used to be a second one under it with its own claim about
       // agents, and the two contradicted each other in front of the reviewer
@@ -949,42 +915,12 @@
       var limit = el("div", "limit");
       footMain.appendChild(limit);
 
-      // The confirm before the door, built once and hidden. It is not in the
-      // menu and it is not a window.confirm: it is the rail saying what is
-      // still unfinished, which is the only reason to ask at all.
-      var endPanel = el("div", "endpanel");
-      endPanel.setAttribute("role", "group");
-      endPanel.setAttribute("aria-label", END_REVIEW.TITLE);
-      endPanel.setAttribute("data-shown", "false");
-      var endTitle = el("div", "endpanel__title", END_REVIEW.TITLE);
-      var endWhat = el("div", "endpanel__what", "");
-      var endKept = el("div", "endpanel__kept", END_REVIEW.KEPT);
-      var endActs = el("div", "endpanel__acts");
-      var endGo = el("button", "endpanel__go", END_REVIEW.CONFIRM);
-      endGo.setAttribute("type", "button");
-      var endNo = el("button", "endpanel__no", END_REVIEW.CANCEL);
-      endNo.setAttribute("type", "button");
-      endGo.addEventListener("click", function () {
-        confirmEndReview(endRun);
+      // The question before the door. Not put back by a remount: a question the
+      // reviewer can no longer see is not one to answer.
+      var endPanel = parts.createEndPanel(doc, function (open) {
+        setCollapsed(open ? false : preferredCollapsed, false);
       });
-      endNo.addEventListener("click", function () {
-        // The same button is Close once the review has ended: nothing is left
-        // to cancel, so both readings do the same thing, which is put the panel
-        // away and answer whoever asked.
-        if (endRunning) return;
-        hideEndPanel();
-        settleEndPrompt({ confirmed: false, result: null });
-      });
-      endPanel.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && !endRunning) cancelEndReview();
-      });
-      endActs.appendChild(endGo);
-      endActs.appendChild(endNo);
-      endPanel.appendChild(endTitle);
-      endPanel.appendChild(endWhat);
-      endPanel.appendChild(endKept);
-      endPanel.appendChild(endActs);
-      footMain.appendChild(endPanel);
+      footMain.appendChild(endPanel.node);
 
       // No action buttons here. Copy and Export moved into the head's menu
       // (D10, revised): they read as submit buttons under the reviewer's own
@@ -1188,18 +1124,8 @@
         limit: limit,
         footMain: footMain,
         endBtn: endBtn,
-        endPanel: endPanel,
-        endTitle: endTitle,
-        endWhat: endWhat,
-        endKept: endKept,
-        endGo: endGo,
-        endNo: endNo,
+        end: endPanel,
         refusal: refusal,
-        refusalWords: refusalWords,
-        refusalReason: refusalReason,
-        refusalMore: refusalMore,
-        refusalDetails: refusalDetails,
-        refusalBtn: refusalBtn,
         menu: menu,
         shortcuts: shortcuts,
         styles: styles,
@@ -1601,14 +1527,7 @@
       // stay in searchQueries, and mount watches the new panes.
       if (searchObserver) searchObserver.disconnect();
       searchObserver = null;
-      // An unanswered end-review question goes with the rail that asked it, and
-      // whoever awaited it is told, rather than left holding a promise that can
-      // never settle now the panel is gone.
-      if (endPrompt) {
-        endRunning = false;
-        endRun = null;
-        settleEndPrompt({ confirmed: false, result: null });
-      }
+      if (dom) dom.end.drop();
       toasts.unmount();
       // The viewport clamp is about a pill that is about to stop existing, and
       // mount binds it again for the pill that replaces it.
@@ -3572,38 +3491,17 @@
       return limitText;
     }
 
-    // D5's refusal panel and its "Review here instead" button (finding 12). The
-    // click is wired through onAction("takeover"), the same seam Copy and Export
-    // use, so boot owns what the button actually does.
+    // The refusal is a fact, drawn by rail/refusal-panel.ts and drawn again by
+    // mount.
     function showRefusal(info) {
       var i = info || {};
       // Remembered before the dom check on purpose: a refusal that arrives
       // before mount (or between remounts) is re-applied by mount, not lost.
       refusalInfo = { reason: i.reason || null, refusedBy: i.refusedBy || null };
       if (!dom) return false;
-      // Two refusals, two sentences. An older helper is not another window, and
-      // its reason is the whole message, so that one stays on show.
-      var older = refusalInfo.refusedBy === "contract";
-      dom.refusalWords.textContent = older
-        ? "This page is read-only"
-        : failuresModule.describe("SECOND_WINDOW_REFUSED").message;
-      dom.refusalReason.textContent = older ? i.reason || "" : "";
-      dom.refusalReason.hidden = !older;
-      dom.refusalDetails.fill(older ? [] : [i.reason]);
-      // Opened for the reviewer only when they pressed the button and it did
-      // not work: then the reason is the answer to what they just did.
-      if (i.tried) dom.refusalMore.open = true;
-      dom.refusalBtn.disabled = false;
-      dom.refusalBtn.textContent = "Review here instead";
-      // Taking the review over cannot fix an older helper: the refusal is about
-      // the helper's version, not another window holding the review. The button
-      // would only promise something it cannot do.
-      dom.refusalBtn.hidden = older;
-      dom.refusal.setAttribute("data-shown", "true");
-      // A refusal behind the collapsed pill is invisible, and a reviewer who
-      // cannot type and is told nothing reads it as "broken" (Ken hit exactly
-      // this on first real use). Expanding is safe here: a refused window is
-      // read-only, so there is no focused card for the expand to disturb.
+      dom.refusal.show(i);
+      // A refusal behind the collapsed pill is invisible. Expanding is safe
+      // here: a refused window is read-only, so no focused card is disturbed.
       setCollapsed(false, false);
       return true;
     }
@@ -3634,69 +3532,29 @@
       if (!info) return false;
       if (!refusalInfo) showRefusal(info);
       else setCollapsed(false, false);
-      if (!dom) return true;
-      if (typeof dom.refusal.scrollIntoView === "function") {
-        try {
-          dom.refusal.scrollIntoView({ block: "nearest" });
-        } catch (err) {
-          // An old engine without the options form; the panel is already open.
-        }
-      }
-      // Restart the animation on a repeated nudge: taking the attribute off
-      // and putting it back in the same frame does not restart it, so the
-      // attribute goes back on in the next frame.
-      dom.refusal.removeAttribute("data-nudge");
-      var raf = typeof requestAnimationFrame === "function"
-        ? requestAnimationFrame
-        : function (fn) { fn(); };
-      raf(function () {
-        if (!dom) return;
-        dom.refusal.setAttribute("data-nudge", "true");
-      });
-      clearTimeout(nudgeTimer);
-      nudgeTimer = setTimeout(function () {
-        if (dom) dom.refusal.removeAttribute("data-nudge");
-      }, NUDGE_MS);
+      if (dom) dom.refusal.nudge();
       return true;
     }
-    var nudgeTimer = null;
-    var NUDGE_MS = 950;
 
     function hideRefusal() {
       refusalInfo = null;
       dismissedRefusal = null;
       if (!dom) return false;
-      // The button that was just pressed still has focus, and a browser takes
-      // focus off a hidden control only at its next drawing. Until then every
-      // key counts as the rail's own, so Cmd-Shift-C on words the reviewer had
-      // selected was dropped.
-      var active = dom.shadow.activeElement;
-      if (active && dom.refusal.contains(active)) active.blur();
-      dom.refusal.removeAttribute("data-shown");
-      dom.refusalMore.open = false;
-      // Reset the button out of its "Moving the review here…" pending state,
-      // so the next refusal (or a probe) never meets a stuck disabled button.
-      dom.refusalBtn.disabled = false;
-      dom.refusalBtn.hidden = false;
-      dom.refusalBtn.textContent = "Review here instead";
-      // Put the rail back where the reviewer chose to keep it. If they changed
-      // that choice while the refusal was visible, preferredCollapsed already
-      // carries the newer answer.
+      dom.refusal.hide();
+      // Put the rail back where the reviewer chose to keep it.
       setCollapsed(preferredCollapsed, false);
       return true;
     }
 
-    // While the takeover request is in flight, the button says so and cannot be
-    // pressed twice.
+    // While the takeover request is in flight, the button says so.
     function markRefusalPending() {
       if (!dom) return false;
-      dom.refusalBtn.disabled = true;
-      dom.refusalBtn.textContent = "Moving the review here…";
+      dom.refusal.pending();
       return true;
     }
 
     function refusalShown() {
-      return !!(dom && dom.refusal.getAttribute("data-shown") === "true");
+      return !!dom && dom.refusal.node.getAttribute("data-shown") === "true";
     }
 
     // Self-report for the closed root: the missing-pandoc line, its words and
@@ -3718,21 +3576,24 @@
     // not just the flag.
     /** Self-report for the closed root: the refusal panel's words, and its Details. */
     function refusalWordsInfo() {
-      if (!dom || !refusalShown()) return null;
+      if (!refusalShown()) return null;
+      var panel = dom.refusal.node;
+      var reason = panel.querySelector(".refusal__reason");
       return {
-        title: dom.refusalWords.textContent,
-        reason: dom.refusalReason.hidden ? "" : dom.refusalReason.textContent,
-        details: detailsReading(dom.refusalMore)
+        title: panel.querySelector(".refusal__title > span").textContent,
+        reason: reason.hidden ? "" : reason.textContent,
+        details: detailsReading(panel.querySelector("details"))
       };
     }
 
     function refusalButtonInfo() {
-      if (!dom || !dom.refusalBtn) return { present: false };
-      var rect = dom.refusalBtn.getBoundingClientRect();
+      if (!dom) return { present: false };
+      var button = dom.refusal.node.querySelector(".refusal__btn");
+      var rect = button.getBoundingClientRect();
       return {
         present: true,
-        label: dom.refusalBtn.textContent,
-        disabled: !!dom.refusalBtn.disabled,
+        label: button.textContent,
+        disabled: !!button.disabled,
         visible: refusalShown() && rect.width > 0 && rect.height > 0,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
       };
@@ -3743,13 +3604,10 @@
     // -------------------------------------------------------------------------
     //
     // The rail owns the asking and the words; what ending DOES is boot's, wired
-    // through the same runAction seam Copy, Export and the takeover use. The
-    // panel's confirm button follows the failure chip's rule: an action that
-    // returns a promise disables its own control and says it is working, so a
-    // double press cannot post twice.
+    // through onAction. The panel is rail/end-panel.ts.
 
     function askEndReview() {
-      if (endRunning) return null;
+      if (dom && dom.end.isRunning()) return null;
       return runAction("end");
     }
 
@@ -3757,92 +3615,11 @@
      * Ask before ending, and stay up while the ending runs.
      *
      * @param {{unanswered?: number, drafts?: number, run?: function(): Promise}} options
-     *   `run` is the work: it resolves to {ok, message}. The panel disables its
-     *   own buttons while it runs and then paints the message, so the reviewer
-     *   never watches a control they pressed do nothing.
      * @returns {Promise<{confirmed: boolean, result: ?object}>}
      */
     function promptEndReview(options) {
-      var o = options || {};
-      if (!dom || !dom.endPanel) return Promise.resolve({ confirmed: false, result: null });
-      if (endPrompt) return endPrompt;
-
-      dom.endTitle.textContent = END_REVIEW.TITLE;
-      dom.endWhat.textContent = unfinishedSentence({ unanswered: o.unanswered || 0, drafts: o.drafts || 0 });
-      dom.endKept.textContent = END_REVIEW.KEPT;
-      dom.endGo.textContent = END_REVIEW.CONFIRM;
-      dom.endGo.hidden = false;
-      dom.endGo.disabled = false;
-      dom.endNo.textContent = END_REVIEW.CANCEL;
-      dom.endNo.disabled = false;
-      dom.endPanel.setAttribute("data-shown", "true");
-      // A question behind the collapsed pill is a question nobody answers.
-      setCollapsed(false, false);
-      // The keyboard lands on the way BACK, not on the door: this panel is a
-      // pause, and a confirm button under a stray Enter is not a pause.
-      dom.endNo.focus();
-
-      endRun = typeof o.run === "function" ? o.run : null;
-      endPrompt = new Promise(function (resolve) {
-        endResolve = resolve;
-      });
-      return endPrompt;
-    }
-
-    function settleEndPrompt(answer) {
-      var resolve = endResolve;
-      endPrompt = null;
-      endResolve = null;
-      if (resolve) resolve(answer);
-    }
-
-    function cancelEndReview() {
-      if (endRunning) return false;
-      hideEndPanel();
-      settleEndPrompt({ confirmed: false, result: null });
-      return true;
-    }
-
-    function hideEndPanel() {
-      if (!dom || !dom.endPanel) return false;
-      dom.endPanel.setAttribute("data-shown", "false");
-      setCollapsed(preferredCollapsed, false);
-      return true;
-    }
-
-    function confirmEndReview(run) {
-      if (!dom || endRunning) return null;
-      endRunning = true;
-      dom.endGo.disabled = true;
-      dom.endNo.disabled = true;
-      dom.endGo.textContent = END_REVIEW.WORKING;
-      var ran = typeof run === "function" ? run() : null;
-      var settled = ran && typeof ran.then === "function" ? ran : Promise.resolve(ran || { ok: true, message: END_REVIEW.ENDED });
-      return settled.then(paintEndResult, function (error) {
-        return paintEndResult({ ok: false, message: END_REVIEW.FAILED + String((error && error.message) || error) });
-      });
-    }
-
-    function paintEndResult(result) {
-      var r = result || {};
-      endRunning = false;
-      if (dom) {
-        dom.endTitle.textContent = r.ok === false ? END_REVIEW.TITLE : END_REVIEW.ENDED_TITLE;
-        dom.endWhat.textContent = r.message || (r.ok === false ? END_REVIEW.FAILED : END_REVIEW.ENDED);
-        // The second line was about what ending would cost; it has happened, so
-        // it has nothing left to say.
-        dom.endKept.textContent = "";
-        // A failure leaves the door pressable: the helper may be back in a
-        // second, and the reviewer should not have to hunt for the control
-        // again.
-        dom.endGo.hidden = r.ok !== false;
-        dom.endGo.disabled = false;
-        dom.endGo.textContent = END_REVIEW.CONFIRM;
-        dom.endNo.disabled = false;
-        dom.endNo.textContent = END_REVIEW.CLOSE;
-      }
-      settleEndPrompt({ confirmed: true, result: r });
-      return r;
+      if (!dom) return Promise.resolve({ confirmed: false, result: null });
+      return dom.end.ask(options || {});
     }
 
     /**
@@ -3851,10 +3628,14 @@
      * is nowhere on screen.
      */
     function endInfo() {
-      if (!dom || !dom.endBtn) return { present: false };
+      if (!dom) return { present: false };
+      var panel = dom.end.node;
+      var said = function (selector) {
+        return panel.querySelector(selector).textContent || "";
+      };
       var rect = dom.endBtn.getBoundingClientRect();
       var columnRect = dom.footMain.getBoundingClientRect();
-      var panelRect = dom.endPanel.getBoundingClientRect();
+      var panelRect = panel.getBoundingClientRect();
       return {
         present: true,
         label: dom.endBtn.getAttribute("aria-label"),
@@ -3873,15 +3654,16 @@
           right: columnRect.right,
           bottom: columnRect.bottom
         },
-        running: endRunning,
+        running: dom.end.isRunning(),
         panel: {
-          open: dom.endPanel.getAttribute("data-shown") === "true",
-          title: dom.endTitle.textContent || "",
-          what: dom.endWhat.textContent || "",
-          kept: dom.endKept.textContent || "",
+          open: panel.getAttribute("data-shown") === "true",
+          title: said(".endpanel__title"),
+          what: said(".endpanel__what"),
+          kept: said(".endpanel__kept"),
+          details: detailsReading(panel.querySelector("details")),
           rect: { x: panelRect.x, y: panelRect.y, width: panelRect.width, height: panelRect.height },
-          confirm: buttonReading(dom.endGo),
-          cancel: buttonReading(dom.endNo)
+          confirm: buttonReading(panel.querySelector(".endpanel__go")),
+          cancel: buttonReading(panel.querySelector(".endpanel__no"))
         }
       };
     }
@@ -5432,14 +5214,7 @@
       // is unfinished; the door on the rail runs the registered "end" action,
       // which is what calls it.
       promptEndReview: promptEndReview,
-      cancelEndReview: cancelEndReview,
       endInfo: endInfo,
-      // The door, pressed, for a caller with no on-screen geometry to click.
-      clickEnd: function () {
-        if (!dom || !dom.endBtn) return null;
-        dom.endBtn.click();
-        return true;
-      },
       // The toast surface. What is worth toasting is not decided here; see the
       // Toasts section above.
       showToast: showToast,
@@ -5463,7 +5238,7 @@
       nudgeRefusal: nudgeRefusal,
       // Self-report for the closed root: is the panel mid-nudge right now?
       refusalNudged: function () {
-        return !!(dom && dom.refusal.getAttribute("data-nudge") === "true");
+        return !!dom && dom.refusal.node.getAttribute("data-nudge") === "true";
       },
       renderNoteInfo: renderNoteInfo,
       setStatusLine: setStatusLine,

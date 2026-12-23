@@ -32,5 +32,7 @@ module.exports = Object.assign(
   require("../browser/review-layer/rail/head-menu.ts"),
   require("../browser/review-layer/rail/shortcuts-panel.ts"),
   require("../browser/review-layer/rail/pdf-tray.ts"),
-  require("../browser/review-layer/rail/style-dropdown.ts")
+  require("../browser/review-layer/rail/style-dropdown.ts"),
+  require("../browser/review-layer/rail/end-panel.ts"),
+  require("../browser/review-layer/rail/refusal-panel.ts")
 );
