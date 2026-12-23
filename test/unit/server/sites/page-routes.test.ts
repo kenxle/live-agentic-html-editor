@@ -56,7 +56,12 @@ async function serving(t: TestContext, state: string, sites: Sites, name: string
   const routes = createPageRoutes({ dir: state, sites, log: { helperLog: (line) => lines.push(line) }, printedPort: () => 1483 });
   const server = http.createServer((req, res) => {
     const host = req.headers["x-site"];
-    routes.handle(req, res, typeof host === "string" ? host : name);
+    try {
+      routes.handle(req, res, typeof host === "string" ? host : name);
+    } catch (error) {
+      res.writeHead(500);
+      res.end("threw " + (error instanceof Error ? error.message : String(error)));
+    }
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
@@ -250,4 +255,36 @@ test("a copy inside the state folder is refused, whatever the move rules answere
   fs.symlinkSync(gone.main, link);
   const ask = await serving(t, link, gone.sites, gone.name, []);
   assert.equal((await ask("/a.html")).status, 404);
+});
+
+test("a site list that cannot be written is the server's error, not a page that could not be drawn", async (t) => {
+  const w = await world(t);
+  write(path.join(w.far, "other.md"), "# Other\n");
+  write(path.join(w.root, "doc.md"), "[other](../far/other.md)\n");
+  const real = fs.appendFileSync;
+  t.mock.method(fs, "appendFileSync", (...args: Parameters<typeof fs.appendFileSync>) => {
+    if (String(args[0]).endsWith("sites.log")) throw Object.assign(new Error("ENOSPC: full"), { code: "ENOSPC" });
+    real(...args);
+  });
+  const answer = await w.ask("/doc.md");
+  assert.deepEqual([answer.status, answer.body], [500, "threw ENOSPC: full"]);
+});
+
+test("a later step of a request never answers ahead of an earlier one", async (t) => {
+  const w = await world(t);
+  const config = path.join(w.home, ".config");
+  write(path.join(config, "gh", "hosts.yml"), "token");
+  const secret = mountPrefix(config);
+  const prefix = mountPrefix(w.far);
+  w.sites.addMounts(w.name, { [prefix]: w.far, [secret]: config });
+  assert.equal((await w.ask(secret + "gh/hosts.yml")).status, 404);
+  const own = write(path.join(w.far, "own.html"), "<html></html>");
+  review(w.state, "r_own", { target_path: own });
+  assert.equal((await w.ask(prefix + "own.html", { headers: NAVIGATE })).status, 404, "unlisted before its own review");
+  const refused = w.lines.filter((line) => line.startsWith("pages: refused"));
+  assert.equal(refused.length, 2);
+  assert.match(refused[0] ?? "", /hosts\.yml on .*: it is a secret path$/);
+  assert.match(refused[1] ?? "", /own\.html on .*: no page on the site links to it$/);
+  const wide = w.sites.bind({ root: w.home, mode: "folder", entry: "docs/page.html" });
+  assert.equal((await w.ask("/state/none.html", { name: wide.name })).status, 404, "the state folder before not there");
 });

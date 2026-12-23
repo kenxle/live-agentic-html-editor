@@ -71,12 +71,10 @@ test("a finished drawing adds its mounts and files to the site, and says how man
   const w = world(t, "marked");
   const site = w.sites.get(w.name);
   assert.ok(site !== null);
-  let over = -1;
-  const found = drawSitePage(w.sites, { name: w.name, site }, w.doc, site.root, "/", "", (count) => {
-    over = count;
-  });
+  const report = { registering: false, over: -1 };
+  const found = drawSitePage(w.sites, { name: w.name, site }, w.doc, site.root, "/", "", report);
   assert.equal(found.state, "drawn");
-  assert.equal(over, 0);
+  assert.deepEqual(report, { registering: true, over: 0 });
   assert.equal(mountsOf(w), 1);
 });
 

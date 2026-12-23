@@ -180,20 +180,10 @@ export function createPageRoutes(options: PageRoutesOptions): PageRoutes {
   function serveMarkdown(ctx: Ctx, target: Target, extra: Extra, gone: () => void): void {
     const match = extra.readOnly === true ? null : reviewFor(ctx, target);
     const note = extra.note ?? (match === null ? null : "");
-    let over = 0;
+    const report = { registering: false, over: 0 };
     let render: PageRender;
     try {
-      const drawing = drawSitePage(
-        sites,
-        { name: ctx.name, site: ctx.site },
-        target.file,
-        target.base,
-        target.prefix,
-        note,
-        (past) => {
-          over = past;
-        }
-      );
+      const drawing = drawSitePage(sites, { name: ctx.name, site: ctx.site }, target.file, target.base, target.prefix, note, report);
       if (drawing.state === "drawn") {
         render = drawing.render;
       } else {
@@ -209,13 +199,14 @@ export function createPageRoutes(options: PageRoutesOptions): PageRoutes {
         render = shown;
       }
     } catch (error) {
+      if (report.registering) throw error;
       if (isNotThere(error) && couldNotRead(error, target.file)) gone();
       else if (couldNotRead(error, target.file)) unreadable(ctx, target.file, error);
       else ctx.answers.text(500, "could not render " + path.basename(target.file) + "\n");
       return;
     }
     if (render.note !== null) sayOnce("render-note\u0000" + render.note, "pages: " + render.note);
-    sayOverLimit(target.file, over);
+    sayOverLimit(target.file, report.over);
     let html = datedPage(render);
     if (match !== null) {
       if (render.linked.length > 0) sites.addLinked(ctx.name, match.review, render.linked);

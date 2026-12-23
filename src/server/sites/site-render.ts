@@ -15,6 +15,11 @@ import type { NamedSite, SiteEntry } from "./site-entry.ts";
 import { activeFor } from "./site-registry.ts";
 import type { Sites } from "./sites.ts";
 
+export interface SiteReport {
+  registering: boolean;
+  over: number;
+}
+
 interface Placed {
   readonly sites: Sites;
   readonly name: string;
@@ -48,14 +53,15 @@ export function drawSitePage(
   base: string,
   prefix: string,
   note: string | null,
-  onOver?: (over: number) => void
+  report?: SiteReport
 ): Drawing {
   const options = optionsFor(site.site, file, base, prefix, note);
   const drawing = drawPage(file, options);
   const finished = drawing.state === "drawn" ? drawing.render : drawing.shown;
   if (finished !== null) {
+    if (report !== undefined) report.registering = true;
     const over = register(sites, site.name, finished, options);
-    onOver?.(over);
+    if (report !== undefined) report.over = over;
   }
   return drawing;
 }
