@@ -991,7 +991,6 @@ branch around the check block.
 
 `review.write` body is `{review, origins: [origin...], target_path?, source_path?, source_hint?, page_path?, adopt_session?}`.
 One request is one change: adoption, origins, paths, `--only` and the source hint are written together. A retired review refuses it.
-A request that carries `Sec-Fetch-Site`, which is to say one a browser sent, is refused `PROTO_CROSS_SITE` after every other check has passed: the route is for `lahe add`.
 `adopt_session` takes a review whose owner is `legacy` into that agent session (a `review.adopted` event), and only while a Library pick-up of this review is pending for that session; anything else is refused with 409. The review token is readable by scripts on the reviewed page, so the pending pick-up, which only the reviewer's click can queue, is the gate. The answer carries `adopted_into`.
 It exists so `add` never has to stop a running helper: writes to a review the helper HOLDS go through
 the helper, which is the single writer of that review's log. Stopping the helper disconnects every
