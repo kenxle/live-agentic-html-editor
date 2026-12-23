@@ -160,6 +160,15 @@ export function createProjector(options: ProjectorOptions): Projector {
     return entry;
   }
 
+  function stillWanted(reviewId: string, now: number): boolean {
+    try {
+      return wanted(reviewId, now);
+    } catch (error) {
+      sayLookFailed(reviewId, messageOf(error));
+      return true;
+    }
+  }
+
   function letGo(): void {
     const now = nowMs();
     const due: string[] = [];
@@ -168,7 +177,7 @@ export function createProjector(options: ProjectorOptions): Projector {
       due.push(reviewId);
     }
     for (const reviewId of due) {
-      if (watched.get(reviewId)?.passing !== true && wanted(reviewId, now)) asked(reviewId);
+      if (watched.get(reviewId)?.passing !== true && stillWanted(reviewId, now)) asked(reviewId);
       else watched.delete(reviewId);
     }
   }

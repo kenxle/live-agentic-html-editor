@@ -1308,40 +1308,42 @@ async function start(opts, took) {
   summary.warm().catch(function (err) { log.helperLog("summary: could not look at the reviews ahead of the menu bar: " + err.message); });
 
   // The sweep of the Library's own idle sessions (architecture, Helper
-  // lifetime). One run at a time: a slow close must not overlap the next tick.
+  // lifetime). One beat at a time: a slow close must not overlap the next.
   // unref'd, so it never holds a process open on its own.
-  var sweeping = false;
   function sweepLibrarySessions(atMs) {
     return catalogActionsInstance.sweepLibrarySessions(typeof atMs === "number" ? atMs : now());
   }
+  // THE BEAT: one after the other, each caught by itself, so one that fails
+  // costs only itself and the next beat runs all of them.
+  var beatSteps = [
+    ["Library sweep failed", function () { return sweepLibrarySessions(); }],
+    ["the look at the reviews again failed", function () { return reviewFiles.tick(dir); }],
+    // The menu bar app's rebuild-on-change check. It does nothing off macOS,
+    // without the icon installed, or while a rebuild is already running, and
+    // only an always-on helper owns an install to keep current.
+    ["menu bar rebuild check failed", function () { return alwaysOn ? menubarModule.tick({ stateDir: dir }) : null; }]
+  ];
+  var beatFailures = logModule.createNoteOnce(log, "further failures on the 15-second beat are not logged until the helper restarts");
+  var beating = false;
+  async function beat() {
+    if (beating) return;
+    beating = true;
+    for (var i = 0; i < beatSteps.length; i += 1) {
+      try {
+        await beatSteps[i][1]();
+      } catch (err) {
+        var line = beatSteps[i][0] + ": " + (err && err.message);
+        beatFailures.say(line, line);
+      }
+    }
+    beating = false;
+  }
   // `opts.schedule` stands in for setInterval in a test, which then runs the
-  // tick itself instead of waiting POLL_MS. This is the helper's one
-  // 15-second timer; any other work on that beat joins the callback below,
-  // after the sweep.
+  // beat itself instead of waiting POLL_MS. This is the helper's one
+  // 15-second timer; any other work on that beat is another step above.
   var schedule = typeof opts.schedule === "function" ? opts.schedule : setInterval;
   took(function () { if (!opts.schedule) clearInterval(sweepTimer); });
-  var sweepTimer = schedule(function () {
-    if (sweeping) return Promise.resolve();
-    sweeping = true;
-    return sweepLibrarySessions()
-      .catch(function (err) {
-        log.helperLog("Library sweep failed: " + err.message);
-      })
-      .then(function () { return reviewFiles.tick(dir); })
-      .then(function () {
-        // The menu bar app's rebuild-on-change check rides the same beat. It
-        // does nothing off macOS, without the icon installed, or while a
-        // rebuild is already running, and only an always-on helper owns an
-        // install to keep current.
-        if (!alwaysOn) return;
-        return menubarModule.tick({ stateDir: dir }).catch(function (err) {
-          log.helperLog("menu bar rebuild check failed: " + err.message);
-        });
-      })
-      .then(function () {
-        sweeping = false;
-      });
-  }, protocol.CATALOG.POLL_MS);
+  var sweepTimer = schedule(beat, protocol.CATALOG.POLL_MS);
   if (sweepTimer && typeof sweepTimer.unref === "function") sweepTimer.unref();
 
   // The readiness file goes out once the helper is ready. Until then the last

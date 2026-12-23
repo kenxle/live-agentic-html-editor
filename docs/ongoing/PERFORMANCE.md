@@ -63,6 +63,10 @@ How the helper keeps to it:
   announces nothing, a file changed by hand or a recorded folder that became a
   symlink, is found by looking at 32 reviews on each ask and 200 on the
   15-second timer: about ten minutes to go round 7,300.
+- **A step of the 15-second beat costs only itself when it fails.** The Library's
+  sweep, the look at 200 reviews and the icon's rebuild check run one after the
+  other, each caught by itself with one log line for each reason, and the next
+  beat runs all of them (`beat_steps.test.js`).
 - **Where a recorded path leads is remembered** (`src/server/store/real-paths.ts`),
   and only narrows the list. The disk is asked about each path that is left.
 - **A file's site is found through an index** (`src/server/sites/site-index.ts`): one

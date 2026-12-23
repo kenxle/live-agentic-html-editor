@@ -211,7 +211,7 @@ A draft moves the fold and changes nothing an agent reads, so the bytes are comp
 
 `awaitsAnswer` reads the items once and then says of any item and revision whether it is still unanswered work. A post can repeat many events, and a read for each held the server up.
 
-`projection.ts` keeps one projector for each state folder in a process, and says which reviews somebody still has open.
+`projection.ts` keeps one projector for each state folder in a process, and says which reviews somebody still has open. When that cannot be told, the review stays on the timer: the timer has no caller to catch a throw, so one would end the server.
 
 ## `review-owners.ts`
 

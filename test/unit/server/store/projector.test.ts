@@ -337,6 +337,27 @@ test("a review somebody still has open is kept however long it is since the last
   assert.deepEqual(projector.watching(), []);
 });
 
+test("one review that cannot be asked about is kept, and the others are still looked at and let go", (t) => {
+  const w = world(t, "r_a", "r_b", "r_c");
+  let clock = 1000;
+  const projector = w.projector({
+    now: () => clock,
+    wanted: (id) => {
+      if (id === "r_a") throw new Error("no file handles");
+      return id === "r_b";
+    }
+  });
+  for (const id of ["r_a", "r_b", "r_c"]) projector.watch(id);
+  w.reply("r_b", "itm_one");
+  clock += WATCH_KEEP_MS;
+  projector.tick();
+  projector.tick();
+  assert.deepEqual([...projector.watching()].sort(), ["r_a", "r_b"]);
+  assert.deepEqual(w.states("r_b"), ["handled"]);
+  const said = fs.readFileSync(helperLogPath(w.dir), "utf8").split("\n");
+  assert.equal(said.filter((line) => line.includes("r_a") && line.includes("no file handles")).length, 1);
+});
+
 test("three reviews on the timer, the second one's log cannot be written: the others are written and it is said once", (t) => {
   const w = world(t, "r_a", "r_b", "r_c");
   const projector = w.projector();
