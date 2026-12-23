@@ -149,5 +149,14 @@ export default defineConfig(
   ...BOUNDARIES.map((boundary) => ({
     files: boundary.files,
     rules: { "no-restricted-imports": ["error", { patterns: boundary.patterns }] }
-  }))
+  })),
+  {
+    files: ["src/browser/**/*.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        { property: "sendBeacon", message: "sendBeacon cannot carry Lahe's headers: use fetch with keepalive." }
+      ]
+    }
+  }
 );

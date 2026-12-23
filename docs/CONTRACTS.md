@@ -1154,15 +1154,22 @@ one of these holds, the chips, the status line and the dot stay as they were:
 
 | What the page has seen | Chip |
 | --- | --- |
-| `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds) | `SYNC_ORIGIN_NOT_ALLOWED` |
+| `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds), or a 403 the page can read | `SYNC_ORIGIN_NOT_ALLOWED` |
 | Nothing accepted for 10 seconds (`OUTAGE_GRACE_MS`), and the helper is silent or requests go unanswered | `HELPER_UNREACHABLE` |
-| Nothing accepted for 10 seconds, the helper is up, knows the address, and turns requests away at once | `SYNC_UNAUTHORIZED` |
-| The same, from a helper too old to send `address_known` | `SYNC_ORIGIN_NOT_ALLOWED` |
-| The browser reports a content policy violation | `CSP_REFUSED`, at once |
+| Nothing accepted for 10 seconds, the helper is up, does not say the address is unknown, and turns requests away at once; or a 401 the page can read | `SYNC_UNAUTHORIZED` |
+| Posts answered with an error status the page can read for 10 seconds | `SYNC_NOT_STORED` |
+| A 410: the review was retired. The page posts nothing more and keeps its queue | `PROTO_REVIEW_RETIRED`, at once |
+| The browser reports an enforced content policy violation (a policy that only reports is ignored) | `CSP_REFUSED`, at once |
+
+A status the page can read is an answer, so it never reads as `HELPER_UNREACHABLE`; when only polls are
+answered that way, nothing is said. The address is never worked out from failures: a helper too old to
+send `address_known` gets no address chip.
 
 **A slow answer is not a missing one.** The page lets every request finish and uses the answer, up to
 `REQUEST_TIMEOUT_MS` (30 seconds), which exists only so that a request nobody will answer does not hang
-for ever. A poll or a post still waiting 10 seconds after it was sent counts as no answer yet; it goes on
+for ever. After a request of one kind runs out, the next of that kind gets 60 seconds, then 120, and an
+answer sets it back to 30; a takeover and ending a review stay at 30. No request follows a redirect:
+a browser would send the token header on to the new address. A poll or a post still waiting 10 seconds after it was sent counts as no answer yet; it goes on
 waiting, and its late answer clears the chip. When the 10 seconds run out just after the page asked
 something, that question gets 5 seconds (`SLOW_ANSWER_MS`) before it counts as silence.
 
@@ -2042,7 +2049,7 @@ and they need opposite fixes: one is "start the helper", the other is "this page
 the connection".
 
 **The connection codes are folded.** `HELPER_UNREACHABLE`, `SYNC_ORIGIN_NOT_ALLOWED`,
-`SYNC_UNAUTHORIZED`, `CSP_REFUSED` and `SECOND_WINDOW_REFUSED` show one or two plain sentences, and
+`SYNC_UNAUTHORIZED`, `SYNC_NOT_STORED`, `PROTO_REVIEW_RETIRED`, `CSP_REFUSED` and `SECOND_WINDOW_REFUSED` show one or two plain sentences, and
 their remedy and detail wait behind "Details" (`failures.isFolded`). They are standing codes, so the
 rail does not bring them back from browser storage on the next page load (`failures.isStanding`).
 
