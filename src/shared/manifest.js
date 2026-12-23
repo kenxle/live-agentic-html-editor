@@ -333,6 +333,20 @@ var LAYER_FILES = [
     why: "reloading a rebuilt page, in eight modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
   },
   {
+    path: "src/browser/review-layer/review/sync/attention.ts",
+    owner: "TypeScript B9b",
+    registers: ["syncParts"],
+    modules: [
+      "src/browser/review-layer/review/sync/attention.ts",
+      "src/browser/review-layer/review/sync/requests.ts",
+      "src/browser/review-layer/review/sync/item-events.ts",
+      "src/browser/review-layer/review/sync/refusals.ts",
+      "src/browser/review-layer/review/sync/claim-answer.ts",
+      "src/browser/review-layer/review/sync/connection-words.ts"
+    ],
+    why: "requests, events and words for sync.js, in six modules registered as one name; B9c moves them under sync"
+  },
+  {
     path: "src/layer/sync.js",
     owner: "1B",
     why: "post per record, re-post unacknowledged, and the reply poll loop"
@@ -562,6 +576,11 @@ var FORWARDERS = [
     path: "src/layer/reload_parts.js",
     owner: "TypeScript B9a",
     why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
+  },
+  {
+    path: "src/layer/sync_parts.js",
+    owner: "TypeScript B9b",
+    why: "forwards to the six registered modules of review/sync/, for sync.js in Node; goes in B9c"
   },
   {
     path: "src/layer/rail_parts.js",
