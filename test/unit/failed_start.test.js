@@ -57,7 +57,7 @@ describe("lahe serve that cannot start exits 1 and leaves nothing", { concurrenc
   });
 
   test("with the layer missing and the port taken, it says the layer: no port was asked for", async (t) => {
-    const holder = net.createServer();
+    const holder = net.createServer((socket) => socket.destroy());
     t.after(() => new Promise((resolve) => holder.close(resolve)));
     await new Promise((resolve) => holder.listen(0, "127.0.0.1", resolve));
     const env = { NODE_OPTIONS: "--require " + PRELOAD, LAHE_TEST_LAYER_FILE: "dist/not-built.js" };
