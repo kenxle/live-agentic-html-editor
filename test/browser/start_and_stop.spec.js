@@ -1407,6 +1407,28 @@ test.describe("a load in pieces", () => {
       return seen;
     };
 
+    test("the note box is not shown at the top of a pane whose cards are still to come, unless the reader is in it", async ({ page, browser }) => {
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 0);
+      await page.evaluate(() => window.__lahe.rail.collapse(false));
+      const look = () => {
+        const foot = window.__lahe.rail.tabBody("active").querySelector(".lahe-rail-foot");
+        const { loading } = window.__lahe.handle;
+        const isComing = loading.coming().some((item) => item.state !== "handled");
+        return { isComing, isShown: getComputedStyle(foot).opacity === "1" };
+      };
+      const seen = await watch(page, look);
+      expect(seen.some(({ isComing }) => isComing)).toBe(true);
+      for (const { isComing, isShown } of seen) expect(isShown).toBe(!isComing);
+      await openAt(page, doc, 0);
+      await page.evaluate(() => {
+        window.__lahe.rail.collapse(false);
+        window.__lahe.handle.tab().focusNote();
+      });
+      await page.keyboard.type("Early");
+      expect(await page.evaluate(look)).toEqual({ isComing: true, isShown: true });
+    });
+
     for (const tab of ["active", "done"]) {
       test("a reload gives back the tab at once, and the scroll and the focus in " + tab + " with its cards", async ({ page, browser }) => {
         const doc = await prepare(page, browser);
