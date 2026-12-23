@@ -31,8 +31,9 @@ sequenceDiagram
 ## A page's old address (stable addresses)
 
 A comment made at a page's old `127.0.0.1:<port>` address lives in that origin's browser storage, so the
-rail at the page's stable address starts without it. On boot, a page whose script tag names old origins
-asks the helper for its records once (`records.read`). Each one this browser does not hold comes in
+rail at the page's stable address starts without it. On boot, a page whose script tag names old origins,
+or whose own address is a stable one, asks the helper for its records once (`records.read`,
+`boot/old-address.ts`). Each one this browser does not hold comes in
 through `store.adopt`, which takes it as the helper has it: the store wins on content and lifecycle
 together. It is written as acknowledged at its revision and never queued, so nothing goes back to the helper. An item
 this browser already holds is left as it is, and a draft never comes over.

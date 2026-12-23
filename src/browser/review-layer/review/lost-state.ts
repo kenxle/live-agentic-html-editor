@@ -35,10 +35,10 @@ export function markLost(item: Item, refusal: Refusal, on: Replaying, { settling
   if (region.lost?.code !== code || region.lost.reason !== reason) {
     item.region = { ...region, lost: { code, reason, at: new Date().toISOString() } };
     on.persist?.(item);
-    clearBadges(item.id, ANCHOR_FAILURE_CODES.filter((other) => other !== code), on);
-    const { considered: candidates, survivors } = refusal;
-    setBadge(item.id, { code, detail: { verdict: refusal.reason, candidates, survivors } }, on);
   }
+  clearBadges(item.id, ANCHOR_FAILURE_CODES.filter((other) => other !== code), on);
+  const { considered: candidates, survivors } = refusal;
+  setBadge(item.id, { code, detail: { verdict: refusal.reason, candidates, survivors } }, on);
   return { kind: "lost", reason: refusal.reason, deferred: false };
 }
 

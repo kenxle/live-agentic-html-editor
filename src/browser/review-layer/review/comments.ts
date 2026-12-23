@@ -66,7 +66,7 @@ export interface Comments {
   mintReadyNote: (words: string, page?: CommentPage) => Item | null;
   remove: (id: string) => boolean;
   unpaint: (id: string) => boolean;
-  repaint: (id: string) => boolean;
+  repaint: (id: string, known?: Item) => boolean;
   outstanding: () => readonly Item[];
   boxFor: (id: string) => CommentHandle | null;
   openBoxes: () => readonly CommentHandle[];
@@ -348,10 +348,10 @@ export function createComments(options: CommentsOptions): Comments {
     },
     remove,
     unpaint: (id) => highlights?.clear(id) ?? false,
-    repaint: (id) => {
+    repaint: (id, known) => {
       if (!highlights || !page) return false;
       return withPageReading(page, () => {
-        const item = records.current(id);
+        const item = known ?? records.current(id);
         const element = item?.region.ref ? resolve(item.region.ref, page).element : null;
         const range = item && element ? repaintRange(element, item, page) : null;
         return !!item && !!range && !!highlights.paint(id, range, NAME.COMMENT, paintQuoteOf(item));

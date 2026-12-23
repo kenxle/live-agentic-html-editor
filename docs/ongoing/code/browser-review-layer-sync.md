@@ -97,6 +97,14 @@ A reload for a first time must never become a loop. A tab does not reload twice 
 
 A build writes its file several times, so 1.5 seconds are one change. A reload is never made in the middle of work: a busy reviewer, or a busy check that throws, puts it off to a later poll. It asks twice: before the rail says that the page reloads, and again a quarter of a second later, right before it leaves. Without the second question the words of a reader who began to type in that quarter second were cut off. A reload that was announced and put off has the rail say its usual line again, since the status line speaks only when it changes. A page that its own dev server already repainted gets one more reload, which costs nothing, because replay makes a reload safe.
 
+## `never-queued.ts`: a change that a full storage kept back
+
+A record can be saved while its place in the queue is refused. The reviewer saw it on the page, a chip said that storage was full, and the agent never heard of it. Now the queue refusing is a chip and an answer, never an error through the caller. The record is kept in memory and tried again after the next answer from Lahe, when there is often room; and once after the first answer of each load, for a page that was closed meanwhile.
+
+At a load, "never queued" is a ready record that no agent answered, that is not in the queue, and whose revision is above the last one Lahe accepted. A record from before that mark was kept looks the same, so it is sent once more. That is harmless: Lahe already has the revision, wakes nobody a second time and reopens nothing (`start_and_stop.spec.js`, with a real server).
+
+A delete or "Mark as done" that a full queue refuses is said and not tried again.
+
 ## `reading-place.ts`, `steady-page.ts`
 
 Pixels are not a place: text above grows and shrinks. So the marker carries the words of the topmost visible block and how far below the top it was. Words found once are the block; found never or twice, the pixels are used. A fragment in the address is an instruction to the browser, which is left to obey it.
@@ -116,6 +124,10 @@ Every marker is read once, by the same address and review, and never after a bac
 Clocks, counters and slide numbers change by themselves, so the old page is read twice, once when it settled and once before it goes, and what moved between the readings is not the agent's. Those blocks are excluded by place and by words, because either alone leaks. A block that shows one of a few sentences can slip through (`LAHE-change-mark-cycling-block`). A short run of digits and counter punctuation is never marked. Text that is gone gets no mark: there is nothing to paint, and the block now in its place did not change. Counting words with repeats, and not a longest common run, because that is 16 million steps at 4,000 blocks.
 
 Only the reload that the file's time caused carries marks. A page over 4,000 blocks, over 1 MB of words or over 12,000 block tags stores nothing.
+
+## `changed-marks.ts`
+
+It puts the marks on what `changed-blocks.ts` found. The comparison is fair because the reviewer's edits are on both sides: the old page was read with them, and the marks are made after replay has put them back. A block that someone is working in, or that an open box is about, gets none.
 
 ## `owed-scan.ts`
 
