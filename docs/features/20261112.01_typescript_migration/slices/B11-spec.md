@@ -1908,6 +1908,22 @@ One Linux machine with 4 cores, Node 24.24.0, Chromium, some runs in Firefox and
 
 **Only read, not run:** D16; J10; `S9`'s chip; that an undone edit's answer reaches a reloaded page (from B9's D14); what Turbo Drive does with body scripts (from its documentation, simulated here); real input methods; anything on a Mac. **Not built:** any module of section 1. The rules of `edit-session.ts` and `edit-records.ts` were not tried as code; B10a's, which they follow, were.
 
+## 15. Settled by the orchestrator
+
+This section wins over earlier ones.
+
+1. **All nine open questions: as recommended.**
+   - 1: undo, the second record and the split are fixed in the old file ahead of B11a, in PR #157, with `test/browser/edit_words_kept.spec.js` (8 cases). B11a carries that behavior into the new modules and adds the missing cases to the file.
+   - 2: a first edit that a crash, Present mode or another window ends is committed (D6).
+   - 3, 4, 5: board rows, opened.
+   - 6: the colors move after part c, with pictures for the owner.
+   - 7: `page-write.ts` cleans `after_html`, in part a, with a test that shows the hole first.
+   - 8: an edit whose end cannot be saved stays open (D4).
+   - 9: the one-copy guard, in part e.
+2. **A record with new blocks is found by its anchor view.** `placeOf` for a record with run fields must be asked with `runAnchorView`, as `elementOf` in `replay.ts` does since PR #157. Asked with the record as it stands, it looked for the whole text and answered with the wrong element.
+3. **The words of section 7 are the owner's,** and are rows of a table on the progress page. Each part builds its behavior with today's words where a sentence exists, and puts new sentences in its last code commit, alone. Where none exists today, use the proposed one and say so.
+4. **The cut stands:** a, b, c and d in that order; e at any time.
+
 ## Hand-back
 
 **Size.** 93 statements, 38 modules, 24 deliberate differences. 51 old unit cases: 40 move, 4 stay, 7 dropped. `index.js` changes in two places.
