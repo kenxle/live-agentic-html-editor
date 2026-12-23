@@ -953,8 +953,9 @@ There is no `wait` route. It existed only for the retired `lahe wait` command an
 nothing in the library ever called it.
 
 `health` answers `{ok, version, api, service_contract, started_at, catalog_seen_at}`. `catalog_seen_at`
-is the time of the last authenticated `catalog.list` (the Library page's poll), or null. It is in memory
-only, and `lahe session close` reads it to decide whether the Library keeps the helper up. It is a time,
+is the time of the last authenticated `catalog.list` (the Library page's poll) whose answer was sent, or
+null: a list whose caller left before the answer does not count, and an answer that nothing changed does.
+It is in memory only, and `lahe session close` reads it to decide whether the Library keeps the helper up. It is a time,
 never the Library token.
 
 **A helper that is starting** listens before it has read its reviews and sites. Until then a plain
@@ -966,6 +967,8 @@ field is gone (`findHelper` does, for 12 seconds, and `findAnswering` for up to 
 
 A start that fails ends: `lahe serve` closes the ports it took, prints the reason and exits `1`, so
 `starting` always comes to an end. The layer's built file is read before any port is bound.
+
+A request whose address cannot be read as one is a 400 `PROTO_BAD_REQUEST`.
 
 A GET or HEAD whose caller has closed the connection before its turn is not carried out. Every other
 request is, in its turn, if it had arrived whole: a page posts the reviewer's last words as its tab
