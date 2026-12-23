@@ -105,7 +105,7 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     severity: "blocking",
     persistent: true,
     surface: "failures_list",
-    message: "Lahe won't accept work from this copy of the page. Your work is kept in this browser, so reload the page to try again.",
+    message: "Lahe is turning this page's work away. Your work is kept in this browser, so reload the page to try again.",
     remedy: "If this comes back after a reload, your agent can fix it."
   },
   SYNC_ORIGIN_NOT_ALLOWED: {
@@ -119,8 +119,8 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     severity: "warning",
     persistent: true,
     surface: "failures_list",
-    message: "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
-    remedy: "If this stays up, ask your agent to run lahe serve."
+    message: "Lahe is running but could not save your last work. It is kept in this browser and will be sent again.",
+    remedy: "If this stays up, ask your agent to look at Lahe's log."
   },
   STORAGE_QUOTA: {
     severity: "blocking",
