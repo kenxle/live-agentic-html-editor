@@ -96,6 +96,7 @@ In part 1 `ready-file.ts` takes a small type of its own for the fields it writes
 | `src/service/index.js`, after `door.open()` | `createStallClock({ onStall: (late) => reviews.stalled(late) }).start()` (D1) | 1 |
 | `src/service/index.js:1391`, `close` | Stop the stall clock. `reviews.stop()` writes what is waiting (D4, D7) | 1 |
 | `src/service/reviews.js` | Loses what part 1 takes, and calls it | 1 |
+| `src/cli/commands/status.js:311` | `pages.tools.urlPathOf(plan, found)` (D24) | 1 |
 | `src/cli/commands/add.js:1155` | `if (reuseId) reviews.load(reuseId);` in place of `reviews.loadFromDisk()` (D14) | 2 |
 | `src/server/store/review-fold.ts:21, 144, 182, 221` | A close mark counts only when it is a number (D22) | 2 |
 | `src/server/store/event-log.ts:177-198, 330-342` | Every rejection has a code (D17) | 3 |
@@ -169,6 +170,7 @@ module.exports = Object.assign({}, require("../server/http/routes.ts"), require(
 - **L3. Vouched for.** A plan stands only if something a page cannot write served its root before: a notes site of that file; a folder site that holds the root; the CLI's own drawing of this Markdown for this session; or an old page server's record of the root or a folder above it. (security)
 - **L4.** Asking names no site and writes nothing. Only `bindPlan` names one.
 - **L5.** A file reviewed on its own lives at its path under the deepest folder site above it. A folder review keeps its own site.
+- **L5a.** `urlPathOf` always takes the site that was found, or `null`. **New (D24).** *Ran:* `lahe status` leaves it out, and prints `http://docs…/a.html` for a page the Library opens at `http://docs…/guide/a.html`.
 - **L6.** A document whose worktree is gone is planned at its main copy, only inside the matching folder of the main checkout, and only for a page file. (security)
 - **L7.** `addressOf` is `null` until the pages port is bound.
 - **L8.** `stamp` marks a review as served and drops its old loopback ports. `recordMoved` records the main copy: a Markdown file as a source, any other as a page.
@@ -248,7 +250,7 @@ module.exports = Object.assign({}, require("../server/http/routes.ts"), require(
 | 6 | The review is known (V6) | 404 `PROTO_UNKNOWN_REVIEW` |
 | 7 | The token is the review's | 401 `PROTO_UNAUTHORIZED` |
 | 8 | The origin is one of the review's, or a site the review answers on | 403 `PROTO_FORBIDDEN_ORIGIN` |
-| 9 | `review.write` only: no `Sec-Fetch-Site` header. **New (D20)** | 401 `AUTH_REFUSED` |
+| 9 | `review.write` only: no `Sec-Fetch-Site` header. **New (D20)** | 403 `PROTO_CROSS_SITE` |
 
 The review's id is read from the address first, then from the body. Handlers use only the id that was checked. A body that is not JSON is `null`, and is refused after the checks, so a stranger learns nothing from it. A refusal of 1 to 9 carries no header that lets a page read it: that is the rule of D11 of the architecture, and it stays.
 
@@ -319,3 +321,1063 @@ The review's id is read from the address first, then from the body. Handlers use
 | A post | log; `review.json`; the feed | E4; the next look writes `review.json`; K2, K3 |
 
 Full disk: each of these is refused or logged, and the server lives.
+
+## 3. Callers
+
+Every use of every export in `src` and `scripts`, found by script and read. All go through the forwarders. **Edit** marks a call that changes.
+
+| Caller | Call | Arguments |
+| --- | --- | --- |
+| **Reviews** | | |
+| `index.js:273` | `createReviews({ dir, log })` | no `now`: the real clock |
+| `index.js:503` | `reviews.loading(50)`, stepped with `next()` | |
+| `index.js:516` | `loadSessions()` | **Edit:** moves (section 1) |
+| `index.js:534, 538` | `get(reviewId)`, handed to `reviewAnswersOnSite` | the id from the request, unchecked: any text or `null`. So `get` takes `unknown` |
+| `index.js:567` | the object itself, to `createAuth`: `ensureKnown(id)`, `configOf(id)` | the same |
+| `index.js:594` | `create({ id, origins, agent_session_id: sessionId \|\| undefined })` | tests and the harness only |
+| `index.js:600, 602` | `list()`, `registerOrigin(id, origin)` for each origin and review | the same |
+| `index.js:787` | `originHeld(origin)` | the preflight's origin |
+| `index.js:925` | `touch(id, header)` | the client header |
+| `index.js:1217, 1306` | `writeReadyFile({ port, started_at, pages, always_on, install })` | `install` may be `null` |
+| `self-stop.ts:178` | `openWindowReviews()` | reads the length |
+| `summary.js:283` | `openWindowReviews()`, `holderOf(id)` | reads `quiet` |
+| `projection.js:656` | `lastSeenAt(id)`, `get(id).agent_session_id` | `OpenReviews` of SV4c **[SV4c]** |
+| `add.js:1154-1166` | `createReviews`, `loadFromDisk()`, `create(spec)` | `spec.id` only for a reused review; `target_path`, `source_path` may be `null`; `adopt` a boolean. **Edit:** `load(reuseId)` |
+| `ask_helper.js:39` | `RESCAN_INTERVAL_MS` | |
+| `serve.js:149`, `session.js:201, 273` | `readLiveHolders(dir, LIVE_WINDOW_MS, now?)`, `liveReviewerSentence(holders, { forced: true }?)` | `now` may be `undefined` |
+| `scripts/measure_idle_requests.js:177-298` | `create`, `claimWindow`, `releaseWindow(id, body)`, `holderOf` | |
+| `scripts/measure_moved_lookup.js:130, 151` | `helper.reviews.create(…)` | |
+| **Routes** | | |
+| `index.js:339, 708, 810, 1098` | `isCatalogPath(req.url)` | the raw address |
+| `index.js:359-361, 802, 845, 852, 860, 866` | `matchSummaryRoute`, `matchSiteRoute`, `matchCatalogRoute`, `matchRoute`, `isSummaryPath` | `req.method`; the parsed path, or the raw address for the Library |
+| `index.js:932, 1007, 1134, 1182` | `handlerFor(name)(request, deps)` | the site and Library calls pass no `review`, `origin` or `query`: they are `undefined`, not `null`. The four calls build the whole `RouteRequest` from part 3 on. **Edit** |
+| **Library sites** | | |
+| `index.js:623` | `createCatalogSites({ dir, sites, reviews, port, log })` | |
+| `status.js:326` | the same with `reviews: {}` and no `log` | **Edit:** `reviews: null` |
+| `catalog_actions.js:110`, `catalog_reader.js:149` | `readOnly(dir)` | when nothing was handed in |
+| `catalog_reader.js:1122` | `planOf({ sourcePath, servedPath, notes, sessionId, records, landing })` | paths may be `null`; `records` are read off the disk |
+| `status.js:296` | the same, `records: []` | in a `try` |
+| `catalog_reader.js:1131-1174, 1374` | `siteFor`, `urlPathOf(plan, found)`, `addressOf`, `movedPlanOf(docPath)`, `worktreeSiteFor(docPath)`, `answersFrom()` | `found` may be `null` |
+| `status.js:310` | `siteFor(plan)`, `urlPathOf(plan)`, `addressOf` | **Edit:** `urlPathOf(plan, found)` (D24) |
+| `catalog_actions.js:208-308` | `bindPlan`, `holderOf`, `stamp(id, nowMs)`, `recordMoved(id, d.site)`, `pathUnder(bound, file)`, `addressOf` | `d.site` is the reader's row, which has more fields than a plan |
+
+`claimWindow` and `releaseWindow` keep their names on `createReviews`'s object. So do `liveHolders` and `holderOf`: 14 test files call them.
+
+**Who else reads the files.** `service.json`'s `reviews`: `add.js` 570 and 1237 (does the server hold it, with which token and origins) and `status.js` 1231, 1236 and 1300 (a hint, and tokens). `windows.json`: `readLiveHolders` only.
+
+## 4. Module design
+
+SV1's to SV4's rules hold. `fs` and `crypto` are default imports, called through the object. What comes off the disk or the wire is `unknown` until parsed. Stored and sent keys keep their snake_case.
+
+The signatures below were compiled together under the repo's strict settings, with a file of calls that uses the arguments of section 3, and with SV4b's and SV4c's names as stubs copied from `SV4-spec.md`. The first three modules were written whole. They pass ESLint, and today's unit tests pass on them but for the edits of section 7.
+
+Three choices carry the design:
+
+- **`commit(change)` is the only way a review is written.** C1's order is in one function, so no change can get it wrong.
+- **`FoundReview` tells "not there" from "cannot be read" from "damaged".** Today all three lead to the same rewrite.
+- **`RouteDeps` has no optional field.** A test that calls a handler builds it with a helper, `test/helpers/route_deps.js`.
+
+### SV5b1
+
+#### `src/server/store/window-table.ts`
+
+```ts
+export const STALE_AFTER_MS: number = 30 * 1000;
+export const QUIET_STALE_AFTER_MS: number = 390 * 1000;
+export const LIVE_WINDOW_MS: number = 120 * 1000;
+export interface Holder {
+  readonly window_id: string;
+  readonly session_secret: string;
+  readonly since: string;
+  readonly since_ms: number;
+  readonly last_seen: number;
+  readonly quiet: boolean;
+  readonly deposed_secret: string | null;
+  readonly unconfirmed: boolean;
+  readonly claim_nonce: string | null;
+}
+export interface HolderTable {
+  readonly savedAt: number | null;
+  readonly holders: ReadonlyMap<string, Holder>;
+}
+export interface QuietReview {
+  readonly review: string;
+  readonly quiet_ms: number;
+}
+export function readTable(dir: string): HolderTable;
+export function writeTable(dir: string, holders: ReadonlyMap<string, Holder>, nowMs: number): void;
+export function readLiveHolders(dir: string, withinMs: number = LIVE_WINDOW_MS, nowMs: number = Date.now()): QuietReview[];
+export function liveReviewerSentence(holders: readonly QuietReview[], options: { readonly forced?: boolean } = {}): string;
+```
+
+#### `src/server/store/window-holders.ts`
+
+```ts
+export const HEARTBEAT_SECONDS = 10;
+export const QUIET_HEARTBEAT_SECONDS = 300;
+export const RELEASE_GRACE_MS: number = 60 * 1000; // 5 * 1000 until D3
+export const BEAT_SAVE_MS: number = 5 * 1000;
+export const FORGET_AFTER_MS: number = 24 * 60 * 60 * 1000;
+export interface ClaimRequest {
+  readonly window_id: string;
+  readonly session_secret?: string | undefined;
+  readonly takeover?: boolean | undefined;
+  readonly quiet?: boolean | undefined;
+  readonly claim_nonce?: string | undefined;
+}
+interface ClaimFields {
+  readonly since: string;
+  readonly heartbeat_seconds: number;
+  readonly quiet_heartbeat_seconds: number;
+}
+export interface Granted extends ClaimFields {
+  readonly granted: true;
+  readonly reason: null;
+  readonly took_over: boolean;
+  readonly session_secret: string;
+}
+export interface Refused extends ClaimFields {
+  readonly granted: false;
+  readonly reason: string;
+  readonly deposed: boolean;
+  readonly took_over: false;
+}
+export type ClaimAnswer = Granted | Refused;
+export interface HolderNow {
+  readonly window_id: string;
+  readonly since: string;
+  readonly stale: boolean;
+  readonly quiet: boolean;
+}
+export interface LiveHolder {
+  readonly review: string;
+  readonly window_id: string;
+  readonly since: string;
+  readonly quiet_ms: number;
+}
+export interface WindowHolders {
+  claim(reviewId: string, request: ClaimRequest): ClaimAnswer;
+  release(reviewId: string, secret: string | undefined): { readonly released: boolean };
+  forget(reviewId: string): void;
+  holderOf(reviewId: string): HolderNow | null;
+  live(withinMs?: number): LiveHolder[];
+  open(): string[];
+  lastSeen(reviewId: string): number | null;
+  restore(): void;
+  save(): void;
+  stalled(lateMs: number): void;
+}
+export interface WindowHoldersOptions {
+  readonly dir: string;
+  readonly log: HelperLog;
+  readonly now?: (() => number) | undefined;
+}
+export function createWindowHolders(options: WindowHoldersOptions): WindowHolders;
+```
+
+The heart of it, as it compiled and ran. `stalledMs` grows by each standstill, and by the time between the last write of the table and a start. `stalledBefore` is its value when the holder last spoke.
+
+```ts
+function silentFor(one: Held): number {
+  return now() - one.holder.last_seen - (stalledMs - one.stalledBefore);
+}
+
+function isStale(one: Held): boolean {
+  const silent = silentFor(one);
+  if (silent <= windowOf(one.holder)) return false;
+  return silent > QUIET_STALE_AFTER_MS || now() - forgivenAt > STALE_AFTER_MS;
+}
+
+function saveSoon(): void {
+  const wait = savedAt + BEAT_SAVE_MS - now();
+  if (wait <= 0 || wait > BEAT_SAVE_MS) save();
+  else waiting ??= setTimeout(save, wait).unref();
+}
+```
+
+`save` and `stop` make the state folder. When the folder is gone they must not: the server stops itself because of that, and would put it back.
+
+#### `src/server/system/stall-clock.ts`
+
+```ts
+export const STALL_TICK_MS = 5000;
+export const STALL_LATE_MS = 2000;
+export interface StallClockOptions {
+  readonly onStall: (lateMs: number) => void;
+  readonly now?: (() => number) | undefined;
+}
+export interface StallClock {
+  start(): void;
+  tick(): void;
+  stop(): void;
+}
+export function createStallClock(options: StallClockOptions): StallClock;
+```
+
+#### `src/server/store/ready-file.ts`
+
+```ts
+import type { HelperLog } from "./helper-log.ts";
+import type { Review } from "./review-record.ts";
+
+export const READY_SAVE_MS = 1000;
+export interface ReadyDetails {
+  readonly port: number;
+  readonly started_at?: string | undefined;
+  readonly pages?: unknown;
+  readonly always_on?: boolean | undefined;
+  readonly install?: unknown;
+}
+export interface ReadyFile {
+  port(): number | null;
+  write(details: ReadyDetails): void;
+  now(): void;
+  soon(): void;
+  stop(): void;
+}
+export function createReadyFile(options: {
+  readonly dir: string;
+  readonly log: HelperLog;
+  readonly reviews: () => Iterable<Review>;
+}): ReadyFile;
+```
+
+#### `src/server/library/site-plan.ts`
+
+```ts
+import type { SiteMode } from "../sites/site-entry.ts";
+import type { Sites } from "../sites/sites.ts";
+
+export const PAGE_EXTENSIONS: readonly string[] = [".html", ".htm", ".md", ".markdown"];
+export interface OldServerRecord {
+  readonly root?: unknown;
+  readonly logical_root?: unknown;
+  readonly mounts?: unknown;
+}
+export interface Document {
+  readonly sourcePath: string | null;
+  readonly servedPath: string | null;
+  readonly notes: boolean;
+  readonly sessionId: string;
+  readonly records: readonly OldServerRecord[];
+  readonly landing: (folder: string) => string | null;
+}
+export interface SitePlan {
+  readonly mode: SiteMode;
+  readonly root: string;
+  readonly file: string;
+  readonly contained: boolean;
+}
+export interface MovedPlan extends SitePlan {
+  readonly moved: true;
+  readonly twin: string;
+}
+export function within(file: string, root: string): boolean;
+export function isPageFile(file: string): boolean;
+export function urlPathUnder(root: string, file: string): string;
+export function planOf(dir: string, sites: Sites, document: Document): SitePlan | null;
+```
+
+#### `src/server/library/sites.ts`
+
+```ts
+import type { SiteIndex } from "../sites/site-index.ts";
+import type { Sites } from "../sites/sites.ts";
+import type { NamedSite } from "../sites/site-entry.ts";
+import type { RecordedPath } from "../store/review-changes.ts";
+import type { Document, MovedPlan, SitePlan } from "./site-plan.ts";
+
+export interface StampedReviews {
+  ensureKnown(id: string): unknown;
+  get(id: string): unknown;
+  stampServedByHelper(id: string, at: string): unknown;
+  recordPaths(id: string, paths: RecordedPath): unknown;
+}
+export interface PlanBound extends NamedSite {
+  readonly created: boolean;
+  readonly urlPath: string;
+}
+export interface LibrarySites {
+  answersFrom(): { readonly sites: SiteIndex; readonly port: number | null };
+  planOf(document: Document): SitePlan | null;
+  movedPlanOf(file: unknown): MovedPlan | null;
+  worktreeSiteFor(file: unknown): { readonly name: string; readonly urlPath: string } | null;
+  siteFor(plan: SitePlan): NamedSite | null;
+  urlPathOf(plan: SitePlan, found: NamedSite | null): string;
+  addressOf(name: string, urlPath: string): string | null;
+  pathUnder(bound: NamedSite, file: string): string | null;
+  holderOf(file: string): string | null;
+  bindPlan(plan: SitePlan): PlanBound;
+  stamp(reviewId: string, nowMs: number): void;
+  recordMoved(reviewId: string, plan: SitePlan | MovedPlan | null): void;
+}
+export interface LibrarySitesOptions {
+  readonly dir: string;
+  readonly sites: Sites;
+  readonly reviews: StampedReviews | null;
+  readonly port: () => number | null;
+  readonly log?: ((line: string) => void) | undefined;
+}
+export function createCatalogSites(options: LibrarySitesOptions): LibrarySites;
+export function readOnly(dir: string): LibrarySites;
+```
+
+### SV5b2
+
+#### `src/server/store/review-record.ts`
+
+```ts
+import type { SafeId } from "../../contract/safe-id.ts";
+import type { ReviewMeta } from "./review-files.ts";
+
+export const LEGACY_OWNER = "legacy";
+export interface Review extends ReviewMeta {
+  readonly id: SafeId;
+  readonly token: string;
+  readonly origins: readonly string[];
+  readonly target_path: string | null;
+  readonly target_paths: readonly string[];
+  readonly source_path: string | null;
+  readonly source_paths?: readonly string[] | undefined;
+  readonly agent_session_id: string;
+  readonly only_recorded_pages: boolean;
+  readonly notes: boolean;
+  readonly created_at: string;
+  readonly served_at?: string | null | undefined;
+  readonly retired_at?: string | undefined;
+}
+export function mintToken(): string;
+export function mintReviewId(): SafeId;
+export function reviewOf(id: SafeId, meta: ReviewMeta): Review;
+export function targetPathsOf(review: Review): readonly string[];
+```
+
+#### `src/server/store/review-reading.ts`
+
+```ts
+import type { SafeId } from "../../contract/safe-id.ts";
+import type { LoggedEvent } from "../../contract/events.ts";
+import type { Review } from "./review-record.ts";
+
+export type FoundReview =
+  | { readonly state: "read"; readonly review: Review }
+  | { readonly state: "none" }
+  | { readonly state: "unreadable"; readonly why: string }
+  | { readonly state: "damaged"; readonly why: string };
+export function readReview(dir: string, id: SafeId): FoundReview;
+export function reviewFromLog(id: SafeId, events: readonly LoggedEvent[]): Review | null;
+export function keepDamaged(dir: string, id: SafeId): void;
+```
+
+#### `src/server/store/review-shelf.ts`
+
+```ts
+import type { SafeId } from "../../contract/safe-id.ts";
+import type { WireEvent } from "../../contract/events.ts";
+import type { EventLog } from "./event-log.ts";
+import type { ReadyFile } from "./ready-file.ts";
+import type { Review } from "./review-record.ts";
+
+export const RESCAN_INTERVAL_MS = 3000;
+export const RESCAN_TRACKED_MAX = 64;
+export interface Change {
+  readonly review: Review;
+  readonly events: readonly WireEvent[];
+  readonly said: readonly string[];
+}
+export interface ReviewShelf {
+  get(id: unknown): Review | null;
+  list(): string[];
+  all(): Iterable<Review>;
+  ensureKnown(id: unknown): Review | null;
+  load(id: string): Review | null;
+  onDisk(id: SafeId): boolean;
+  loading(count: number): Generator<undefined, void>;
+  commit(change: Change): Review;
+}
+export function createReviewShelf(options: {
+  readonly dir: string;
+  readonly log: EventLog;
+  readonly ready: ReadyFile;
+  readonly now: () => number;
+}): ReviewShelf;
+```
+
+#### `src/server/store/review-changes.ts`
+
+```ts
+import type { Review } from "./review-record.ts";
+import type { ReviewShelf } from "./review-shelf.ts";
+
+export interface NewReview {
+  readonly id?: string | undefined;
+  readonly origins?: readonly string[] | undefined;
+  readonly target_path?: string | null | undefined;
+  readonly source_path?: string | null | undefined;
+  readonly agent_session_id?: string | undefined;
+  readonly only_recorded_pages?: boolean | undefined;
+  readonly notes?: boolean | undefined;
+  readonly adopt?: boolean | undefined;
+}
+export interface RecordedPath {
+  readonly target_path?: string | null | undefined;
+  readonly source_path?: string | null | undefined;
+}
+export interface ReviewWrite {
+  readonly adopt: string | null;
+  readonly origins: readonly string[];
+  readonly paths: RecordedPath | null;
+  readonly only: boolean;
+  readonly source: { readonly hint: string; readonly page: string | null } | null;
+}
+export interface ReviewChanges {
+  create(input?: NewReview): Review;
+  write(id: string, write: ReviewWrite): Review;
+  adopt(id: string, sessionId: string): Review;
+  registerOrigin(id: string, origin: string | null | undefined): Review;
+  removeOrigin(id: string, origin: string): Review;
+  recordPaths(id: string, paths: RecordedPath): Review | null;
+  settleFirstSource(id: string): boolean;
+  isolate(id: string): boolean;
+  stampServed(id: string, at?: string): Review;
+  stampServedByHelper(id: string, at?: string): Review;
+  retire(id: string, at?: string): Review;
+  end(id: string): { readonly ended_at: string };
+}
+export function createReviewChanges(options: { readonly dir: string; readonly shelf: ReviewShelf; readonly now: () => number }): ReviewChanges;
+```
+
+#### `src/server/sites/page-times.ts`
+
+```ts
+import type { HelperLog } from "../store/helper-log.ts";
+import type { Review } from "../store/review-record.ts";
+
+export interface PageTimes {
+  timeFor(review: Review, origin: string | null, pagePath: string | null): string | null;
+  isBehind(review: Review, origin: string | null, pagePath: string | null): boolean;
+  lastHealAt(reviewId: string): string | null;
+}
+export function targetForPage(targets: readonly string[], pagePath: string | null): string | null;
+export function pageUnderFolder(folder: string, pagePath: string | null): string | null;
+export function createPageTimes(options: {
+  readonly dir: string;
+  readonly log: HelperLog;
+  readonly bundle: string;
+  readonly now: () => number;
+  readonly helperOrigin: () => string;
+}): PageTimes;
+```
+
+#### `src/server/store/reviews.ts`
+
+```ts
+import type { ReviewAuthConfig } from "../../contract/request-checks.ts";
+import type { EventLog } from "./event-log.ts";
+import type { ReadyDetails } from "./ready-file.ts";
+import type { ReviewChanges } from "./review-changes.ts";
+import type { Review } from "./review-record.ts";
+import type { ClaimAnswer, ClaimRequest, HolderNow, LiveHolder } from "./window-holders.ts";
+
+export interface Reviews extends Omit<ReviewChanges, "end"> {
+  loadFromDisk(): void;
+  loading(count: number): Generator<undefined, void>;
+  load(id: string): Review | null;
+  get(id: unknown): Review | null;
+  ensureKnown(id: unknown): Review | null;
+  list(): string[];
+  endReview(id: string): { readonly ended_at: string };
+  isNotes(id: string): boolean;
+  isRetired(id: string): boolean;
+  sourcePath(id: string): string | null;
+  configOf(id: unknown): ReviewAuthConfig;
+  originHeld(origin: string): boolean;
+  touch(id: string, client: unknown): string | null;
+  lastSeenAt(id: string): string | null;
+  targetMtime(id: string, pagePath: string | null, pageOrigin: string | null): string | null;
+  pageIsBehind(id: string, pagePath: string | null, pageOrigin: string | null): boolean;
+  lastHealAt(id: string): string | null;
+  writeReadyFile(details: ReadyDetails): void;
+  loadSessions(): void;
+  claimWindow(id: string, request: ClaimRequest): ClaimAnswer;
+  releaseWindow(id: string, request: { readonly session_secret?: string | undefined }): { readonly released: boolean };
+  holderOf(id: string): HolderNow | null;
+  liveHolders(withinMs?: number): LiveHolder[];
+  openWindowReviews(): string[];
+  stalled(lateMs: number): void;
+  stop(): void;
+}
+export function createReviews(options: { readonly dir: string; readonly log: EventLog; readonly now?: (() => number) | undefined }): Reviews;
+```
+
+### SV5b3
+
+#### `src/server/http/route-match.ts`
+
+```ts
+import type { CATALOG_ROUTES, ROUTES, SITE_ROUTES, SUMMARY_ROUTES } from "../../contract/routes.ts";
+
+export type LibraryRoute = (typeof CATALOG_ROUTES)[number];
+export interface LibraryMatch {
+  readonly route: LibraryRoute;
+  readonly assetName: string | null;
+}
+export function matchRoute(method: unknown, pathname: string): (typeof ROUTES)[number] | null;
+export function matchSiteRoute(method: unknown, pathname: string): (typeof SITE_ROUTES)[number] | null;
+export function matchSummaryRoute(method: unknown, pathname: string): (typeof SUMMARY_ROUTES)[number] | null;
+export function matchCatalogRoute(method: unknown, rawPath: unknown): LibraryMatch | null;
+export function isSummaryPath(pathname: string): boolean;
+export function isCatalogPath(rawPath: unknown): boolean;
+```
+
+#### `src/server/http/route-types.ts`
+
+```ts
+import type { FailureCode } from "../../contract/failures.ts";
+import type { RouteName } from "../../contract/routes.ts";
+import type { SafeId } from "../../contract/safe-id.ts";
+import type { CatalogState } from "./catalog-check.ts";
+import type { SessionStore } from "../sessions/agent-sessions.ts";
+import type { RequestQueue } from "../library/requests.ts";
+import type { Sites } from "../sites/sites.ts";
+import type { EventLog } from "../store/event-log.ts";
+import type { Reviews } from "../store/reviews.ts";
+
+export interface RouteRequest {
+  readonly routeName: RouteName;
+  readonly review: SafeId | null;
+  readonly origin: string | null;
+  readonly query: Readonly<Record<string, string>>;
+  readonly body: unknown;
+  readonly requestId: string;
+  readonly assetName?: string | null | undefined;
+}
+export interface ReviewRequest extends RouteRequest {
+  readonly review: SafeId;
+}
+export interface Answered {
+  readonly status: number;
+  readonly body: unknown;
+}
+export interface Raw {
+  readonly status: number;
+  readonly raw: { readonly contentType: string; readonly text: string };
+}
+export interface LibraryRaw {
+  readonly status: number;
+  readonly catalogRaw: { readonly contentType: string; readonly bytes: Buffer };
+}
+export interface Failed {
+  readonly status: number;
+  readonly error: { readonly code: FailureCode | "SUMMARY_VERSION"; readonly detail: string };
+}
+export type Outcome = Answered | Raw | LibraryRaw | Failed;
+export interface LibraryActions {
+  list(nowMs: number): Promise<Outcome>;
+  open(body: unknown, nowMs: number): Promise<Outcome>;
+  star(body: unknown, nowMs: number): Outcome;
+  rename(body: unknown, nowMs: number): Outcome;
+  request(body: unknown, nowMs: number): Outcome | Promise<Outcome>;
+}
+export interface RouteDeps {
+  readonly dir: string;
+  readonly log: EventLog;
+  readonly reviews: Reviews;
+  readonly agentSessions: SessionStore;
+  readonly library: { readonly source: string };
+  readonly catalog: CatalogState;
+  readonly catalogActions: LibraryActions;
+  readonly catalogQueue: Pick<RequestQueue, "pendingFor">;
+  readonly summary: { read(): unknown };
+  readonly sites: Sites;
+  readonly printedPort: () => number | null;
+  readonly now: () => number;
+  readonly version: string;
+  readonly startedAt: string;
+}
+export type Handler = (request: RouteRequest, deps: RouteDeps) => Outcome | Promise<Outcome>;
+export type ReviewHandler = (request: ReviewRequest, deps: RouteDeps) => Outcome | Promise<Outcome>;
+export function badRequest(detail: string): Failed;
+```
+
+#### `src/server/http/request-bodies.ts`
+
+```ts
+import type { SafeId } from "../../contract/safe-id.ts";
+import type { SiteMode } from "../sites/site-entry.ts";
+import type { ClaimRequest } from "../store/window-holders.ts";
+import type { RecordedPath } from "../store/review-changes.ts";
+
+export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly detail: string };
+export interface WriteBody {
+  readonly origins: readonly string[];
+  readonly adoptSession: unknown;
+  readonly paths: RecordedPath | null;
+  readonly only: boolean;
+  readonly source: { readonly hint: string; readonly page: string | null } | null;
+  readonly notes: boolean;
+}
+export interface BindBody {
+  readonly review: SafeId;
+  readonly root: string;
+  readonly mode: SiteMode;
+  readonly entry: string | undefined;
+  readonly mounts: unknown;
+  readonly containing: boolean;
+  readonly linked: readonly string[] | null;
+  readonly stamp: boolean;
+}
+export function parseEvents(body: unknown): Parsed<readonly unknown[]>;
+export function parseClaim(body: unknown): Parsed<ClaimRequest>;
+export function parseRelease(body: unknown): { readonly session_secret: string | undefined };
+export function parseReviewWrite(body: unknown): Parsed<WriteBody>;
+export function parseRetire(body: unknown): Parsed<{ readonly review: SafeId; readonly session: SafeId }>;
+export function parseBind(body: unknown): Parsed<BindBody>;
+export function parseSummaryOpen(body: unknown): Parsed<{ readonly review: SafeId }>;
+```
+
+#### `src/server/http/wake-lines.ts`
+
+```ts
+import type { AppendResult } from "../store/event-log.ts";
+import type { ReviewRequest, RouteDeps } from "./route-types.ts";
+
+export function ownerSessionOf(reviewId: string, deps: Pick<RouteDeps, "reviews">): string | null;
+export function appendWakeLines(request: ReviewRequest, deps: RouteDeps, events: readonly unknown[], result: AppendResult): number;
+export function wakeOnReviewEnd(deps: RouteDeps, reviewId: string, owner: string | null): boolean;
+```
+
+#### `src/server/http/agent-answer.ts`
+
+```ts
+import type { Liveness } from "../sessions/liveness.ts";
+import type { Tick } from "../store/projection.ts";
+import type { RouteDeps } from "./route-types.ts";
+
+export interface WaitingWork {
+  readonly unanswered: number;
+  readonly oldest: string | null;
+  readonly oldestItem: string | null;
+  readonly lastReplyAt: string | null;
+}
+export type RailLiveness = Omit<Liveness, "presence">;
+export function waitingWork(reviewId: string, deps: RouteDeps): WaitingWork;
+export function agentLiveness(reviewId: string, deps: RouteDeps, owner: string | null): RailLiveness;
+export function noteReplyActivity(deps: RouteDeps, tick: Tick, owner: string | null): void;
+```
+
+#### `src/server/http/review-routes.ts`
+
+```ts
+import type { Handler, ReviewHandler } from "./route-types.ts";
+
+export const health: Handler;
+export const libraryGet: Handler;
+export const eventsAppend: ReviewHandler;
+export const windowClaim: ReviewHandler;
+export const windowRelease: ReviewHandler;
+export const reviewEnd: ReviewHandler;
+```
+
+#### `src/server/http/read-routes.ts`
+
+```ts
+import type { ReviewHandler } from "./route-types.ts";
+
+export const reviewRead: ReviewHandler;
+export const recordsRead: ReviewHandler;
+export const repliesPoll: ReviewHandler;
+```
+
+#### `src/server/http/write-route.ts`
+
+```ts
+import type { ReviewHandler } from "./route-types.ts";
+
+export const reviewWrite: ReviewHandler;
+```
+
+#### `src/server/http/cli-routes.ts`
+
+```ts
+import type { Handler } from "./route-types.ts";
+
+export const siteBind: Handler;
+export const reviewRetire: Handler;
+```
+
+#### `src/server/http/library-routes.ts`
+
+```ts
+import type { Handler } from "./route-types.ts";
+
+export const catalogPage: Handler;
+export const catalogAsset: Handler;
+export const catalogList: Handler;
+export const catalogOpen: Handler;
+export const catalogStar: Handler;
+export const catalogRename: Handler;
+export const catalogRequest: Handler;
+export const summaryRead: Handler;
+export const summaryOpen: Handler;
+```
+
+#### `src/server/http/routes.ts`
+
+```ts
+import type { CatalogRouteName, ReviewRouteName, RouteName, SiteRouteName, SummaryRouteName } from "../../contract/routes.ts";
+import type { Handler } from "./route-types.ts";
+
+export const HANDLERS: Readonly<Record<ReviewRouteName, Handler>>;
+export const CATALOG_HANDLERS: Readonly<Record<CatalogRouteName, Handler>>;
+export const SITE_HANDLERS: Readonly<Record<SiteRouteName, Handler>>;
+export const SUMMARY_HANDLERS: Readonly<Record<SummaryRouteName, Handler>>;
+export function handlerFor(name: RouteName): Handler;
+```
+
+#### Checks on strings that become types
+
+| Today | Becomes |
+| --- | --- |
+| A holder with fields added one by one over the years | `Holder`, parsed whole when read |
+| `reason` text and flags on one answer object | `Granted` or `Refused` |
+| `null` for four different ends of a read | `FoundReview` |
+| A body tested field by field in the handler | `Parsed<T>` |
+| `outcome.error`, `outcome.raw`, `outcome.catalogRaw`, or none | `Outcome`, a union |
+| Four checks at load that a route has a handler | `Record<ReviewRouteName, Handler>` and three like it: a missing one does not compile |
+
+`HANDLERS` wraps each `ReviewHandler`, and throws when the review is `null`. Only `health` and `library.get` get none.
+
+## 5. Security
+
+The rules are D11 (every request proves itself), D12 (page text is data) and the path rules of the original architecture. **No check is weakened, moved or merged.** The checks before a handler are SV3's; this slice adds one behind them (D20).
+
+### Who may call, and what proves it
+
+| Routes | Who | Proof |
+| --- | --- | --- |
+| `health`, `library.get` | any page | none. They hold no review data. `address_known` and `review_retired` need the review's id and its own address |
+| `events.append`, `review.read`, `records.read`, `replies.poll`, `window.*`, `review.end` | the page of that review; a command | the review's token and one of its origins |
+| `review.write` | `lahe add` only, in all of `src/` | the same, and with D20 no browser |
+| `site.bind`, `review.retire` | a command | the CLI secret, and no `Origin` |
+| `catalog.*` | the Library's page | its token, exact origin, `Sec-Fetch-Site` |
+| `summary.*` | the menu bar app | a signed proof |
+
+**Which path a request may name.** `page_path` is mapped by SV4a's rules, and T4 for a folder. `target_path` and `source_path` in `review.write` are recorded as text and never opened by it. `root` and `linked` in `site.bind` are absolute, and the registry refuses home itself, `/` and the state folder. A review or session id is a path part only after `isSafeId`.
+
+**Whose words reach a file or a command.** The page's records go to `events.jsonl` as data. Its window id goes to `windows.json` and one log line; its page tag to `windows.json`. The log escapes control characters and cuts a line at 4,000 characters. Nothing from a request reaches a command.
+
+**What an answer never has:** a holder's window id or secret, another review's id or token, a draft, the state folder's path (new for a 500, D18). **What a log line never has:** a token or a secret.
+
+### For the owner
+
+| # | Change | Looser or tighter | Recommendation |
+| --- | --- | --- | --- |
+| **S1** (D20) | `review.write` refuses a request that a browser sent. Any script on a page under review can read its token, and today it can record any path as that review's page. Then the page rule gives that file the token, and the file counts as held (`LAHE-page-sets-target-path`). A browser puts `Sec-Fetch-Site` on every request to this computer, and a script cannot remove or change it. *Ran in Chromium* from three kinds of page, one of them trying to clear it. No command sends it, and nothing in `src/layer` calls the route. *Tried on a copy:* a request with the header gets 403, and the 19 cases of `helper_kept_on_failed_ask` pass. Safari before 16.4 does not send it | Tighter | **Yes** |
+| S2 (D18) | A page no longer reads a path or an error's text in a 500 | Tighter | Yes |
+| S3 (D19) | A retired review takes no origins and no paths | Tighter | Yes |
+| S4 (D1, D2) | A holder that died can keep its review up to 30 s longer after a standstill or a start | Looser, in time only | Yes: the other way, a live page loses it |
+| S5 (D3) | A secret given back is known for 60 s, not 5 | Looser. It opens only a review that nobody holds, which its token opens anyway | Yes |
+| S6 (D16) | `health` says that a review is retired, to a page at that review's own address | Looser by one fact | Yes |
+
+D20 is a commit of its own. Nothing else rests on it.
+
+### Each check, and a way to show that its test can fail
+
+64 changes were made in a copy of today's code, and 36 unit files run. 31 made a case fail. **33 did not**, and are marked **new**. Other files were not run, so a check marked new may be held by one of them. The builder makes each change in the new module, sees the test fail, puts it back, and hands back this table.
+
+| Check | Protects | Test | The change that must fail it |
+| --- | --- | --- | --- |
+| **SV5b1** | | | |
+| Only the secret is a beat (W2) | the holder's words | `service_helper` 204, `window_lost_first_answer` 107 | take the window id too |
+| A live holder refuses (W1) | two windows writing | `quiet_tab_polling` 809 and 15 more | grant always |
+| The tag only while unproven (W3) | the same | `window_lost_first_answer` 137, 107 | drop each half |
+| The tag's length (W3) | the table's size | **new**: 129 characters are not kept | any length |
+| No window id in a refusal (W2) | a rival's replay | `service_helper` 159 | add it |
+| A new secret at a takeover (W1) | the deposed window coming back | `quiet_tab_polling` 825 | keep the old |
+| A goodbye needs the secret (W9) | the holder | `review_write_hardening` 314 | drop it |
+| The secret given back ends (W10) | | `window_release_race` 110 | never end it |
+| Ending a review forgets it (W11) | a late beat bringing it back | **new** | keep it |
+| `windows.json` is no link, owner-only | writing elsewhere; the secrets | `window_sessions_restart` 67; the link **new** | write it directly |
+| Only what is vouched for (L3) | any file named in a record | `library_open_sites` 511, `catalog_kind_rule` 44 | answer every plan |
+| A notes site vouches for its file only (L3) | the same | `library_open_sites` 511 | any notes site |
+| Only a folder site vouches for a folder (L3) | a notes page's neighbours | **new** | any site |
+| The landing page is inside (L2) | files outside the folder | **new** | drop it |
+| Only page files (L2) | keys and other files | **new**: a `.pem` has no plan | drop it |
+| The moved copy is inside its twin, and a page (L6) | the checkout's other files | **new**, one for each. SV4a's checks stand before them: answer `movedPlaceIn` by hand | drop each |
+| `/docs-old` is not in `/docs` | a neighbour folder | **new** | compare the start only |
+| **SV5b2** | | | |
+| A safe id before the disk (V6) | a path | **new**: `../x` makes no call. `metaPath` holds behind it | drop it |
+| The folder is owner-only (V6) | a folder somebody else put there | **new**: mode 755 is not learned | drop it |
+| One look in 3 s (V6) | work a stranger can cause | `service_helper` 311 | drop it |
+| 64 ids (V6) | memory | **new**: the 65th leaves the first out, which may look again | drop it |
+| No repair on a request (V5) | writes a stranger can cause | **new** | repair |
+| Unsafe folder names (V8) | a path | **new**. `metaPath` holds behind it: check the log's words | drop it |
+| Another session's review (C6) | its owner | `agent_sessions` 19 | drop it |
+| A real owner stands (C7) | the same | `review_adopt` 43 | drop it |
+| A safe session id (C7) | a path; the prompt | **new**: `a/b` and `legacy` | drop it |
+| Only loopback ports are removed (C8) | a person's dev server | `reviews_remove_origin` 36 | drop it |
+| A page inside its folder (T4) | the time of any file | `target_mtime` 218 | drop it |
+| Only the page counts as seen | a false "page connected" | **new**: `cli` moves nothing | drop it |
+| No token in the log (C15) | the review | **new**: every change, then search the log for the token and the secret | log it |
+| **SV5b3** | | | |
+| Retired takes no events | a review its owner closed | `review_retire` 60 | skip it |
+| Retired takes no write (D19) | the same | **new** | skip it |
+| `events` is a list | one log line that is no event | **new**: an object is a 400 | drop it |
+| The stored review is the checked one | writing into another review | `run_refusal_real_route` 70 | keep the event's |
+| Origins that may be registered | the token working from any site | `review_write_hardening` 68, 85 | take any |
+| 16 origins | the same | `review_write_hardening` 92 | drop it |
+| Adoption needs a waiting pick-up | a page moving itself into an agent's work | `review_adopt` 80, 88 | drop it |
+| Of this review, and a pick-up, not a launch | the same | **new**, one for each | drop each |
+| Of a review from before sessions | another agent's review | `review_adopt` 111 fails only through C7: **new** at the route, 409 | drop it |
+| `--only` never widens (C11) | the token on more pages | **new** at the route: `false` changes nothing. `static_site_folder` 127 stays green | write what was sent |
+| The notes mark is read, not set | long texts left unchecked | **new** | answer `true` |
+| No browser (D20) | S1 | **new**: each value of the header | drop it |
+| The poll carries replies only | drafts | `target_mtime` 43 | all events |
+| `legacy` has no feed | a folder named by a review | **new** | drop it |
+| A line only for what is stored | an agent woken for refused words | **new**: a rejected ready event | drop it |
+| Only ready events wake | an agent's turns | `wake_feed` 75 | all |
+| `presence` is not the rail's | | `agent_liveness` 127 | leave it in |
+| An asset is a name in a list | any file | `catalog_auth` 489 | decode it, take the last part |
+| The Library's path is matched raw | an asset name that becomes a route | **new**: `/catalog/assets/../../lahe/v1/catalog/list` is an unknown asset | parse it first |
+| Seen only by a real list | a server kept up by a page | `catalog_routes` 389 | mark first |
+| Only the owner retires | another agent's review | `review_retire` 49 | drop it |
+| The session id is safe | | **new** | drop it |
+| `site.bind`: absolute root, real path, mode, no hidden entry, absolute links | a folder nobody meant | **new**, one for each. `sites.bind` holds behind some | drop each |
+| `stamp: false` leaves the review | another session's review | **new** | stamp |
+| The summary's version; no hand-off; a safe id | | `summary_routes` 199, 251; the id **new** | drop each |
+| `health` has no review data; "seen" is a time | ids and the token on an open route | `service_helper` 335, `catalog_auth` | add each |
+| No path in a 500 (D18) | the machine's folders | **new** | answer the message |
+
+**Read, and not changed:** a script on a page under review can post, claim and end that review. That is D11's stated remainder. The CLI secret is sent as it is (`LAHE-cli-secret-signed-proof`).
+
+## 6. Cost
+
+*Ran:* every synchronous `fs` call counted in a real server, at 100, 1,000 and 7,300 reviews, with up to 250 sessions and 250 pages that hold a review. "Looks" are stats of every kind. Processor time is one run on a quiet machine.
+
+| What | 100 reviews | 7,300 reviews | Grows with | New |
+| --- | --- | --- | --- | --- |
+| A start | 111 reads, 729 looks | **7,311 reads, 44,079 looks**, 0.5 s in slices | reviews: each `meta.json` once | the same reads. The folder is listed once less |
+| A poll | 9 reads, 17 looks, nothing written | the same | nothing | the same or fewer (SV4) |
+| A post of one comment | 1 log line, `review.json`, 1 wake line | the same | the review's own records | the same |
+| A claim or beat | 34 KB written | **85 KB for 250 holders** | **every window that ever held one** | nothing, or one write in 5 s for all |
+| 250 pages, one beat each | | **250 writes, 21 million characters, every 10 s** | **the square of the open pages** | 2 writes, about 170,000 |
+| A new review, asked about | `service.json`, 22 KB | **1.57 MB**, 23 ms | every review | the same, once (R3) |
+| One new origin | 22 KB | **1.57 MB**, 18 ms | the same | at most once a second |
+| `site.bind` with two old ports | 3 `meta.json`, 2 `service.json` | **3.1 MB**, 35 ms | reviews times ports | 1 and at most 1 |
+| `site.bind` again | 1 `meta.json` | the same | nothing | the same |
+| Open in the Library, the first time | 7 reads, 205 looks | at 3,000: 7 reads, 260 looks, 0.65 MB | `service.json` | once a second at most |
+| The same again | 5 reads, 203 looks | at 3,000: 258 looks | 64 reviews looked at in turn (SV4a) | the same |
+| The 15 s timer | 1,520 looks | 2,120 looks, 251 reads | sessions; 200 reviews in turn | the same. SV6's |
+| `review.end` | reads the review's whole log | the same | the review's log | the kept fold (D21) |
+| **`lahe add` with no server holding the review** | 103 reads | **7,303 reads, 29,240 looks**, 0.28 s | every review | 1 read. `add.js` itself still reads them all to match a path: the CLI slice |
+
+**Pin in tests**, by counting: 250 beats in one turn are one write; a beat within 5 s of the last write is none, and then one; three origins and a path in one `review.write` are one write of `meta.json`, one append and one of `service.json`; a poll writes nothing; a start with 300 reviews reads 300 `meta.json`; `load(id)` reads one.
+
+`service.json` still lists every review. To end that, `add.js` and `status.js` have to ask for one review and not read them all. Leave it to the CLI slice and SV7.
+
+## 7. Tests
+
+### Old cases, accounted for
+
+286 cases in 28 files use the three old files for more than a fixture. 94 move, 2 are dropped, 190 stay. New files are under `test/unit/server/`, `.test.ts`.
+
+| Old file (cases) | Moves | Stays |
+| --- | --- | --- |
+| **SV5b1** | | |
+| `window_lost_first_answer` (8) | 60, 77, 95, 107, 121, 137, 159, 171 to `store/window-holders` | |
+| `window_release_race` (4) | 55, 84, 110, 126 to `store/window-holders`. **110 edited** (D3) | |
+| `window_sessions_restart` (5) | 67, 101, 121, 143 to `store/window-holders`. **121 edited** (D2); 171 to `store/window-table` | |
+| `quiet_tab_polling` (41) | 794, 800, 809, 825, 837, 845, 854, 861 to `store/window-holders` | 31: the page's side. 716 goes in part 2, 879 in part 3 |
+| `service_helper` (9) | 159, 204 to `store/window-holders` | 99, 335, 357: a real server. Four go in part 2 |
+| `review_write_hardening` (15) | 207, 285, 314 to `store/window-holders` | 237, 251, 266: `index.js`. Four go in part 2, five in part 3 |
+| **SV5b2** | | |
+| `quiet_tab_polling` | 716 to `store/reviews` | |
+| `service_helper` | 227, 259 to `store/review-reading`; 284, 311 to `store/review-shelf` | |
+| `review_write_hardening` | 122, 169, 192 to `sites/page-times`; 152 to `store/review-changes` | |
+| `reviews_remove_origin` (3) | 23, 36, 50 to `store/review-changes` | |
+| `review_adopt` (7) | 28, 43, 51, 59 to `store/review-changes` | three go in part 3 |
+| `agent_sessions` (1) | 19 to `store/review-changes` | |
+| `static_site_folder` (6) | 113 to `store/review-changes` | 48, 70, 101, 164: commands. 127 goes in part 3 |
+| `target_mtime` (17) | 110, 192, 218, 236 to `sites/page-times` | 255: a doc; 297, 319, 327, 336, 349, 356, 365, 382: the page's side (B9a). Four go in part 3 |
+| `heal_script_line` (7) | 66, 95, 104, 127, 138, 154 to `sites/page-times` | 172 goes in part 3 |
+| **SV5b3** | | |
+| `quiet_tab_polling` | 879 to `http/request-bodies` | |
+| `review_write_hardening` | 57, 68, 85, 92, 110 to `http/write-route` | |
+| `review_adopt` | 80, 88, 111 to `http/write-route` | |
+| `static_site_folder` | 127 to `http/write-route` | |
+| `target_mtime` | 43, 60, 85, 145 to `http/read-routes` | |
+| `heal_script_line` | 172 to `http/read-routes` | |
+| `end_review` (10) | 107, 131, 158, 285, 314, 330 to `http/review-routes` | 222, 247, 259: the page's side. **Dropped: 344**, a handler called without its parts, which no longer compiles |
+| `wake_feed` (4) | 75, 89, 136 to `http/wake-lines` | 22: the sessions |
+| `agent_liveness` (16) | 127, 212, 272, 522, 635 to `http/agent-answer` | 11: the rail and `livenessFrom` |
+| `held_release_clock` (7) | 153 to `http/agent-answer` | 75, 88, 101, 107, 115, 148: the log and the fold |
+| `helper_reads_only_the_tail` (15) | 192, 245, 268 to `http/read-routes` | 11: the projector. **Dropped: 223**, an answer without a projector |
+| `run_refusal_real_route` (2) | 70 to `http/review-routes` | 96: the page's side |
+| `sites_lahe_names` (3) | 86 to `http/cli-routes` | 30, 68 |
+| `session_names` (8) | 121 to `http/agent-answer` | 7: commands |
+| **No case moves** | | |
+| `sync_lost_first_grant` (2), `helper_not_replaced` (3), `service_paths` (1), `review_files` (5), `review_retire` (2), `health_address` (4), `rebuild_not_the_agents_job` (32), `library_trusted_paths` (7), `sites_mappers` (24), `sites_binding` (18) | | 98: a real server, a command, or SV4's modules |
+
+A case moves only if TypeScript modules alone run it by then. **Files that make a review with `createReviews` and need no edit:** `batch_reply_own_answers`, `catalog_*`, `codex_monitor`, `handoff_page_names`, `launch_folder`, `lean_agent_output`, `library_*`, `monitor_command`, `no_stale_excuse`, `pandoc_slow`, `session_list`, `status_*`, `summary_routes`.
+
+### Stayed cases that change
+
+Only these. Another pinned test that fails is a bug in the slice.
+
+| Case | Edit | Part |
+| --- | --- | --- |
+| `contract/routes.test.ts`, "exactly these ten" | `refuse_browser` on `review.write` | 3 |
+| `contract/failures.test.ts`, `contract/protocol.test.ts` | the row `PROTO_SERVER_ERROR` | 3 |
+| `rebuild_not_the_agents_job` 138, 155, 167, 183; `sites_mappers`; `library_trusted_paths`; `pandoc_slow` | the rig takes its parts from `route_deps.js` | 3 |
+| `review-fold.test.ts`, the case about no `rev`, if there is one | the item stays ready (D22) | 2 |
+
+### New cases
+
+The rows marked **new** in section 5, the counts of section 6, and:
+
+| File | Case |
+| --- | --- |
+| `store/window-holders` | A 31 s standstill, then a second window, then the holder: refused, granted (D1). The same with no standstill: today's answers. A dead holder under a standstill every 10 s: gone after 390 s of working time |
+| | A restart after 31 s, 389 s and 391 s; after a table that was already stale when written; with no table (D2) |
+| | A goodbye, and the late beat 59 s and 61 s later (D3) |
+| | The disk full: a claim, a refusal, a goodbye all answer. The folder gone: `stop` does not make it again |
+| `system/stall-clock` | Late by 1,999 ms and by 2,000; two in a row; `stop` |
+| `store/ready-file` | A new review: written before `commit` returns. Two origins in a second: one write. `ENOSPC`: one log line, and the next change writes it |
+| `library/site-plan` | Each row of L1; each of the four reasons of L3 alone |
+| `store/review-reading` | `EMFILE`, `EACCES`, `EIO`, no such file, half a file, no token, a folder being made. The file's bytes afterwards (D9, D10) |
+| `store/review-shelf` | Unreadable at the start, readable later: the next request finds it. The bytes of `meta.json` never moved |
+| `store/review-changes` | For each change: `ENOSPC` at the log, at `meta.json`, at `service.json`; what is held; the same request again; a new process (D8). An id with an unreadable file: refused (D11) |
+| `http/wake-lines` | Stored before and still waiting: a line. Answered since: none. Adopted by a new session with answered work: none. The feed failing once, then a poll: the line, once (D15) |
+| `http/review-routes` | Each code of E3. 0, 200 and 5,000 events. The fold failing: 200, and the line is written |
+| `helper_full_disk.test.js` | A real server whose `appendFileSync` and `writeFileSync` throw `ENOSPC`: a refused second window, a goodbye, an unknown review, a post. Each is answered, the server lives, and the page can read the 500 (D5, D17) |
+| `health_address.test.js` | A retired review's own page, another page, another website (D16) |
+
+**Traps**
+
+- **`HANDLERS` of the old file took small objects.** `route_deps.js` builds the whole one over a temp folder. Its projector lives as long as the process: a new folder for each case.
+- **The clock.** `createReviews` takes `now`; today `saved_at` and `touch` use the real clock beside it. The new code uses one clock. A case that reads `saved_at` or a time in an answer must set `now`.
+- Never wait for a timer. `save`, `tick` and `stop` are called by hand.
+- `chmod 000` stops nobody who runs as root. Replace `fs.readFileSync` to make a read fail.
+- Stop each real server by the pid in its own `service.json`. Count `ps -axo command | grep -c "[l]ahe.js serve"` before and after. **A stopped test run leaves its server behind:** it happened twice while this spec was written.
+
+### Browser specs
+
+By name, in Chromium, on a bundle built from the branch; put `dist/` back with `git checkout -- dist/`.
+
+| Part | Specs |
+| --- | --- |
+| SV5b1 | `window_goodbye`, `reload_claim`, `duplicate_tab`, `takeover_walk`, `rail_second_window`, `quiet_tab_polling`, `helper_restart_holds`, `catalog_library`, `library_stable_address` |
+| SV5b2 | `auto_reload`, `steady_reload`, `helper_restart_holds`, `stable_addresses_sites`, `stable_addresses_mappers`, `comments_follow_move`, `review_follows_document`, `multi_page_review` |
+| SV5b3 | `page_messages`, `status_truth`, `end_review`, `rail_agent_liveness`, `agent_replies`, `choice_buttons`, `free_writing_seams`, `graceful_failure`, `catalog_page`, `catalog_cross_site`, `menubar_summary`, `auto_reload`, `probable_place`, `change_highlight` |
+
+Nothing is drawn differently, so no screenshot is needed. Each part ends with `npm run gate:unit`.
+
+## 8. Old against new
+
+A script outside the repo, for each part. It loads the old side from a copy of the commit the part started from, gives both the same input, one clock and one source of random bytes, and stops at the first difference.
+
+| Part | What | Input | Must be equal |
+| --- | --- | --- | --- |
+| 1 | Holders | Random runs of 60 steps over two reviews and three windows: beats, claims with and without the tag, takeovers, wrong secrets, goodbyes, restarts, jumps in time to the edge of each limit. No standstill, 5 s in W10, and W15 with today's rule | Every answer, every log line, who holds what. *Ran by the writer:* 445 runs, 26,700 steps, no difference |
+| 1 | `service.json`, `windows.json` | 200 random sets of reviews and holders | Bytes, after `stop()` |
+| 1 | Library sites | 300 worlds as in SV4a's comparison, each recorded path, with each kind of old record | `planOf`, `siteFor`, `urlPathOf`, `addressOf`, `movedPlanOf`, `worktreeSiteFor`, `bindPlan`, and `sites.json` |
+| 2 | Changes | 2,000 random runs of 40 steps: every function of `ReviewChanges`, odd ids, odd origins, repeats, a restart, a damaged `meta.json`, a lost one | Every answer and error; `events.jsonl` but for time and random ids; `meta.json` byte for byte. Expected: D9 to D13 |
+| 2 | Times | The worlds of part 1 with files rewritten, removed and rebuilt, and 40 page paths each | `targetMtime`, the pages' bytes |
+| 3 | Requests | A real server on each side, own state folder, port 0. Every route, with each header right, wrong, missing and repeated; bodies that are no JSON, arrays, wrong types, empty, `__proto__` keys; two reviews, one retired; posts of 0 to 300 events with repeats and bad ones; then a restart and the same again | Status, headers but the request id, body; then the whole state folder but for times and random ids. Expected: D15 to D23 |
+
+**Show that it can fail.** Part 1: `<` for `<=` in W4: *ran, stopped in the first run.* Part 2: write `meta.json` before the log; leave a second source out. Part 3: tick after the wake line; leave `duplicates` out of `accepted`. Hand back the counts and the stops.
+
+## 9. Deliberate differences
+
+"Shown" means that today's code was run and did it.
+
+| # | What changes | Noticed? | If refused |
+| --- | --- | --- | --- |
+| **SV5b1** | | | |
+| D1 | The server's own standstill is not held against a page. Shown: after 31 s a second window was granted and the holder refused | **By the reviewer:** one false "open in another window" less. A window that really died can block another for 30 s more | `stalled` does nothing |
+| D2 | Nor is the time of a restart. Shown | the same | today's rule in `restore` |
+| D3 | The secret given back is known for 60 s | No | 5 s |
+| D4 | Beats are written together, and a day-old holder leaves the table. Shown: 250 writes for 250 beats | No | write each |
+| D5 | A log line that cannot be written fails nothing. Shown: a full disk and a refused window ended the server | **By everyone, then** | no good way |
+| D7 | `service.json` within a second for origins and sessions; a failed write is a log line | No | write at once |
+| D24 | `lahe status` prints the page's whole address. Shown | **By an agent** | |
+| **SV5b2** | | | |
+| D8 | A change is believed only once it is on disk. Shown for an origin and a retirement | **By an agent, then:** the second run does it | no good way |
+| D9 | A `meta.json` that cannot be read is left alone, and damaged bytes are kept. Shown: `EMFILE` once, and pages, source, `--only` and notes were gone | **By the reviewer, then:** the rail stays on the page | no good way |
+| D10 | No alarm for a folder that is being made. Shown | In the log | |
+| D11 | No new token over an unread review. Shown | **By an agent, then:** an error in place of a locked-out page | |
+| D12 | The notes mark comes back from the log. Shown | No | |
+| D13 | One request, one write. Shown: 4 of `meta.json` and 3 of `service.json` for one stamp | No | |
+| D14 | `lahe add` loads one review, not all, and repairs no other | No | |
+| D22 | A record with no `rev`, posted twice, stays open. Shown: it reads as closed | Only for a line written by hand | leave it |
+| **SV5b3** | | | |
+| D15 | A stored comment with no wake line gets one. Shown | **By an agent:** it wakes | |
+| D16 | Health says "retired" | **By the reviewer,** once the page reads it (question 2) | |
+| D17 | Codes: rejections, a refused claim, a fault inside the server | **By a page:** "Lahe is running but could not save" can be told from a refusal | |
+| D18 | No path in a 500. Shown | By an agent that reads the body | |
+| D19 | A retired review refuses `review.write`. Shown: it took a new origin and `/etc/passwd` as its page | No | |
+| D20 | `review.write` refuses browsers. **Security, its own commit** | No | leave the commit out |
+| D21 | Ending a review does not read its log | No | |
+| D23 | The right origin in the sentence about 16 | By an agent | |
+
+There is no D6: it became part of D17.
+
+### Wording that changes, for the owner
+
+| Where | Today | New |
+| --- | --- | --- |
+| A 500, `PROTO_SERVER_ERROR` | The request was malformed. | Lahe could not do this just now. |
+| Its remedy | | Try again. If it keeps happening, ask your agent to look at Lahe's log. |
+| Its detail | the error's own text | Lahe's log has the reason. |
+| `helper.log`, D9 | STARTUP ERROR: review `<id>` has an unreadable meta.json (`<why>`) | STARTUP ERROR: review `<id>`: its meta.json could not be read just now (`<why>`). Nothing was changed, and it is read again when it is asked for |
+| `helper.log`, V4 | review `<id>` recovered from its log after `<why>` | the same, then: Its pages, its source, --only and any retirement are not in the log. Run lahe review on its file to record them again |
+| `lahe add`, D11 | (a new token, silently) | review `<id>` is on disk and could not be read (`<why>`). Nothing was changed. Run the command again |
+
+The sentences about another window stay. The first says "wait 30 seconds after it stops responding", which stays true: after a standstill it can be up to 60.
+
+## 10. Slow, and not broken
+
+"Slow" is a processor load of 50 to 90.
+
+| Limit | What it does | When the machine is slow | Verdict |
+| --- | --- | --- | --- |
+| 30 s, 390 s | a silent holder is gone | The server's own delay counted against the page | Kept, without the server's own time (D1, D2). A page whose **own** timers run late by over 20 s still loses it when a second window asks |
+| 10 s, 300 s | the beat asked of a page | A late beat has 20 s, or 90 s, to spare | Kept |
+| 5 s, late by 2 s | the stall clock | It fires more often, and forgives for 30 s each time. W5's 390 s end that | New |
+| 5 s, now 60 s | a secret given back | A beat sent before the goodbye and read long after it seated a window that is gone | Changed (D3) |
+| 5 s | beats written together | A crash loses at most that much of "last seen", which W15 forgives | New |
+| 1 s | `service.json` written together | Later, never lost | New |
+| 3 s, 64 ids | a look for an unknown review | "Unknown" is said for up to 3 s after a first miss. `lahe review` writes the review before it asks, and waits 3.1 s | Kept |
+| 120 s | "somebody is reviewing", for a command that would replace the server | A tab without focus speaks every 300 s and reads as nobody. The replacement costs it nothing now (D2) | Kept |
+| 500 ms | T5, and the wait for a drawing | The next poll has it | Kept |
+| 50 reviews | a slice of the start | More turns, nothing dropped | Kept |
+| 16 origins, 128 characters, 8 MiB | sizes | Not time | Kept |
+| none | a retry | Nothing in these files retries, but the owed wake lines (K3): once with each request, never in a loop | |
+
+Nothing here throws away finished work and starts over.
+
+### Every false statement when everything is up
+
+| # | Says | When it is false | Slowness alone? | New |
+| --- | --- | --- | --- | --- |
+| 1 | "this review is already open in another window" | To the holder, after the server stood still and another window asked first (*ran*) | **Yes** | Gone (D1) |
+| 2 | the same | To the holder, after a restart of more than 30 s (*ran*) | **Yes** | Gone (D2) |
+| 3 | the same | To a page alone, after a late beat of its dead self came more than 5 s after the goodbye | **Yes** | Within 60 s, gone (D3) |
+| 4 | the same | To a page alone, whose first claim was read after its goodbye: a grant nobody has | **Yes**, seldom | Stands for 30 s. B9's three refusals and its question every 10 s soften it |
+| 5 | the same | To a page alone, after a crash or a lost goodbye | No | Stands for 30 s, or 390 s |
+| 6 | "another window took this review" | Never: only a person's press says it (W8) | | |
+| 7 | "No such review" (404) | Its `meta.json` could not be opened at that moment | Yes, when file handles run out | Stands for 3 s, then looked at again. It is never written over (D9) |
+| 8 | the same | Within 3 s of a miss, for a review made since | Yes | Stands. Commands wait for it |
+| 9 | "This page isn't registered" (403) | An origin the disk refused, answered as registered, gone after a restart (*ran*) | No: a full disk | Gone (D8) |
+| 10 | the same, on a retired review's page | The address is good and the review is retired (*ran*: the 410 never reaches a page on a stable address, because the origin check refuses first) | No | Health says so (D16) |
+| 11 | the same, at `<name>.lahe` just after a start | The name check has not run yet | **Yes** | SV7 |
+| 12 | "retired at …" | It was not kept (*ran*) | No: a full disk | Gone (D8) |
+| 13 | "review ended" in the Library | The reviewer went on commenting after End review. The mark never goes | No | Stands. Question 4 |
+| 14 | "The request was malformed" | Anything that failed inside the server (*ran*) | Yes, when a limit of the system is hit | Gone (D17) |
+| 15 | "STARTUP ERROR … its edits are unreachable" | A review a command is making at that moment (*ran* with an empty folder) | **Yes** | Gone (D10) |
+| 16 | "no page has connected yet" | A page opened before a restart, whose holder was dropped from the table | **Yes** | Gone with D2, but for a page that speaks to the new server later than somebody asks |
+| 17 | "0 waiting" | The fold could not be read | No | Gone with B131 **[SV4c]**: the error is not turned into a zero |
+| 18 | The Library's Open puts the rail of the wrong review on a page | `holderOf` failed, and "no holder" is taken as an answer | Yes, seldom. Read, not run | Stands. SV6: tell "none" from "cannot tell" |
+| 19 | Accepted, and no agent woken | The feed failed once (*ran*) | No | Gone (D15) |
+
