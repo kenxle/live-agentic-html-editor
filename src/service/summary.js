@@ -258,10 +258,13 @@ function createSummary(options) {
       }
       var part = reader.reviewPart(reviewId, { since: sinceMs });
       if (part.notRead) throw new Error("one of its files could not be read just now");
-      cache[reviewId] = { stateKey: stateKey, docKey: statKey(docOf(part)), part: part };
+      // Placed without something it could not read (its session's files, say):
+      // counted as it is, with no key, so that it is read again.
+      cache[reviewId] = { stateKey: part.partial ? null : stateKey, docKey: statKey(docOf(part)), part: part };
       noteSets(reviewId, part);
       rebuilt.push(reviewId);
-      delete unreadable[reviewId];
+      if (part.partial) unreadable[reviewId] = true;
+      else delete unreadable[reviewId];
       return part;
     } catch (err) {
       if (!hit) forget(reviewId);

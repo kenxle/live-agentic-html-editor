@@ -996,6 +996,7 @@ function createReader(options) {
 
   function readReview(reviewId) {
     var info = { id: reviewId, unreadable: false };
+    var missesBefore = misses;
 
     // Resolving one path checks the folders above it for a symlink. The other
     // two are in the same folder, and cached() refuses a symlink there.
@@ -1048,6 +1049,8 @@ function createReader(options) {
     info.metaServedPath = meta && typeof meta.target_path === "string" && meta.target_path ? meta.target_path : null;
     info.summary = withOwnPageFirst(info.summary, info.metaServedPath, meta && typeof meta.source_path === "string" ? meta.source_path : null);
     info.countsAsOfMs = summary ? countsAsOf : null;
+    // One of the review's own files could not be read just now.
+    info.notRead = misses !== missesBefore;
 
     var sessionId = meta
       ? typeof meta.agent_session_id === "string" && meta.agent_session_id ? meta.agent_session_id : LEGACY
@@ -1440,7 +1443,10 @@ function createReader(options) {
     var missesBefore = misses;
     var placed = placeReview(reviewId, contextOf);
     if (misses !== missesBefore) {
-      placed.notRead = true;
+      // `partial`: something it was placed from could not be read. `notRead`:
+      // one of its own files, so its counts may be wrong too.
+      placed.partial = true;
+      placed.notRead = placed.info.notRead;
       return { placed: placed, built: true };
     }
     var docKey = from && (placed.openable === "yes" || placed.kind !== "static") ? documentKeyNow(placed.info) : null;

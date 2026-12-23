@@ -264,3 +264,15 @@ test("a cutoff that cannot be written is held, and written on a later beat", asy
   w.summary.read();
   assert.equal(Date.parse(JSON.parse(cutoffBytes(w)).seeded_at), first, "the time it was first worked out");
 });
+
+test("a session.json that can never be read costs the menu bar no waiting reply", async (t) => {
+  const w = makeWorld(t);
+  const file = stateDir.agentSessionPath(w.state.dir, "s_own");
+  const real = fs.readFileSync;
+  fs.readFileSync = function (name) {
+    if (name === file) throw Object.assign(new Error("EACCES: never"), { code: "EACCES" });
+    return real.apply(fs, arguments);
+  };
+  t.after(() => { fs.readFileSync = real; });
+  assert.deepEqual((await ASKERS.count(w)).waiting, ["r_a"]);
+});
