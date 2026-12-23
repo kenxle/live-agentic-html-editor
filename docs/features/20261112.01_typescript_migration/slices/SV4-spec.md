@@ -1801,3 +1801,40 @@ If only one part may ship soon, D9 is the one to take first. It is five lines ar
 A security review reads SV4a's `page-paths`, `gone-worktree` and `file-review`, SV4b's `page-routes`, `page-answers` and `served-tag`, and SV4c's `reply-files`.
 
 Hand back, besides the usual: section 5's table with what happened at each row; the counts from the comparison and its stops; the cost table again, before and after; the browser specs with their counts; the skipped cases by name; `ps` before and after; and any statement here that turned out wrong.
+
+## Hand-back
+
+**Size.** 137 statements, 30 modules from 8 files (5,924 lines). 481 old cases: 130 move, 351 stay, none dropped. 10 differences.
+
+**Noticed by a person or an agent**
+
+- A finished drawing is shown even if the file was saved again meanwhile (D1).
+- A page drawn plain because pandoc was slow is drawn again after half an hour, and the rail gives the true reason (D2, D3).
+- "This file is gone" becomes "not there right now", and asks again (D4).
+- Fewer wrong "not on your page" answers (D5).
+- The same answer sent again counts (D6).
+- No false "malformed line", and no agent shown at work after a restart (D7, D8).
+- One review that cannot be written no longer ends the server (D9).
+
+**Security.** No check is weakened, moved or merged. Nothing needs the owner before the build. 61 checks were broken on purpose: 45 failed a test, 16 did not. Those 16 get tests.
+
+**Work that grew too fast.** Each `handled` answer read the whole page again: 1.6 seconds for 40 on 10,000 paragraphs. After a restart every old answer did so again: 3.6 seconds for 120. Both now read the page at most once.
+
+**Limits changed.** The half second between looks at a source is gone. A failed draw is tried again after a minute, not twice a second. pandoc's own limits stay.
+
+**Open questions, with my recommendation**
+
+1. A repeated answer counts: yes.
+2. The 410 page's words, and asking every 15 seconds: yes.
+3. The rail's two sentences: yes. Give them to B6 if it is under way.
+4. Judge a held answer again when the page changes later: yes, as its own slice.
+5. Raw HTML in Markdown: the owner's, not here.
+6. Believing an answer when pandoc ran out of time: leave it.
+7. Small edits in `routes.js`, `reviews.js` and `overlay.js`: yes.
+8. A reply file rewritten longer: a board row.
+
+**The cut.** Three, in order: SV4a (which file, which review; ends the circle), SV4b (drawing and serving), SV4c (answers). One Sonnet builder each, on Linux with Chromium. D9 can go to main now as a small fix.
+
+**Proved by running today's code:** D1, D2 and the tag of D3, both halves of D5, D6, D7, D8, D9 (a real server exited with code 1), the counts in section 2, the 61 broken checks. The new signatures type-check, pass ESLint and hold no circle.
+
+**Only read:** D4, the lost wake line through a failed tick, the other rows of section 12's tables, the callers' arguments. The figures at several thousand reviews are `PERFORMANCE.md`'s. No new module was built, so D1's and D2's design is untried. No browser spec and no full suite was run.
