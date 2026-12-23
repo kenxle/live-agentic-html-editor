@@ -258,3 +258,15 @@ test("a command in the last ten minutes is listening, and a missing, legacy or u
   };
   assert.equal(isListening(broken, "s_one", NOW), false);
 });
+
+test("isListening asks the process test it is given", () => {
+  const beat: Heartbeat = { pid: 4242, handoff_rev: 0, at: agoMs(60000) };
+  const asked: unknown[] = [];
+  const alive = (pid: unknown) => {
+    asked.push(pid);
+    return true;
+  };
+  assert.equal(isListening(store(OPEN, beat), "s_one", NOW, 0, alive), true);
+  assert.deepEqual(asked, [4242]);
+  assert.equal(isListening(store(OPEN, beat), "s_one", NOW, 0, () => false), false);
+});

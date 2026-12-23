@@ -59,7 +59,7 @@ const NAMES = [
   "encodeEventLine", "errorBody", "fitsKeepalive", "handoffMessage", "headerValue", "helperContractVerdict", "hostAllowed",
   "isJsonObject", "isLoopbackPortOrigin", "isPathAlias", "isRegisterableOrigin", "isSafeId", "isSiteLabel",
   "isSiteName", "isSpelling", "isSpellingOrigin", "legacyPickupNote", "livenessOverdue", "monitorCommand",
-  "newEvent", "nextReadOffset", "originRegistered", "parseEventLine", "parseReplyLine", "refusal", "route", "scriptTag", "siteNameFromOrigin",
+  "newEvent", "nextReadOffset", "originRegistered", "parseEventLine", "parseReplyLine", "refusal", "route", "scriptTag", "shellWord", "siteNameFromOrigin",
   "siteOrigin", "splitCompleteLines", "stateDirFlag", "statusFor", "takeoverCommand", "textOf"
 ];
 
