@@ -296,7 +296,9 @@ var LAYER_FILES = [
       "src/browser/review-layer/rail/refusal-panel.ts",
       "src/browser/review-layer/rail/rail-grip.ts",
       "src/browser/review-layer/rail/pill.ts",
-      "src/browser/review-layer/rail/rail-morph.ts"
+      "src/browser/review-layer/rail/rail-morph.ts",
+      "src/browser/review-layer/rail/pane-search.ts",
+      "src/browser/review-layer/rail/pane-head.ts"
     ],
     why: "the rail's words, rules and styles, in sixteen modules registered as one name for overlay.js and zoom.js; B6c moves them under overlay. Needs record, normalize, protocol and gestures"
   },

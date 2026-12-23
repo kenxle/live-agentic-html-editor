@@ -37,5 +37,7 @@ module.exports = Object.assign(
   require("../browser/review-layer/rail/refusal-panel.ts"),
   require("../browser/review-layer/rail/rail-grip.ts"),
   require("../browser/review-layer/rail/pill.ts"),
-  require("../browser/review-layer/rail/rail-morph.ts")
+  require("../browser/review-layer/rail/rail-morph.ts"),
+  require("../browser/review-layer/rail/pane-search.ts"),
+  require("../browser/review-layer/rail/pane-head.ts")
 );

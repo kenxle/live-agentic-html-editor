@@ -622,4 +622,27 @@ test.describe("a large review stays responsive", () => {
       expect(move.cards, "and only those a pane can show").toBeLessThan(40);
     }
   });
+
+  test("while a search is typed, a card that changes is the only one read again", async ({ page }) => {
+    await seedLargeReview(page, "large-search", pages);
+    const read = await page.evaluate(async () => {
+      const rail = window.__lahe.rail;
+      rail.selectTab("done");
+      rail.setSearch("done", "e");
+      let cards = 0;
+      const walk = Document.prototype.createTreeWalker;
+      Document.prototype.createTreeWalker = function (root) {
+        if (root.classList && root.classList.contains("card")) cards += 1;
+        return walk.apply(this, arguments);
+      };
+      const one = rail.tabBody("done").querySelector(".card").getAttribute("data-card-id");
+      rail.setCardNotice(one, "one card changed");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      Document.prototype.createTreeWalker = walk;
+      const held = rail.tabBody("done").querySelectorAll(".card").length;
+      return { cards, held };
+    });
+    expect(read.held, "the Done tab is full").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    expect(read.cards, "cards whose words were read").toBe(1);
+  });
 });

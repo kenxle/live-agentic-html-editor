@@ -134,32 +134,11 @@
   // pill and every card's place are the same whichever one is picked.
   var FILTER = parts.FILTER;
   var FILTERS = [FILTER.ALL, FILTER.COMMENTS, FILTER.EDITS];
-  var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
-  // What the pane says when the pick hides every card it holds. Without it the
-  // reviewer sees a blank pane under a count that says there is work.
-  var FILTER_EMPTY = {
-    comments: "No comments here. Pick All to see your hand edits too.",
-    edits: "No hand edits here. Pick All to see your comments too."
-  };
-  // The search box at the top of each pane. Case-insensitive "contains", over
-  // the words a card shows (never its button labels), and a view only, like
-  // the filter.
-  var SEARCH_PLACEHOLDER = "Search";
-  var SEARCH_LABEL = "Search the threads in this tab";
-  var SEARCH_MISS_ATTR = "data-lahe-search-miss";
-  function searchEmptyText(query) {
-    return "Nothing here matches “" + query + "”.";
-  }
-
-  /**
-   * Does this text contain the query, ignoring case and runs of whitespace?
-   * Pure, so the matching rule is argued about in a unit test.
-   */
-  function searchMatches(text, query) {
-    var q = String(query || "").replace(/\s+/g, " ").trim().toLowerCase();
-    if (!q) return true;
-    return String(text || "").replace(/\s+/g, " ").toLowerCase().indexOf(q) !== -1;
-  }
+  var FILTER_LABEL = parts.FILTER_LABEL;
+  var FILTER_EMPTY = parts.FILTER_EMPTY;
+  var SEARCH_PLACEHOLDER = parts.SEARCH_PLACEHOLDER;
+  var searchEmptyText = parts.searchEmptyText;
+  var searchMatches = parts.searchMatches;
 
   // The card attribute the filter reads. paintCard sets it from the record's
   // kind, so no tab file has to say what a card is.
@@ -528,13 +507,14 @@
     // edits. Per review, in the same preference bucket as the width, so a
     // reload finds the list the reviewer was reading.
     var activeFilter = readFilterPreference();
-    // tab -> what is typed in that pane's search box. In memory only: a search
-    // left over from yesterday that quietly hides cards after a reload is worse
-    // than retyping a word. Kept across a remount, which rebuilds the boxes.
+    // tab -> the search in force in that pane, and what its box shows. In
+    // memory only: a search left over from yesterday that quietly hides cards
+    // after a reload is worse than retyping a word.
     var searchQueries = Object.create(null);
-    // Watches the panes while any search is typed, so a card that arrives or
-    // changes its words is matched again. Off when every box is empty.
-    var searchObserver = null;
+    var searchTyped = Object.create(null);
+    var searchSays = Object.create(null);
+    // One per pane, while there is a pane to watch.
+    var searches = Object.create(null);
     // Who wants to know the rail's width changed. The surfaces that keep clear
     // of the rail read the published allowance instead (see publishRailAllowance);
     // this is for a caller that wants to hear about it rather than measure.
@@ -752,81 +732,19 @@
       });
       rail.appendChild(panes);
 
-      // The kind filter: one popover per pane, behind a button beside the
-      // search box. The pick is one value for both panes: Done holds handled
-      // hand edits too, and a reviewer reading only edits wants that on both.
-      var filterButtons = Object.create(null);
-      var filterToggles = Object.create(null);
-      var filterPops = Object.create(null);
-      var filterEmpties = Object.create(null);
-      var searchInputs = Object.create(null);
-      var searchEmpties = Object.create(null);
+      // A search box and the kind filter at the top of each pane. The filter's
+      // pick is one value for both.
+      var heads = Object.create(null);
       TABS.forEach(function (name) {
-        var head = el("div", "panehead");
-        head.setAttribute("data-lahe-pane-head", name);
-        var input = el("input", "search");
-        input.setAttribute("type", "search");
-        input.setAttribute("placeholder", SEARCH_PLACEHOLDER);
-        input.setAttribute("aria-label", SEARCH_LABEL);
-        input.setAttribute("data-lahe-search", name);
-        input.setAttribute("autocomplete", "off");
-        input.setAttribute("spellcheck", "false");
-        input.value = searchQueries[name] || "";
-        input.addEventListener("input", function () {
-          setSearch(name, input.value);
+        var paneHead = parts.createPaneHead(doc, shadow, popovers, name, {
+          search: function (typed) { setSearch(name, typed); },
+          filter: setActiveFilter
         });
-        head.appendChild(input);
-
-        var wrap = el("div", "filterwrap");
-        var toggle = el("button", "filterbtn");
-        toggle.setAttribute("type", "button");
-        toggle.setAttribute("aria-haspopup", "true");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
-        toggle.title = "Show all, only comments, or only hand edits";
-        toggle.setAttribute("data-lahe-filter-toggle", name);
-        toggle.innerHTML = parts.FILTER_ICON;
-        var toggleLabel = el("span", "filterbtn__label", "");
-        toggle.appendChild(toggleLabel);
-        toggle.addEventListener("click", function () {
-          toggleFilterPopover(name);
+        paneNodes[name].insertBefore(paneHead.node, paneNodes[name].firstChild);
+        paneHead.notes.forEach(function (note) {
+          paneNodes[name].appendChild(note);
         });
-        wrap.appendChild(toggle);
-
-        var filter = el("div", "filter");
-        filter.setAttribute("role", "group");
-        filter.setAttribute("aria-label", "Show");
-        filter.setAttribute("data-lahe-filter-bar", name);
-        filter.hidden = true;
-        filterButtons[name] = Object.create(null);
-        FILTERS.forEach(function (pick) {
-          var option = el("button", "filter__opt", FILTER_LABEL[pick]);
-          option.setAttribute("type", "button");
-          option.setAttribute("data-lahe-filter-option", pick);
-          option.addEventListener("click", function () {
-            setActiveFilter(pick);
-            closeFilterPopover(name, true);
-          });
-          filter.appendChild(option);
-          filterButtons[name][pick] = option;
-        });
-        wrap.appendChild(filter);
-        head.appendChild(wrap);
-        filterToggles[name] = toggle;
-        filterPops[name] = filter;
-
-        var filterEmpty = el("div", "filterempty", "");
-        filterEmpty.setAttribute("data-lahe-filter-empty", name);
-        paneNodes[name].appendChild(filterEmpty);
-        filterEmpties[name] = filterEmpty;
-
-        paneNodes[name].insertBefore(head, paneNodes[name].firstChild);
-        searchInputs[name] = input;
-        var said = el("div", "searchempty", "");
-        said.setAttribute("data-lahe-search-empty", name);
-        said.hidden = true;
-        paneNodes[name].appendChild(said);
-        searchEmpties[name] = said;
+        heads[name] = paneHead;
       });
 
       var foot = el("div", "foot");
@@ -950,12 +868,7 @@
         counts: counts,
         newmarks: newmarks,
         panes: paneNodes,
-        filterButtons: filterButtons,
-        filterToggles: filterToggles,
-        filterPops: filterPops,
-        filterEmpties: filterEmpties,
-        searchInputs: searchInputs,
-        searchEmpties: searchEmpties,
+        heads: heads,
         chipList: chipRows.node,
         chipRows: chipRows,
         foot: foot,
@@ -1013,9 +926,10 @@
       // clocks start over.
       toasts.mount(toastColumn);
       // A search typed before a remount still narrows the rebuilt panes.
-      syncSearchObserver();
-      applySearchAll();
-      // The pill exists now, so the reviewer's own arrangement can go back on it.
+      TABS.forEach(function (tab) {
+        searchTyped[tab] = searchQueries[tab] || "";
+      });
+      watchSearches();
       pillSpot = readPillPreference();
       pill.place(pillSpot);
       // The width the reviewer dragged the rail to, back on the rail, and the
@@ -1103,88 +1017,18 @@
     }
 
     function paintFilter() {
-      if (!dom || !dom.filterButtons) return;
+      if (!dom) return;
       TABS.forEach(function (tab) {
         dom.panes[tab].setAttribute("data-lahe-filter", activeFilter);
-        FILTERS.forEach(function (name) {
-          dom.filterButtons[tab][name].setAttribute("aria-pressed", name === activeFilter ? "true" : "false");
-        });
-        var toggle = dom.filterToggles[tab];
-        var filtering = activeFilter !== FILTER.ALL;
-        toggle.setAttribute("data-lahe-filtering", filtering ? "true" : "false");
-        setTextIfChanged(toggle.querySelector(".filterbtn__label"), filtering ? FILTER_LABEL[activeFilter] : "");
-        setTextIfChanged(dom.filterEmpties[tab], FILTER_EMPTY[activeFilter] || "");
+        dom.heads[tab].drawFilter(activeFilter);
         // The kind filter decides what counts as shown, so a search's "nothing
-        // matches" line is checked again with it.
-        applySearch(tab);
+        // matches" line is judged again with it.
+        if (searches[tab]) searches[tab].filterChanged(activeFilter);
       });
     }
 
-    var filterPopoverOpen = null;
-    var filterOutsideListener = null;
-    var filterShadowListener = null;
-
     function filterPopoverIsOpen(tab) {
-      return filterPopoverOpen === tab;
-    }
-
-    /**
-     * Open one pane's filter popover. Closed the way the shortcuts panel is:
-     * a press anywhere outside it, or Escape, puts it away.
-     */
-    function openFilterPopover(tab) {
-      if (!dom || !dom.filterPops) return false;
-      closeFilterPopover(filterPopoverOpen, false);
-      var pop = dom.filterPops[tab];
-      var toggle = dom.filterToggles[tab];
-      pop.hidden = false;
-      toggle.setAttribute("aria-expanded", "true");
-      filterPopoverOpen = tab;
-      filterOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeFilterPopover(tab, true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closeFilterPopover(tab, false);
-      };
-      filterShadowListener = function (event) {
-        if (pop.contains(event.target) || toggle.contains(event.target)) return;
-        closeFilterPopover(tab, false);
-      };
-      doc.addEventListener("pointerdown", filterOutsideListener, true);
-      doc.addEventListener("keydown", filterOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", filterShadowListener, true);
-      var pressed = dom.filterButtons[tab][activeFilter];
-      if (pressed && typeof pressed.focus === "function") pressed.focus();
-      return true;
-    }
-
-    function closeFilterPopover(tab, returnFocus) {
-      if (!tab || filterPopoverOpen !== tab) return false;
-      if (filterOutsideListener) {
-        doc.removeEventListener("pointerdown", filterOutsideListener, true);
-        doc.removeEventListener("keydown", filterOutsideListener, true);
-        filterOutsideListener = null;
-      }
-      if (filterShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", filterShadowListener, true);
-        filterShadowListener = null;
-      }
-      filterPopoverOpen = null;
-      if (dom && dom.filterPops) {
-        dom.filterPops[tab].hidden = true;
-        dom.filterToggles[tab].setAttribute("aria-expanded", "false");
-        if (returnFocus) dom.filterToggles[tab].focus();
-      }
-      return true;
-    }
-
-    function toggleFilterPopover(tab) {
-      return filterPopoverIsOpen(tab) ? closeFilterPopover(tab, true) : openFilterPopover(tab);
+      return !!dom && !!dom.heads[tab] && dom.heads[tab].isFilterOpen();
     }
 
     /**
@@ -1225,7 +1069,7 @@
       var card = cards[id];
       if (!card) return activeFilter;
       // A search that hides the card is cleared too, in the card's own pane.
-      if (card.node && card.node.hasAttribute(SEARCH_MISS_ATTR) && TABS.indexOf(card.pane) !== -1) {
+      if (card.node && card.node.hasAttribute(parts.SEARCH_MISS_ATTR) && TABS.indexOf(card.pane) !== -1) {
         setSearch(card.pane, "");
       }
       if (TABS.indexOf(card.pane) === -1 || activeFilter === FILTER.ALL) return activeFilter;
@@ -1237,92 +1081,24 @@
     }
 
     // -------------------------------------------------------------------------
-    // The search box
+    // The search box (rail/pane-search.ts, rail/pane-head.ts)
     // -------------------------------------------------------------------------
-    //
-    // Text is not something CSS can match, so this is the one part of the view
-    // painted by a pass: each card in the pane is marked when its words do not
-    // contain the search, and the stylesheet hides marked cards. The kind
-    // filter still hides by kind on top of that, so the two combine.
 
-    // Words that are on every card and say nothing about this one: control
-    // labels, the time stamp, the state chip. Matching them would make "send"
-    // or "oct" find every card.
-    var SEARCH_SKIP = "button,textarea,input,select,style,time,.card__state,.statemenu";
-
-    function searchTextOf(node) {
-      if (!doc || typeof doc.createTreeWalker !== "function") return node.textContent || "";
-      var parts = [];
-      var walker = doc.createTreeWalker(node, 4 /* NodeFilter.SHOW_TEXT */, null);
-      for (var t = walker.nextNode(); t; t = walker.nextNode()) {
-        var parent = t.parentNode;
-        if (parent && typeof parent.closest === "function" && parent.closest(SEARCH_SKIP)) continue;
-        parts.push(t.nodeValue);
-      }
-      return parts.join(" ");
+    function drawSearch(tab) {
+      if (dom) dom.heads[tab].drawSearch(searchTyped[tab] || "", searchSays[tab] || "");
     }
 
-    function passesKindFilter(tab, node) {
-      if (TABS.indexOf(tab) === -1 || activeFilter === FILTER.ALL) return true;
-      if (!node.classList.contains("card")) return activeFilter !== FILTER.EDITS;
-      var hand = node.hasAttribute(HAND_EDIT_ATTR);
-      return activeFilter === FILTER.EDITS ? hand : !hand;
-    }
-
-    function applySearch(tab) {
-      if (!dom || !dom.panes || !dom.searchEmpties) return;
-      var pane = dom.panes[tab];
-      var query = searchQueries[tab] || "";
-      // Nothing typed and nothing marked from before: nothing to do. This is
-      // the path every repaint takes while nobody is searching.
-      if (!query && !pane.hasAttribute("data-lahe-searching")) return;
-      var anyCard = false;
-      var shown = 0;
-      Array.prototype.forEach.call(pane.querySelectorAll(".card, .lahe-rail-othercard"), function (node) {
-        var miss = !!query && !searchMatches(searchTextOf(node), query);
-        if (miss) {
-          if (!node.hasAttribute(SEARCH_MISS_ATTR)) node.setAttribute(SEARCH_MISS_ATTR, "true");
-        } else if (node.hasAttribute(SEARCH_MISS_ATTR)) {
-          node.removeAttribute(SEARCH_MISS_ATTR);
-        }
-        var isCard = node.classList.contains("card");
-        if (isCard && node.hasAttribute("data-lahe-blank")) return;
-        if (isCard) anyCard = true;
-        if (!miss && passesKindFilter(tab, node)) shown += 1;
-      });
-      if (query) pane.setAttribute("data-lahe-searching", "true");
-      else pane.removeAttribute("data-lahe-searching");
-      // Written only when it changes: the watcher below sees this node too, and
-      // an unchanged write is what keeps it from calling itself forever.
-      var said = dom.searchEmpties[tab];
-      var want = query && anyCard && shown === 0 ? searchEmptyText(query.trim()) : "";
-      if (said.textContent !== want) said.textContent = want;
-      if (said.hidden !== !want) said.hidden = !want;
-    }
-
-    function applySearchAll() {
-      TABS.forEach(applySearch);
-    }
-
-    function syncSearchObserver() {
-      var wanted = !!dom && TABS.some(function (name) {
-        return !!searchQueries[name];
-      });
-      if (!wanted) {
-        if (searchObserver) searchObserver.disconnect();
-        searchObserver = null;
-        return;
-      }
-      if (searchObserver) return;
+    function watchSearches() {
       var view = doc && doc.defaultView;
-      var Observer = view && view.MutationObserver;
-      if (typeof Observer !== "function") return;
-      searchObserver = new Observer(function () {
-        applySearchAll();
-      });
-      TABS.forEach(function (name) {
-        // Attributes are left out on purpose: the pass writes them.
-        searchObserver.observe(dom.panes[name], { childList: true, subtree: true, characterData: true });
+      if (!view) return;
+      TABS.forEach(function (tab) {
+        searches[tab] = parts.createPaneSearch(view, function (words) {
+          searchSays[tab] = words;
+          drawSearch(tab);
+        });
+        searches[tab].watch(dom.panes[tab]);
+        searches[tab].set(searchQueries[tab] || "", activeFilter);
+        drawSearch(tab);
       });
     }
 
@@ -1340,9 +1116,9 @@
       if (TABS.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
       var typed = text === null || text === undefined ? "" : String(text);
       searchQueries[tab] = typed.trim() ? typed : "";
-      if (dom && dom.searchInputs && dom.searchInputs[tab].value !== typed) dom.searchInputs[tab].value = typed;
-      syncSearchObserver();
-      applySearch(tab);
+      searchTyped[tab] = typed;
+      drawSearch(tab);
+      if (searches[tab]) searches[tab].set(typed, activeFilter);
       return searchQueries[tab];
     }
 
@@ -1366,10 +1142,12 @@
     function unmount() {
       // Before the dom goes: an open piece listens on the document.
       popovers.closeAll();
-      // The search watcher watches panes that are about to go. The typed words
-      // stay in searchQueries, and mount watches the new panes.
-      if (searchObserver) searchObserver.disconnect();
-      searchObserver = null;
+      // The search watchers watch panes that are about to go. The typed words
+      // stay, and mount watches the new panes.
+      TABS.forEach(function (tab) {
+        if (searches[tab]) searches[tab].stop();
+      });
+      searches = Object.create(null);
       if (dom) dom.end.drop();
       toasts.unmount();
       if (dom) dom.pill.release();
@@ -4647,8 +4425,6 @@
       FILTERS: FILTERS,
       setActiveFilter: setActiveFilter,
       currentFilter: currentFilter,
-      openFilterPopover: openFilterPopover,
-      closeFilterPopover: closeFilterPopover,
       filterPopoverIsOpen: filterPopoverIsOpen,
       revealCard: revealCard,
       setSearch: setSearch,
