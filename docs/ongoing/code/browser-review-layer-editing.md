@@ -151,6 +151,8 @@ At most one edit is open. There are two kinds. An edit of a block that can be fo
 
 *The host* is the element that was made editable, not the one the rule would pick now. A page can put a block beside the open one, and the rule then answers with another parent. Protection once asked the rule, took no snapshot of Lahe's own writes, and undid each Enter.
 
+*An edit that moves to another element takes its attributes along.* The page can build the block again in another place, or from its own live markup with `contenteditable` in it. The old host once stayed editable after the edit, or the new one was given Lahe's own attributes back at the end as if they were the page's. `makeEditable` is told which host the edit came from: that one is put back at once, and a value that is Lahe's own is not taken for the page's.
+
 *Words held in memory* (`waiting`): an ending that cannot wait closes the edit even when storage refused its words. No edit is open then, so `isBusy` in `index.js` asks for them too, or Lahe's own reload would lose them. They are tried again at the next key, the next save that lands, and `bind`.
 
 *A window that lost the review* writes its open edit as a draft and drops it (see saving, above).
@@ -189,7 +191,7 @@ A press in the gap that misses the line starts writing all the same: a near miss
 
 ## `edit-bar.ts`, `type-menu.ts`, `writing-aids.ts`, `edit-styles.ts`, `edit-drawing.ts`
 
-`edit-drawing.ts` makes the five drawn parts and takes them away together. A page can take Lahe's root away, and the surface then makes a new one. The frame looks for that once a frame, and what it places follows it: the bar, the placeholder and the screen reader line move to the new root with it. The placeholder also stays on its block when the page scrolls.
+`edit-drawing.ts` makes the five drawn parts and takes them away together. A page can throw Lahe's host out; `boot/surface-keeper.ts` puts the same one back, with all five in it. The frame still asks for the root each time it places, and the bar, the placeholder and the screen reader line go where it goes, so none is left behind in a root that is off the page. The placeholder also stays on its block when the page scrolls.
 
 A press on the bar is canceled, so the caret stays in the block and bold applies to it. Where focus does move to the menu button, the caret is kept first (`keepCaret`) and given back (`backToText`). The bar is shown as one `BarState`, so no control keeps what an earlier edit left on it.
 

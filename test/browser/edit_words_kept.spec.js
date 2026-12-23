@@ -880,34 +880,35 @@ for (const selector of ["#last", "#cell"]) {
   });
 }
 
-// A page that takes Lahe's root away: all that an open edit draws moves to the
-// new one.
+// A page that throws Lahe's host out: what an open edit draws is on the page
+// again with it, the placeholder and the screen reader line too.
 
-test("the placeholder and the screen reader line move to a new root", async ({ page }) => {
-  await open(page, "#last", 24);
-  await page.keyboard.press("Enter");
-  const shown = () => page.evaluate(() => window.__lahe.handle.editing.placeholderInfo());
-  expect(await shown()).toMatchObject({ text: "Start writing" });
-  await page.evaluate(() => {
-    const seen = (window.__roots = []);
+test("the placeholder and the screen reader line come back with Lahe's host", async ({ page }) => {
+  await page.addInitScript(() => {
     const attach = Element.prototype.attachShadow;
+    window.__roots = [];
     Element.prototype.attachShadow = function (init) {
       const root = attach.call(this, init);
-      seen.push(root);
+      window.__roots.push(root);
       return root;
     };
-    // The host is asked for again before Lahe hears that it went.
-    window.LAHE.highlight.shared.surface().host.remove();
-    window.LAHE.highlight.shared.surface();
   });
-  expect(await page.evaluate(() => window.__roots.length), "Lahe has a new root").toBe(1);
-  const inRoot = (selector) => page.evaluate((sel) => window.__roots.at(-1).querySelector(sel)?.textContent ?? null, selector);
-  await pollPage(page, () => !!window.__roots.at(-1).querySelector(".lahe-edit-frame"), undefined, { message: "the frame in the new root" });
-  expect(await inRoot(".lahe-edit-placeholder")).toBe("Start writing");
-  expect((await shown()).rect.height).toBeGreaterThan(0);
+  await page.reload();
+  await ready(page);
+  await open(page, "#last", 24);
+  await page.keyboard.press("Enter");
+  const onPage = (selector) => page.evaluate((sel) => {
+    const nodes = window.__roots.filter((root) => root.isConnected).flatMap((root) => [...root.querySelectorAll(sel)]);
+    return nodes.map((node) => [node.textContent, node.getBoundingClientRect().height > 0]);
+  }, selector);
+  expect(await onPage(".lahe-edit-placeholder")).toEqual([["Start writing", true]]);
+  await page.evaluate(() => {
+    window.__roots.find((root) => root.querySelector(".lahe-edit-frame")).host.remove();
+  });
+  await expect.poll(() => onPage(".lahe-edit-placeholder")).toEqual([["Start writing", true]]);
   await page.keyboard.type("More.");
   await leave(page);
-  expect(await inRoot(".lahe-edit-live")).toBe("Sent to the agent");
+  expect((await onPage(".lahe-edit-live")).map(([words]) => words)).toEqual(["Sent to the agent"]);
 });
 
 // An error in one place does not leave the edit half alive: the next key is
@@ -958,6 +959,35 @@ test("a page that takes the open block away between two keys gets it back, and t
   await lastWordsSaved(page, "Also Warm up for ten minutes.");
   await endsClean(page, "#last");
 });
+
+// A page can build the block again somewhere else, or build it from its own
+// live markup, with Lahe's attributes in it. Nothing stays editable either way.
+for (const [name, selector, rebuild] of [
+  ["in another part of the page", "#last", () => {
+    const place = document.createElement("section");
+    document.querySelector("main").after(place);
+    document.querySelector("#last").remove();
+    place.innerHTML = "<p id='last'>Warm up for ten minutes.</p>";
+  }],
+  ["with all of the page, from its live markup", "#last", () => {
+    const main = document.querySelector("main");
+    main.replaceWith(main.cloneNode(true));
+  }],
+  ["as a new table cell", "#cell", () => {
+    document.querySelector("#table").innerHTML = "<tbody><tr><td id='cell'>Cell words</td></tr></tbody>";
+  }]
+]) {
+  test("a page that builds the open block again " + name + " is not left editable", async ({ page }) => {
+    await open(page, selector, 0);
+    await page.keyboard.type("Al");
+    const was = await words(page, selector);
+    await page.evaluate(rebuild);
+    await pollPage(page, ([sel, text]) => document.querySelector(sel)?.textContent === text, [selector, was], { message: "the words to be put back" });
+    await page.keyboard.type("so ");
+    await lastWordsSaved(page, was.replace(/^Al/, "Also "));
+    await endsClean(page, selector);
+  });
+}
 
 test("Escape ends an edit whose block the page took away for good, with its words", async ({ page }) => {
   await open(page, "#cell", 0);

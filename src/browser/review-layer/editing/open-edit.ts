@@ -392,7 +392,7 @@ export function createOpenEdit(options: {
       else blocks.adopt(blocks.isContainer ? blocks.anchor() : element, blocks.added().map((own) => own.element));
       const next = kind.editable();
       if (next && (next !== editable.element || (kind.isRunHost && !next.hasAttribute(EDIT_HOST_ATTR)))) {
-        editable = makeEditable(next, { isRunHost: kind.isRunHost });
+        editable = makeEditable(next, { isRunHost: kind.isRunHost, movedFrom: editable });
         listen();
       }
       host.moved();
