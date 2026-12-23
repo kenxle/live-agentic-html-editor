@@ -23,11 +23,12 @@ const CODES: readonly ConnectionCode[] = [
   "PROTO_REVIEW_RETIRED"
 ];
 
-test("every message names the review, and takes no token to give away", () => {
+test("every message names the review, and none gives a token away", () => {
+  const page = { ...PAGE, token: "tok-SECRET-123" };
   for (const code of CODES) {
-    const detail = connectionDetail(code, PAGE, null);
+    const detail = connectionDetail(code, page, null);
     assert.ok(detail.includes("review-1"), code);
-    assert.doesNotMatch(detail, /token [A-Za-z0-9]{8}|x-lahe-token/, code);
+    assert.equal(detail.includes(page.token), false, code);
   }
 });
 
