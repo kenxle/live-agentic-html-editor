@@ -646,13 +646,6 @@ test("V17: a rewrite the review folder's own times do not show still rebuilds: t
   assert.equal(answer.recent.items[0].title, "Same size B");
 });
 
-test("menuText removes lone surrogates, C1 controls and line and paragraph separators", () => {
-  assert.equal(catalogReader.menuText("a\uD800b", 120), "ab");
-  assert.equal(catalogReader.menuText("a\uDC00b", 120), "ab");
-  assert.equal(catalogReader.menuText("a\u0085b\u2028c\u2029d", 120), "abcd");
-  assert.equal(catalogReader.menuText("\u{1F600}x", 120), "\u{1F600}x", "a real pair is kept");
-});
-
 test("V13: a page title holding a lone surrogate, a C1 control or a line separator reaches the summary clean", () => {
   const { state, summary, T } = setup();
   state.review("r_odd", { session: "s_one", doc: "docs/odd.md", title: "Odd" });
