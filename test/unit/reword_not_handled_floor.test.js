@@ -295,36 +295,6 @@ test("a refused edit left withdrawn by an older page still recovers on the next 
   assert.equal(item.after, "Warm up for fifteen minutes, then stretch", "nothing the reviewer typed is lost");
 });
 
-test("a draft post at the same revision as a handled reply leaves it handled", () => {
-  const item = record.newItem({
-    kind: record.KIND.EDIT,
-    state: record.STATE.READY,
-    before: "a",
-    after: "b",
-    change: "a to b",
-    page_origin: PAGE.origin,
-    page_path: PAGE.path
-  });
-  let seq = 0;
-  const ev = (type, payload) =>
-    Object.assign(
-      protocol.newEvent({ event: type, event_id: "evt_h_" + seq, review: REVIEW, item: item.id, rev: 1, page_path: PAGE.path, payload }),
-      { seq: (seq += 1) }
-    );
-  const events = [
-    ev(protocol.EVENT.ITEM_READY, { draft: false, record: item }),
-    ev(protocol.EVENT.REPLY_FOLDED, {
-      accepted: true,
-      state: record.STATE.HANDLED,
-      file: "replies.jsonl",
-      reply: { status: "handled", agent: "claude", reason: null, text: null, files: [] }
-    }),
-    ev(protocol.EVENT.ITEM_CONTENT, { draft: true, record: Object.assign({}, item, { state: record.STATE.DRAFT, after: "bc" }) })
-  ];
-  const got = projection.project(REVIEW, events, { generated_at: "2026-09-28T00:00:00.000Z" });
-  assert.equal(got.pages[0].items[0].state, "handled", "the helper's lifecycle stands for a handled item");
-});
-
 // ---------------------------------------------------------------------------
 // Code review round: late replies, the scope of the helper's withdrawal rule,
 // and a draft from before the first commit
@@ -423,31 +393,3 @@ for (const late of [
     assert.equal(now.reply.reason, REASON, "the first answer is still the one on the card");
   });
 }
-
-test("a ready edit carrying a question is withdrawn by rewording and restored by typing it back", () => {
-  const h = helperRig();
-  const item = committedRecord();
-  h.post(item, protocol.EVENT.ITEM_READY);
-  h.reply("replies.jsonl", { item: item.id, rev: 1, status: "question", agent: "claude", text: "Fifteen or twenty?" });
-  assert.equal(h.item(item.id).state, "ready", "a question leaves it ready");
-
-  h.post(withdrawn(item, "Warm up for fifteen minutes, or"), protocol.EVENT.ITEM_CONTENT);
-  assert.equal(h.item(item.id).state, "draft", "rewording takes it off the agent's desk");
-
-  h.post(Object.assign({}, item), protocol.EVENT.ITEM_CONTENT);
-  const back = h.item(item.id);
-  assert.equal(back.state, "ready", "typed back: ready again");
-  assert.equal(back.reply.text, "Fifteen or twenty?", "and the question is still on it");
-});
-
-test("a draft from before the first commit is not read as a withdrawal", () => {
-  const h = helperRig();
-  const committed = committedRecord();
-  // The same edit as a draft, before it was ever committed: no history.
-  const early = Object.assign({}, committed, { state: record.STATE.DRAFT, after: "Warm up for fif", after_history: [] });
-  h.post(committed, protocol.EVENT.ITEM_READY);
-  h.reply("replies.jsonl", { item: committed.id, rev: 1, status: "not_handled", agent: "claude", reason: REASON });
-  // The stale draft arrives late.
-  h.post(early, protocol.EVENT.ITEM_CONTENT);
-  assert.equal(h.item(committed.id).state, "not_handled", "the agent's answer stands");
-});

@@ -1412,7 +1412,7 @@ root or a URL, and fields a route does not list are never read.
   user. For a moved row (below) it covers the main copy and the plan's root, since the recorded files
   are gone. A gone worktree's read-only copy binds nothing and is not checked.
 - **A moved document** (spec 20261015.01) is a row whose recorded file was in a worktree that is gone,
-  and whose main-checkout copy passes the move rule in `page_routes.js`: git agrees the worktree is
+  and whose main-checkout copy passes the move rule in `src/server/sites/gone-worktree.ts`: git agrees the worktree is
   gone, the main checkout's saved real path still holds, and the copy is under the site's twin root.
   It is kind `static`, openable `yes`, with `moved: true` in the list. Open, Pick this up and Launch
   first give the main copy its address (a new site only inside the twin root) and, when no other review

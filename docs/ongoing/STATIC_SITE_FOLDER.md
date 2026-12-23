@@ -85,7 +85,7 @@ folders, served under `/.lahe-source/<hash>/` mounts. Spec:
   `~/todo.md` serves `~/todo.md` and nothing else under home. The list is
   `mount_files` on the site's entry in `sites.json`, beside `mounts`. Every
   rendered Markdown page, with a rail or read-only, saves what its finished HTML
-  names under a mount (`filesUnderMounts` in `src/service/page_routes.js`)
+  names under a mount (`filesUnderMounts` in `src/server/sites/named-files.ts`)
   before the response goes out: links, images, `srcset`, raw HTML, from marked
   and from pandoc. So a chain of linked pages keeps working, hop to hop, and a
   linked page's own images are served. A `linked_files` key is served too, so
@@ -117,7 +117,7 @@ folders, served under `/.lahe-source/<hash>/` mounts. Spec:
   is created.
 - The helper, not the page, names the file an item was made on: review.json's
   `linked_file`, the reload stat, and the handled check all use the same mount
-  lookup (`page_routes.linkedFileForPage`).
+  lookup (`linkedFileForPage` in `src/server/sites/page-files.ts`).
 
 ## Before building
 
