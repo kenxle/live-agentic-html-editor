@@ -242,15 +242,11 @@ test("an edit whose end cannot be saved stays open, and is sent whole once there
   await page.keyboard.type("ways w");
   await escape(page);
   expect(await isEditing(page), "still open").toBe(true);
-  const hint = () => page.evaluate(() => window.__lahe.handle.editing.barInfo().hint);
-  expect(await hint(), "and the bar says why").toBe("Not saved yet: this browser's storage is full. Keep this page open.");
   expect(await page.evaluate(() => window.__lahe.handle.rail.failures.list().map((chip) => chip.code))).toContain("STORAGE_QUOTA");
   await setStorageFull(page, false);
-  await page.keyboard.type("w");
-  expect(await hint(), "until a key is saved again").toBe("Cmd-Enter or Esc to finish");
   await leave(page);
   const [item] = await stored(page);
-  expect(item).toMatchObject({ state: "ready", rev: 1, after: "Always wwWarm up for ten minutes." });
+  expect(item).toMatchObject({ state: "ready", rev: 1, after: "Always wWarm up for ten minutes." });
 });
 
 test("an edit goes on after a client-side move, for the page it was made on", async ({ page }) => {

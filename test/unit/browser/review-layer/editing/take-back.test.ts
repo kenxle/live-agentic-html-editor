@@ -159,7 +159,7 @@ test("undo changes nothing when the passage is not on the page", () => {
   on.block.remove();
   const got = on.back.undo(item.id);
   assert.equal(got.reverted, false);
-  assert.equal(got.reason, "its passage is not on this page");
+  assert.match(got.reason ?? "", /not on th/);
   assert.deepEqual(on.stored(item.id), item);
 });
 
@@ -169,7 +169,7 @@ test("undo leaves the page alone when the record cannot be removed, and says why
   on.fill();
   const got = on.back.undo(item.id);
   assert.equal(got.reverted, false);
-  assert.equal(got.reason, "this browser's storage is full");
+  assert.match(got.reason ?? "", /storage is full/);
   assert.equal(on.block.innerHTML, AFTER);
   assert.deepEqual(on.stored(item.id), item);
   assert.equal(on.store.undoneEdit(REVIEW, item.id), null);

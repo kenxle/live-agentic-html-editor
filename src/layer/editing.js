@@ -243,7 +243,6 @@
   var PLACEHOLDER = "Start writing";
   var CEILING_WARN = "This edit is getting long. Press Esc to send it. Once the agent places it, you can keep writing.";
   var CEILING_FULL = "This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.";
-  var NOT_SAVED = "Not saved yet: this browser's storage is full. Keep this page open.";
   var ANNOUNCE = {
     AFTER: "Writing after: {words}",
     START_OF_PAGE: "Writing at the start of the page",
@@ -2562,7 +2561,6 @@
       if (!session) return;
       if (isRun()) captureRunTyping();
       else session.record.key(readSitting());
-      if (session && session.endRefused) refreshBar();
       positionFrame();
     }
 
@@ -2628,7 +2626,6 @@
       var outcome = open.record.commit(sitting, { isLeaving: isLeaving });
       if (outcome.kind === "refused" && !isLeaving) {
         session = open;
-        session.endRefused = true;
         refreshBar();
         return null;
       }
@@ -3713,11 +3710,6 @@
         oneItem = !!deletableItemAt(range ? range.startContainer : null);
         barParts.remove.disabled = !!inAnchor && session.run.length > 0 && !oneItem;
         updatePlaceholder(unit);
-      }
-      // An end was refused, and the words are still in this page only.
-      if (session && session.endRefused && records.waiting().indexOf(session.itemId) !== -1) {
-        hintText = NOT_SAVED;
-        notice = true;
       }
       // Outside a run session Delete always takes the whole block.
       var removeLabel = oneItem ? DELETE_ITEM_LABEL : DELETE_BLOCK_LABEL;
