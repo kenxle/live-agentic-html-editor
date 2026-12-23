@@ -32,6 +32,7 @@ export interface EditKind {
   readonly editable: () => Element | null;
   readonly units: Pick<OpenBlocks, "unitAt" | "unitBeside">;
   readonly allows: (more: RunSize) => boolean;
+  readonly clear: (range: Range) => void;
   readonly enter: (range: Range, isLine: boolean) => void;
   readonly breakAt: (range: Range, isLine: boolean) => void;
   readonly save: (isBlockChange: boolean) => void;
@@ -200,7 +201,7 @@ export function createOpenEdit(options: {
     const range = liveRange(view);
     if (!range) return;
     history.change();
-    if (!range.collapsed) deleteSpan(at, range);
+    if (!range.collapsed) kind.clear(range);
     plainPieces(text).every((lines, index) => {
       if (index > 0) {
         if (!kind.allows({ blocks: 1, bytes: 0 })) return false;

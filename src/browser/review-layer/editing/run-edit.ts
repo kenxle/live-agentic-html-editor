@@ -120,6 +120,9 @@ export function openRunEdit(options: {
     }
     if (intent || spans) edit.afterWrite();
   };
+  const clear = (range: Range): void => {
+    deleteSpan(edit.at, range);
+  };
   const breakAt = (range: Range, isLine: boolean): void => {
     const unit = unitAt(range.startContainer);
     if (!unit) return;
@@ -182,7 +185,7 @@ export function openRunEdit(options: {
     blocks,
     reader,
     element: blocks.host() ?? anchor,
-    kind: { isRunHost: true, editable: blocks.host, units: blocks, allows, enter, breakAt, save, shortcut, keydown }
+    kind: { isRunHost: true, editable: blocks.host, units: blocks, allows, clear, enter, breakAt, save, shortcut, keydown }
   });
   attempt(() => {
     mark(anchor, {

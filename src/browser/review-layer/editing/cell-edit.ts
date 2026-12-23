@@ -54,6 +54,7 @@ export function openCellEdit(options: {
       editable: blocks.anchor,
       units: { unitAt: blocks.blockAt, unitBeside: () => null },
       allows: () => true,
+      clear: () => undefined,
       enter: (range, isLine) => {
         edit.history.change();
         breakAt(range, isLine);
