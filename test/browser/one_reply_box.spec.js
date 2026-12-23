@@ -406,3 +406,146 @@ test("multiple agent replies remain visible after reload and follow up", async (
     await bothVisible();
   } finally { await helper.stop(); await app.close(); }
 });
+
+// The answer lands while the reviewer is typing. The words and the caret go on
+// in the one box the card then has; with the box hidden under the caret, the
+// next keys reached the page and its shortcuts.
+
+/** Put the reviewer's caret in a field of this card, in the pane the card is in. */
+async function caretIn(page, id, selector) {
+  await pollPage(
+    page,
+    (args) => {
+      const rail = window.__lahe.rail;
+      rail.collapse(false);
+      rail.selectTab(rail.getCard(args.id).pane);
+      const field = rail.cardNode(args.id).querySelector(args.selector);
+      if (!field || !field.checkVisibility()) return false;
+      field.focus();
+      return field.getRootNode().activeElement === field;
+    },
+    { id, selector },
+    { message: selector + " to take the keyboard" }
+  );
+}
+
+/** What the box in use holds, and which box that is. */
+function boxInUse(page, id) {
+  return page.evaluate((itemId) => {
+    const card = window.__lahe.rail.cardNode(itemId);
+    const field = card.getRootNode().activeElement;
+    if (!field || !card.contains(field)) return null;
+    return {
+      box: field.closest(".lahe-followup") ? "followUp" : field.closest(".lahe-rail-add") ? "add" : "other",
+      words: field.value,
+      caret: [field.selectionStart, field.selectionEnd],
+      seen: field.checkVisibility()
+    };
+  }, id);
+}
+
+async function countPageKeys(page) {
+  await page.evaluate(() => {
+    window.__pageKeys = 0;
+    document.addEventListener("keydown", (event) => {
+      if (event.target === document.body) window.__pageKeys += 1;
+    });
+  });
+}
+
+for (const status of ["question", "not_handled", "handled"]) {
+  test("a " + status + " reply under Add another message takes the words and the caret along", async ({ page }) => {
+    const { app, helper, token } = await startBoth();
+    try {
+      await bootedPage(page, app, helper, token);
+      const item = await commentOnLede(page, "Make this headline shorter.");
+      await waitForRevInLog(helper, item.id, 1);
+      await countPageKeys(page);
+      await caretIn(page, item.id, ".lahe-rail-add textarea");
+      await page.keyboard.type("and drop the date");
+      for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowLeft");
+      await agentAnswers(page, helper, item.id, status, "Looked at it.");
+      expect(await boxInUse(page, item.id)).toEqual({ box: "followUp", words: "and drop the date", caret: [13, 13], seen: true });
+      await page.keyboard.type("old ");
+      expect((await boxInUse(page, item.id)).words).toBe("and drop the old date");
+      await page.keyboard.press("Enter");
+      await pollPage(page, (id) => window.__lahe.itemById(id).rev === 2, item.id, { message: "the follow-up to be sent" });
+      const sent = await page.evaluate((id) => window.__lahe.itemById(id), item.id);
+      expect(sent).toMatchObject({ note: "and drop the old date", state: "ready", reply: null });
+      expect(sent.thread).toHaveLength(1);
+      expect(await page.evaluate(() => window.__pageKeys), "keys that reached the page").toBe(0);
+    } finally {
+      await helper.kill9();
+      await app.close();
+    }
+  });
+}
+
+test("the caret goes along on a card that is waiting to be moved up its pane", async ({ page }) => {
+  const { app, helper, token } = await startBoth();
+  try {
+    await bootedPage(page, app, helper, token);
+    const item = await commentOnLede(page, "Make this headline shorter.");
+    await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector("#feed-queue p"));
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    });
+    await page.keyboard.press("ControlOrMeta+Shift+KeyC");
+    await pollPage(page, () => !!window.__lahe.focusedBoxQuote(), undefined, { message: "the second comment's box" });
+    await page.keyboard.type("A newer comment.");
+    await page.keyboard.press("Enter");
+    await caretIn(page, item.id, ".lahe-rail-add textarea");
+    await page.keyboard.type("One more thought.");
+    await page.keyboard.press("Enter");
+    await pollPage(page, (id) => /One more thought/.test(window.__lahe.itemById(id).note), item.id, { message: "the added message" });
+    await page.keyboard.type("And ano");
+    await agentAnswers(page, helper, item.id, "handled", "Done.");
+    expect(await boxInUse(page, item.id)).toEqual({ box: "followUp", words: "And ano", caret: [7, 7], seen: true });
+    await page.keyboard.type("ther");
+    expect((await boxInUse(page, item.id)).words).toBe("And another");
+  } finally {
+    await helper.kill9();
+    await app.close();
+  }
+});
+
+test("a reply under a caret in the card's own note, with nothing reworded, moves the caret to Follow up", async ({ page }) => {
+  const { app, helper, token } = await startBoth();
+  try {
+    await bootedPage(page, app, helper, token);
+    const item = await commentOnLede(page, "Make this headline shorter.");
+    await waitForRevInLog(helper, item.id, 1);
+    await caretIn(page, item.id, "[data-lahe-note-editor]");
+    await agentAnswers(page, helper, item.id, "question", "Which headline?");
+    expect(await boxInUse(page, item.id)).toEqual({ box: "followUp", words: "", caret: [0, 0], seen: true });
+    await page.keyboard.type("The first.");
+    expect((await boxInUse(page, item.id)).words).toBe("The first.");
+    expect(await page.evaluate((id) => window.__lahe.itemById(id), item.id)).toMatchObject({ note: "Make this headline shorter.", rev: 1 });
+  } finally {
+    await helper.kill9();
+    await app.close();
+  }
+});
+
+test("after a follow-up is sent, Add another message is empty and its Send is off", async ({ page }) => {
+  const { app, helper, token } = await startBoth();
+  try {
+    await bootedPage(page, app, helper, token);
+    const item = await commentOnLede(page, "Make this headline shorter.");
+    await agentAnswers(page, helper, item.id, "question", "Which headline?");
+    await caretIn(page, item.id, ".lahe-followup textarea");
+    await page.keyboard.type("The page heading.");
+    await page.keyboard.press("Enter");
+    await expectOneBoxLast(page, item.id, "add");
+    const add = await page.evaluate((id) => {
+      const box = window.__lahe.rail.cardNode(id).querySelector(".lahe-rail-add");
+      return { words: box.querySelector("textarea").value, off: box.querySelector("button").disabled };
+    }, item.id);
+    expect(add).toEqual({ words: "", off: true });
+  } finally {
+    await helper.kill9();
+    await app.close();
+  }
+});
