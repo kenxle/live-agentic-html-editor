@@ -73,7 +73,9 @@ function afterPasses(page) {
 const CASES = [
   ["an ampersand", "Q & A"],
   ["words that look like a tag", "use <b>bold</b> & <img src=x>"],
-  ["an entity typed as text", "write &amp; or &lt;b&gt;"]
+  ["an entity typed as text", "write &amp; or &lt;b&gt;"],
+  ["a word the next paragraph starts with", "Warm"],
+  ["a word the paragraph above starts with", "Opening"]
 ];
 
 for (const [name, words] of CASES) {

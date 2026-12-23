@@ -16,7 +16,7 @@ const EXPORTS = {
   lifecycle: ["ACTOR", "applyReply", "assertTransition", "canClose", "canDelete", "canTransition", "closeItem", "replyApplies", "undoTakesBack"],
   merge: ["CONTENT_FIELDS", "REASON", "mergeItem", "mergeLists"],
   regions: ["LABEL_MAX", "labelFor", "lostFromMint", "pinLabel"],
-  uniqueness: ["MATCH", "REASON", "REASON_FAILURE_CODE", "selectUnique"],
+  uniqueness: ["MATCH", "REASON", "REASON_FAILURE_CODE", "contextMatches", "selectUnique"],
   review_format: [
     "AFTER_HISTORY_MAX", "BEFORE_MAX", "CONTEXT_MAX", "DATA_FIELDS", "FILE_NAMES", "INTENT_FIELDS", "LINKED_PAGE_PREFIX",
     "PROJECTED", "PROJECTED_FIELD_CLASS", "PROOFREAD_MIN_WORDS", "REPLY_FILES_MAX", "REPLY_TEXT_MAX", "SCHEMA",

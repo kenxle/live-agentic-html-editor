@@ -18,7 +18,7 @@ import { BRANCH, compare } from "./record-compare.ts";
 import type { Branch, Verdict } from "./record-compare.ts";
 import { createRecordMemory } from "./record-memory.ts";
 import type { Basis } from "./record-memory.ts";
-import { bindings, boundPlace, committedPlace, containerPlace, movedTo } from "./record-place.ts";
+import { NOWHERE, bindings, boundPlace, committedPlace, containerPlace, movedTo } from "./record-place.ts";
 import type { CertainPlace, Refusal } from "./record-place.ts";
 import { counters } from "./replay-context.ts";
 import type { Outcome, PageWatch, Replaying } from "./replay-context.ts";
@@ -34,16 +34,6 @@ type FoundAnchor =
 
 export const EARLIER_REVISION_MESSAGE = "An earlier version of this edit had already landed. Your current version was re-applied.";
 
-const NO_CONTAINER: Refusal = {
-  bound: false,
-  element: null,
-  via: "words",
-  reason: "no_text_match",
-  failureCode: "ANCHOR_NO_TEXT_MATCH",
-  considered: 0,
-  survivors: 0
-};
-
 function isAtContainerStart(item: Item): boolean {
   return item.placement === PLACEMENT.START_OF_CONTAINER;
 }
@@ -52,7 +42,7 @@ function anchorOf(item: Item, view: Item, on: Replaying, page: PageWatch): Found
   const committed = committedPlace(item, on);
   if (committed) return { kind: "found", place: committed };
   const isContainer = isAtContainerStart(item);
-  let refusal = NO_CONTAINER;
+  let refusal: Refusal = NOWHERE;
   if (isContainer) {
     const container = containerPlace(item, on);
     if (container) return { kind: "found", place: container };
@@ -131,7 +121,7 @@ export function applyRun(item: Item, on: Replaying, page: PageWatch): Outcome {
   if (verdict?.branch === BRANCH.CONTENT_CHANGED || (verdict && anchor.kind === "guessed")) {
     return holdRun(item, view, { element, theirs, displaced: false }, on);
   }
-  if (anchor.kind === "guessed") return markLost(item, NO_CONTAINER, on, page);
+  if (anchor.kind === "guessed") return markLost(item, NOWHERE, on, page);
   const written = writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on);
   if (written.isQuiet) standingRuns.keep(id, basis, written);
   return written.outcome;

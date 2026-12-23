@@ -146,7 +146,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 9. **A pass costs what changed since the last one.** With nothing changed it
    reads no element and searches no text. After one paragraph changed it reads
    that paragraph and what holds it. A record is searched for only when its
-   element was touched, or its words could be in what changed. A class or a
+   element was touched, or its words could be in what changed. An edit whose
+   element still says its new words is not searched for at all. A class or a
    style costs nothing. Never skip by a clock or a guess: where an answer
    cannot be proved to stand, it is asked again.
 10. **A pass that changes nothing tells the rail nothing.** Replay asks the card

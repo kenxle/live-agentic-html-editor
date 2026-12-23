@@ -1,8 +1,10 @@
 // read-when: Changing how replay finds a reworded paragraph again, or how it compares a record's words with the page's.
 // not-for: Edits that added blocks, see replay_run_settles.test.js; typing the edit in a real page, see test/browser/edit_settles.spec.js.
 
-// An edit that is on the page was called a conflict because a record spells its
-// words as markup ("Q &amp; A") and the page's text says "Q & A".
+// An edit that is on the page, or could be put back, was called a conflict for
+// two reasons. A record spells its words as markup ("Q &amp; A") and the page's
+// text says "Q & A". And a paragraph reworded to "Warm" was looked for by that
+// word, found in "Warm up for ten minutes", and held there.
 
 "use strict";
 
@@ -20,6 +22,7 @@ const PASSES = 4;
 const p = (html) => "<p>" + html + "</p>";
 const OPENING = p("Opening words here.");
 const TITLE = p("Coming back after a layoff");
+const WARM_UP = p("Warm up for ten minutes.");
 const LAST = p("Sleep more than you think.");
 
 function load(html, items) {
@@ -123,6 +126,92 @@ test("what the page tried to say during an edit is read as words before it is co
   assert.equal(replay.conflictFor(item.id).theirs, "R & D");
 });
 
+test("a paragraph reworded to a word another one starts with settles, wherever that one stands", () => {
+  const item = editRecord({ page: OPENING + TITLE + WARM_UP + LAST, at: 1, after: "Warm" });
+  assertSettles(OPENING + TITLE + WARM_UP + LAST, OPENING + p("Warm") + WARM_UP + LAST, [item], "below");
+  const above = editRecord({ page: WARM_UP + OPENING + TITLE, at: 2, after: "Warm" });
+  assertSettles(WARM_UP + OPENING + TITLE, WARM_UP + OPENING + p("Warm"), [above], "above");
+  const first = editRecord({ page: TITLE + WARM_UP + LAST, at: 0, after: "Warm" });
+  assertSettles(TITLE + WARM_UP + LAST, p("Warm") + WARM_UP + LAST, [first], "at the top");
+});
+
+test("a paragraph the author already has with the new words is not taken for the edited one", () => {
+  const source = p("Warm") + OPENING + TITLE + LAST;
+  const item = editRecord({ page: source, at: 2, after: "Warm" });
+  assertSettles(source, p("Warm") + OPENING + p("Warm") + LAST, [item], "the author's Warm");
+});
+
+test("a word that stands alone in bold inside another paragraph is not the edited one", () => {
+  const bold = p("<b>Warm</b> up now");
+  const item = editRecord({ page: OPENING + TITLE + bold + LAST, at: 1, after: "Warm" });
+  assertSettles(OPENING + TITLE + bold + LAST, OPENING + p("Warm") + bold + LAST, [item], "bold");
+});
+
+test("two edited paragraphs side by side are each put in their own place, whichever comes first", () => {
+  const one = editRecord({ page: OPENING + TITLE + WARM_UP + LAST, at: 1, after: "Warm" });
+  const two = editRecord({ page: OPENING + p("Warm") + WARM_UP + LAST, at: 2, after: "Coming back after a layoff, easy." });
+  const wanted = OPENING + p("Warm") + p("Coming back after a layoff, easy.") + LAST;
+  assertSettles(OPENING + TITLE + WARM_UP + LAST, wanted, [one, two], "in order");
+  assertSettles(OPENING + TITLE + WARM_UP + LAST, wanted, [two, one], "the other way");
+});
+
+test("a deleted word is gone, though another paragraph starts with it", () => {
+  const item = editRecord({ page: OPENING + p("Warm") + WARM_UP + LAST, at: 1, kind: "delete" });
+  assertSettles(OPENING + p("Warm") + WARM_UP + LAST, OPENING + WARM_UP + LAST, [item], "deleted");
+  const changed = OPENING + p("Warm, slowly") + WARM_UP + LAST;
+  const [{ html, results }] = load(changed, [item]);
+  assert.equal(html, changed);
+  assert.equal(results[0].branch, "content_changed", "the agent changed it instead");
+});
+
+test("the author's second copy of a paragraph is never deleted or reworded in its place", () => {
+  const source = OPENING + TITLE + TITLE + LAST;
+  const gone = editRecord({ page: source, at: 1, kind: "delete" });
+  assertSettles(source, OPENING + TITLE + LAST, [gone], "one of two deleted");
+  const item = editRecord({ page: source, at: 1, after: "Warm" });
+  assertSettles(source, OPENING + p("Warm") + TITLE + LAST, [item], "one of two reworded");
+  const rewritten = OPENING + p("A line of the agent's own.") + TITLE + LAST;
+  for (const { html, wrote } of load(rewritten, [item])) {
+    assert.equal(html, rewritten);
+    assert.equal(wrote, 0);
+  }
+});
+
+test("a paragraph that carries the record's id is that paragraph, whatever stands around it", () => {
+  const item = editRecord({ page: OPENING + TITLE + WARM_UP + LAST, at: 1, after: "Warm" });
+  item.region.ref.stamp = "e1";
+  const stamped = p("One.") + '<p data-lahe-id="e1">Warm, slowly</p>' + p("Two.");
+  const [{ results }] = load(stamped, [item]);
+  assert.equal(results[0].branch, "content_changed");
+  assert.equal(results[0].element.textContent, "Warm, slowly");
+});
+
+test("when nothing decides between two places, nothing is written and the edit is held", () => {
+  const source = OPENING + TITLE + LAST;
+  const item = editRecord({ page: source, at: 1, after: "Warm" });
+  const moved = p("One.") + p("Warm") + p("Two.") + TITLE + p("Three.");
+  for (const { html, wrote, results } of load(moved, [item])) {
+    assert.equal(html, moved);
+    assert.equal(wrote, 0);
+    assert.equal(results[0].lost || results[0].deferred, true);
+    if (results[0].lost) assert.match(item.region.lost.reason, /more than one place on this page matches this item \(2 candidates\)/);
+  }
+});
+
+test("a change the agent made to the edited paragraph is still a conflict, on that paragraph", () => {
+  const item = editRecord({ page: OPENING + TITLE + WARM_UP + LAST, at: 1, after: "Warm" });
+  const page = OPENING + p("Coming back after a long layoff, slowly") + WARM_UP + LAST;
+  for (const { html, results } of load(page, [item])) {
+    assert.equal(html, page);
+    assert.equal(results[0].element, null, "the paragraph below is not called the edited one");
+  }
+  const added = OPENING + p("Coming back after a layoff, slowly") + WARM_UP + LAST;
+  const [{ html, results }] = load(added, [item]);
+  assert.equal(html, added);
+  assert.equal(results[0].branch, "content_changed");
+  assert.equal(results[0].element.textContent, "Coming back after a layoff, slowly");
+});
+
 const WORDS = ["a", "easy", "plan", "week", "the", "&amp;", "&lt;b&gt;", "&amp;amp;", "\"rest\"", "R&amp;D", "30", "&gt;", "run", "é"];
 const SEEDS = 500;
 
@@ -150,6 +239,19 @@ test("a page that has the edit is never written to and never held, for " + Strin
   eachGenerated(({ wanted, item }, why) => {
     assertUntouched(wanted, [item], why);
   });
+});
+
+test("from the source, writing ends by the second pass and touches no other paragraph, for " + String(SEEDS) + " records", () => {
+  let asked = 0;
+  let putIn = 0;
+  eachGenerated(({ source, wanted, item }, why) => {
+    const seen = load(source, [item]);
+    assert.deepEqual(seen.slice(2).map(({ wrote }) => wrote), [0, 0], why);
+    assert.ok([source, wanted].includes(seen[3].html), why + ": another paragraph was written");
+    asked += 1;
+    if (seen[3].html === wanted) putIn += 1;
+  });
+  assert.ok(putIn >= asked * 0.95, "put in on " + String(putIn) + " of " + String(asked));
 });
 
 test("an undo writes only in its first pass, for " + String(SEEDS) + " generated records", () => {

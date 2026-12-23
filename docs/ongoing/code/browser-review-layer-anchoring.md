@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/anchoring/`: finding the words a record is about
 
-This folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts`, `block-build.ts` and the anchor engine: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `page-element.ts`, `page-reading.ts`, `kept-reading.ts`, `page-change.ts`, `page-renewal.ts`, `page-facts.ts`, `page-words.ts`, `page-names.ts`, `found-places.ts`, `signature-search.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts`, `candidates.ts`, `pointing.ts`, `likeness.ts` and `saved-identity.ts`. The old paths, `src/shared/regions.js`, `src/shared/uniqueness.js`, `src/layer/anchor.js` and `src/layer/pointing.js`, forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
+This folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts`, `block-build.ts` and the anchor engine: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `exact-places.ts`, `page-element.ts`, `page-reading.ts`, `kept-reading.ts`, `page-change.ts`, `page-renewal.ts`, `page-facts.ts`, `page-words.ts`, `page-names.ts`, `found-places.ts`, `signature-search.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts`, `candidates.ts`, `pointing.ts`, `likeness.ts` and `saved-identity.ts`. The old paths, `src/shared/regions.js`, `src/shared/uniqueness.js`, `src/layer/anchor.js` and `src/layer/pointing.js`, forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -86,6 +86,10 @@ The widening unit is a whole sibling. On a page of 73 cards that each end in App
 The stamp is written before the page is read, since writing it is a change to the page. `where` and `ordinal` are for the agent: the first edit of one of several identical elements happens before any stamp is in the source.
 
 Saved signatures and probes are compared as text with what the page gives now. Changing how either is written loses every record already saved, so a new spelling needs the old one kept beside it, as `"raw"` is.
+
+## `exact-places.ts`: every element that says some words, and where each stands
+
+The ladder in `anchor.ts` gives one element or none. Replay sometimes needs all of them, to pass over the ones that do not fit the record. `standingInContext` names how an element stands to the saved neighbors, and `nearestInContext` keeps the best standing found. It is an order of four named answers and not a score, so nothing can be tuned to let a doubtful place win. A saved neighbor that is empty means the block was the first or the last, and is the same only when nothing stands there now.
 
 ## `page-reading.ts`, `page-headings.ts`, `reading-session.ts`: reading the page once
 

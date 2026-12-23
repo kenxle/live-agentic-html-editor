@@ -4,7 +4,10 @@
 
 import { KIND, STATE, hasRunFields, isChoice, isHandEdit } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
+import { savedWords } from "../../../domain/block-text.ts";
 import { isOutstanding, isReplayable } from "../../../domain/item-status.ts";
+import { normalizeBlockText } from "../../../domain/text.ts";
+import { textAsCompared } from "../anchoring/kept-reading.ts";
 import { EARLIER_REVISION_MESSAGE, applyRun, isReviewerIn, protectedOutcome } from "./apply-run.ts";
 import { splitAt, valueInMarkup, valueOf, verdictAt } from "./comparison-memory.ts";
 import { clearConflict, conflictFor, dropConflict, endDisplaced, flagConflict } from "./conflicts.ts";
@@ -33,6 +36,10 @@ function releaseRefused(item: Item, on: Replaying): void {
   if (item.region.lost) clearLost(item, on);
 }
 
+function saysAfter(item: Item, element: Element): boolean {
+  return normalizeBlockText(textAsCompared(element)) === savedWords(item.after ?? "");
+}
+
 function applyChoice(item: Item, on: Replaying, page: PageWatch): Outcome {
   const group = groupOf(item, on);
   if (group.kind === "no reference") return skipped("no reference");
@@ -54,6 +61,8 @@ export function applyItem(item: Item, on: Replaying, page: PageWatch): Outcome {
   const committed = committedPlace(item, on);
   if (committed) return applyAt(item, committed, on);
   if (isReviewerIn(item, on)) return protectedOutcome(bindings.of(item.id));
+  const kept = boundPlace(item);
+  if (kept && item.kind === KIND.EDIT && saysAfter(item, kept.element)) return applyAt(item, kept, on);
   const found = placeOf(item, on);
   if (found.kind === "no reference") return skipped("no reference");
   if (found.kind === "certain") return applyAt(item, found, on);
@@ -64,8 +73,7 @@ export function applyItem(item: Item, on: Replaying, page: PageWatch): Outcome {
     clearConflict(item.id, on);
     return { kind: "applied", element: null };
   }
-  const bound = boundPlace(item);
-  if (bound) return applyAt(item, bound, on);
+  if (kept) return applyAt(item, kept, on);
   const stamped = stampedPlace(item, refusal, on);
   if (!stamped) return markLost(item, refusal, on, page);
   forgetGuess(item, stamped.element, on);

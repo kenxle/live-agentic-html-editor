@@ -1052,6 +1052,52 @@ test.describe("a large review stays responsive", () => {
     expect(counted.reads, "texts read by the pass, on a page of " + counted.texts).toBeLessThanOrEqual(counted.texts + 50 * 12);
   });
 
+  // Each new wording starts the paragraph below, so it is found there first and
+  // the search has to go on to the edited one.
+  test("fifty edits to a word the next paragraph starts with find their own place in one reading of the page", async ({ page }) => {
+    await preparePass(page, "large-same-word");
+    const counted = await page.evaluate(() => {
+      const main = document.getElementById("doc");
+      const word = (i) => "Warmup" + String(i).padStart(2, "0");
+      for (let i = 0; i < 50; i += 1) document.getElementById("s" + i * 10 + "p2").textContent = word(i) + " for ten minutes.";
+      const pristine = main.innerHTML;
+      const items = Array.from({ length: 50 }, (unused, i) => {
+        const item = window.__passItem("s" + i * 10 + "p1", { after: word(i), after_html: word(i) });
+        item.region.ref.stamp = null;
+        return item;
+      });
+      main.innerHTML = pristine;
+      let texts = 0;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) texts += 1;
+      const data = Object.getOwnPropertyDescriptor(CharacterData.prototype, "data");
+      let reads = 0;
+      Object.defineProperty(CharacterData.prototype, "data", {
+        ...data,
+        get() {
+          reads += 1;
+          return data.get.call(this);
+        }
+      });
+      const pass = () => {
+        reads = 0;
+        const { wrote, conflicts, lost } = window.__passOver(items);
+        return { reads, wrote, conflicts, lost };
+      };
+      const first = pass();
+      const second = pass();
+      document.getElementById("s400p3").textContent = "The page changed a paragraph far from any of them.";
+      const third = pass();
+      Object.defineProperty(CharacterData.prototype, "data", data);
+      return { texts, first, second, third };
+    });
+    expect(counted.first).toMatchObject({ wrote: 50, conflicts: 0, lost: 0 });
+    expect(counted.first.reads, "texts read, on a page of " + counted.texts).toBeLessThanOrEqual(counted.texts + 50 * 12);
+    expect(counted.second).toMatchObject({ wrote: 0, conflicts: 0, lost: 0 });
+    expect(counted.third).toMatchObject({ wrote: 0, conflicts: 0, lost: 0 });
+    expect(counted.third.reads, "texts read after one paragraph changed").toBeLessThanOrEqual(20);
+  });
+
   test("twenty runs already in place read a few blocks each, never the rest of the page", async ({ page }) => {
     await preparePass(page, "large-runs");
     const counted = await page.evaluate(() => {
