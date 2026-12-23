@@ -21,32 +21,19 @@ read-when: Changing review of a folder of pages, or when a page in the folder co
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, pollUntil } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const protocol = require("../../src/shared/protocol.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
 const FIXTURE = path.join(REPO_ROOT, "test", "fixtures", "site");
 
 const SAID_ON_PLAN = "This screen needs the date the plan starts.";
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
-}
 
 function labelled(output, label) {
   const match = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);
@@ -116,16 +103,14 @@ test.describe("lahe review <folder>: one review, every page carries the rail", (
 
     const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir });
     delete env.XDG_STATE_HOME;
-    const port = await freePort();
-
     // Teardown can find this state folder even if an assertion below fails.
     world = { stateDir, env };
-    const output = execFileSync(process.execPath, [CLI, "review", site, "--port", String(port)], {
+    const { result: output } = await onFreePort((p) => execFileSync(process.execPath, [CLI, "review", site, "--port", String(p)], {
       cwd: REPO_ROOT,
       env: env,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"]
-    });
+    }));
 
     const session = labelled(output, "session");
     const review = labelled(output, "review");

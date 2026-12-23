@@ -22,31 +22,18 @@ read-when: Changing how the rail follows links out of a reviewed Markdown page, 
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, pollUntil } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
 const SPEC_FOLDER = path.join(REPO_ROOT, "docs", "features", "20260922.02_linked_docs_rail");
 
 const SAID_ON_DRAFT = "The write-cost numbers need a source.";
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
-}
 
 function labelled(output, label) {
   const match = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);
@@ -90,7 +77,6 @@ test.describe("a link out of a reviewed Markdown page keeps the rail", () => {
 
     const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir, LAHE_HOME_DIR: home });
     delete env.XDG_STATE_HOME;
-    const port = await freePort();
     const run = (args) => execFileSync(process.execPath, [CLI].concat(args), {
       cwd: REPO_ROOT,
       env: env,
@@ -98,7 +84,7 @@ test.describe("a link out of a reviewed Markdown page keeps the rail", () => {
       stdio: ["ignore", "pipe", "pipe"]
     });
 
-    const ownedOut = run(["review", owned, "--port", String(port)]);
+    const { port, result: ownedOut } = await onFreePort((p) => run(["review", owned, "--port", String(p)]));
     const session = labelled(ownedOut, "session");
     const ownedReview = labelled(ownedOut, "review");
     const hubOut = run(["review", hub, "--session", session, "--port", String(port)]);

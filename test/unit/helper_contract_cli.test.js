@@ -21,13 +21,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { pollUntil } = require("../helpers/poll.js");
 const protocol = require("../../src/shared/protocol.js");
 const service = require("../../src/service/index.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -35,19 +35,6 @@ const PRELOAD = path.join(REPO_ROOT, "test", "helpers", "helper_contract_preload
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-contract-"));
-}
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
 }
 
 function runAdd(args, skew) {
@@ -101,14 +88,19 @@ async function stopHelper(stateDir) {
   );
 }
 
-async function workspace() {
+function workspace() {
   const dir = tempDir();
   const page = path.join(dir, "report.html");
   fs.writeFileSync(page, "<!doctype html><html><head><title>R</title></head><body><p>One paragraph.</p></body></html>\n");
   const stateDir = path.join(tempDir(), "state");
-  const port = await freePort();
-  const args = [page, "--port", String(port), "--state-dir", stateDir];
-  return { args, stateDir, port };
+  return { page, stateDir };
+}
+
+/** The first `lahe add`, on a free port. A second one stays on that port. */
+async function firstAdd(w) {
+  const argsOn = (port) => [w.page, "--port", String(port), "--state-dir", w.stateDir];
+  const { port, result } = await onFreePort((p) => runAdd(argsOn(p)), (run) => run.code !== 0);
+  return { first: result, port, args: argsOn(port) };
 }
 
 function helperPid(stateDir) {
@@ -116,13 +108,13 @@ function helperPid(stateDir) {
 }
 
 test("lahe add replaces a helper one contract behind, and says why", async () => {
-  const w = await workspace();
+  const w = workspace();
   try {
-    const first = runAdd(w.args);
+    const { first, port, args } = await firstAdd(w);
     assert.equal(first.code, 0, first.stdout + first.stderr);
     const before = helperPid(w.stateDir);
 
-    const again = runAdd(w.args, -1);
+    const again = runAdd(args, -1);
     assert.equal(again.code, 0, again.stdout + again.stderr);
     const old = protocol.SERVICE_CONTRACT - 1;
     assert.match(again.stdout, new RegExp("older service contract " + old + "; this clone requires " + protocol.SERVICE_CONTRACT));
@@ -130,7 +122,7 @@ test("lahe add replaces a helper one contract behind, and says why", async () =>
     const log = fs.readFileSync(path.join(w.stateDir, "helper.log"), "utf8");
     assert.match(log, new RegExp("stopping the helper \\(pid " + before + "\\): `lahe add` .*older service contract " + old), "the helper log says who asked and why");
     assert.notEqual(helperPid(w.stateDir), before, "a new helper process replaced the old one");
-    const health = await service.probeHealth("127.0.0.1", w.port);
+    const health = await service.probeHealth("127.0.0.1", port);
     assert.equal(health.service_contract, protocol.SERVICE_CONTRACT, "and it is on this clone's contract");
   } finally {
     await stopHelper(w.stateDir);
@@ -138,13 +130,13 @@ test("lahe add replaces a helper one contract behind, and says why", async () =>
 });
 
 test("lahe add refuses to replace a helper one contract ahead", async () => {
-  const w = await workspace();
+  const w = workspace();
   try {
-    const first = runAdd(w.args);
+    const { first, args } = await firstAdd(w);
     assert.equal(first.code, 0, first.stdout + first.stderr);
     const before = helperPid(w.stateDir);
 
-    const again = runAdd(w.args, 1);
+    const again = runAdd(args, 1);
     assert.notEqual(again.code, 0, "the command fails");
     assert.match(again.stderr, new RegExp("service contract " + (protocol.SERVICE_CONTRACT + 1)));
     assert.match(again.stderr, /Update this clone/);

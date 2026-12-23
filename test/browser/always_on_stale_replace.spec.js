@@ -24,7 +24,6 @@ read-when: Changing how a login-item helper is replaced while a review window is
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const childProcess = require("node:child_process");
 
@@ -32,22 +31,12 @@ const { test, expect, pollPage, claimDecided } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const loginItem = require("../../src/service/login_item.js");
 const sessionCommand = require("../../src/cli/commands/session.js");
+const { freePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
 const PAGE = "<!doctype html><html><head><meta charset=utf-8><title>Quiet Hours</title></head>" +
   "<body><main><p id=body>The library stays open until nine, and the reading room closes at eight.</p></main></body></html>";
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const port = server.address().port;
-      server.close(() => resolve(port));
-    });
-  });
-}
 
 function labelled(output, label) {
   const m = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);

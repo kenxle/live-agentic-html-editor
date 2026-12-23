@@ -18,28 +18,15 @@ read-when: Writing or debugging a spec that needs a real review run from this ch
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { expect, pollPage, pollUntil, claimReview } = require("../../helpers");
 const { stopTempHelpers } = require("../../helpers/temp_helpers.js");
+const { onFreePort } = require("../../helpers/free_port.js");
 
 const REPO_ROOT = process.env.LAHE_REPO || path.join(__dirname, "..", "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
-}
 
 function labelled(output, label) {
   const match = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);
@@ -62,7 +49,6 @@ async function makeWorld(spec) {
   if (spec.create !== false) fs.writeFileSync(source, spec.text || "");
   const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir });
   delete env.XDG_STATE_HOME;
-  const port = await freePort();
   const cli = function (args) {
     return execFileSync(process.execPath, [CLI].concat(args), {
       cwd: REPO_ROOT,
@@ -71,7 +57,7 @@ async function makeWorld(spec) {
       stdio: ["ignore", "pipe", "pipe"]
     });
   };
-  const out = cli([spec.command || "review", source, "--port", String(port)]);
+  const { result: out } = await onFreePort((port) => cli([spec.command || "review", source, "--port", String(port)]));
   const world = {
     root: root,
     stateDir: stateDir,
