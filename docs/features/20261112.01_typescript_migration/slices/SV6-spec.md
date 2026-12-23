@@ -2539,3 +2539,44 @@ One Linux machine, 4 cores, Node 24.24, tests as root. The scripts are outside t
 | All signatures of section 4, with the calls of section 3 | compile under the strict settings, and pass ESLint |
 
 No body was written for the other modules. The new numbers for the list (4,000 looks) are worked out from the limits, not counted. No browser spec, no full suite, nothing in Firefox, in WebKit or on a Mac was run.
+
+## Hand-back
+
+**Size.** 103 statements. 33 modules for three files (3,561 lines). 293 old cases in 17 files: 16 move, 276 stay, 1 dropped.
+
+**What someone would notice**
+
+- One failed read no longer empties the menu bar's count for good, says "File is gone", or closes a working agent's session (D1 to D4).
+- A slow agent's card says "is listening", and its session does not move without a question (D5, D6).
+- The menu bar can say that it is still reading after a restart (D20).
+- A full disk fails neither an Open that opened nor a Launch that launched (D12, D13).
+- An old document that was deleted can look openable for up to 10 minutes. The click is right (D7).
+- The server stops itself after the Library closed the last session (D16).
+
+**Security, for the owner.** No check is weakened. D5, D6 and D11 tighten. Of 60 checks broken on purpose, 30 failed no test in 16 files; each gets one.
+
+**Work that grew too fast**
+
+- The list: 55,135 looks at 7,300 reviews with nothing changed. Now at most 4,000.
+- One agent at work sent 5.4 MB every 15 seconds. Now under 1 KB.
+- The sweep: 640 looks a tick. Now 1.
+- One changed review folded every row for the menu bar. Now its session's.
+- Left: finding who holds a file, 29 ms for each Open, in memory.
+
+**Limits changed.** 45 seconds for a heartbeat: gone from the card. 2 minutes for a command: 10. Turns of the list: 20 ms, measured.
+
+**Open questions, with my recommendation**
+
+1. SV6-0 on main now, as one small pull request: yes, before anything else.
+2. Ten minutes, not two: yes, the owner's word.
+3. The app's words and icon while still reading: yes, on a Mac, after SV6c.
+4. The server may stop itself (D16): yes.
+5. Up to ten minutes for an old deleted document: yes.
+6. The new sentence (D12): yes.
+7. Stars of reviews that are gone: leave them.
+
+**The cut.** SV6-0, the fixes: now. Then side by side: SV6a, the reader; SV6b, the actions and the sweep (needs SV5b3); SV6c, the summary. Merge b and c before a. Then SV6d, which sends only what changed. One Sonnet builder each, on Linux with Chromium.
+
+**Proved by running.** The faults marked "shown" or "ran", on today's code. SV6-0's fix for failed reads: 618 old cases pass on it. The counts at three sizes, and a real server at 7,300 reviews. The sweep, written whole: 13 of 14 old cases pass, and the other one is an edit. The change answers, written whole: 54,000 random steps, equal; one fault found and mended, one planted and caught. All signatures compile.
+
+**Only read.** The Swift app's reading of a new field, the timer whose flag can stay up, and what SV5b3 will export. The new list's 4,000 looks are worked out, not counted. No body was written for the other modules. No browser spec, no full suite, nothing on a Mac.
