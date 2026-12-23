@@ -176,20 +176,31 @@ test("a card the rail made again gets its thread, box and row back, with the wor
   assert.equal(w.field(item.id).value, "not stored anywhere else");
 });
 
-test("a record that left the page takes its nodes along, but never words that were typed in its box", () => {
-  const [plain, typed] = [done(), done()];
-  const w = world([plain, typed]);
+test("a record that left the page loses its row, and words typed in its box are there when it comes back", () => {
+  const [stays, goes] = [done(), done()];
+  const w = world([stays, goes]);
   w.tab.mount();
   w.state.fullDrafts = true;
-  w.type(typed.id, "half a thought");
-  w.state.hidden = new Set([plain.id, typed.id]);
+  for (const item of [stays, goes]) w.type(item.id, "half a thought");
+  w.state.hidden = new Set([stays.id, goes.id]);
+  w.rail.remove(goes.id);
   w.tab.refresh();
   assert.equal(w.tab.rowCount(), 0);
-  assert.equal(w.tab.followup(plain.id), null);
+  assert.equal(w.field(stays.id).value, "half a thought");
   w.state.hidden = new Set();
   w.tab.refresh();
-  assert.equal(w.field(typed.id).value, "half a thought");
+  assert.deepEqual([stays, goes].map((item) => w.field(item.id).value), ["half a thought", "half a thought"]);
   assert.equal(w.tab.rowCount(), 2);
+});
+
+test("a record that is gone with its card is forgotten", () => {
+  const item = done();
+  const w = world([item]);
+  w.tab.mount();
+  w.items.delete(item.id);
+  w.rail.remove(item.id);
+  w.tab.refresh();
+  assert.equal(w.tab.followup(item.id), null);
 });
 
 test("an answer storage refused is drawn again when it lands, though another tab drew its card from storage meanwhile", () => {
@@ -308,6 +319,18 @@ for (const [reply, state] of [[question(), STATE.READY], [answer(), STATE.HANDLE
     assert.equal(heldAtDraw, true, "a card told first is moved to its new pane while nothing holds it");
   });
 }
+
+test("words left in Add another message that no draft holds are in the follow-up box, and the focus stays where it is", () => {
+  const item = comment();
+  const w = world([item]);
+  w.rail.rail.upsertCard(item);
+  w.tab.mount();
+  w.addBox(item.id, "storage refused this").blur();
+  w.tab.applyReplies([polled(item, answer(), STATE.HANDLED)]);
+  assert.equal(w.field(item.id).value, "storage refused this");
+  assert.equal(w.send(item.id).getAttribute("disabled"), null);
+  assert.equal(w.page.world.active, null);
+});
 
 test("a caret in the card's own note goes to the follow-up box, and one elsewhere is left alone", () => {
   const [mine, other] = [comment(), comment()];

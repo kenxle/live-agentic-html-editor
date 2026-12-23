@@ -133,6 +133,13 @@ export function createDoneCards(port: DoneCardsPort): DoneCards {
     return mine.box;
   }
 
+  function carryWords(id: string, words: string, build: MakeElement): void {
+    const box = boxFor(id, build);
+    if (box.field.value === words) return;
+    box.field.value = words;
+    box.paint();
+  }
+
   function drawThread(id: string, view: ThreadView | null, day: string, mine: Held, build: MakeElement): void {
     if (!view) {
       mine.thread = takeOff(id, mine.thread);
@@ -213,14 +220,6 @@ export function createDoneCards(port: DoneCardsPort): DoneCards {
   const besideRecord = (item: Item, day: string): string =>
     isChoice(item) ? day + "\n" + choiceAnswerText(item, page) : day;
 
-  function forget(id: string, mine: Held): void {
-    memory.forget(id);
-    mine.thread = takeOff(id, mine.thread);
-    mine.question = takeOff(id, mine.question);
-    markAsking(id, false);
-    mine.row = takeOff(id, mine.row);
-  }
-
   const idsWith = (part: "question" | "row"): readonly string[] =>
     [...held].flatMap(([id, mine]) => (mine[part] ? [id] : []));
 
@@ -239,16 +238,20 @@ export function createDoneCards(port: DoneCardsPort): DoneCards {
       if (!make || !item.reply || toolRoundOf(item) !== null) return;
       const card = rail.cardNode(item.id);
       const from = typingIn(card, "data-lahe-add");
-      if (from) boxFor(item.id, make).takeOver(from);
-      else if (caretIsInNote(card)) boxFor(item.id, make).field.focus();
+      if (from) {
+        boxFor(item.id, make).takeOver(from);
+        return;
+      }
+      const left = card?.querySelector("[data-lahe-add]")?.querySelector("textarea")?.value ?? "";
+      if (left.trim() !== "") carryWords(item.id, left, make);
+      if (caretIsInNote(card)) boxFor(item.id, make).field.focus();
     },
     drop: (live) => {
-      for (const [id, mine] of [...held]) {
+      for (const [id, mine] of held) {
         if (live.has(id)) continue;
-        forget(id, mine);
-        if (mine.box?.field.value.trim()) continue;
-        takeOff(id, mine.box);
-        held.delete(id);
+        memory.forget(id);
+        mine.row = takeOff(id, mine.row);
+        if (rail.cardNode(id) === null && !mine.box?.field.value.trim()) held.delete(id);
       }
     },
     thread: (id) => held.get(id)?.thread?.node ?? null,
@@ -264,8 +267,8 @@ export function createDoneCards(port: DoneCardsPort): DoneCards {
     },
     clear: () => {
       for (const [id, mine] of held) {
-        forget(id, mine);
-        takeOff(id, mine.box);
+        for (const part of [mine.row, mine.question, mine.thread, mine.box]) takeOff(id, part);
+        markAsking(id, false);
       }
       held.clear();
       memory.clear();
