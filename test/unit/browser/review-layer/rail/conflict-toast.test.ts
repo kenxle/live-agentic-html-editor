@@ -11,9 +11,9 @@ import type {
   ConflictCardNode,
   ConflictRail,
   ConflictStorage,
-  ConflictToastSpec,
-  ToastGoneReason
+  ConflictToastSpec
 } from "../../../../../src/browser/review-layer/rail/conflict-toast.ts";
+import type { ToastGoneReason } from "../../../../../src/browser/review-layer/rail/rail-names.ts";
 
 const REVIEW = "conflict-toast-review";
 const KEY = SEEN_PREFIX + REVIEW;

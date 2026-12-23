@@ -261,6 +261,30 @@ var LAYER_FILES = [
     why: "the document style switch: style-switch.ts puts the page's preview together, style-panel.ts holds the dropdown's words and rows, style-request.ts the note to the agent; needs contract/style-rules, contract/markers and domain/item-status"
   },
   {
+    path: "src/browser/review-layer/rail/rail-names.ts",
+    owner: "TypeScript B6a",
+    registers: ["railParts"],
+    modules: [
+      "src/browser/review-layer/rail/rail-names.ts",
+      "src/browser/review-layer/rail/rail-theme.ts",
+      "src/browser/review-layer/rail/icons.ts",
+      "src/browser/review-layer/rail/head-words.ts",
+      "src/browser/review-layer/rail/end-review-words.ts",
+      "src/browser/review-layer/rail/agent-answer.ts",
+      "src/browser/review-layer/rail/status-words.ts",
+      "src/browser/review-layer/rail/card-wait.ts",
+      "src/browser/review-layer/rail/card-words.ts",
+      "src/browser/review-layer/rail/run-summary.ts",
+      "src/browser/review-layer/rail/choice-answer.ts",
+      "src/browser/review-layer/rail/time-words.ts",
+      "src/browser/review-layer/rail/card-place.ts",
+      "src/browser/review-layer/rail/turn.ts",
+      "src/browser/review-layer/rail/rail-width.ts",
+      "src/browser/review-layer/rail/toast-swipe.ts"
+    ],
+    why: "the rail's words, rules and styles, in sixteen modules registered as one name for overlay.js and zoom.js; B6c moves them under overlay. Needs record, normalize, protocol and gestures"
+  },
+  {
     path: "src/layer/overlay.js",
     owner: "1B",
     why: "the rail chrome only: tab shell, status line, failure chips, card API. Tab contents live elsewhere"
@@ -302,6 +326,21 @@ var LAYER_FILES = [
     owner: "TypeScript B1",
     registers: ["choices"],
     why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, overlay, sync"
+  },
+  {
+    path: "src/browser/review-layer/review/comment-records.ts",
+    owner: "TypeScript B10a",
+    registers: ["commentWords"],
+    modules: [
+      "src/browser/review-layer/review/comment-records.ts",
+      "src/browser/review-layer/review/comment-session.ts",
+      "src/browser/review-layer/review/comment-target.ts",
+      "src/browser/review-layer/review/selection-region.ts",
+      "src/browser/review-layer/review/slide-context.ts",
+      "src/browser/review-layer/review/quote-text.ts",
+      "src/browser/review-layer/review/repaint-range.ts"
+    ],
+    why: "the comments' words and places: how one is saved and sent, what it is tied to and what a repaint may cover, in seven modules registered as one name. Needs record, anchor and store"
   },
   {
     path: "src/layer/comments.js",
@@ -488,6 +527,11 @@ var FORWARDERS = [
     path: "src/layer/highlight.js",
     owner: "TypeScript B4",
     why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/rail_parts.js",
+    owner: "TypeScript B6a",
+    why: "forwards to the sixteen registered modules of rail/, for overlay.js and zoom.js in Node; goes in B6c"
   },
   {
     path: "src/layer/conflict_toast.js",

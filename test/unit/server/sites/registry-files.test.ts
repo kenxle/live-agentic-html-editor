@@ -72,6 +72,72 @@ test("a good sites.json is read, with or without a log that reads", () => {
   assert.deepEqual([...tableOf(reading).keys()], [name]);
 });
 
+test("a name sites.json has and the log lost is written to the log again, with its lists, once", () => {
+  const w = world();
+  const first = registry(w);
+  const name = bind(first, w, "a/docs/x");
+  first.addLinked(name, "r1", ["/linked.md"]);
+  first.addMountFiles(name, ["/mounted.png"]);
+  const lines = fs.readFileSync(logPath(w.dir), "utf8").split("\n");
+  fs.writeFileSync(logPath(w.dir), ['{"at":"x","event":"gr' + String(lines[0]), ...lines.slice(1)].join("\n"));
+
+  registry(w, [], true);
+  assert.equal(fs.readFileSync(logPath(w.dir), "utf8").includes('"restore"'), false, "a reader writes nothing");
+  registry(w);
+  const healed = fs.readFileSync(logPath(w.dir), "utf8");
+  registry(w);
+  assert.equal(fs.readFileSync(logPath(w.dir), "utf8"), healed);
+
+  fs.writeFileSync(jsonPath(w.dir), "{not json");
+  const site = registry(w).get(name);
+  assert.equal(site?.root, path.join(w.home, "a/docs/x"));
+  assert.deepEqual(site.linked_files, { "/linked.md": ["r1"] });
+  assert.deepEqual(site.mount_files, ["/mounted.png"]);
+});
+
+test("a name only list lines still tell of is taken: no other folder gets it, or its files", () => {
+  const w = world();
+  const lost = bind(registry(w), w, "a/docs/x");
+  fs.writeFileSync(jsonPath(w.dir), "{not json");
+  fs.writeFileSync(logPath(w.dir), "");
+  appendLogLine(w.dir, { event: "linked", name: lost, review: "r1", add: ["/private.md"] }, 0);
+  appendLogLine(w.dir, { event: "grant", name: "other", site: entry("/r") }, 0);
+  const again = registry(w);
+  assert.equal(again.get(lost), null);
+  const given = bind(again, w, "z/a/docs/x");
+  assert.notEqual(given, lost);
+  const later = registry(w);
+  assert.equal(later.get(lost), null);
+  assert.equal(later.listed(given, "/private.md"), false);
+  assert.notEqual(bind(later, w, "y/a/docs/x"), lost);
+});
+
+test("with a log that is there and cannot be read, no new name is made until it can", () => {
+  const w = world();
+  const first = registry(w);
+  const one = bind(first, w, "ws/one");
+  const behind = fs.readFileSync(jsonPath(w.dir), "utf8");
+  const two = bind(first, w, "ws/two");
+  fs.writeFileSync(jsonPath(w.dir), behind);
+  const moved = logPath(w.dir) + ".moved";
+  fs.renameSync(logPath(w.dir), moved);
+  fs.mkdirSync(logPath(w.dir));
+
+  const lines: string[] = [];
+  const again = registry(w, lines);
+  assert.equal(again.readOnly(), true);
+  assert.ok(again.get(one), "the names sites.json holds still answer");
+  assert.deepEqual(lines, ["sites: sites.log cannot be read; no new name will be made until it can"]);
+  assert.throws(() => bind(again, w, "other/ws/two"), /registry cannot be read/);
+  assert.equal(fs.readFileSync(jsonPath(w.dir), "utf8"), behind);
+
+  fs.renameSync(logPath(w.dir), logPath(w.dir) + ".folder");
+  fs.renameSync(moved, logPath(w.dir));
+  assert.notEqual(bind(again, w, "other/ws/two"), two, "read again, without a restart");
+  assert.equal(again.get(two)?.root, path.join(w.home, "ws/two"));
+  assert.equal(again.readOnly(), false);
+});
+
 test("a missing or unreadable sites.json is rebuilt from the log, written back and said", () => {
   for (const broken of [null, "{not json", '{"version":2,"sites":{}}']) {
     const w = world();

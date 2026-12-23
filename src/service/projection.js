@@ -907,7 +907,7 @@ function createProjector(options) {
       delete foldingAgain[reviewId];
       foldOnce(reviewId);
     }).catch(function (error) {
-      log.helperLog("review " + reviewId + ": could not fold a held reply: " + error.message);
+      sayLookFailed(reviewId, error.message);
     });
   }
 
@@ -1014,7 +1014,31 @@ function createProjector(options) {
   function tick() {
     counters.ticks += 1;
     letGo();
-    return Array.from(watched.keys()).map(tickReview);
+    return Array.from(watched.keys()).map(function (reviewId) {
+      try {
+        var result = tickReview(reviewId);
+        delete lookFailed[reviewId];
+        return result;
+      } catch (err) {
+        sayLookFailed(reviewId, String((err && err.message) || err));
+        return null;
+      }
+    });
+  }
+
+  // A throw from the timer ends the process, and with it every open review, for
+  // one review a full disk would not let it write. The review stays watched, so
+  // the next look tries again. It is said once until a look works: the timer
+  // comes round every few seconds. The log may be on the same full disk.
+  var lookFailed = Object.create(null);
+  function sayLookFailed(reviewId, message) {
+    if (lookFailed[reviewId] === message) return;
+    lookFailed[reviewId] = message;
+    try {
+      log.helperLog("review " + reviewId + ": could not be read or written, and will be tried again: " + message);
+    } catch (err) {
+      delete lookFailed[reviewId];
+    }
   }
 
   function start(reviewIds) {

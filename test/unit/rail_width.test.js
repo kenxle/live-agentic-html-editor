@@ -6,10 +6,11 @@
 // chat rail should be drag-expandable: you should be able to drag the edge of
 // it to expand it horizontally so you can read more."
 //
-// The drag, the arrow keys and the restore-from-storage path all go through one
-// pure function, so the whole of the resize policy can be stated here without a
-// browser. The browser half (the grip, the pointer, the surfaces that keep
-// clear of a widened rail) is test/browser/rail_resize.spec.js.
+// The resize policy itself is stated in
+// test/unit/browser/review-layer/rail/rail-width.test.ts. Here is what is
+// remembered, and what a rail does with it. The browser half (the grip, the
+// pointer, the surfaces that keep clear of a widened rail) is
+// test/browser/rail_resize.spec.js.
 
 "use strict";
 
@@ -37,42 +38,6 @@ function memoryBacking(seed) {
     }
   };
 }
-
-test("the rail's width is clamped to a readable panel that is not the whole window", () => {
-  // A width the reviewer can have is handed back as it is.
-  assert.equal(clamp(600, 1280), 600);
-
-  // Too narrow: the cards' own controls start wrapping below this.
-  assert.equal(clamp(120, 1280), overlay.RAIL_MIN_WIDTH);
-  assert.equal(overlay.RAIL_MIN_WIDTH, 280);
-
-  // Too wide: 70% of the viewport, or 48px short of its left edge, whichever
-  // comes first. On 1280 that is 896 (0.7 x 1280) rather than 1232.
-  assert.equal(clamp(5000, 1280), 896);
-  assert.equal(clamp(5000, 1600), 1120, "0.7 x 1600, again the smaller of the two");
-
-  // The minimum WINS a fight with the maximum. On a 360px phone 70% is 252,
-  // which is a rail whose cards have started wrapping; a reviewer on a small
-  // window is better served by a readable panel that covers more of the page.
-  assert.equal(clamp(900, 360), overlay.RAIL_MIN_WIDTH);
-
-  // Rounded, because this ends up as a pixel length on a style attribute.
-  assert.equal(clamp(451.6, 1280), 452);
-});
-
-test("a width with no viewport to measure against is still bounded below", () => {
-  // Node, or a rail built with no document: there is no viewport to ask, so
-  // only the floor can be applied. Nothing here may throw.
-  assert.equal(clamp(600), 600);
-  assert.equal(clamp(10), overlay.RAIL_MIN_WIDTH);
-  assert.equal(clamp(600, 0), 600, "a viewport of zero is not a measurement");
-});
-
-test("anything that is not a width reads as no width, which means the default", () => {
-  [null, undefined, 0, -40, NaN, Infinity, "wide", {}].forEach((value) => {
-    assert.equal(clamp(value, 1280), null, JSON.stringify(String(value)) + " is not a width");
-  });
-});
 
 test("the width the reviewer dragged to survives a reload, beside the other chrome preferences", () => {
   const backing = memoryBacking();

@@ -13,6 +13,7 @@ const { pollPage } = require("../helpers/poll");
 const { bigList, BIG_NOW } = require("../unit/browser/library-page/support/big-list.ts");
 
 const protocol = require("../../src/shared/protocol.js");
+const { gotoLibrary } = require("./support/library_page");
 
 const EPHEMERAL_PORT = ["--port", "0"];
 const PIECES = "#lahe-catalog-main details, #lahe-catalog-main li[data-review]";
@@ -26,7 +27,7 @@ async function routeCatalog(page, list) {
 
 async function openLibrary(page, helper) {
   await page.clock.setFixedTime(new Date(BIG_NOW));
-  await page.goto(helper.url + protocol.CATALOG_PAGE_PATH);
+  await gotoLibrary(page, helper.url + protocol.CATALOG_PAGE_PATH);
   await pollPage(page, () => !!document.querySelector("#lahe-catalog-main .lib-section"), undefined, {
     message: "the Library to render its first list"
   });
