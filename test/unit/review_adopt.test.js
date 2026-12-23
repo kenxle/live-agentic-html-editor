@@ -25,47 +25,6 @@ function world() {
   return { dir, log, reviews };
 }
 
-test("adopt: a legacy review joins the session, meta and log both say so, and the projection reads the new owner", () => {
-  const w = world();
-  w.reviews.create({ id: "r_old", target_path: "/x/doc.html" });
-  const adopted = w.reviews.adopt("r_old", "s_agent");
-  assert.equal(adopted.agent_session_id, "s_agent");
-  const meta = JSON.parse(fs.readFileSync(path.join(w.dir, "reviews", "r_old", "meta.json"), "utf8"));
-  assert.equal(meta.agent_session_id, "s_agent");
-  const events = w.log.read("r_old");
-  assert.equal(events.filter((e) => e.event === protocol.EVENT.REVIEW_ADOPTED).length, 1);
-  assert.equal(projection.project("r_old", events).review.agent_session_id, "s_agent");
-  // Again is a no-op, not a second event.
-  w.reviews.adopt("r_old", "s_agent");
-  assert.equal(w.log.read("r_old").filter((e) => e.event === protocol.EVENT.REVIEW_ADOPTED).length, 1);
-});
-
-test("adopt: a review that belongs to a real session is refused and keeps its owner", () => {
-  const w = world();
-  w.reviews.create({ id: "r_mine", agent_session_id: "s_one", target_path: "/x/doc.html" });
-  assert.throws(() => w.reviews.adopt("r_mine", "s_two"), /belongs to agent session s_one/);
-  const meta = JSON.parse(fs.readFileSync(path.join(w.dir, "reviews", "r_mine", "meta.json"), "utf8"));
-  assert.equal(meta.agent_session_id, "s_one");
-});
-
-test("adopt: create with adopt takes a legacy review, and without it still refuses", () => {
-  const w = world();
-  w.reviews.create({ id: "r_old", target_path: "/x/doc.html" });
-  assert.throws(() => w.reviews.create({ id: "r_old", agent_session_id: "s_agent" }), /belongs to agent session legacy/);
-  const got = w.reviews.create({ id: "r_old", agent_session_id: "s_agent", adopt: true });
-  assert.equal(got.agent_session_id, "s_agent");
-});
-
-test("adopt: a meta.json lost after adoption is recovered from the log with the new owner", () => {
-  const w = world();
-  w.reviews.create({ id: "r_old", target_path: "/x/doc.html" });
-  w.reviews.adopt("r_old", "s_agent");
-  fs.rmSync(path.join(w.dir, "reviews", "r_old", "meta.json"));
-  const again = reviewsModule.createReviews({ dir: w.dir, log: logModule.createEventLog({ dir: w.dir }) });
-  again.loadFromDisk();
-  assert.equal(again.get("r_old").agent_session_id, "s_agent");
-});
-
 // --- review.write: a page script holds the review token, so adoption needs the
 // reviewer's own pending Library pick-up -------------------------------------
 

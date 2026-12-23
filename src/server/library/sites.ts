@@ -13,13 +13,9 @@ import type { SiteIndex } from "../sites/site-index.ts";
 import { entryOver } from "../sites/site-registry.ts";
 import { createSites } from "../sites/sites.ts";
 import type { Sites } from "../sites/sites.ts";
+import type { RecordedPath } from "../store/review-changes.ts";
 import { isPageFile, movedPlanAt, planOf, urlPathUnder, within } from "./site-plan.ts";
 import type { Document, MovedPlan, SitePlan } from "./site-plan.ts";
-
-export interface RecordedPath {
-  readonly target_path?: string | null | undefined;
-  readonly source_path?: string | null | undefined;
-}
 
 export interface StampedReviews {
   ensureKnown(id: string): unknown;
