@@ -1057,6 +1057,20 @@ test.describe("where Lahe starts, and what it shows of itself", () => {
   });
 });
 
+test.describe("a page that starts while the reader presents", () => {
+  test("holds: it has no open box until the rail is shown, and then its note box", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => window.__lahe.present(true));
+    await page.reload();
+    await booted(page);
+    const boxes = () => page.evaluate(() => window.__lahe.handle.comments.openBoxes().length);
+    expect(await page.evaluate(() => window.__lahe.present())).toBe(true);
+    expect(await boxes()).toBe(0);
+    await page.evaluate(() => window.__lahe.present(false));
+    expect(await boxes()).toBe(1);
+  });
+});
+
 test.describe("going away and starting again", () => {
   test("a teardown leaves no listener, and a start after it is a fresh one", async ({ page }) => {
     const errors = errorsOn(page);
