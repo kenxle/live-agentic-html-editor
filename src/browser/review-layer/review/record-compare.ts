@@ -5,12 +5,12 @@
 import { KIND } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
 import { acceptedPageTexts } from "../../../domain/accepted-page-texts.ts";
-import { blockText, textOf } from "../../../domain/block-text.ts";
-import { emphasisRuns, equalsInMode } from "../../../domain/comparison.ts";
+import { blockText, savedWords } from "../../../domain/block-text.ts";
+import { COMPARISON_MODE, emphasisRuns, equalsInMode } from "../../../domain/comparison.ts";
 import type { EmphasisRun } from "../../../domain/comparison.ts";
 import { comparisonFields, comparisonMode, priorAfters } from "../../../domain/item-revisions.ts";
 import { normalizeBlockText, normalizeText } from "../../../domain/text.ts";
-import { piecesOf, splitApplied } from "./split-pieces.ts";
+import { linesOf, piecesOf, splitApplied } from "./split-pieces.ts";
 
 export const BRANCH: {
   readonly ALREADY_APPLIED: "already_applied";
@@ -41,7 +41,7 @@ const CHANGED: Verdict = { branch: BRANCH.CONTENT_CHANGED };
 
 export function markupSaysAfter(item: Item): boolean {
   if (!item.after_html || typeof item.after !== "string") return false;
-  return blockText(item.after_html) === normalizeBlockText(item.after);
+  return savedWords(blockText(item.after_html)) === savedWords(item.after);
 }
 
 function covers(have: readonly EmphasisRun[], tag: EmphasisRun["tag"], text: string): boolean {
@@ -64,19 +64,15 @@ export function formattingLost(item: Item, html: string): boolean {
   return missingEmphasis(item.after_html, html);
 }
 
-function wordsOf(value: string): string {
-  return normalizeText(textOf(value));
-}
-
 function reflowed(item: Item, pageText: string): Verdict | null {
   if (item.kind !== KIND.EDIT) return null;
-  const after = item.after === null ? null : wordsOf(item.after);
-  const before = item.before === null ? null : wordsOf(item.before);
-  const here = wordsOf(pageText);
+  const after = item.after === null ? null : normalizeText(savedWords(item.after));
+  const before = item.before === null ? null : normalizeText(savedWords(item.before));
+  const here = normalizeText(pageText);
   if (here === "" || after === before) return null;
   if (here === after) return APPLIED;
   if (item.before === null || here !== before) return null;
-  return piecesOf(pageText).length <= piecesOf(item.before).length ? REAPPLY : null;
+  return linesOf(pageText).length <= piecesOf(item.before).length ? REAPPLY : null;
 }
 
 export function compare(item: Item, page: PageState | null): Verdict {
@@ -87,8 +83,12 @@ export function compare(item: Item, page: PageState | null): Verdict {
   }
   const mode = comparisonMode(item);
   const fields = comparisonFields(item);
-  const pageSays = (value: string | null): boolean => typeof value === "string" && equalsInMode(mode, page.text, value);
-  const isAccepted = (): boolean => acceptedPageTexts(item).some(pageSays);
+  const isMarkup = mode === COMPARISON_MODE.STRUCTURE;
+  const text = normalizeBlockText(page.text);
+  const pageSays = (value: string | null): boolean =>
+    typeof value === "string" && (isMarkup ? equalsInMode(mode, page.text, value) : text === savedWords(value));
+  const isAccepted = (): boolean =>
+    acceptedPageTexts(item).some((said) => (isMarkup ? pageSays(said) : text === normalizeBlockText(said)));
 
   if (isDelete) return pageSays(item[fields.before]) || isAccepted() ? REAPPLY : CHANGED;
   if (pageSays(item[fields.after])) {

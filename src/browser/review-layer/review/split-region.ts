@@ -4,9 +4,9 @@
 
 import { isToolNode } from "../../../contract/markers.ts";
 import type { Item } from "../../../contract/record.ts";
-import { blockTextFromNode, textOf } from "../../../domain/block-text.ts";
+import { blockTextFromNode } from "../../../domain/block-text.ts";
 import { normalizeText } from "../../../domain/text.ts";
-import { blocksSpell, foldedWords, mayFold, pieceMarkup, piecesOf, samePiece, splitPieces } from "./split-pieces.ts";
+import { blocksSpell, foldedWords, linesOf, mayFold, pieceMarkup, samePiece, splitPieces } from "./split-pieces.ts";
 
 export interface SplitRegion {
   readonly element: Element;
@@ -42,7 +42,7 @@ export function followingTexts(element: Element, count: number): readonly string
 }
 
 function runAt(element: Element, text: string, pieces: readonly string[], fold: boolean): SplitRegion | null {
-  const [first] = piecesOf(text);
+  const [first] = linesOf(text);
   const [piece] = pieces;
   if (first === undefined || piece === undefined || !samePiece(first, piece, fold)) return null;
   const following = followingTexts(element, pieces.length - 1);
@@ -56,7 +56,7 @@ function runsInside(parent: Element, pieces: readonly string[], fold: boolean): 
   for (let child = parent.firstChild; child; child = child.nextSibling) {
     if (!isElement(child) || isToolNode(child)) continue;
     const text = blockTextFromNode(child);
-    const words = normalizeText(textOf(text));
+    const words = normalizeText(text);
     if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;
     const run = runAt(child, text, pieces, fold);
     if (run) runs.push(run);
@@ -82,11 +82,11 @@ export function splitWritePlan(item: Item, element: Element): SplitWritePlan {
   const [second] = rest;
   if (first === undefined || second === undefined) return { kind: "whole" };
   const below = followingTexts(element, rest.length);
-  const [next] = piecesOf(below[0] ?? "");
+  const [next] = linesOf(below[0] ?? "");
   if (next === undefined || !samePiece(next, second, true)) return { kind: "whole" };
   const fold = mayFold(item);
   const restIsThere = blocksSpell(below, rest, false) || (fold && blocksSpell(below, rest, true));
-  const [here, more] = piecesOf(blockTextFromNode(element));
+  const [here, more] = linesOf(blockTextFromNode(element));
   if (here !== undefined && more === undefined && samePiece(here, first, fold)) return { kind: "nothing", restIsThere };
   return { kind: "first", text: first, html: pieceMarkup(item, [first, ...rest], 0), restIsThere };
 }

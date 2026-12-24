@@ -76,6 +76,7 @@ export interface SavedRegion {
   readonly prefix: string | null;
   readonly suffix: string | null;
   readonly level: number;
+  readonly twins: number;
 }
 export type SavedReference = SavedChoice | SavedRegion;
 
@@ -98,6 +99,8 @@ export function readReference(stored: unknown): SavedReference {
   }
   const fingerprint = fields["fingerprint"];
   const level = fields["context_level"];
+  const ordinal = fields["ordinal"];
+  const twins = isJsonObject(ordinal) ? ordinal["of"] : null;
   return {
     kind: "region",
     probe: probeIn(fields["probe"], fields["probe_kind"]),
@@ -106,6 +109,7 @@ export function readReference(stored: unknown): SavedReference {
     attr: textIn(fields["attr"]) || null,
     prefix: textIn(fields["prefix"]),
     suffix: textIn(fields["suffix"]),
-    level: typeof level === "number" && level > 0 ? level : 0
+    level: typeof level === "number" && level > 0 ? level : 0,
+    twins: typeof twins === "number" && twins > 1 ? twins : 1
   };
 }

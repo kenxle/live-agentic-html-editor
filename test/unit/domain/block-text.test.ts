@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blockText, blockTextFromNode, rawTextOf, textOf, topLevelBlocks } from "../../../src/domain/block-text.ts";
+import { blockText, blockTextFromNode, rawTextOf, savedWords, textOf, topLevelBlocks } from "../../../src/domain/block-text.ts";
 import type { TextSourceNode } from "../../../src/domain/block-text.ts";
 import { normalizeBlockText } from "../../../src/domain/text.ts";
 
@@ -110,6 +110,22 @@ test("textOf turns the no-break spellings into a space and leaves other characte
   assert.equal(textOf("a&#160;b&#xA0;c&#xa0;d"), "a b c d");
   assert.equal(textOf("a &amp; b"), "a &amp; b");
   assert.equal(textOf("a &lt; b"), "a &lt; b");
+});
+
+test("savedWords says what a page shows for a record's text: each reference read once, tags dropped first", () => {
+  const said: readonly (readonly [string, string])[] = [
+    ["Q &amp; A", "Q & A"],
+    ["&lt;b&gt;bold&lt;/b&gt;", "<b>bold</b>"],
+    ["&amp;amp;", "&amp;"],
+    ["&amp;lt;b&amp;gt;", "&lt;b&gt;"],
+    ["it&#39;s &quot;so&quot;", "it's \"so\""],
+    ["a&nbsp;b&#160;c", "a b c"],
+    ["&amp;nbsp;", "&nbsp;"],
+    ["One &amp; two.\n\nThree.", "One & two.\n\nThree."],
+    ["<strong>R&amp;D</strong>", "R&D"],
+    ["plain & bare", "plain & bare"]
+  ];
+  for (const [value, words] of said) assert.equal(savedWords(value), words);
 });
 
 test("textOf keeps whitespace inside pre and textarea, and a less-than sign that starts no tag", () => {

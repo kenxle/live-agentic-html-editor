@@ -57,7 +57,7 @@ function isEligible(candidate: Candidate<unknown>): boolean {
   }
 }
 
-function contextMatches(stored: string | null | undefined, found: string | null): boolean {
+export function contextMatches(stored: string | null | undefined, found: string | null): boolean {
   if (typeof stored !== "string") return true;
   if (typeof found !== "string") return false;
   const a = normalizeText(stored);

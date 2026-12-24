@@ -3,7 +3,7 @@
  */
 
 import type { Item, RunBlock } from "../../../contract/record.ts";
-import { blockTextFromNode, textOf } from "../../../domain/block-text.ts";
+import { blockTextFromNode } from "../../../domain/block-text.ts";
 import { priorAfters } from "../../../domain/item-revisions.ts";
 import { blockWords } from "../../../domain/run-blocks.ts";
 import { MATCH_STATUS, RUN_WALK_SLACK } from "../../../domain/run-match.ts";
@@ -22,7 +22,7 @@ import { createRecordMemory } from "./record-memory.ts";
 import { bindings, boundPlace, placeOf, placesOf } from "./record-place.ts";
 import type { CertainPlace, Place } from "./record-place.ts";
 import type { Replaying } from "./replay-context.ts";
-import { isTakeBack, leafWords } from "./run-view.ts";
+import { exactWords, isTakeBack, leafWords } from "./run-view.ts";
 import { blockHolding } from "./swappable-block.ts";
 
 interface Standing {
@@ -121,7 +121,7 @@ function leafAbove(element: Element): LeafAbove<Element> | undefined {
 
 function rivalsOf({ says, blocks, on }: Sought): readonly Element[] {
   const texts = says.some((html) => blockWords(html) === "") ? blocks.slice(0, 1).map(({ html }) => html) : says;
-  const found = new Set(texts.flatMap((html) => elementsSaying<Element>(textOf(html), on.root)));
+  const found = new Set(texts.flatMap((html) => elementsSaying<Element>(exactWords(html), on.root)));
   return found.size > MOST_RIVALS ? [] : [...found].map((element) => blockHolding(element) ?? element);
 }
 
