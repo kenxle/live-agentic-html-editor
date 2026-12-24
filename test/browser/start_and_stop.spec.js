@@ -95,13 +95,16 @@ function errorsOn(page) {
   return errors;
 }
 
-function booted(page) {
-  return pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, { message: "Lahe to start" });
+function booted(page, options) {
+  return pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, { message: "Lahe to start", ...options });
 }
 
-function settled(page) {
-  return pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the page to settle", timeoutMs: 20000 });
+function settled(page, options) {
+  return pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the page to settle", timeoutMs: 20000, ...options });
 }
+
+/** For a wait while a stylesheet is pending, when the page may draw no frames. */
+const BY_THE_CLOCK = { polling: 100 };
 
 async function open(page, options) {
   const doc = putDoc(options);
@@ -490,8 +493,8 @@ test.describe("what a load says", () => {
   test("a style that lands late moves the reader once it has landed, and not before", async ({ page }) => {
     const { doc, before, land } = await styledPage(page);
     await page.goto(doc.url, { waitUntil: "commit" });
-    await booted(page);
-    await settled(page);
+    await booted(page, BY_THE_CLOCK);
+    await settled(page, BY_THE_CLOCK);
     expect(await page.evaluate(() => window.scrollY), "still at the top while the style is on its way").toBe(0);
     land();
     await pollPage(page, () => window.__lahe.style().settled && window.__lahe.style().previewing, undefined, { message: "the style to land" });
@@ -501,9 +504,13 @@ test.describe("what a load says", () => {
   test("a reader who scrolled while the style was on its way stays there", async ({ page }) => {
     const { doc, land } = await styledPage(page);
     await page.goto(doc.url, { waitUntil: "commit" });
-    await booted(page);
-    await page.mouse.move(200, 200);
-    await page.mouse.wheel(0, 40);
+    await booted(page, BY_THE_CLOCK);
+    // A real wheel waits for a frame, and there may be none until the style
+    // lands. So the page is told of a wheel and scrolled in the same turn.
+    await page.evaluate(() => {
+      window.dispatchEvent(new WheelEvent("wheel", { deltaY: 40 }));
+      window.scrollTo(0, 40);
+    });
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(40);
     land();
     await pollPage(page, () => window.__lahe.style().settled && window.__lahe.style().previewing, undefined, { message: "the style to land" });
