@@ -64,6 +64,10 @@ lahe skill; after that a plain sentence works:
 
 No command waits for ever. A request that may be done twice is asked again when it gets no answer: a new connection each time, 4 seconds a try, 12 seconds in all. A helper that says it is still starting is waited for longer by a command that is about to use it, up to two minutes.
 
+A command that starts the helper gives it 40 seconds, and up to two minutes while it says that it is starting. After that the helper is left running, and the command says that it may still be starting and to run the same command again. The second run finds it.
+
+A port that something else holds is named at once: `port N is taken by something that is not a lahe helper`. When the helper of this state folder runs on another port than the one the command was given, the command starts no second one and names the port to use. `lahe install --port N` moves such a helper to the new port.
+
 - `lahe status`, a drain and a monitor's look read the disk then, as they do with no helper, and say on standard error that the helper did not answer. Their exit codes do not change. A reply the helper has not taken in yet can still be listed as waiting.
 - A monitor never ends because the helper is silent or slow. It says so once, and looks again.
 - `lahe session takeover` and `reopen`, `library`, `serve`, `serve --restart`, `review retire`, and `install` with no login item yet, stop with nothing changed, and say to run the same command again. The exit code is the one each has for a helper it cannot reach: `2` for `library` and `review retire`, `1` for the others.
