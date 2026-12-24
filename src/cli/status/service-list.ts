@@ -6,6 +6,7 @@ import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { findJson } from "../../server/store/found-file.ts";
 import { readyPath } from "../../server/store/state-dir.ts";
+import { runsAsUs } from "../../server/system/one-server.ts";
 
 export interface Credentials {
   readonly token: string;
@@ -20,6 +21,11 @@ export function serviceFile(dir: string): JsonObject | null {
 export function servicePort(file: JsonObject | null): number | null {
   const port = file?.["port"];
   return typeof port === "number" && port > 0 ? port : null;
+}
+
+export function serverRuns(file: JsonObject | null): boolean {
+  const pid = file?.["pid"];
+  return typeof pid === "number" && runsAsUs(pid);
 }
 
 function credentialsOf(held: unknown): Credentials | null {

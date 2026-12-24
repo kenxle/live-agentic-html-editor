@@ -18,7 +18,7 @@ import { project } from "../../server/store/review-projection.ts";
 import { eventsPath, reviewJsonPath } from "../../server/store/state-dir.ts";
 import { createPatience } from "../server/ask-server.ts";
 import type { Patience } from "../server/ask-server.ts";
-import { heldReviews, serviceFile } from "./service-list.ts";
+import { heldReviews, serverRuns, serviceFile } from "./service-list.ts";
 import type { Credentials } from "./service-list.ts";
 import type { ReviewIndex } from "./which-reviews.ts";
 
@@ -87,7 +87,8 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
   const { dir, port, once, owned } = options;
   const request = options.fetch ?? fetch;
   const first = options.patience ?? createPatience();
-  const held = port === null ? new Map<string, Credentials>() : heldReviews(dir, serviceFile(dir));
+  const file = serviceFile(dir);
+  const held = port === null || !serverRuns(file) ? new Map<string, Credentials>() : heldReviews(dir, file);
   const log = createEventLog({ dir });
   let answered = false;
   const unanswered = new Set<string>();
