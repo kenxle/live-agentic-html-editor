@@ -7,6 +7,8 @@ import { AGENT_LIVENESS, MONITOR } from "../../contract/agent-liveness.ts";
 import type { LivenessState, Presence } from "../../contract/agent-liveness.ts";
 import { processAlive } from "../system/process-alive.ts";
 import type { SessionRead } from "./agent-sessions.ts";
+import { handedOverWithin } from "./handed-over.ts";
+import type { HandedOver } from "./handed-over.ts";
 import type { Activity, Heartbeat } from "./monitor-files.ts";
 import { cleanName, NAME_SOURCE_PAGE } from "./session-names.ts";
 import type { Named } from "./session-names.ts";
@@ -18,6 +20,7 @@ export interface LivenessInput {
   readonly session?: (Named & { readonly handoff_rev?: number | undefined }) | null | undefined;
   readonly monitor?: Heartbeat | null | undefined;
   readonly activity?: Activity | null | undefined;
+  readonly handedOver?: HandedOver | null | undefined;
   readonly listening?: WatchAnswer | undefined;
   readonly unanswered?: number | undefined;
   readonly oldestUnansweredAt?: string | null | undefined;
@@ -86,9 +89,9 @@ function stateOf(unanswered: number, active: boolean, listening: WatchAnswer): L
   return listening === false ? AGENT_LIVENESS.STATE.NO_AGENT : AGENT_LIVENESS.STATE.WAITING;
 }
 
-function presenceOf(holds: boolean, commandAt: string | null, nowMs: number): Presence {
+function presenceOf(holds: boolean, busy: boolean): Presence {
   if (holds) return AGENT_LIVENESS.PRESENCE.LISTENING;
-  if (withinMs(commandAt, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS)) return AGENT_LIVENESS.PRESENCE.WORKING;
+  if (busy) return AGENT_LIVENESS.PRESENCE.WORKING;
   return AGENT_LIVENESS.PRESENCE.AWAY;
 }
 
@@ -105,8 +108,9 @@ export function livenessFrom(input: LivenessInput): Liveness {
 
   const monitorFresh = withinMs(monitorAt, nowMs, MONITOR.HEARTBEAT_FRESH_MS) && alive(beat?.pid);
   const commandRecently = withinMs(activityAt, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS);
+  const justWoken = handedOverWithin(input.handedOver, rev, nowMs, AGENT_LIVENESS.NO_AGENT_LOUD_MS);
   let listening: WatchAnswer = null;
-  if (watched === true || monitorFresh || commandRecently) listening = true;
+  if (watched === true || monitorFresh || commandRecently || justWoken) listening = true;
   else if (watched === false && !monitorAlive(input.monitor, rev, alive, input.bootedAtMs)) listening = false;
 
   const lastReplyAt = textOrNull(input.lastReplyAt);
@@ -122,7 +126,10 @@ export function livenessFrom(input: LivenessInput): Liveness {
     listening,
     monitor_at: monitorAt,
     activity_at: activityAt,
-    presence: presenceOf(watched === true || monitorAlive(input.monitor, rev, alive, input.bootedAtMs), activityAt, nowMs),
+    presence: presenceOf(
+      watched === true || monitorAlive(input.monitor, rev, alive, input.bootedAtMs),
+      commandRecently || handedOverWithin(input.handedOver, rev, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS)
+    ),
     oldest_unanswered_item: textOrNull(input.oldestUnansweredItem),
     session_id: textOrNull(input.sessionId),
     state_dir_flag_needed: input.stateDirFlagNeeded === true,
@@ -135,6 +142,7 @@ export interface ListeningStore {
   read(id: string): SessionRead | null;
   readMonitor(id: string): Heartbeat | null;
   readActivity(id: string): Activity | null;
+  readHandedOver?(id: string): HandedOver | null;
 }
 
 function openSession(store: ListeningStore, id: string): SessionRead | null {
@@ -155,6 +163,8 @@ export function isListening(
 ): boolean {
   const session = openSession(store, id);
   if (session === null) return false;
-  if (monitorAlive(store.readMonitor(id), handoffRev(session), alive, bootedAtMs)) return true;
+  const rev = handoffRev(session);
+  if (monitorAlive(store.readMonitor(id), rev, alive, bootedAtMs)) return true;
+  if (handedOverWithin(store.readHandedOver?.(id), rev, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS)) return true;
   return withinMs(store.readActivity(id)?.at ?? null, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS);
 }

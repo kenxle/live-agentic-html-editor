@@ -18,6 +18,8 @@ import {
   wakeLogPath,
   writeAtomic
 } from "../store/state-dir.ts";
+import { readHandedOver } from "./handed-over.ts";
+import type { HandedOver } from "./handed-over.ts";
 import { handoffRev, livenessFrom } from "./liveness.ts";
 import type { Liveness, LivenessInput } from "./liveness.ts";
 import { createMonitorFiles } from "./monitor-files.ts";
@@ -79,6 +81,7 @@ export interface SessionStore extends MonitorFiles {
   takeover(id: string, options?: { readonly name?: string | null | undefined }): AgentSession;
   setName(id: string, name: string | null, options?: { readonly source?: string | undefined }): AgentSession;
   handoffRev(session: SessionRead | null): number;
+  readHandedOver(id: string): HandedOver | null;
   watchingFeed(id: string): WatchAnswer;
   warmWatching(ids: readonly string[]): Promise<WatchAnswer[]>;
   liveness(id: string, work?: WorkWaiting): Liveness;
@@ -244,6 +247,7 @@ export function createStore(options: StoreOptions): SessionStore {
     read,
     list,
     handoffRev,
+    readHandedOver: (id) => readHandedOver(dir, id),
     watchingFeed,
     create(input = {}) {
       const id = input.id || mintId();
@@ -308,9 +312,10 @@ export function createStore(options: StoreOptions): SessionStore {
       );
     },
     liveness(id, work = {}) {
-      return livenessFrom({
+      const monitor = monitorFiles.readMonitor(id);
+      const input: LivenessInput = {
         session: readOrNull(id),
-        monitor: monitorFiles.readMonitor(id),
+        monitor,
         activity: monitorFiles.readActivity(id),
         listening: work.listening === undefined ? watchingFeed(id) : work.listening,
         unanswered: work.unanswered,
@@ -320,7 +325,9 @@ export function createStore(options: StoreOptions): SessionStore {
         nowMs: work.nowMs,
         sessionId: id === LEGACY_ID ? null : id,
         stateDirFlagNeeded: id !== LEGACY_ID && flagFor(dir) !== null
-      });
+      };
+      const seen = livenessFrom(input);
+      return monitor !== null || seen.listening === true ? seen : livenessFrom({ ...input, handedOver: readHandedOver(dir, id) });
     }
   };
 }
