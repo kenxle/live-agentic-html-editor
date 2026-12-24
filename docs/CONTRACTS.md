@@ -1990,7 +1990,8 @@ so a close from before it existed never stops it.
 **One helper for each state dir.** A second one on another port refuses to start, and names the port of
 the first. It does so only when the first is proved: `service.json` is this folder's and names a live
 process, and that process answers twice with this folder's id. One that is silent, starting or just ending
-never keeps another from starting.
+never keeps another from starting. A command is stricter: it starts none while the first is silent or
+starting, and says to run it again.
 
 A running helper writes `service.json` again within 15 seconds when the file is torn, missing or names a
 process that is gone. It never writes over the file of another live process.

@@ -77,7 +77,6 @@
 var fs = require("node:fs");
 var path = require("node:path");
 var crypto = require("node:crypto");
-var childProcess = require("node:child_process");
 
 var protocol = require("../../shared/protocol.js");
 var manifest = require("../../shared/manifest.js");
@@ -91,13 +90,12 @@ var pageRoutesModule = require("../../service/page_routes.js");
 var sourceStamp = require("../../service/source_stamp.js");
 var service = require("../../service/index.js");
 var catalogRequests = require("../../service/catalog_requests.js");
-var loginItem = require("../../service/login_item.js");
-var selfStop = require("../../service/self_stop.js");
-var askHelper = require("../ask_helper.js");
-var sessionCommand = require("./session.js");
+var asking = require("../server/ask-server.ts");
+var ensure = require("../server/ensure-server.ts");
+var finding = require("../server/find-server.ts");
+var readyReading = require("../../server/store/ready-reading.ts");
 
-var REPO_ROOT = path.join(__dirname, "..", "..", "..");
-var BIN = path.join(REPO_ROOT, "bin", "lahe.js");
+var REPO_ROOT = require("../server/clone.ts").CLONE;
 var BUNDLE = path.join(REPO_ROOT, manifest.BUNDLE_OUTPUT);
 var BUNDLE_BASENAME = path.basename(manifest.BUNDLE_OUTPUT);
 
@@ -465,13 +463,12 @@ function libraryFor(pageDir) {
 // The helper
 // ---------------------------------------------------------------------------
 
-function readReadyFile(dir) {
-  var readyPath = stateDirModule.readyPath(dir);
-  if (!fs.existsSync(readyPath)) return null;
+/** Each review the running server holds, with its token and origins, from service.json. */
+function reviewsHeld(dir) {
   try {
-    return JSON.parse(fs.readFileSync(readyPath, "utf8"));
+    return JSON.parse(fs.readFileSync(stateDirModule.readyPath(dir), "utf8")).reviews || {};
   } catch (err) {
-    return null;
+    return {};
   }
 }
 
@@ -566,92 +563,27 @@ function readTokenOnDisk(dir, reviewId) {
  * with that review's token and origins, so it is the helper's own account of
  * itself rather than a guess.
  */
-function helperHolds(ready, reviewId, token, origins) {
-  if (!ready || !ready.reviews || !token) return false;
-  var held = ready.reviews[reviewId];
-  if (!held || held.token !== token) return false;
+function helperHolds(held, token, origins) {
+  if (!held || !token || held.token !== token) return false;
   var registered = held.origins || [];
   return origins.every(function (origin) {
     return registered.indexOf(origin) !== -1;
   });
 }
 
-function delay(ms) {
-  // harness-allow-timer: this is the retry interval of a condition poll, not a
-  // wait-and-hope. The condition is "the port answers" / "the port stopped
-  // answering", and both are read every pass.
-  return new Promise(function (resolve) {
-    setTimeout(resolve, ms);
-  });
-}
-
-async function pollFor(check, timeoutMs, what) {
-  var deadline = Date.now() + timeoutMs;
-  for (;;) {
-    var value = await check();
-    if (value) return value;
-    if (Date.now() >= deadline) {
-      throw new Error("gave up after " + timeoutMs + "ms waiting for " + what);
-    }
-    await delay(50);
-  }
-}
-
 /**
- * Start the helper, or, when `lahe install` set up a login item for this port,
- * ask the login item to and never spawn one beside it.
+ * Start the server, or ask the login item to when `lahe install` set one up
+ * for this port. The one that then answers is this state folder's: its start
+ * time agrees with service.json, which only its owner can read.
  *
- * @param {{runner?: function}} [options] the login item's command runner (tests)
+ * @returns {Promise<object>} its /health
  */
 async function startHelper(host, port, dir, options) {
-  // A wait for a start: no answer yet means keep waiting, so each probe has
-  // a timeout and the wait reaches its own deadline.
-  var isUp = function () { return service.probeHealth(host, port, { timeoutMs: service.HEALTH_PROBE_TIMEOUT_MS }); };
-  var installed = loginItem.installedFor(dir, port);
-  if (installed) {
-    await loginItem.startThroughItem(installed, isUp, { runner: options && options.runner });
-    return isUp();
+  var ensured = await ensure.ensureServer(dir, port, options);
+  if (ensured.state === "failed") {
+    throw Object.assign(new Error(ensured.why), { unanswered: ensured.because === "unanswered" });
   }
-  // Not installed for this port: the menu's Stop still holds the whole state
-  // folder, so no helper is spawned on another port either.
-  loginItem.refuseWhileStopped(dir);
-  var child = childProcess.spawn(
-    process.execPath,
-    [BIN, "serve", "--port", String(port), "--state-dir", dir],
-    { detached: true, stdio: "ignore" }
-  );
-  child.unref();
-  return pollFor(
-    isUp,
-    15000,
-    "the helper to answer on " + host + ":" + port + ". Run `lahe serve` yourself to see why it did not start"
-  );
-}
-
-/**
- * Confirm the server answering on this port is the helper we just started, not
- * a squatter that grabbed the port during the restart window (finding 21).
- *
- * probeHealth alone accepts any local server that answers {ok:true}, so on its
- * own it would let a squatter that binds the freed port collect the review's
- * token off the script line. A lahe helper writes its start instant into the
- * OWNER-ONLY service.json when it binds and returns the same instant on /health;
- * a bare {ok:true} squatter cannot make those two agree without reading a file
- * only the owner can read. A match is therefore good evidence the port holds our
- * helper. This is best effort, not a boundary: a same-user process that can read
- * service.json can still echo the value, which is the stated residual in D11.
- */
-async function confirmOurHelper(host, port, dir, what) {
-  return pollFor(
-    async function () {
-      var ready = readReadyFile(dir);
-      var live = await service.probeHealth(host, port);
-      if (!ready || !ready.started_at || !live || !live.started_at) return null;
-      return ready.started_at === live.started_at ? live : null;
-    },
-    10000,
-    what + ". It may only be slow, so run the same command again"
-  );
+  return ensured.health;
 }
 
 // ---------------------------------------------------------------------------
@@ -1020,22 +952,31 @@ async function run(argv, used) {
     }
   }
 
-  var found = await askHelper.findHelper(dir, port);
-  if (found.silent) {
+  var found = await finding.findServer(dir, port, { startingMs: asking.LIMITS.startingMs });
+  if (found.state === "silent" || found.state === "starting") {
     // Something took the connection and gave no answer. If it is the helper, it
     // may hold this review, and writing to disk beside it is not safe.
     if (used) used.unanswered = true;
     process.stderr.write(
-      "lahe add: " + helperOrigin + " is in use and did not answer (" + found.silent + "). If that is the helper, it is busy. " +
+      "lahe add: " + helperOrigin + " is in use and did not answer (" + found.why + "). If that is the helper, it is busy. " +
         "It was left running and nothing was written, so run the same command again.\n"
     );
     return EXIT.FAILED;
   }
-  var alive = found.live;
-  if (selfStop.stateFolderMismatch(dir, alive)) {
-    process.stderr.write("lahe add: " + selfStop.differentFolderSentence(host, port, dir) + ".\n");
+  if (found.state === "other-folder" || found.state === "stranger") {
+    process.stderr.write("lahe add: " + finding.whyUnusable(dir, port, found) + ".\n");
     return EXIT.FAILED;
   }
+  if (found.state === "none") {
+    // A helper of this folder on another port may hold this review too.
+    var elsewhere = await ensure.ourServerElsewhere(dir, port);
+    if (elsewhere) {
+      if (used) used.unanswered = !elsewhere.answers;
+      process.stderr.write("lahe add: " + elsewhere.why + ".\n");
+      return EXIT.FAILED;
+    }
+  }
+  var alive = found.state === "ours" ? found.health : null;
 
   // --- make the helper hold this review --------------------------------------
   //
@@ -1064,75 +1005,35 @@ async function run(argv, used) {
   //
   // TWO THINGS SAY THE HELPER IS BEHIND, and only one of them is a number.
   //
-  //  1. The service contract. An absent contract is the pre-fence helper and is
-  //     safely older. A greater contract means this CLI came from an older
-  //     clone; never bounce a newer shared helper backward, because another
-  //     live session may depend on it.
-  //  2. The files on disk. The contract is hand-bumped, so it catches the
-  //     changes somebody remembered to declare and nothing else. On 2026-08-23
-  //     the contract text in review_format.js changed, the number did not, and a
-  //     two-day-old helper kept writing the old contract into review.json while
-  //     everything a human could see looked right. src/service/source_stamp.js
-  //     compares the helper's own start instant to the newest mtime of the code
-  //     it loaded, which no one has to remember to bump.
+  //  1. The service contract, which somebody has to remember to raise.
+  //  2. The files on disk, which nobody has to remember.
+  //
+  // src/cli/server/ensure-server.ts decides, for every command.
   //
   // A helper that is current is left strictly alone: the check only runs when
   // one is answering, and a restart drops every open page's connection for a
   // moment.
   if (alive) {
-    var liveContract = Number.isInteger(alive.service_contract) ? alive.service_contract : 0;
-    var verdict = protocol.helperContractVerdict(alive);
-    if (verdict === protocol.CONTRACT_VERDICT.NEWER) {
+    var ensured = await ensure.ensureServer(dir, port, { found: found, session: agentSessionId });
+    if (ensured.state === "failed") {
+      if (used && ensured.because === "unanswered") used.unanswered = true;
       process.stderr.write(
-        "lahe add: the running helper uses service contract " + liveContract +
-          ", but this clone supports " + protocol.SERVICE_CONTRACT +
-          ". Update this clone instead of replacing a newer shared helper.\n"
+        "lahe add: " +
+          (ensured.because === "newer-contract"
+            ? "the running helper uses service contract " + alive.service_contract + ", but this clone supports " +
+              protocol.SERVICE_CONTRACT + ". Update this clone instead of replacing a newer shared helper."
+            : ensured.why + (ensured.because === "other-clone" ? "." : "")) +
+          "\n"
       );
       return EXIT.FAILED;
     }
-    var fromOtherClone = verdict === protocol.CONTRACT_VERDICT.OLDER
-      ? sessionCommand.otherCloneSentence(loginItem.installedFor(dir, port))
-      : null;
-    if (fromOtherClone) {
-      // A restart would run the login item's older clone again; see
-      // session.js otherCloneSentence.
-      process.stderr.write("lahe add: " + fromOtherClone + ".\n");
-      return EXIT.FAILED;
-    }
-    if (verdict === protocol.CONTRACT_VERDICT.OLDER) {
-      restartReason =
-        "the verified helper uses older service contract " + liveContract +
-        "; this clone requires " + protocol.SERVICE_CONTRACT;
-    } else {
-      // Older than the code on disk: replaced, unless a reviewer is on it (or,
-      // installed, unless it is busy taking their changes). The same decision
-      // as `lahe session` (session.js staleDecision).
-      var decision = await sessionCommand.staleDecision(dir, alive, loginItem.installedFor(dir, port));
-      if (decision.keep) {
-        keptForReviewer = decision.keep;
-      } else if (decision.stale) {
-        restartReason = sourceStamp.REASON;
-        staleRestart = true;
-      }
-    }
-    if (restartReason) {
-      try {
-        loginItem.refuseWhileStopped(dir);
-        if (!(await sessionCommand.stopVerifiedHelper(dir, restartReason, agentSessionId))) {
-          throw new Error("refusing to replace an older helper whose process identity cannot be verified");
-        }
-        restarted = true;
-        await startHelper(host, port, dir);
-        alive = await confirmOurHelper(
-          host,
-          port,
-          dir,
-          "the compatible helper on " + host + ":" + port + " to identify itself"
-        );
-      } catch (err) {
-        process.stderr.write("lahe add: " + err.message + "\n");
-        return EXIT.FAILED;
-      }
+    alive = ensured.health;
+    restarted = ensured.change === "replaced";
+    started = ensured.change === "started";
+    if (ensured.change === "kept") keptForReviewer = ensured.sentence;
+    if (restarted) {
+      restartReason = ensured.sentence;
+      staleRestart = ensured.why === "older-code";
     }
   }
 
@@ -1190,18 +1091,12 @@ async function run(argv, used) {
    */
   async function askAboutReview(spec) {
     var full = Object.assign({ dir: dir, port: port, session: agentSessionId }, spec);
-    var asked = await askHelper.ask(full);
-    if (!asked.gone) return asked;
-    await startHelper(host, port, dir);
-    await confirmOurHelper(
-      host,
-      port,
-      dir,
-      "the server on " + host + ":" + port + " to identify itself as the helper this run started"
-    );
+    var asked = await asking.ask(full);
+    if (asked.state !== "nobody") return asked;
+    await startHelper(host, port, dir, { session: agentSessionId });
     started = true;
-    asked = await askHelper.ask(full);
-    if (asked.gone) throw new Error("the helper stopped again right after this run started it; run `lahe serve` yourself to see why");
+    asked = await asking.ask(full);
+    if (asked.state === "nobody") throw new Error("the helper stopped again right after this run started it; run `lahe serve` yourself to see why");
     return asked;
   }
 
@@ -1221,10 +1116,10 @@ async function run(argv, used) {
 
   /** The helper is up and did not do what was asked: say why, and leave it up. */
   function notDone(what, asked) {
-    if (used && asked.unanswered) used.unanswered = true;
+    if (used && asked.state === "silent") used.unanswered = true;
     process.stderr.write(
       "lahe add: the helper " +
-        (asked.refusal ? "refused " + what + ": " + asked.refusal + ". It was left running." + newReviewHint() : "did not confirm " + what + " (" + asked.why + "). It was left running, so run the same command again.") +
+        (asked.state === "refused" ? "refused " + what + ": " + asked.why + ". It was left running." + newReviewHint() : "did not confirm " + what + " (" + asked.why + "). It was left running, so run the same command again.") +
         " This run put nothing into the page.\n"
     );
     return EXIT.FAILED;
@@ -1232,9 +1127,9 @@ async function run(argv, used) {
 
   // Read now, not earlier: the helper may have learned this review from disk
   // while the checks above waited, and then its log is the helper's to write.
-  var ready = readReadyFile(dir);
-  var heldByHelper = !!(alive && reuseId && ready && ready.reviews && ready.reviews[reuseId]);
-  var heldToken = heldByHelper ? ready.reviews[reuseId].token : null;
+  var held = alive && reuseId ? reviewsHeld(dir)[reuseId] : null;
+  var heldByHelper = !!held;
+  var heldToken = heldByHelper ? held.token : null;
 
   // Nothing to write at all: the helper holds the review with every origin this
   // run needs, the paths are already recorded, and there is no source hint.
@@ -1254,7 +1149,7 @@ async function run(argv, used) {
     !options.source &&
     pathsAlreadyRecorded &&
     isolationAlreadySet &&
-    helperHolds(ready, reuseId, heldToken, origins);
+    helperHolds(held, heldToken, origins);
 
   if (nothingToWrite) {
     review = { id: reuseId, token: heldToken };
@@ -1268,7 +1163,7 @@ async function run(argv, used) {
     // review's allowlist, so a brand-new --origin there is refused. The new
     // origins travel in the body, which is what registers them. Asking twice is
     // safe: everything on this route is idempotent (docs/CONTRACTS.md).
-    var heldOrigins = (ready.reviews[reuseId] && ready.reviews[reuseId].origins) || [];
+    var heldOrigins = held.origins || [];
     var applied;
     try {
       applied = await askAboutReview({
@@ -1293,13 +1188,14 @@ async function run(argv, used) {
         }
       });
     } catch (err) {
+      if (used && err.unanswered) used.unanswered = true;
       process.stderr.write("lahe add: " + err.message + "\n");
       return EXIT.FAILED;
     }
-    if (!applied.ok) return notDone("the changes to review " + review.id, applied);
+    if (applied.state !== "answered") return notDone("the changes to review " + review.id, applied);
     handedToHelper = true;
   } else {
-    if (alive && !ready) {
+    if (alive && !readyReading.readyOrNull(dir)) {
       process.stderr.write(
         "lahe add: something is answering on " +
           helperOrigin +
@@ -1333,36 +1229,28 @@ async function run(argv, used) {
           headers: reviewHeaders(origins[0])
         });
       } catch (err) {
+        if (used && err.unanswered) used.unanswered = true;
         process.stderr.write("lahe add: " + err.message + "\n");
         return EXIT.FAILED;
       }
-      learned = asked.ok;
+      learned = asked.state === "answered";
       if (!learned) {
         // `lahe review` asks the helper for this review's address next, which it
         // can only give by finding the review, so that request settles it.
         // Nothing else comes after a plain `add`: the line would go into the
         // page for a helper that has not shown it will take it.
-        if (asked.refusal || !options.servedByHelper) return notDone("review " + review.id, asked);
+        if (asked.state === "refused" || !options.servedByHelper) return notDone("review " + review.id, asked);
         unconfirmed = asked.why;
         if (used) used.unanswered = true;
       }
     } else {
-      try {
-        await startHelper(host, port, dir);
-        // Finding 21: a plain probeHealth would accept a squatter on the freed
-        // port. Confirm the port holds the helper we just started before the
-        // token is ever written onto the page.
-        await confirmOurHelper(
-          host,
-          port,
-          dir,
-          "the server on " + host + ":" + port + " to identify itself as the helper this run started"
-        );
-      } catch (err) {
-        process.stderr.write("lahe add: " + err.message + "\n");
+      var up = await ensure.ensureServer(dir, port, { session: agentSessionId });
+      if (up.state === "failed") {
+        if (used && up.because === "unanswered") used.unanswered = true;
+        process.stderr.write("lahe add: " + up.why + "\n");
         return EXIT.FAILED;
       }
-      started = !restarted;
+      started = up.change === "started";
     }
   }
 

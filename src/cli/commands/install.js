@@ -48,15 +48,16 @@ var readline = require("node:readline");
 
 var protocol = require("../../shared/protocol.js");
 var stateDirModule = require("../../service/state_dir.js");
-var service = require("../../service/index.js");
 var loginItem = require("../../service/login_item.js");
 var menubar = require("../../service/menubar.js");
-var selfStop = require("../../service/self_stop.js");
-var askHelper = require("../ask_helper.js");
-var sessionCommand = require("./session.js");
+var asking = require("../server/ask-server.ts");
+var clone = require("../server/clone.ts");
+var ensure = require("../server/ensure-server.ts");
+var finding = require("../server/find-server.ts");
+var stopping = require("../server/stop-server.ts");
 
-var CLONE = path.join(__dirname, "..", "..", "..");
-var ENTRY = path.join(CLONE, "bin", "lahe.js");
+var CLONE = clone.CLONE;
+var ENTRY = clone.BIN;
 
 var USAGE = [
   "usage: lahe install [--menu-bar | --no-menu-bar] [--port-80] [--lahe-names] [--port <n>] [--state-dir <path>]",
@@ -279,33 +280,29 @@ var INSTALL_NOTICE_MS = 15000;
 var UNLOADED_WAIT_MS = 60000;
 
 /**
- * Stop the helper on the port if it is this folder's; false when it is not ours.
+ * Stop this state folder's server, on whichever port it runs: two on one folder
+ * write the same files, so the new one would refuse to start beside it.
  *
- * @param {boolean} unloaded the login item was just unloaded, so a helper that
+ * @param {boolean} unloaded the login item was just unloaded, so a server that
  *   does not answer is most likely ending: it is waited for
+ * @returns {Promise<boolean>} false when something else is on the port
  */
 async function stopOurHelper(env, why, unloaded) {
   var ends = Date.now() + UNLOADED_WAIT_MS;
-  var live;
   for (;;) {
-    try {
-      live = await askHelper.findAnswering(env.dir, env.port);
-      break;
-    } catch (error) {
-      if (!unloaded || !error.silent || Date.now() >= ends) throw error;
+    var found = await finding.findServer(env.dir, env.port, { startingMs: asking.LIMITS.startingMs });
+    if (found.state === "other-folder" || found.state === "stranger") return false;
+    var silent = found.state === "silent" || found.state === "starting" ? found : null;
+    if (!silent) {
+      var stopped = await stopping.stopServer(env.dir, why);
+      if (stopped.state === "failed") throw new Error(stopped.why);
+      if (stopped.state === "silent") silent = stopped;
+      else if (found.state === "none") return true;
+      else if (stopped.state === "not-ours") throw new Error("refusing to stop an unverified pid from service.json");
+      else if (stopped.state === "stopped") return true;
+      else return (await finding.lookOnce(env.dir, env.port)).state === "none";
     }
-  }
-  if (!live) return true;
-  if (selfStop.stateFolderMismatch(env.dir, live)) return false;
-  return sessionCommand.stopVerifiedHelper(env.dir, why);
-}
-
-function readyNames(dir, live) {
-  try {
-    var ready = JSON.parse(fs.readFileSync(stateDirModule.readyPath(dir), "utf8"));
-    return typeof ready.pid === "number" && ready.started_at === live.started_at;
-  } catch (err) {
-    return false;
+    if (!unloaded || Date.now() >= ends) throw new Error(finding.whyUnusable(env.dir, silent.port || env.port, silent));
   }
 }
 
@@ -315,10 +312,10 @@ async function waitForInstalledHelper(env) {
   var noticeAt = started + (typeof env.noticeMs === "number" ? env.noticeMs : INSTALL_NOTICE_MS);
   var said = false;
   for (;;) {
-    var live = await service.probeHealth(protocol.DEFAULT_HOST, env.port, { timeoutMs: service.HEALTH_PROBE_TIMEOUT_MS });
+    var seen = await finding.lookOnce(env.dir, env.port);
     // Up, and done starting: service.json names this same helper, so a later
     // command can stop it by its pid.
-    if (live && live.always_on === true && !selfStop.stateFolderMismatch(env.dir, live) && readyNames(env.dir, live)) return true;
+    if (seen.state === "ours" && seen.health.always_on === true && finding.isOnRecord(env.dir, seen.health)) return true;
     if (!said && Date.now() >= noticeAt) {
       env.out("lahe install: still waiting for the helper to start. A busy computer can take a minute or two.\n");
       said = true;
@@ -334,38 +331,46 @@ function hasLoginItem(env) {
 }
 
 /**
- * Is a helper of this state folder on the port? One that does not answer counts
- * when a login item runs it: the service manager can end it, which makes a new
- * install the way out of a helper that is stuck. Without a login item nothing
- * here may stop it, so this throws (silentError) before anything is changed.
+ * The port this state folder's server runs on, or null for none. One that does
+ * not answer counts when a login item runs it: the service manager can end it,
+ * which makes a new install the way out of a server that is stuck. Without a
+ * login item nothing here may stop it, so this throws before anything is
+ * changed. So it does when the port is somebody else's.
  */
-async function helperIsRunning(env) {
-  var live;
-  try {
-    live = await askHelper.findAnswering(env.dir, env.port);
-  } catch (error) {
-    if (!error.silent || !hasLoginItem(env)) throw error;
-    return true;
+async function portOfOurs(env) {
+  var found = await finding.findServer(env.dir, env.port, { startingMs: asking.LIMITS.startingMs });
+  if (found.state === "ours") return env.port;
+  if (found.state === "silent" || found.state === "starting") {
+    if (hasLoginItem(env)) return env.port;
+    throw new Error(finding.whyUnusable(env.dir, env.port, found));
   }
-  return !!live && !selfStop.stateFolderMismatch(env.dir, live);
+  if (found.state !== "none") throw new Error(notOurs(env));
+  var elsewhere = await ensure.ourServerElsewhere(env.dir, env.port);
+  if (elsewhere && !elsewhere.answers && !hasLoginItem(env)) throw new Error(elsewhere.why);
+  return elsewhere ? elsewhere.port : null;
+}
+
+function notOurs(env) {
+  return "something on " + protocol.DEFAULT_HOST + ":" + env.port +
+    " is not this state folder's helper. Stop it, or install with --port <n>.";
 }
 
 /** The end of a rolled-back install: the server is left as it was found. */
-async function afterRollback(env, wasRunning, rootLeft) {
+async function afterRollback(env, wasOn, rootLeft) {
   if (rootLeft.length) {
     env.err("lahe install: still in place, because removing it failed: " + rootLeft.join(", ") + ". Run `lahe uninstall` to try again.\n");
   }
-  if (!wasRunning) {
+  if (wasOn === null) {
     if (!rootLeft.length) env.err("lahe install: nothing is left installed. `lahe review` starts the helper on demand, as before.\n");
     return;
   }
   if (!rootLeft.length) env.err("lahe install: nothing is left installed.\n");
-  try {
-    await sessionCommand.startHelper(env.dir, env.port);
-    env.err("lahe install: the helper is running on demand again, as it does without a login item.\n");
-  } catch (error) {
-    env.err("lahe install: the helper could not be started on demand (" + error.message + "). `lahe review` starts it when it is next needed.\n");
-  }
+  var ensured = await ensure.ensureServer(env.dir, wasOn);
+  env.err(
+    ensured.state === "failed"
+      ? "lahe install: the helper could not be started on demand (" + ensured.why + "). `lahe review` starts it when it is next needed.\n"
+      : "lahe install: the helper is running on demand again, as it does without a login item.\n"
+  );
 }
 
 function removeFile(file) {
@@ -375,7 +380,7 @@ function removeFile(file) {
 /** Unload the login item and remove its file. Failures to unload are said, not fatal. */
 async function removeItem(env, item, why) {
   // Before the unload: the service manager stops the helper this item runs.
-  askHelper.note(env.dir, "unloading the login item, which stops the helper it runs: " + askHelper.caller() + " asked, because " + why);
+  asking.note(env.dir, "unloading the login item, which stops the helper it runs: " + asking.caller() + " asked, because " + why);
   var unloaded = await loginItem.runCommands(item.unload, env.runner);
   removeFile(item.path);
   if (env.system === "linux") await loginItem.runCommands([["systemctl", "--user", "daemon-reload"]], env.runner);
@@ -667,9 +672,9 @@ async function run(argv, deps) {
   }
 
   // Asked before anything is unloaded, so a rollback knows what to put back.
-  var wasRunning;
+  var wasOn;
   try {
-    wasRunning = await helperIsRunning(env);
+    wasOn = await portOfOurs(env);
   } catch (error) {
     env.err("lahe install: " + error.message + "\n");
     return 1;
@@ -680,10 +685,7 @@ async function run(argv, deps) {
   if (unloaded) await removeItem(env, item, INSTALLING);
   try {
     if (!(await stopOurHelper(env, INSTALLING, unloaded))) {
-      env.err(
-        "lahe install: something on " + protocol.DEFAULT_HOST + ":" + env.port +
-          " is not this state folder's helper. Stop it, or install with --port <n>.\n"
-      );
+      env.err("lahe install: " + notOurs(env) + "\n");
       return 1;
     }
   } catch (error) {
@@ -738,7 +740,7 @@ async function run(argv, deps) {
     var rootLeft = env.system === "macos"
       ? await removeAdminSteps(env, { resolver: !!(admin && env.laheNames && admin.lahe_names), forward: !!(admin && env.port80 && admin.port_80) })
       : [];
-    await afterRollback(env, wasRunning, rootLeft);
+    await afterRollback(env, wasOn, rootLeft);
     return 1;
   }
 

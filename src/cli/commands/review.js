@@ -15,7 +15,13 @@ var sessions = require("../../service/agent_sessions.js");
 var markdown = require("../../service/markdown.js");
 var markdownLinks = require("../../service/markdown_links.js");
 var sitesModule = require("../../service/sites.js");
-var askHelper = require("../ask_helper.js");
+var asking = require("../server/ask-server.ts");
+var ensure = require("../server/ensure-server.ts");
+var finding = require("../server/find-server.ts");
+var lastClose = require("../server/last-close.ts");
+var portHolder = require("../server/port-holder.ts");
+var readyReading = require("../../server/store/ready-reading.ts");
+var stopAsk = require("../../server/system/stop-ask.ts");
 var add = require("./add.js");
 var pageRoutes = require("../../service/page_routes.js");
 
@@ -193,17 +199,15 @@ async function runRetire(argv) {
     return 1;
   }
   var secret = sitesModule.readCliSecret(dir);
-  var ready = null;
-  try { ready = JSON.parse(fs.readFileSync(stateDir.readyPath(dir), "utf8")); } catch (err) { ready = null; }
-  var helperPort = Number.isInteger(port) && port > 0 ? port : ready && typeof ready.port === "number" ? ready.port : protocol.DEFAULT_PORT;
+  var helperPort = finding.serverPort(dir, Number.isInteger(port) && port > 0 ? port : null);
   var asked = null;
   try {
-    if (secret && (await askHelper.findAnswering(dir, helperPort))) {
+    if (secret && (await finding.findAnswering(dir, helperPort))) {
       var headers = {};
       headers[protocol.HEADER.CLI_SECRET] = secret;
       // Asked again when a try gets no answer: retiring a review twice gives
       // the first retirement's time.
-      asked = await askHelper.ask({
+      asked = await asking.ask({
         dir: dir,
         port: helperPort,
         route: "review.retire",
@@ -213,19 +217,18 @@ async function runRetire(argv) {
         session: sessionId,
         anyAnswer: true
       });
-      if (asked.unanswered) throw askHelper.silentError(helperPort, asked.why);
+      if (asked.state === "silent") throw new Error(finding.whyUnusable(dir, helperPort, asked));
     }
   } catch (err) {
     process.stderr.write("lahe review retire: " + err.message + "\n");
     return protocol.CLI_EXIT.HELPER_UNREACHABLE;
   }
-  if (!asked || asked.gone) {
+  if (!asked || asked.state === "nobody") {
     process.stderr.write("lahe review retire: no helper is running for " + dir + "; start one with lahe serve\n");
     return protocol.CLI_EXIT.HELPER_UNREACHABLE;
   }
-  var answer = asked.body;
-  if (!asked.ok) {
-    var code = answer && answer.error ? answer.error.code : null;
+  if (asked.state === "refused") {
+    var code = asked.code;
     var why = code === "PROTO_NOT_OWNER"
       ? "review " + reviewId + " belongs to another agent session, so this session cannot retire it. Ask your human."
       : code === "PROTO_UNKNOWN_REVIEW"
@@ -234,7 +237,7 @@ async function runRetire(argv) {
     process.stderr.write("lahe review retire: " + why + "\n");
     return 1;
   }
-  process.stdout.write("review " + reviewId + " retired at " + answer.retired_at + ". Its log is kept; `lahe review` of its file makes a new review.\n");
+  process.stdout.write("review " + reviewId + " retired at " + (asked.body && asked.body.retired_at) + ". Its log is kept; `lahe review` of its file makes a new review.\n");
   return protocol.CLI_EXIT.OK;
 }
 
@@ -367,13 +370,10 @@ async function run(argv, mode) {
   // The helper serves the page itself. When no helper is up yet, the pages
   // port is checked first, so a taken port is said plainly, naming it, rather
   // than as a helper that never came up.
-  var taken = await pagesPortTaken(dir, opts.port);
-  if (taken) {
+  var trouble = await pagesPortTrouble(dir, opts.port);
+  if (trouble) {
     if (createdSession) store.close(sessionId);
-    process.stderr.write(
-      "lahe review: port " + taken + " is taken by another program, so the helper cannot serve pages. " +
-        "Free that port and run this again.\n"
-    );
+    process.stderr.write("lahe review: " + trouble + "\n");
     return 1;
   }
   try {
@@ -418,17 +418,14 @@ async function run(argv, mode) {
       // The same question `session close` asks: an always-on or installed
       // helper serves every page and stays up, as does one a page or the
       // Library is still using.
-      try {
-        var sessionCommand = require("./session.js");
-        if (used.unanswered) {
-          // A helper that did not answer is not stopped for it. It stops
-          // itself once nothing needs it, unless it is always on.
-          sessionCommand.askStopWhenQuiet(dir, Date.now(), "a request to it was not answered");
-        } else {
-          var wanted = await sessionCommand.helperStillWanted(dir, Date.now());
-          if (!wanted.keep) await sessionCommand.stopVerifiedHelper(dir, "the review failed and no agent session is open", sessionId);
-        }
-      } catch (err) { /* the original add failure remains primary */ }
+      if (used.unanswered) {
+        // A helper that did not answer is not stopped for it. It stops
+        // itself once nothing needs it, unless it is always on.
+        stopAsk.askStopWhenQuiet(dir, Date.now(), "a request to it was not answered");
+      } else {
+        // The failure above is what the command reports, whatever comes of this.
+        await lastClose.closeLastSession(dir, sessionId, Date.now(), "the review failed and no agent session is open");
+      }
     }
   }
   if (code === 0) {
@@ -468,29 +465,20 @@ async function run(argv, mode) {
 // ---------------------------------------------------------------------------
 
 /**
- * The pages port, when no helper is answering and something else holds it;
- * else null. A running helper already holds the pages port itself, and so may
- * one that is too busy to answer.
+ * Why a server could not start for this page, or null. Asked only when none is
+ * on the port: one that runs holds the pages port itself, and so may one that
+ * is too busy to answer.
  */
-async function pagesPortTaken(dir, port) {
+async function pagesPortTrouble(dir, port) {
   var helperPort = typeof port === "number" ? port : protocol.DEFAULT_PORT;
-  var found = await askHelper.findHelper(dir, helperPort, { totalMs: askHelper.LIMITS.tryMs });
-  if (found.live || found.silent) return null;
+  var found = await finding.findServer(dir, helperPort, { totalMs: asking.LIMITS.tryMs });
+  if (found.state !== "none") return null;
+  var elsewhere = await ensure.ourServerElsewhere(dir, helperPort);
+  if (elsewhere) return elsewhere.why;
   var fromEnv = process.env[protocol.PAGES.PORT_ENV];
   var pagesPort = fromEnv !== undefined && fromEnv !== "" ? Number(fromEnv) : protocol.PAGES.PORT;
-  if (!Number.isInteger(pagesPort) || pagesPort <= 0) return null;
-  return (await portFree(pagesPort)) ? null : pagesPort;
-}
-
-/** Can this process listen on 127.0.0.1:<port> right now? */
-function portFree(port) {
-  return new Promise(function (resolve) {
-    var probe = require("node:net").createServer();
-    probe.once("error", function () { resolve(false); });
-    probe.listen(port, protocol.DEFAULT_HOST, function () {
-      probe.close(function () { resolve(true); });
-    });
-  });
+  if (!Number.isInteger(pagesPort) || pagesPort <= 0 || !(await portHolder.portTaken(pagesPort))) return null;
+  return "port " + pagesPort + " is taken by another program, so the helper cannot serve pages. Free that port and run this again.";
 }
 
 /**
@@ -536,15 +524,14 @@ async function openOthersReview(dir, opts, store, holder, owner, target) {
   var port = typeof opts.port === "number" ? opts.port : protocol.DEFAULT_PORT;
   var bound = null;
   try {
-    await require("./session.js").startHelper(dir, port);
+    var ensured = await ensure.ensureServer(dir, port);
+    if (ensured.state === "failed") throw new Error(ensured.why);
     // A linking review answers on its link address, on the linking page's
     // site: print that, and bind nothing.
     var link = holder.tier === 3 ? pageRoutes.linkAddressFor(dir, holder.review, target) : null;
     if (link) {
-      var ready = null;
-      try { ready = JSON.parse(fs.readFileSync(stateDir.readyPath(dir), "utf8")); } catch (err) { ready = null; }
-      var pages = ready && ready.pages ? ready.pages : {};
-      var printed = Number.isInteger(pages.printed_port) ? pages.printed_port : Number.isInteger(pages.port) ? pages.port : protocol.PAGES.PORT;
+      var ready = readyReading.readyOrNull(dir);
+      var printed = ready && ready.pages ? ready.pages.printed_port : protocol.PAGES.PORT;
       bound = { url: protocol.siteOrigin(link.name, printed) + link.path };
     } else {
       var isFolder = fs.existsSync(target) && fs.statSync(target).isDirectory();
@@ -639,7 +626,7 @@ async function bindSite(dir, port, reviewId, site, session, used) {
     // Opening another session's review never re-stamps it.
     stamp: site.stamp !== false
   };
-  var asked = await askHelper.ask({
+  var asked = await asking.ask({
     dir: dir,
     port: helperPort,
     route: "site.bind",
@@ -648,13 +635,13 @@ async function bindSite(dir, port, reviewId, site, session, used) {
     body: body,
     session: session
   });
-  if (asked.ok && asked.body && typeof asked.body.url === "string") return asked.body;
-  if (used && asked.unanswered) used.unanswered = true;
+  if (asked.state === "answered" && asked.body && typeof asked.body.url === "string") return asked.body;
+  if (used && asked.state === "silent") used.unanswered = true;
   throw new Error(
     "the helper did not give this page an address" +
-      (asked.refusal ? ": " + asked.refusal
-        : asked.gone ? ": it is not running"
-          : asked.ok ? ": its answer named none"
+      (asked.state === "refused" ? ": " + asked.why
+        : asked.state === "nobody" ? ": it is not running"
+          : asked.state === "answered" ? ": its answer named none"
             : " (" + asked.why + "). It was left running and the review is on disk, so run the same command again")
   );
 }

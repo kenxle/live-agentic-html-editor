@@ -55,7 +55,7 @@ The forward is a pf rule in the `com.apple/lahe` anchor. macOS's own `/etc/pf.co
 
 ## `quiet-moment.ts`: waiting for a quiet moment
 
-An always-on helper older than its code is replaced even with review windows open: the address and port do not change, and the layer rides out a helper restart. It waits for a moment when no review's log is being written, so a comment is not in flight while the helper goes. A comment that is still lands anyway, from the page's outbox on reconnect; the wait only makes that rare. A look reads the log time of every review, so it looks again when the newest write could have gone quiet, not on a short timer.
+An always-on helper older than its code is replaced even with review windows open: the address and port do not change, and the layer rides out a helper restart. It waits for a moment when no review's log is being written, so a comment is not in flight while the helper goes. A comment that is still lands anyway, from the page's outbox on reconnect; the wait only makes that rare. The first look reads the log time of every review. It looks again when the newest write could have gone quiet, and then only at the fifty newest logs: thousands of looks, several times in ten seconds, kept a busy machine busy. A log outside the fifty that is written meanwhile is missed, and costs what a post that is in flight costs anyway.
 
 ## `source-stamp.ts`: a helper older than its code
 
@@ -131,4 +131,4 @@ One flag said "running" and was put back only when everything went well. One mom
 
 It asks a port that any program may hold. So it follows no redirect, which would let that program choose who answers, and stops reading after 64 KB, which is far more than `health` ever says.
 
-For a loop that waits for a start. It has a limit, because a port that takes a connection and never answers once held a wait for a day. A command that has to know whether there is a server asks in another way (`src/cli/ask_helper.js`), which tells "none" from "busy".
+For a loop that waits for a start. It has a limit, because a port that takes a connection and never answers once held a wait for a day. A command that has to know whether there is a server asks in another way (`src/cli/server/find-server.ts`, in [cli.md](cli.md)), which tells "none" from "busy". No command uses `probeHealth` any more; the tests do.

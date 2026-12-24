@@ -141,8 +141,8 @@ function assertDone(out, code) {
   assert.equal(out.code, code, out.all);
 }
 
-test("one try has 4 seconds, all tries together 12, and a helper that says it is starting two minutes", () => {
-  assert.deepEqual(askHelper.LIMITS, { tryMs: 4000, totalMs: 12000, startingMs: 120000 });
+test("one try has 4 seconds, all tries together 12, a helper that says it is starting two minutes, and one that has to identify itself 20 seconds", () => {
+  assert.deepEqual(askHelper.LIMITS, { tryMs: 4000, totalMs: 12000, startingMs: 120000, identifyMs: 20000 });
 });
 
 describe("a command that only reads reads the disk, and says the helper did not answer", { concurrency: 3 }, () => {

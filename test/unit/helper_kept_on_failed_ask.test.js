@@ -15,11 +15,9 @@ const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const http = require("node:http");
 const { spawn, execFile } = require("node:child_process");
 
 const protocol = require("../../src/shared/protocol.js");
-const askHelper = require("../../src/cli/ask_helper.js");
 const service = require("../../src/service/index.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const reviewsModule = require("../../src/service/reviews.js");
@@ -338,29 +336,4 @@ describe("a command that does stop the helper says so in the helper log", () => 
     assert.ok(line.includes("pid " + pid), line);
     assert.match(line, /`lahe serve`.*--restart/);
   });
-});
-
-test("a try that starts before the time is up gets its full time to be answered", async (t) => {
-  const totalMs = 2000;
-  const began = Date.now();
-  let tries = 0;
-  const server = http.createServer(async (req, res) => {
-    tries += 1;
-    if (tries === 1) {
-      req.socket.resetAndDestroy();
-      return;
-    }
-    // Answered only once the total has passed, as a busy helper would.
-    await pollUntil(() => Date.now() > began + totalMs, { timeoutMs: 10000, message: "the total to pass" });
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true }));
-  });
-  await new Promise((resolve) => { server.listen(0, "127.0.0.1", resolve); });
-  t.after(() => new Promise((resolve) => {
-    server.close(() => resolve());
-    server.closeAllConnections();
-  }));
-  const answer = await askHelper.ask({ dir: tempRoot("lahe-last-try-"), port: server.address().port, route: "health", about: "health", totalMs });
-  assert.equal(answer.ok, true, "the second try was not cut off: " + answer.why);
-  assert.equal(tries, 2);
 });
