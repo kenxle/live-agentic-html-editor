@@ -2,7 +2,6 @@
  * read-when: Changing where lahe status and lahe monitor read a review from, or what they do when one cannot be read.
  */
 
-import fs from "node:fs";
 import { CLIENT_CLI, HEADER } from "../../contract/headers.ts";
 import { DEFAULT_HOST } from "../../contract/helper-address.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
@@ -10,12 +9,10 @@ import type { JsonObject } from "../../contract/json-object.ts";
 import { route } from "../../contract/routes.ts";
 import { isDraft } from "../../domain/item-status.ts";
 import type { ReviewJson } from "../../domain/review-json.ts";
-import type { StatusReview } from "../../contract/status-answer.ts";
 import { createEventLog } from "../../server/store/event-log.ts";
-import { findJson, whyOf } from "../../server/store/found-file.ts";
+import { whyOf } from "../../server/store/found-file.ts";
 import { itemsFrom } from "../../server/store/review-fold.ts";
 import { project } from "../../server/store/review-projection.ts";
-import { eventsPath, reviewJsonPath } from "../../server/store/state-dir.ts";
 import { createPatience } from "../server/ask-server.ts";
 import type { Patience } from "../server/ask-server.ts";
 import { heldReviews, serverRuns, serviceFile } from "./service-list.ts";
@@ -54,7 +51,6 @@ export interface ReaderOptions {
   readonly owned: Pick<ReviewIndex, "ownerOf">;
   readonly fetch?: typeof fetch | undefined;
   readonly patience?: Patience | undefined;
-  readonly counted?: ReadonlyMap<string, StatusReview> | undefined;
 }
 
 function isProjection(value: unknown): value is ReviewJson & JsonObject {
@@ -68,18 +64,6 @@ function textOrNull(value: unknown): string | null {
 function waitingIn(value: unknown): ReadonlySet<string> {
   const list: readonly unknown[] = Array.isArray(value) ? value : [];
   return new Set(list.filter(isJsonObject).map((reply) => String(reply["item"]) + "/" + String(reply["rev"])));
-}
-
-export function writtenProjection(dir: string, id: string): ReviewJson | null {
-  try {
-    const written = fs.statSync(reviewJsonPath(dir, id)).mtimeMs;
-    const logged = fs.statSync(eventsPath(dir, id), { throwIfNoEntry: false })?.mtimeMs ?? 0;
-    if (logged > written) return null;
-    const found = findJson(reviewJsonPath(dir, id));
-    return found.state === "read" && isProjection(found.value) ? found.value : null;
-  } catch {
-    return null;
-  }
 }
 
 export function createReviewReader(options: ReaderOptions): ReviewReader {
@@ -122,27 +106,6 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
     }
   }
 
-  function fromQuiet(id: string, owner: string): ReviewRead | null {
-    const counted = options.counted?.get(id);
-    if (counted === undefined || counted.ready > 0 || counted.drafts > 0) return null;
-    let projection = writtenProjection(dir, id);
-    if (projection === null) {
-      const read = fromDisk(id, owner);
-      if (read.state !== "read") return null;
-      projection = read.projection;
-    }
-    answered = true;
-    return {
-      id,
-      owner,
-      state: "read",
-      projection,
-      server: { pageLastSeenAt: counted.page_last_seen_at, lastHealAt: counted.last_heal_at },
-      drafts: 0,
-      answeredWaiting: new Set()
-    };
-  }
-
   function fromDisk(id: string, owner: string): ReadReview {
     try {
       const events = log.read(id);
@@ -168,7 +131,7 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
       const lane = async (patience: Patience): Promise<void> => {
         for (const [index, id] of queue) {
           const owner = owned.ownerOf(id) ?? "legacy";
-          out.set(index, fromQuiet(id, owner) ?? (await fromServer(id, owner, patience)) ?? fromDisk(id, owner));
+          out.set(index, (await fromServer(id, owner, patience)) ?? fromDisk(id, owner));
         }
       };
       const lanes = Array.from(ids.slice(0, ASKED_AT_ONCE).keys(), (n) =>

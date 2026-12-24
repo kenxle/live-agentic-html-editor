@@ -127,8 +127,7 @@ export const SITE_ROUTES = [
 
 export const SUMMARY_ROUTES = [
   { name: "summary.read", method: "GET", path: "/lahe/v1/summary", auth: "cli_proof", mutating: false },
-  { name: "summary.open", method: "POST", path: "/lahe/v1/summary/open", auth: "cli_proof", mutating: true, refuse_origin: true },
-  { name: "status.read", method: "GET", path: "/lahe/v1/status", auth: "cli_proof", mutating: false, refuse_origin: true }
+  { name: "summary.open", method: "POST", path: "/lahe/v1/summary/open", auth: "cli_proof", mutating: true, refuse_origin: true }
 ] as const;
 
 type NameOf<Entry extends RouteFields, List extends readonly Entry[]> = List[number]["name"];

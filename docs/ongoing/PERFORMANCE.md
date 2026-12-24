@@ -396,9 +396,7 @@ reviews with eight in the session (`test/unit/cli/status/cost.test.ts`).
 
 | Command | What it reads |
 | --- | --- |
-| A session's drain with a server | one `status.read`, then the session's own files |
-| A session's drain with none | each `meta.json` once, and only the session's own logs |
-| A plain `lahe status` with a server | one `status.read`; `review.read` only for a review with something open or a draft. 5,001 requests before. The server keeps each review's two counts and counts again only when its log or a reply file moved |
+| A session's drain | each `meta.json` once, and only the session's own logs |
 | `session list` | each `meta.json` once and each `review.json`; a log only when it is newer than its `review.json`. It folded every log of every review before |
 
 ## Open items
@@ -411,6 +409,9 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   page, took about 0.4 s with pandoc inside it. pandoc now runs beside the
   helper; the rest of that fold has not been measured again.
 
+- **A plain `lahe status`** asks the helper about every review, 8 at a time. One
+  after another it took 5 to 8 minutes on 7,300, nearly all of it waiting. One
+  request for all of them would shorten it further.
 - **Writes that grow with the machine.** `service.json` is written whole for
   each new review, and at most once a second for new or removed addresses
   (it was once for each), and `sites.json` for each new site, which also
