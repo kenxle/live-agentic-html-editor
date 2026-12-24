@@ -220,10 +220,10 @@ function mayBeHeld(file: string): string {
   return realOrNull(file) ?? path.resolve(file);
 }
 
-export function holderOfFile(dir: string, file: string): Holder | null {
+export function holderOfFile(dir: string, file: string, all: readonly HeldReview[] = read(dir)): Holder | null {
   const target = mayBeHeld(file);
   const registry = registryFor(dir);
-  const reviews = read(dir).filter((each) => !isRetired(each.meta));
+  const reviews = all.filter((each) => !isRetired(each.meta));
   const first = tierOne(dir, registry, target, reviews);
   if (first !== null) return first;
   const above = (root: string): boolean => isWithin(target, root) && target !== root;
