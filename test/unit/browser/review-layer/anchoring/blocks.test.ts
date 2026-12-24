@@ -12,12 +12,14 @@ import {
   insertPointAfter,
   isContainerAnchor,
   leafWalk,
+  leavesAbove,
   leavesAfter,
   runClashFor,
   runElementsFor,
   startPointIn
 } from "../../../../../src/browser/review-layer/anchoring/blocks.ts";
 import { FakeDocument } from "../support/fake-page.ts";
+import { randomPage } from "../support/random-page.ts";
 import type { FakeElement, FakeNode } from "../support/fake-page.ts";
 import { compareLeaves } from "../support/leaves-comparison.ts";
 
@@ -107,6 +109,28 @@ test("the leaf comparison can fail: a walk that starts one node late shows", () 
     different += late.different.length;
   }
   assert.ok(different > 0);
+});
+
+test("the leaves above a block are the walk's own, nearest first, on 60 random pages", () => {
+  let asked = 0;
+  for (let seed = 1; seed <= 60; seed += 1) {
+    const { body } = randomPage(seed, 60, 5);
+    const walk = leafWalk<FakeNode, FakeElement>(body);
+    walk.forEach((leaf, at) => {
+      if (walk.some((other) => other !== leaf && other.contains(leaf))) return;
+      const above = leavesAbove<FakeNode, FakeElement>(body, leaf, 4).filter((found) => found.words !== "");
+      assert.deepEqual(words(above.map(({ element }) => element)), words(walk.slice(Math.max(0, at - 4), at).toReversed()));
+      asked += 1;
+    });
+  }
+  assert.ok(asked > 200, String(asked));
+});
+
+test("an empty block above is listed and does not use up the count", () => {
+  const doc = new FakeDocument();
+  const tail = doc.element("p", {}, "tail");
+  doc.body.append(doc.element("p", {}, "one"), doc.element("div", {}, doc.element("p", {}, "two")), doc.element("h1"), tail);
+  assert.deepEqual(leavesAbove<FakeNode, FakeElement>(doc.body, tail, 1).map((leaf) => leaf.words), ["", "two"]);
 });
 
 test("a point outside the root, or no root, gives no leaves, and a point with no parent gives the first of the root", () => {

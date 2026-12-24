@@ -112,7 +112,7 @@ export class FakeNode {
 
   serialize(): string {
     if (this.nodeType === COMMENT) return "<!--" + this.data + "-->";
-    return this.data.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return this.data.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\u00A0/g, "&nbsp;");
   }
 }
 
@@ -198,6 +198,15 @@ export class FakeElement extends FakeNode {
 
   get firstElementChild(): FakeElement | null {
     return this.elements[0] ?? null;
+  }
+
+  get lastElementChild(): FakeElement | null {
+    return this.elements.at(-1) ?? null;
+  }
+
+  get previousElementSibling(): FakeElement | null {
+    const siblings = this.parentNode?.elements ?? [];
+    return siblings[siblings.indexOf(this) - 1] ?? null;
   }
 
   get nextElementSibling(): FakeElement | null {

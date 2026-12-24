@@ -6,6 +6,7 @@ import { isToolNode } from "../contract/markers.ts";
 import { cleanMarkup } from "./clean-markup.ts";
 import {
   breakOfTag,
+  decodeEntities,
   isBlockTag,
   isDroppedSubtreeTag,
   isVoidTag,
@@ -92,6 +93,10 @@ export function textOf(value: string): string {
     if (dropDepth === 0) parts.push(breakOfTag(token.tag.name));
   }
   return finishText(parts);
+}
+
+export function savedWords(value: string): string {
+  return normalizeBlockText(decodeEntities(textOf(value)));
 }
 
 function collectNodeText(

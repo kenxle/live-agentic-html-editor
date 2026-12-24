@@ -4,7 +4,7 @@
 
 import { KIND } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
-import { textOf, topLevelBlocks } from "../../../domain/block-text.ts";
+import { savedWords, topLevelBlocks } from "../../../domain/block-text.ts";
 import { isBlockTag } from "../../../domain/html-syntax.ts";
 import { foldTypography, normalizeText } from "../../../domain/text.ts";
 
@@ -13,11 +13,15 @@ export const FOLD_MEMO_MAX = 500;
 const TAG_NAME = /<\/?([a-z][a-z0-9-]*)/g;
 const foldMemo = new Map<string, string>();
 
-export function piecesOf(value: string): readonly string[] {
-  return textOf(value)
+export function linesOf(text: string): readonly string[] {
+  return text
     .split("\n")
     .map(normalizeText)
     .filter((line) => line !== "");
+}
+
+export function piecesOf(value: string): readonly string[] {
+  return linesOf(savedWords(value));
 }
 
 export function foldedWords(text: string): string {
@@ -48,7 +52,7 @@ export function blocksSpell(blocks: readonly string[], pieces: readonly string[]
   let at = 0;
   for (const block of blocks) {
     if (at === pieces.length) return true;
-    const own = piecesOf(block);
+    const own = linesOf(block);
     if (own.length === 0) return false;
     for (const line of own) {
       const piece = pieces[at];
@@ -66,16 +70,6 @@ export function splitApplied(item: Item, domText: string, following: readonly st
   return blocksSpell(blocks, pieces, false) || (mayFold(item) && blocksSpell(blocks, pieces, true));
 }
 
-function decodeBasicEntities(markup: string): string {
-  return markup
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
-}
-
 function isInline(markup: string): boolean {
   return [...markup.matchAll(TAG_NAME)].every(([, name = ""]) => name !== "br" && !isBlockTag(name));
 }
@@ -84,7 +78,7 @@ export function pieceMarkup(item: Item, pieces: readonly string[], index: number
   const blocks = item.after_html ? topLevelBlocks(item.after_html) : null;
   if (blocks?.length !== pieces.length) return null;
   const spellsThePieces = blocks.every((block, i) => {
-    const [only, second] = piecesOf(decodeBasicEntities(block));
+    const [only, second] = piecesOf(block);
     return second === undefined && only === pieces[i];
   });
   const piece = blocks[index];

@@ -3,13 +3,14 @@
  */
 
 import { isJsonObject } from "../../../contract/json-object.ts";
-import { KIND } from "../../../contract/record.ts";
+import { KIND, hasRunFields } from "../../../contract/record.ts";
 import type { Item, RegionRef } from "../../../contract/record.ts";
 import { acceptedPageTexts } from "../../../domain/accepted-page-texts.ts";
-import { textOf } from "../../../domain/block-text.ts";
+import { savedWords } from "../../../domain/block-text.ts";
 import { comparisonFields, priorAfters } from "../../../domain/item-revisions.ts";
 import { anchorTagOf } from "../../../domain/run-record.ts";
 import { paintQuoteOf } from "../../../domain/subject.ts";
+import { normalizeText } from "../../../domain/text.ts";
 import { STAMP_REASON, resolve } from "../anchoring/anchor.ts";
 import type { Resolution, ResolveOptions } from "../anchoring/anchor.ts";
 import { findByStamp } from "../anchoring/element-readers.ts";
@@ -18,6 +19,7 @@ import { pageStampOf } from "../anchoring/kept-reading.ts";
 import { refusesWholeElement } from "../protection/whole-paint.ts";
 import { createBindings } from "./bindings.ts";
 import type { Bindings } from "./bindings.ts";
+import { editPlace } from "./edit-place.ts";
 import { createRecordMemory } from "./record-memory.ts";
 import type { Replaying } from "./replay-context.ts";
 
@@ -36,17 +38,14 @@ function certain(element: Element): CertainPlace {
 
 function textsOf(item: Item, ref: RegionRef): readonly string[] {
   const fields = comparisonFields(item);
-  const known: readonly unknown[] = [
-    item[fields.after],
-    item.after,
-    item[fields.before],
-    item.before,
-    ...priorAfters(item, fields.after),
+  const saved = [item[fields.after], item.after, item[fields.before], item.before, ...priorAfters(item, fields.after)];
+  const probe = isJsonObject(ref) ? ref["probe"] : null;
+  const texts = [
+    ...saved.map((value) => savedWords(value ?? "")),
     ...acceptedPageTexts(item),
-    isJsonObject(ref) ? ref["probe"] : null
-  ];
-  const texts = known.map((value) => (typeof value === "string" ? textOf(value) : "")).filter((text) => text !== "");
-  return [...new Set(texts)];
+    typeof probe === "string" ? probe : ""
+  ].map(normalizeText);
+  return [...new Set(texts)].filter((text) => text !== "");
 }
 
 const places = createRecordMemory<Place>();
@@ -65,18 +64,85 @@ export function placeOf(item: Item, on: Replaying, options?: ResolveOptions): Pl
   return remembered(item, on, options, () => findPlace(item, on, options));
 }
 
+type Resolve = (probe: string) => Resolution<Element>;
+
+function resolverFor(ref: RegionRef, on: Pick<Replaying, "root">, options?: ResolveOptions): Resolve {
+  const known = new Map<string, Resolution<Element>>();
+  return (probe) => {
+    const found = known.get(probe) ?? resolve<Element>({ ...ref, probe }, on.root, options);
+    known.set(probe, found);
+    return found;
+  };
+}
+
+function elementsFor(texts: readonly string[], resolved: Resolve): readonly Element[] {
+  return [...new Set(texts.map((probe) => resolved(probe).element))].filter((element) => element !== null);
+}
+
+export function placesOf(item: Item, on: Pick<Replaying, "root">, options?: ResolveOptions): readonly CertainPlace[] {
+  const { ref } = item.region;
+  return ref ? elementsFor(textsOf(item, ref), resolverFor(ref, on, options)).map(certain) : [];
+}
+
+export const NOWHERE: Refusal = {
+  bound: false,
+  element: null,
+  via: "words",
+  reason: "no_text_match",
+  failureCode: "ANCHOR_NO_TEXT_MATCH",
+  considered: 0,
+  survivors: 0
+};
+
+function amongSeveral(count: number): Refusal {
+  return {
+    bound: false,
+    element: null,
+    via: "words",
+    reason: "ambiguous",
+    failureCode: "ANCHOR_AMBIGUOUS",
+    considered: count,
+    survivors: count
+  };
+}
+
 export function findPlace(item: Item, on: Pick<Replaying, "root">, options?: ResolveOptions): Place {
   const { ref } = item.region;
   if (!ref) return { kind: "no reference" };
+  const texts = textsOf(item, ref);
+  const resolved = resolverFor(ref, on, options);
+  const first = firstPlace(texts, resolved) ?? placeIn(resolve<Element>(ref, on.root, options));
+  if ((item.kind !== KIND.EDIT && item.kind !== KIND.DELETE) || hasRunFields(item)) return first;
+  if (first.kind === "refused" && first.refusal.reason !== "ambiguous") return first;
+  const place = editPlace(item, first.kind === "certain" ? first.element : null, {
+    texts,
+    root: on.root,
+    places: () => elementsFor(texts, resolved)
+  });
+  switch (place.kind) {
+    case "at":
+      return certain(place.element);
+    case "several":
+      return { kind: "refused", refusal: first.kind === "refused" ? first.refusal : amongSeveral(place.count) };
+    case "nowhere":
+      return { kind: "refused", refusal: NOWHERE };
+  }
+}
+
+type Found = Exclude<Place, { readonly kind: "no reference" }>;
+
+function placeIn(found: Resolution<Element>): Found {
+  return found.bound ? certain(found.element) : { kind: "refused", refusal: found };
+}
+
+function firstPlace(texts: readonly string[], resolved: Resolve): Found | null {
   let refusal: Refusal | null = null;
-  for (const probe of textsOf(item, ref)) {
-    const found = resolve<Element>({ ...ref, probe }, on.root, options);
+  for (const probe of texts) {
+    const found = resolved(probe);
     if (found.bound) return certain(found.element);
     if (!refusal || (found.reason === "ambiguous" && refusal.reason !== "ambiguous")) refusal = found;
   }
-  if (refusal) return { kind: "refused", refusal };
-  const found = resolve<Element>(ref, on.root, options);
-  return found.bound ? certain(found.element) : { kind: "refused", refusal: found };
+  return refusal && { kind: "refused", refusal };
 }
 
 export function groupOf(item: Item, on: Replaying): Place {

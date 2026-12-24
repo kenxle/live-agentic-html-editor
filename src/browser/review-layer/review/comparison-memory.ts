@@ -4,6 +4,8 @@
 
 import { KIND } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
+import { blockText } from "../../../domain/block-text.ts";
+import { decodeEntities } from "../../../domain/html-syntax.ts";
 import { markupAsCompared, pageStampOf, textAsCompared } from "../anchoring/kept-reading.ts";
 import { BRANCH, compare } from "./record-compare.ts";
 import type { Verdict } from "./record-compare.ts";
@@ -23,6 +25,11 @@ export function endComparisonsPass(): void {
 
 export function valueOf(item: Item, element: Element): string {
   return item.kind === KIND.FORMAT_ONLY ? markupAsCompared(element) : textAsCompared(element);
+}
+
+export function valueInMarkup(item: Item, html: string): string {
+  const text = blockText(html);
+  return item.kind === KIND.FORMAT_ONLY ? text : decodeEntities(text);
 }
 
 export function splitAt(item: Item, element: Element, on: Replaying): SplitRegion | null {

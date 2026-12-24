@@ -15,9 +15,12 @@ import { asDocument, fakePage } from "../rail/support/fake-dom.ts";
 
 const fixtures = createFixtures({ seed: "show-place" });
 
-function repaint(items: readonly Item[], options: { readonly broken?: string } = {}): readonly string[] {
+interface How { readonly broken?: string; readonly hasTime?: () => boolean; readonly count?: (count: number) => void }
+
+function repaint(items: readonly Item[], options: How = {}): readonly string[] {
   const calls: string[] = [];
-  repaintOpen(items, {
+  const count = repaintOpen(items, {
+    ...(options.hasTime ? { hasTime: options.hasTime } : {}),
     document: asDocument(fakePage()),
     comments: {
       highlights: {
@@ -35,6 +38,7 @@ function repaint(items: readonly Item[], options: { readonly broken?: string } =
       }
     }
   });
+  options.count?.(count);
   return calls;
 }
 
@@ -52,6 +56,20 @@ test("one mark that cannot be painted does not stop the others, and is said once
   assert.deepEqual(repaint([first, second, third], { broken: second.id }), ["stylesheet", first.id, third.id]);
   assert.equal(said.mock.callCount(), 1);
   said.mock.restore();
+});
+
+test("a painting that runs out of time says how many records it went over, and always goes over one", () => {
+  const items = [fixtures.edit({}), fixtures.comment({}), fixtures.comment({}), fixtures.comment({})];
+  const ids = items.map((item) => item.id);
+  const told: number[] = [];
+  const count = (went: number): void => {
+    told.push(went);
+  };
+  let asked = 0;
+  assert.deepEqual(repaint(items, { count, hasTime: () => (asked += 1) < 3 }), ["stylesheet", ids[1], ids[2]]);
+  assert.deepEqual(repaint(items.slice(1), { count, hasTime: () => false }), ["stylesheet", ids[1]]);
+  assert.deepEqual(repaint(items, { count }), ["stylesheet", ids[1], ids[2], ids[3]]);
+  assert.deepEqual(told, [3, 1, 4], "an edit has no mark and counts as gone over");
 });
 
 test("the marks of records that are not here go, but not the one whose box is open", () => {

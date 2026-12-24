@@ -4,6 +4,7 @@
 
 import { KIND } from "../../../contract/record.ts";
 import type { Item, RunBlock } from "../../../contract/record.ts";
+import { savedWords } from "../../../domain/block-text.ts";
 import { cleanMarkup } from "../../../domain/clean-markup.ts";
 import { swapTag, writeBlock } from "../anchoring/block-build.ts";
 import { leafWalk, leavesAfter } from "../anchoring/blocks.ts";
@@ -68,7 +69,7 @@ function fill(element: Element, item: Item, plan: RegionPlan): void {
   } else if (item.after_html !== null && (item.kind === KIND.FORMAT_ONLY || markupSaysAfter(item))) {
     element.innerHTML = cleanMarkup(item.after_html, { keepWhitespace: true });
   } else {
-    writeText(element, item.after ?? "");
+    writeText(element, savedWords(item.after ?? ""));
   }
 }
 

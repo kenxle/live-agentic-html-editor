@@ -41,9 +41,8 @@ const PASS_EDITS = 50;
 // so a loaded machine does not fail it, while a regression like the one that
 // cost about 300 ms a keystroke still does.
 const LONG_TASK_LIMIT_MS = 100;
-// Backstops for the two paths still over budget (PERFORMANCE.md, open items).
+// A backstop for the path still over budget (PERFORMANCE.md, open items).
 const COMMIT_LIMIT_MS = 500;
-const LOAD_LIMIT_MS = 1200;
 
 function url(pages, review) {
   return pages.urlFor(FIXTURE) + "?review=" + review;
@@ -425,13 +424,64 @@ test.describe("a large review stays responsive", () => {
 
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
-    const tasks = await longTasksSinceLoad(page);
-    // Over the 50 ms budget still: the boot draws every card and finds every
-    // open record once. Before the shared text memo and the batched rail it
-    // froze 1.4 to 2.5 s four times; it is about 0.7 s once now. This is a
-    // backstop against sliding back, and the gap is an open item in
-    // docs/ongoing/PERFORMANCE.md.
-    expect(Math.max(0, ...tasks), "the longest task while the large review loads, ms").toBeLessThan(LOAD_LIMIT_MS);
+    // The load runs in pieces, each a task of its own (docs/ongoing/PERFORMANCE.md).
+    // The longest is the first, which also pays for the page's own first layout:
+    // about 65 ms on a quiet machine. The best of three loads, because a machine
+    // that is busy with other specs can stretch any one of them. A piece that has
+    // grown is long in all three.
+    const longest = [];
+    for (let load = 0; load < 3; load += 1) {
+      if (load > 0) {
+        await page.reload();
+        await booted(page);
+        await pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the load to end", timeout: 60000 });
+      }
+      longest.push(Math.max(0, ...(await longTasksSinceLoad(page))));
+    }
+    expect(Math.min(...longest), "the longest task while the large review loads, ms: " + longest).toBeLessThan(LONG_TASK_LIMIT_MS);
+  });
+
+  test("a load draws each card once, in tasks of at most eighty, and its first task draws none", async ({ page }) => {
+    await seedLargeReview(page, "large-pieces", pages);
+    // The rail is made and the review started in one task, so the counting begins with
+    // the rail's own sheet for cards: each card node holds one header.
+    await page.addInitScript(() => {
+      const pieces = [];
+      window.__pieces = pieces;
+      const Real = window.MessageChannel;
+      window.MessageChannel = class {
+        constructor() {
+          const real = new Real();
+          const mine = { onmessage: null, close: () => real.port1.close() };
+          real.port1.onmessage = (event) => {
+            const { cardIds } = window.__lahe;
+            const before = cardIds().length;
+            if (pieces.length === 0) pieces.push({ first: before });
+            mine.onmessage(event);
+            pieces.push({ drew: cardIds().length - before });
+          };
+          this.port1 = mine;
+          this.port2 = { postMessage: (said) => real.port2.postMessage(said) };
+        }
+      };
+      let made = 0;
+      window.__made = () => made;
+      const attach = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (name) {
+        if (name === "data-card-id") made += 1;
+        return attach.apply(this, arguments);
+      };
+    });
+    await page.reload();
+    await booted(page);
+    await pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the load and the settling to end", timeout: 60000 });
+    const counted = await page.evaluate(() => ({ pieces: window.__pieces, made: window.__made(), cards: window.__lahe.cardIds().length }));
+    expect(counted.cards).toBe(DONE_COMMENTS + DONE_EDITS + OPEN_COMMENTS + 2);
+    expect(counted.made, "card nodes made for the whole load").toBe(counted.cards);
+    expect(counted.pieces[0], "cards from the first task").toEqual({ first: 0 });
+    const drew = counted.pieces.slice(1).map((piece) => piece.drew);
+    expect(Math.max(...drew), "cards in one task").toBeLessThanOrEqual(80);
+    expect(drew.reduce((sum, count) => sum + count, 0)).toBe(counted.cards);
   });
 
   test("typing in an edit repaints one card, never the Done tab, with no long task", async ({ page }) => {
@@ -1052,6 +1102,52 @@ test.describe("a large review stays responsive", () => {
     expect(counted.reads, "texts read by the pass, on a page of " + counted.texts).toBeLessThanOrEqual(counted.texts + 50 * 12);
   });
 
+  // Each new wording starts the paragraph below, so it is found there first and
+  // the search has to go on to the edited one.
+  test("fifty edits to a word the next paragraph starts with find their own place in one reading of the page", async ({ page }) => {
+    await preparePass(page, "large-same-word");
+    const counted = await page.evaluate(() => {
+      const main = document.getElementById("doc");
+      const word = (i) => "Warmup" + String(i).padStart(2, "0");
+      for (let i = 0; i < 50; i += 1) document.getElementById("s" + i * 10 + "p2").textContent = word(i) + " for ten minutes.";
+      const pristine = main.innerHTML;
+      const items = Array.from({ length: 50 }, (unused, i) => {
+        const item = window.__passItem("s" + i * 10 + "p1", { after: word(i), after_html: word(i) });
+        item.region.ref.stamp = null;
+        return item;
+      });
+      main.innerHTML = pristine;
+      let texts = 0;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) texts += 1;
+      const data = Object.getOwnPropertyDescriptor(CharacterData.prototype, "data");
+      let reads = 0;
+      Object.defineProperty(CharacterData.prototype, "data", {
+        ...data,
+        get() {
+          reads += 1;
+          return data.get.call(this);
+        }
+      });
+      const pass = () => {
+        reads = 0;
+        const { wrote, conflicts, lost } = window.__passOver(items);
+        return { reads, wrote, conflicts, lost };
+      };
+      const first = pass();
+      const second = pass();
+      document.getElementById("s400p3").textContent = "The page changed a paragraph far from any of them.";
+      const third = pass();
+      Object.defineProperty(CharacterData.prototype, "data", data);
+      return { texts, first, second, third };
+    });
+    expect(counted.first).toMatchObject({ wrote: 50, conflicts: 0, lost: 0 });
+    expect(counted.first.reads, "texts read, on a page of " + counted.texts).toBeLessThanOrEqual(counted.texts + 50 * 12);
+    expect(counted.second).toMatchObject({ wrote: 0, conflicts: 0, lost: 0 });
+    expect(counted.third).toMatchObject({ wrote: 0, conflicts: 0, lost: 0 });
+    expect(counted.third.reads, "texts read after one paragraph changed").toBeLessThanOrEqual(20);
+  });
+
   test("twenty runs already in place read a few blocks each, never the rest of the page", async ({ page }) => {
     await preparePass(page, "large-runs");
     const counted = await page.evaluate(() => {
@@ -1088,6 +1184,57 @@ test.describe("a large review stays responsive", () => {
     expect(counted.applied, "runs found in place").toBe(20);
     expect(counted.wrote).toBe(0);
     expect(counted.blocks, "blocks whose markup the pass read").toBeLessThanOrEqual(20 * 10);
+  });
+
+  // The head is a letter that stands in nearly every sentence of the page, so
+  // finding these again must lean on what stands beside the tail.
+  test("twenty splits after one letter are found again from a few blocks each, and read less once found", async ({ page }) => {
+    await preparePass(page, "large-splits");
+    const counted = await page.evaluate(() => {
+      const { record } = window.LAHE;
+      const items = Array.from({ length: 20 }, (unused, i) => {
+        const id = "s" + (5 + i * 10) + "p1";
+        const element = document.getElementById(id);
+        const blocks = [{ tag: "p", html: element.textContent, from_anchor: true }];
+        const built = record.buildRunAfter("a", blocks);
+        const item = window.__passItem(id, {
+          after: built.after,
+          after_html: built.after_html,
+          new_blocks: blocks,
+          anchor_after_html: "a",
+          anchor_tag_after: null,
+          placement: "after_anchor"
+        });
+        item.region.ref.stamp = null;
+        element.removeAttribute("data-lahe-id");
+        element.insertAdjacentHTML("afterend", "<p>" + blocks[0].html + "</p>");
+        element.textContent = "a";
+        return item;
+      });
+      const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      let reads = 0;
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          reads += 1;
+          return markup.get.call(this);
+        }
+      });
+      const pass = () => {
+        reads = 0;
+        const summary = window.__passOver(items);
+        return { reads, wrote: summary.wrote, applied: summary.results.filter((r) => r.branch === "already_applied").length };
+      };
+      const first = pass();
+      document.getElementById("s2p2").textContent = "The page changed a paragraph far from any of them.";
+      const second = pass();
+      Object.defineProperty(Element.prototype, "innerHTML", markup);
+      return { first, second };
+    });
+    expect(counted.first).toMatchObject({ wrote: 0, applied: 20 });
+    expect(counted.second).toMatchObject({ wrote: 0, applied: 20 });
+    expect(counted.first.reads, "markup read to find them").toBeLessThanOrEqual(20 * 60);
+    expect(counted.second.reads, "markup read once they are found").toBeLessThanOrEqual(20 * 30);
   });
 
   test("twenty lost comments on an unchanged page ask for no guess and repaint no card", async ({ page }) => {

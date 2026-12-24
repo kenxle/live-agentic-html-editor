@@ -11,7 +11,6 @@ export interface AccessFacts {
 }
 export interface Access {
   isReadOnly: () => boolean;
-  mayWrite: () => boolean;
   arm: () => void;
   lost: (info: RefusalInfo) => void;
   held: () => void;
@@ -20,7 +19,8 @@ export interface Access {
 }
 export interface AccessParts {
   readonly isPresenting: () => boolean;
-  readonly armGestures: () => void;
+  readonly armComments: () => void;
+  readonly armEdits: () => void;
   readonly disarmGestures: () => void;
   readonly lockCards: () => void;
   readonly showRefusal: (info: RefusalInfo) => void;
@@ -28,23 +28,27 @@ export interface AccessParts {
   readonly heldAgain: () => void;
 }
 
-export function mayWrite(facts: AccessFacts): boolean {
-  return facts.isPlaced && !facts.isReadOnly && !facts.isPresenting;
+export function mayComment(facts: AccessFacts): boolean {
+  return !facts.isReadOnly && !facts.isPresenting;
+}
+
+export function mayEdit(facts: AccessFacts): boolean {
+  return facts.isPlaced && mayComment(facts);
 }
 
 export function createAccess(parts: AccessParts): Access {
   let isPlaced = false;
   let isReadOnly = false;
 
-  const mayNow = (): boolean => mayWrite({ isPlaced, isReadOnly, isPresenting: parts.isPresenting() });
+  const now = (): AccessFacts => ({ isPlaced, isReadOnly, isPresenting: parts.isPresenting() });
 
   function arm(): void {
-    if (mayNow()) parts.armGestures();
+    if (mayComment(now())) parts.armComments();
+    if (mayEdit(now())) parts.armEdits();
   }
 
   return {
     isReadOnly: () => isReadOnly,
-    mayWrite: mayNow,
     arm,
     lost: (info) => {
       if (!isReadOnly) {
@@ -68,7 +72,7 @@ export function createAccess(parts: AccessParts): Access {
     },
     placed: () => {
       isPlaced = true;
-      arm();
+      if (mayEdit(now())) parts.armEdits();
     }
   };
 }

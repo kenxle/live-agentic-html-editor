@@ -37,6 +37,8 @@ flowchart LR
   Del["delete record"] --> DelCmp["idempotent by absence:<br/>block gone = applied,<br/>block back = re-apply"]
 ```
 
+"Found" means a place whose words fit the record. A place that only contains the new words, like "Warm up for ten minutes" for "Warm", gives way to one that says a version of the record, and the saved neighbors decide between two that do ([edit-place.ts](../ongoing/code/browser-review-layer-review.md)).
+
 The questions are asked in a fixed order, and the first that fits decides: the after (and whether its bold and italic are there), the after split over this block and the next ones, the before, an earlier after, a page text the reviewer already answered with Keep mine, and last the same words with other line breaks. A split is asked before the before, because a reviewer who added paragraphs under an unchanged first one has a first block that is both.
 
 One record that fails (a full browser store, a page that throws) does not stop the pass. The others are still put back, the pass counts it, and the error is thrown afterwards so the console shows it.
@@ -62,7 +64,7 @@ A record with free-writing fields (`new_blocks`, `anchor_after_html`, `anchor_ta
 flowchart TD
   S(["pass for one run record"]) --> P{"placement"}
   P -- "start_of_container" --> Cn["the page's one main (or body),<br/>found by tag alone.<br/>No anchor compare"]
-  P -- "after_anchor" --> A{"find the anchor<br/>(probes from the anchor view)"}
+  P -- "after_anchor" --> A{"find the anchor<br/>(probes from the anchor view;<br/>never one of the run's own blocks)"}
   A -- "not found" --> L["LOST. Nothing placed"]
   A -- "found" --> U{"anchor left alone?<br/>(same markup before and after,<br/>no new tag)"}
   U -- "yes: place only,<br/>never compared or written" --> R
@@ -74,7 +76,7 @@ flowchart TD
   T -- "yes" --> R
   W --> R
   Cn --> R{"take-back?"}
-  R -- "yes" --> Rm["remove each remove_blocks block<br/>found one to one after the anchor.<br/>Never insert"]
+  R -- "yes" --> Rm["remove each remove_blocks block<br/>found one to one, directly after the anchor.<br/>Not once a changed anchor is back.<br/>Never insert"]
   R -- "no" --> Walk["runElementsFor: walk leaf blocks<br/>from the insert point"]
   Walk --> Cl{"runClashFor: a leaf holds a block's words<br/>plus words nobody typed?"}
   Cl -- "no" --> Row["decide each block by the presence table"]

@@ -59,7 +59,7 @@ The module registers as both `exporter` and `export`, one object. `index` builds
 
 A redraw throws away everything on the page, so each waiting record is found and compared again. It writes in two of four cases: the page is back at the before, or shows an earlier version. In the fourth, both have changed, and it writes nothing: the reviewer picks. [replay_branches.md](../../diagrams/replay_branches.md) draws it.
 
-The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`, `settling.ts` and `page-clock.ts` say when; `replay.ts` runs the pass over what `replay-context.ts` hands it; `apply-record.ts` takes one record, with `record-place.ts`, `bindings.ts`, `lost-state.ts` and `probable-place.ts` for where it is, `record-compare.ts`, `split-pieces.ts` and `split-region.ts` for what the page says, and `page-write.ts` for the write. `comparison-memory.ts` and `record-memory.ts` keep what the last pass worked out. An edit that added blocks goes through `apply-run.ts`, `place-run.ts`, `run-view.ts`, `run-conflict.ts`, `leaf-index.ts` and `swappable-block.ts`. `conflicts.ts`, `conflict-card.ts`, `conflict-answer.ts` and `card-marks.ts` are what the reviewer sees and presses. `choice-paint.ts` draws decisions, `page-changes.ts` says whether the page moved, and `page-check.ts` asks for a lost id. Ten of them register as `LAHE.replay`; the old path `src/layer/replay.js` forwards.
+The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`, `settling.ts` and `page-clock.ts` say when; `replay.ts` runs the pass over what `replay-context.ts` hands it; `apply-record.ts` takes one record, with `record-place.ts`, `edit-place.ts`, `bindings.ts`, `lost-state.ts` and `probable-place.ts` for where it is, `record-compare.ts`, `split-pieces.ts` and `split-region.ts` for what the page says, and `page-write.ts` for the write. `comparison-memory.ts` and `record-memory.ts` keep what the last pass worked out. An edit that added blocks goes through `apply-run.ts`, `run-anchor.ts`, `place-run.ts`, `run-view.ts`, `run-conflict.ts`, `leaf-index.ts` and `swappable-block.ts`. `conflicts.ts`, `conflict-card.ts`, `conflict-answer.ts` and `card-marks.ts` are what the reviewer sees and presses. `choice-paint.ts` draws decisions, `page-changes.ts` says whether the page moved, and `page-check.ts` asks for a lost id. Ten of them register as `LAHE.replay`; the old path `src/layer/replay.js` forwards.
 
 ### What is written, and when not
 
@@ -70,6 +70,8 @@ The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`
 **The words are compared, then the emphasis.** An agent that carried the words and dropped the bold left a page that read as applied, and the bold was gone for good. Bold the page adds by itself is its own business.
 
 **A record's markup is used only while it says the record's words.** Otherwise an older wording would go back onto the page. Text is written with its line breaks, never flattened.
+
+**A record's words are read, the page's are taken as they are.** A record says `Q &amp; A` for what the page shows as "Q & A" (see `block-text.ts` in [domain.md](domain.md)). `savedWords` reads the record's side, in the comparison, in the search and when a text is written without its markup, which goes in as text and never as markup. What the page says, an accepted page text and the saved probe are page words already. `valueInMarkup` turns what the page tried to say during an edit into page words, because it is kept as markup.
 
 **Every write goes through `page-write.ts`,** inside the write epoch, and is safe to repeat: a pass that stopped half way is finished by the next one.
 
@@ -84,6 +86,18 @@ The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`
 ### Finding a record
 
 A record is looked for by every text it is known by, newest first, because the words its reference was made from are gone as soon as its own edit lands.
+
+**A place has to fit the record** (`edit-place.ts`). The search takes any element that contains the words, so a paragraph reworded to "Warm" was found in "Warm up for ten minutes" below it, and the edit was held as a conflict there and never put back. For an edit or a deletion with no new blocks:
+
+- An edit whose element still says the new words stays on that element, with no search.
+- An element that carries the record's own id is the place, whatever it says now.
+- A place fits when its words are a version of the record: the new words, the old ones, an earlier wording, or an accepted page text. One that fits none gives way to one that does. A word in bold inside another paragraph is not a place.
+- Between places that fit, the saved neighbors decide: both the same, then both only reworded, then one of them. If that leaves two, the record is lost ("more than one place"), and nothing is written.
+- When no place fits, the page changed the paragraph, and that is a conflict. It is only shown on a place that stands between the saved neighbors, or that holds five or more of the record's words in a row. Anywhere else the record is lost, or for a deletion, done: "Warm" is gone and "Warm up" is another paragraph.
+- When the block had an equal twin as the reference was made (`ordinal.of`), a lone copy between other neighbors is the author's. Without this, a deletion took the second copy at the next pass, and again at every load.
+- More than fifty equal places are not weighed; the record is lost.
+
+A format change keeps the plain search, because its words are the same before and after. An edit with new blocks has `run-anchor.ts`.
 
 **The bound element before lost.** Its words changed but the element is the one the record was on. An element pick (a chart, an image) has no words at all, so its binding is kept even while the element is out of the document: a closed tab puts it back. A record found by its words lets a detached element go, because one such element holds a whole dead page in memory.
 
@@ -123,6 +137,19 @@ A record is looked for by every text it is known by, newest first, because the w
 
 A leaf that holds a new block's words and words nobody typed is a conflict, looked for before anything is written. A tag Lahe swapped back stays noted while that element is on the page, because the page is right only thanks to the swap.
 
+**A run's anchor is known by what stands below it** (`run-anchor.ts`). A split after a typed "a" leaves the block saying "a" and its old words in the tail below. The search by words finds "a" in nearly every sentence, gives up, and goes by the old words, so it took the tail for the anchor and split it again at every pass: a hundred copies in three seconds. An `&` or an empty head did the same, because neither is ever found by its words. So:
+
+- The element the record is on is kept while it still says the record's words, without a search.
+- A block found by words that says one of the run's own blocks, with the anchor above it and the run between, is the run's block. The anchor is the one above.
+- A place whose words fit no version of the record is passed over for one that does. "Warm" was found in "Warm up for ten minutes", and the edit was held as a conflict there.
+- When the words lead nowhere, every block that says exactly the anchor's words is asked whether the run stands below it, up to fifty of them. Between equals, one that another record is on goes last, then the saved neighbours decide.
+- Below means directly below. A short word two blocks further down is the author's as often as not.
+- The author may have had the same letter above the block already. The saved text before the block says so, and that one is not taken for the anchor.
+
+A page with copies in its own source keeps them: nobody can tell whose they are.
+
+**An undo that is done takes nothing more away.** It looked for the run's blocks at every pass, and once the run was gone it found the author's own short paragraph with the same words and removed that. It now takes blocks off only when they stand directly below the anchor. When the edit had changed the anchor, it takes them off only in the pass that turns the anchor back.
+
 `leaf-index.ts` lists the page's leaves once in a pass, when first asked, and believes an entry only while it is on the page and still says those words.
 
 ### When a pass runs
@@ -159,7 +186,7 @@ After the agent answers, the page is the file. The check asks for one thing, a l
 
 Three honest answers: the mark that is on the page; the element, when nothing is painted; or no, and the card says the words are not on the page. The passage goes to the middle of the window, because at the edge a heading that sticks to the top covers it.
 
-`repaintOpen` puts the highlight stylesheet in first: put in during the painting, it threw away the reading of the page all the marks share. A record whose repaint fails is said once and does not stop the others. What a repaint may cover is under `repaint-range.ts`.
+`repaintOpen` puts the highlight stylesheet in first: put in during the painting, it threw away the reading of the page all the marks share. A record whose repaint fails is said once and does not stop the others. During a load it stops when its time is up and says how many records it went over; the next piece goes on after them. It always goes over one, or a slow machine would stand still. What a repaint may cover is under `repaint-range.ts`.
 
 ## `check-once.ts`: the page check
 
