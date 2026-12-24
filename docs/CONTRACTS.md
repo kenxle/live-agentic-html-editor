@@ -1580,8 +1580,6 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
   rest from `review.json`, or the log when it is newer. A session's drain learns its review ids from
   it, so it reads no other session's `meta.json`. Any other answer (an older server, a bad signature,
   none within 4 seconds) means the command reads as it does without the route.
-- A review's line says `(helper not answering for this review)` only when the helper was asked about it
-  and did not answer. A pages port held by Lahe's own starting helper is not called another program's.
 - **A review that could not be read** (its log, or the `meta.json` that says who owns it) is named on
   standard error: ``lahe status: review <id> could not be read just now (<why>), so what waits in it is
   not listed. Run this again``. What was read is printed first, and the exit code is `2`. A monitor's

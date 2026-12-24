@@ -32,7 +32,6 @@ export interface ReviewRead {
   readonly server: { readonly pageLastSeenAt: string | null; readonly lastHealAt: string | null } | null;
   readonly drafts: number;
   readonly answeredWaiting: ReadonlySet<string>;
-  readonly unanswered?: true;
 }
 export interface ReviewUnread {
   readonly id: string;
@@ -91,7 +90,6 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
   const held = port === null || !serverRuns(file) ? new Map<string, Credentials>() : heldReviews(dir, file);
   const log = createEventLog({ dir });
   let answered = false;
-  const unanswered = new Set<string>();
 
   async function fromServer(id: string, owner: string, patience: Patience): Promise<ReviewRead | null> {
     const credentials = held.get(id);
@@ -108,7 +106,6 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
         return response.ok ? await response.json() : undefined;
       });
       first.silent ??= patience.silent;
-      if (body === null) unanswered.add(id);
       if (!isProjection(body)) return null;
       const drafts = body["draft_count"];
       return {
@@ -171,12 +168,7 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
       const lane = async (patience: Patience): Promise<void> => {
         for (const [index, id] of queue) {
           const owner = owned.ownerOf(id) ?? "legacy";
-          let read: ReadReview | null = fromQuiet(id, owner) ?? (await fromServer(id, owner, patience));
-          if (read === null) {
-            read = fromDisk(id, owner);
-            if (read.state === "read" && unanswered.has(id)) read = { ...read, unanswered: true };
-          }
-          out.set(index, read);
+          out.set(index, fromQuiet(id, owner) ?? (await fromServer(id, owner, patience)) ?? fromDisk(id, owner));
         }
       };
       const lanes = Array.from(ids.slice(0, ASKED_AT_ONCE).keys(), (n) =>
