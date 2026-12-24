@@ -2,6 +2,7 @@
  * read-when: Adding a route handler, or when a route answers wrongly or not at all.
  */
 
+import { isSafeId } from "../../contract/safe-id.ts";
 import type { CatalogRouteName, ReviewRouteName, RouteName, SiteRouteName, SummaryRouteName } from "../../contract/routes.ts";
 import { reviewRetire, siteBind } from "./cli-routes.ts";
 import {
@@ -16,7 +17,9 @@ import {
   summaryRead
 } from "./library-routes.ts";
 import { recordsRead, repliesPoll, reviewRead } from "./read-routes.ts";
+import { statusAnswer } from "./status-route.ts";
 import { eventsAppend, health, libraryGet, reviewEnd, windowClaim, windowRelease } from "./review-routes.ts";
+import { badRequest } from "./route-types.ts";
 import type { Handler, ReviewHandler } from "./route-types.ts";
 import { reviewWrite } from "./write-route.ts";
 
@@ -58,7 +61,12 @@ export const SITE_HANDLERS: Readonly<Record<SiteRouteName, Handler>> = {
 
 export const SUMMARY_HANDLERS: Readonly<Record<SummaryRouteName, Handler>> = {
   "summary.read": summaryRead,
-  "summary.open": summaryOpen
+  "summary.open": summaryOpen,
+  "status.read": async (request, deps) => {
+    const session = request.query["session"] ?? null;
+    if (session !== null && !isSafeId(session)) return badRequest("session must be a safe id");
+    return { status: 200, body: await statusAnswer(deps, session) };
+  }
 };
 
 const ALL: Readonly<Record<RouteName, Handler>> = { ...HANDLERS, ...CATALOG_HANDLERS, ...SITE_HANDLERS, ...SUMMARY_HANDLERS };

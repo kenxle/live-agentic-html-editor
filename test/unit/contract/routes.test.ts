@@ -99,10 +99,11 @@ test("the site routes and the summary routes are exactly these, with their own c
   ]);
   assert.deepEqual(SUMMARY_ROUTES, [
     { name: "summary.read", method: "GET", path: "/lahe/v1/summary", auth: "cli_proof", mutating: false },
-    { name: "summary.open", method: "POST", path: "/lahe/v1/summary/open", auth: "cli_proof", mutating: true, refuse_origin: true }
+    { name: "summary.open", method: "POST", path: "/lahe/v1/summary/open", auth: "cli_proof", mutating: true, refuse_origin: true },
+    { name: "status.read", method: "GET", path: "/lahe/v1/status", auth: "cli_proof", mutating: false, refuse_origin: true }
   ]);
   const refusing = SUMMARY_ROUTES.filter((entry) => Object.hasOwn(entry, "refuse_origin"));
-  assert.deepEqual(refusing.map((entry) => entry.name), ["summary.open"]);
+  assert.deepEqual(refusing.map((entry) => entry.name), ["summary.open", "status.read"]);
 });
 
 test("every route under the API sits below the base path, and the Library's asset route below its page", () => {
@@ -117,7 +118,7 @@ test("every route under the API sits below the base path, and the Library's asse
 test("route names are unique across the four lists", () => {
   const names = [...ROUTES, ...CATALOG_ROUTES, ...SITE_ROUTES, ...SUMMARY_ROUTES].map((entry) => entry.name);
   assert.equal(new Set(names).size, names.length);
-  assert.equal(names.length, 21);
+  assert.equal(names.length, 22);
 });
 
 test("route finds an entry in whichever list holds it", () => {

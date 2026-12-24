@@ -11,6 +11,7 @@ import { reviewsRoot } from "../../server/store/state-dir.ts";
 import type { Patience } from "../server/ask-server.ts";
 import { createPatience } from "../server/ask-server.ts";
 import type { Streams } from "../server/command.ts";
+import { askStatus } from "../server/signed-ask.ts";
 import { findServer } from "../server/find-server.ts";
 import { addresses, drain, lookAtReview, requestsFor, silentLine, summaryNeeded } from "./drain.ts";
 import type { Drained, DrainOptions, SeenFile, Unread } from "./drain.ts";
@@ -22,7 +23,7 @@ import { createReviewReader } from "./read-reviews.ts";
 import { serviceFile, servicePort } from "./service-list.ts";
 import type { StatusArgs } from "./status-args.ts";
 import { reviewLines } from "./status-text.ts";
-import { createReviewIndex, reviewsOnDisk, whichReviews } from "./which-reviews.ts";
+import { createReviewIndex, reviewsOnDisk, serverOwned, whichReviews } from "./which-reviews.ts";
 import type { OwnedReviews, ReviewIndex, Which } from "./which-reviews.ts";
 
 export interface StatusSeams extends MenuBarSeams {
@@ -212,13 +213,16 @@ async function printText(run: Run): Promise<number> {
     tellSilent(patience.silent);
   }
 
+  const plain = args.session === null && args.review === null;
+  const answer = plain && server === "up" && port !== null ? await askStatus(dir, port, null) : null;
   const reader = createReviewReader({
     dir,
     port,
-    once: args.session === null && args.review === null,
+    once: plain,
     owned: index,
     fetch: seams.fetch,
-    patience
+    patience,
+    counted: answer?.complete === true ? new Map(answer.reviews.map((one) => [one.id, one])) : undefined
   });
   const reads = await reader.read(chosen.ids);
   tellSilent(reader.silentWhy());
@@ -283,8 +287,11 @@ export async function runStatus(
   }
 
   const index = createReviewIndex(dir);
+  const port = servicePort(serviceFile(dir));
+  const asked =
+    port === null ? index : serverOwned(index, (session) => askStatus(dir, port, session));
   const owned =
-    seams.reviewOwners && args.session !== null && args.review === null ? watchedOwners(dir, seams.reviewOwners) : index;
+    seams.reviewOwners && args.session !== null && args.review === null ? watchedOwners(dir, seams.reviewOwners) : asked;
   const chosen = await whichReviews(args, { dir, owned });
   if (chosen.state === "refused") {
     streams.err("lahe status: " + chosen.why + "\n");

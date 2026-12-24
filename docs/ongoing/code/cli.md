@@ -113,3 +113,11 @@ With a server, 8 reviews are asked about at a time, each lane with its own allow
 `list` reads `review.json` when the log is no newer. It folded every log of every review, which was 43,000 reads at 5,000 reviews.
 
 **A takeover holds.** A rename in another process could read the old record, then write it back over a takeover, and the old monitor went on. `setName` reads the record again just before its file goes into place, and `takeover` looks once more before it prints.
+
+## `status.read`
+
+A plain `status` asked the server about every review, one request each: minutes on a loaded machine. The route answers ids and counts at once, so only reviews with something to say are asked about. It gives no token and no word of a page, and it is signed like the menu bar's requests, so the CLI secret never leaves the command.
+
+`signed-ask.ts` uses `node:http` because Node's `fetch` sends `sec-fetch-mode`, which the server refuses as a browser's.
+
+The server (`server/http/status-route.ts`) keeps each review's counts until its log or a reply file moves, and yields every 30 ms. The first ask after a start reads every log. A command waits 4 seconds for the answer and then reads for itself, and the server keeps what it counted for the next one.

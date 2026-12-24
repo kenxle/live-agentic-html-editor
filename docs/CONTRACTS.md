@@ -1570,6 +1570,16 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
   `script line re-injected after a rebuild, <n> ago`, when the helper healed the page (`last_heal_at`).
 - **Where it reads from:** `review.read` when a helper is up, 8 reviews at a time, and the projector
   off disk when not. A projection is a pure function of the log, so both paths agree.
+- **`status.read`** (`GET /lahe/v1/status`, optional `?session=<id>`) is one signed ask for every review
+  at once: the same credential and checks as `summary.read` (`cli_proof`), an `Origin` is refused, and
+  the answer is signed too. It answers `{complete, reviews: [{id, session, ready, drafts,
+  page_last_seen_at, last_heal_at}]}`: no token, path or word of a page. `ready` counts unanswered
+  ready items; before counting, waiting replies of a review with one are folded. `complete` is false
+  when a review or its `meta.json` could not be read, and then the command reads for itself. A plain
+  `lahe status` asks `review.read` only for reviews with something ready or a draft, and reads the
+  rest from `review.json`, or the log when it is newer. A session's drain learns its review ids from
+  it, so it reads no other session's `meta.json`. Any other answer (an older server, a bad signature,
+  none within 4 seconds) means the command reads as it does without the route.
 - **A review that could not be read** (its log, or the `meta.json` that says who owns it) is named on
   standard error: ``lahe status: review <id> could not be read just now (<why>), so what waits in it is
   not listed. Run this again``. What was read is printed first, and the exit code is `2`. A monitor's

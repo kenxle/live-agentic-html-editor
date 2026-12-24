@@ -2,20 +2,15 @@
  * read-when: Changing what lahe session list knows of a session, or how much it reads to say it.
  */
 
-import fs from "node:fs";
 import { AGENT_LIVENESS } from "../../contract/agent-liveness.ts";
-import { isJsonObject } from "../../contract/json-object.ts";
-import type { JsonObject } from "../../contract/json-object.ts";
-import type { ReviewJson } from "../../domain/review-json.ts";
 import { createStore, LEGACY_ID } from "../../server/sessions/agent-sessions.ts";
 import { handoffRev } from "../../server/sessions/liveness.ts";
 import type { Liveness } from "../../server/sessions/liveness.ts";
 import { cleanName } from "../../server/sessions/session-names.ts";
 import { createEventLog } from "../../server/store/event-log.ts";
-import { findJson } from "../../server/store/found-file.ts";
 import { project } from "../../server/store/review-projection.ts";
-import { eventsPath, reviewJsonPath } from "../../server/store/state-dir.ts";
 import { itemsOf, lastItemAt, openItems } from "../status/open-items.ts";
+import { writtenProjection } from "../status/read-reviews.ts";
 import { ago } from "../status/status-text.ts";
 import { createReviewIndex, reviewsOnDisk } from "../status/which-reviews.ts";
 
@@ -38,22 +33,6 @@ interface Work {
 }
 
 const NO_WORK: Work = { unanswered: 0, oldestUnansweredAt: null, lastItemAt: null };
-
-function isProjection(value: JsonObject): value is JsonObject & ReviewJson {
-  return Array.isArray(value["pages"]) && isJsonObject(value["review"]);
-}
-
-function writtenProjection(dir: string, id: string): ReviewJson | null {
-  try {
-    const written = fs.statSync(reviewJsonPath(dir, id)).mtimeMs;
-    const logged = fs.statSync(eventsPath(dir, id), { throwIfNoEntry: false })?.mtimeMs ?? 0;
-    if (logged > written) return null;
-    const found = findJson(reviewJsonPath(dir, id));
-    return found.state === "read" && isProjection(found.value) ? found.value : null;
-  } catch {
-    return null;
-  }
-}
 
 function reviewWork(dir: string, id: string, log: ReturnType<typeof createEventLog>): Work {
   let projection = writtenProjection(dir, id);

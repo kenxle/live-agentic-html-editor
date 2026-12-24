@@ -103,6 +103,19 @@ export function createReviewIndex(dir: string): ReviewIndex {
   };
 }
 
+export function serverOwned(
+  index: ReviewIndex,
+  ask: (session: string) => Promise<{ readonly complete: boolean; readonly reviews: readonly { readonly id: string }[] } | null>
+): OwnedReviews {
+  return {
+    async ownedBy(session) {
+      const answer = await ask(session);
+      return answer?.complete === true ? answer.reviews.map((one) => one.id) : index.idsOf(session);
+    },
+    unknown: () => index.unknown()
+  };
+}
+
 export async function whichReviews(
   args: { readonly session: string | null; readonly review: string | null },
   facts: { readonly dir: string; readonly owned: OwnedReviews }
