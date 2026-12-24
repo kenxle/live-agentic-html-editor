@@ -4,6 +4,7 @@
 
 import fs from "node:fs";
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
+import { DEFAULT_PORT } from "../../contract/helper-address.ts";
 import { createStore } from "../../server/sessions/agent-sessions.ts";
 import { handoffRev } from "../../server/sessions/liveness.ts";
 import type { ReviewOwners } from "../../server/store/review-owners.ts";
@@ -12,7 +13,7 @@ import type { Patience } from "../server/ask-server.ts";
 import { createPatience } from "../server/ask-server.ts";
 import type { Streams } from "../server/command.ts";
 import { askStatus } from "../server/signed-ask.ts";
-import { findServer } from "../server/find-server.ts";
+import { findServer, lookOnce } from "../server/find-server.ts";
 import { addresses, drain, lookAtReview, requestsFor, silentLine, summaryNeeded } from "./drain.ts";
 import type { Drained, DrainOptions, SeenFile, Unread } from "./drain.ts";
 import { answerCommand } from "./library-requests.ts";
@@ -249,7 +250,7 @@ async function printText(run: Run): Promise<number> {
   }
   const running: ServerSeen = reader.silentWhy() === null ? server : "silent";
   const top = [
-    ...(await pagesLines(file, running)),
+    ...(await pagesLines(file, running, async () => (await lookOnce(dir, DEFAULT_PORT)).state === "starting")),
     ...installLines(dir, file, server),
     ...(await menubarLines(dir, seams))
   ];
