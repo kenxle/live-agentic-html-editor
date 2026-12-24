@@ -15,7 +15,7 @@ const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 
-const service = require("../../src/service/index.js");
+const service = require("../../src/server/main.ts");
 const { tempRoot } = require("../helpers/sites_world.js");
 
 /** A server holding [::1] on a port whose 127.0.0.1 side is free, or null. */

@@ -17,15 +17,15 @@ const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
 
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const catalogReader = require("../../src/service/catalog_reader.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const catalogStore = require("../../src/service/catalog_store.js");
-const catalogLaunch = require("../../src/service/catalog_launch.js");
-const actionsModule = require("../../src/service/catalog_actions.js");
-const stateDir = require("../../src/service/state_dir.js");
-const vm = require("../../src/layer/catalog/view_model.js");
+const protocol = require("../../src/contract/library.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const catalogReader = require("../../src/server/library/reader.ts");
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const catalogStore = require("../../src/server/library/store.ts");
+const catalogLaunch = require("../../src/server/library/launch.ts");
+const actionsModule = require("../../src/server/library/actions.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const vm = Object.assign({}, require("../../src/browser/library-page/view-model.ts"), require("../../src/browser/library-page/state.ts"), require("../../src/browser/library-page/clicks.ts"), require("../../src/browser/library-page/answers.ts"), require("../../src/browser/library-page/library.ts"));
 const fixture = require("../fixtures/catalog_state.js");
 
 const LIST = require(path.join(__dirname, "..", "fixtures", "catalog_list.json"));

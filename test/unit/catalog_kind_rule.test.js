@@ -19,7 +19,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const catalogReader = require("../../src/service/catalog_reader.js");
+const catalogReader = require("../../src/server/library/reader.ts");
 const fixture = require("../fixtures/catalog_state.js");
 
 function reader(installed) {
@@ -64,12 +64,12 @@ test("a static review keeps origin null", () => {
 
 test("the drain carries a dev-server row's origin, so the refusal can name it", async () => {
   const os = require("node:os");
-  const protocol = require("../../src/shared/protocol.js");
-  const agentSessions = require("../../src/service/agent_sessions.js");
-  const logModule = require("../../src/service/log.js");
-  const reviewsModule = require("../../src/service/reviews.js");
-  const catalogRequests = require("../../src/service/catalog_requests.js");
-  const status = require("../../src/cli/commands/status.js");
+  const protocol = require("../../src/contract/safe-id.ts");
+  const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+  const logModule = require("../../src/server/store/event-log.ts");
+  const reviewsModule = require("../../src/server/store/reviews.ts");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+  const status = require("../../src/cli/commands/status.ts");
   const T0 = Date.parse("2026-09-28T16:00:00.000Z");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-kind-rule-"));
   const project = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-kind-project-"));

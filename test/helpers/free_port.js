@@ -21,8 +21,8 @@ const dgram = require("node:dgram");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
+const protocol = require("../../src/contract/helper-address.ts");
+const service = require("../../src/server/main.ts");
 
 const FIRST_PORT = 20000;
 const LAST_PORT = 31999;

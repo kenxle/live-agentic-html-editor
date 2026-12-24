@@ -19,13 +19,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const routes = require("../../src/service/routes.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const protocol = Object.assign({}, require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/field-class.ts"), require("../../src/contract/run-limits.ts"), require("../../src/contract/choice.ts"), require("../../src/contract/item-check.ts"), require("../../src/domain/mint.ts"), require("../../src/domain/page-identity.ts"), require("../../src/domain/stamp-source.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/item-status.ts"), require("../../src/domain/tool-round.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/page-check.ts"), require("../../src/domain/reply-unread.ts"), require("../../src/domain/accepted-page-texts.ts"), require("../../src/domain/subject.ts"), require("../../src/domain/change-text.ts"), require("../../src/domain/revert.ts"), require("../../src/domain/run-record.ts"), require("../../src/domain/run-check.ts"), require("../../src/domain/proofread.ts"), require("../../src/domain/choice-state.ts"));
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const routes = Object.assign({}, require("../../src/server/http/routes.ts"), require("../../src/server/http/route-match.ts"));
+const sessionCommand = require("../../src/cli/commands/session.ts");
+const { ACTIONS, parseSession } = require("../../src/cli/session/session-args.ts");
+const { rowLine, sessionRows } = require("../../src/cli/session/session-rows.ts");
 
 const FIELD = protocol.AGENT_LIVENESS.FIELD;
 
@@ -66,12 +68,12 @@ test("`lahe session name <id> <name>` sets and clears the name", async () => {
 
 test("`lahe session takeover <id> --name` parses, and --name is refused where it means nothing", () => {
   assert.deepEqual(
-    (({ action, id, name }) => ({ action, id, name }))(sessionCommand.parse(["takeover", "s_abc", "--name", "new window"])),
+    (({ action, id, name }) => ({ action, id, name }))(parseSession(["takeover", "s_abc", "--name", "new window"]).args),
     { action: "takeover", id: "s_abc", name: "new window" }
   );
-  assert.ok(sessionCommand.parse(["takeover", "s_abc", "--name"]).error, "--name needs a value");
-  assert.ok(sessionCommand.parse(["close", "s_abc", "--name", "x"]).error, "close takes no name");
-  assert.ok(sessionCommand.ACTIONS.includes("name"));
+  assert.equal(parseSession(["takeover", "s_abc", "--name"]).state, "bad", "--name needs a value");
+  assert.equal(parseSession(["close", "s_abc", "--name", "x"]).state, "bad", "close takes no name");
+  assert.ok(ACTIONS.includes("name"));
   assert.match(sessionCommand.USAGE, /lahe session name|name +/);
 });
 
@@ -81,15 +83,15 @@ test("`lahe session list` prints the name after the id, quoted, and --json carri
   store.create({ id: "s_list_named", name: 'lahe "updates" 9/16' });
   store.create({ id: "s_list_plain" });
 
-  const rows = sessionCommand.collect({ dir });
+  const rows = sessionRows({ dir, nowMs: Date.now() });
   const named = rows.find((row) => row.id === "s_list_named");
   const plain = rows.find((row) => row.id === "s_list_plain");
   assert.equal(named.name, 'lahe "updates" 9/16');
   assert.equal(plain.name, null);
 
-  const line = sessionCommand.listLine(named, Date.now());
+  const line = rowLine(named, Date.now());
   assert.ok(line.startsWith('s_list_named  "lahe \\"updates\\" 9/16"  open'), line);
-  assert.ok(sessionCommand.listLine(plain, Date.now()).startsWith("s_list_plain  open"));
+  assert.ok(rowLine(plain, Date.now()).startsWith("s_list_plain  open"));
 
   const text = await runSession(["list", "--state-dir", dir]);
   assert.match(text.stdout, /s_list_named {2}"lahe \\"updates\\" 9\/16"/);
@@ -115,7 +117,7 @@ function reviewWithTitle(dir, id, sessionId, title) {
   fs.writeFileSync(doc, "<p>doc</p>");
   const log = logModule.createEventLog({ dir });
   reviewsModule.createReviews({ dir, log }).create({ id, agent_session_id: sessionId, target_path: doc });
-  const file = require("../../src/service/state_dir.js").reviewJsonPath(dir, id);
+  const file = require("../../src/server/store/state-dir.ts").reviewJsonPath(dir, id);
   fs.writeFileSync(file, JSON.stringify({ review: {}, pages: [{ title, path: "/doc.html", items: [] }] }));
   const later = new Date(Date.now() + 60 * 1000);
   fs.utimesSync(file, later, later);

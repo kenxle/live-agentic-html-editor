@@ -36,9 +36,9 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, pollPage, pollUntil, placeCaret, startStaticServer, startService } = require("../helpers");
-const protocol = require("../../src/shared/protocol.js");
-const highlightModule = require("../../src/layer/highlight.js");
-const replayModule = require("../../src/layer/replay.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/script-tag.ts"));
+const highlightModule = Object.assign({}, require("../../src/browser/review-layer/protection/highlight-names.ts"), require("../../src/browser/review-layer/protection/passing-marks.ts"));
+const replayModule = require("../../src/browser/review-layer/review/settling.ts");
 
 const REVIEW = "change-highlight";
 const PAGE_FILE = "page.html";

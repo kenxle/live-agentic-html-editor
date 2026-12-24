@@ -40,7 +40,7 @@ const { toolsBundle } = require("./bundles");
  *
  * Called before page.goto. The fixture page's own script tag still fires; the
  * request is refused, so window.__lahe.stub never exists and every protection
- * assertion in the spec is about src/layer/protect.js.
+ * assertion in the spec is about src/browser/review-layer/protection/protect.ts.
  */
 async function blockStubLayer(page) {
   await page.route("**/assets/harness-stub.js", function (route) {
@@ -66,7 +66,7 @@ async function loadRealLayer(page, options = {}) {
     if (window.__lahe && window.__lahe.stub) {
       throw new Error(
         "the stub layer is loaded on this page. Call blockStubLayer(page) before goto, or these " +
-          "specs score the stub rather than src/layer/protect.js."
+          "specs score the stub rather than src/browser/review-layer/protection/protect.ts."
       );
     }
 

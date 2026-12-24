@@ -9,9 +9,9 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
-const markdown = require("../../src/service/markdown.js");
-const reviewCommand = require("../../src/cli/commands/review.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const markdown = require("../../src/server/rendering/doc-style.ts");
+const reviewCommand = require("../../src/cli/commands/review.ts");
+const sessionCommand = require("../../src/cli/commands/session.ts");
 const { onFreePort } = require("../helpers/free_port.js");
 
 function tempDir(prefix) {

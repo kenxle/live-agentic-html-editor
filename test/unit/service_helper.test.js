@@ -20,12 +20,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const stateDirModule = require("../../src/service/state_dir.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const service = require("../../src/service/index.js");
-const routes = require("../../src/service/routes.js");
+const protocol = Object.assign({}, require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const service = require("../../src/server/main.ts");
+const routes = Object.assign({}, require("../../src/server/http/routes.ts"), require("../../src/server/http/route-match.ts"));
 // The one place a poll interval is allowed to live. Nothing in the suite waits a
 // while and hopes; every wait below names the condition it is waiting for.
 const { pollUntil } = require("../helpers/poll.js");

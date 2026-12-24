@@ -15,9 +15,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const markdown = require("../../src/service/markdown.js");
-const rebuildModule = require("../../src/service/rebuild.js");
-const pageRoutes = require("../../src/service/page_routes.js");
+const markdown = require("../../src/server/rendering/artifact.ts");
+const rebuildModule = require("../../src/server/sites/rebuild.ts");
+const pageRoutes = require("../../src/server/sites/file-review.ts");
 const { sitesWorld, writeFile, getPage } = require("../helpers/sites_world.js");
 
 const SESSION = "s_many";
@@ -52,7 +52,7 @@ test("adding a second Markdown source keeps the first, and both pages keep the r
   fs.utimesSync(hub, later, later);
   fs.utimesSync(far, later, later);
   const rebuilder = rebuildModule.createRebuilder({ dir: w.state });
-  const meta = require("../../src/service/review_files.js").metaOnDisk(w.state, review.id);
+  const meta = require("../../src/server/store/review-files.ts").metaOnDisk(w.state, review.id);
   rebuilder.refresh(Object.assign({ id: review.id }, meta));
   assert.match(fs.readFileSync(hubArtifact, "utf8"), /The hub changed/);
   assert.match(fs.readFileSync(farArtifact, "utf8"), /The far changed/);

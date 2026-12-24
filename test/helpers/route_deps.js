@@ -5,10 +5,10 @@
 
 "use strict";
 
-const agentSessions = require("../../src/service/agent_sessions.js");
-const authModule = require("../../src/service/auth.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const sitesModule = require("../../src/service/sites.js");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const authModule = require("../../src/server/http/catalog-check.ts");
+const catalogRequests = require("../../src/server/library/requests.ts");
+const sitesModule = require("../../src/server/sites/sites.ts");
 
 function routeDeps(given) {
   const dir = given.dir || given.log.dir;

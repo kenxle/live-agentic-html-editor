@@ -14,10 +14,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const service = require("../../src/service/index.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const stateDir = require("../../src/service/state_dir.js");
+const service = require("../../src/server/main.ts");
+const sessionCommand = require("../../src/cli/commands/session.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
 const { spawn } = require("node:child_process");
 const { tempRoot } = require("../helpers/sites_world.js");
 const { freePort, ownHelper } = require("../helpers/free_port.js");

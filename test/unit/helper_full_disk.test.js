@@ -10,11 +10,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const logModule = require("../../src/service/log.js");
-const protocol = require("../../src/shared/protocol.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const stateDir = require("../../src/service/state_dir.js");
-const serviceModule = require("../../src/service/index.js");
+const logModule = require("../../src/server/store/event-log.ts");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"));
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const serviceModule = require("../../src/server/main.ts");
 const { startService } = require("../helpers/service.js");
 
 const REVIEW = "r-disk";

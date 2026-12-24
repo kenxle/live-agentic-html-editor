@@ -22,14 +22,15 @@ const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
-const stateDir = require("../../src/service/state_dir.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
+const protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/library.ts"));
+const service = require("../../src/server/main.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
 const { writeOldServerRecord } = require("../helpers/old_server_record.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const sessionCommand = require("../../src/cli/commands/session.ts");
+const { startOwnServer, stopOwnServer } = require("../helpers/own_server.js");
 const { onFreePort } = require("../helpers/free_port.js");
 
 const C = protocol.CATALOG;
@@ -98,8 +99,8 @@ async function started(t) {
   const dir = path.join(tempDir(), "state");
   const store = agentSessions.createStore({ dir });
   store.create({ id: "s_last" });
-  t.after(async () => { await sessionCommand.stopVerifiedHelper(dir).catch(() => {}); });
-  const { port } = await onFreePort((p) => sessionCommand.startHelper(dir, p));
+  t.after(async () => { await stopOwnServer(dir).catch(() => {}); });
+  const { port } = await onFreePort((p) => startOwnServer(dir, p));
   assert.notEqual(port, protocol.DEFAULT_PORT);
   return { dir, port, store };
 }

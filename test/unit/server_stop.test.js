@@ -14,9 +14,9 @@ const net = require("node:net");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const service = require("../../src/service/index.js");
+const protocol = Object.assign({}, require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const service = require("../../src/server/main.ts");
 const { pollUntil } = require("../helpers/poll.js");
 const { freePort, portInUse } = require("../helpers/free_port.js");
 const { raw, tempRoot } = require("../helpers/sites_world.js");
@@ -139,7 +139,7 @@ test("a post that waits its turn when the stop begins is stored before the stop 
 
 test("while posts wait in a stop, they are answered as before: the held reviews are let go afterwards", async (t) => {
   const dir = path.join(tempRoot("lahe-stop-"), "state");
-  const reviewFiles = require("../../src/service/review_files.js");
+  const reviewFiles = require("../../src/server/store/review-files.ts");
   const helper = await service.serve({ port: 0, pagesPort: 0, stateDir: dir, quiet: true, reviews: [REVIEW], origins: [ORIGIN] });
   t.after(() => helper.close());
   const held = [];

@@ -147,7 +147,7 @@ test.describe("AC6: the install is one documented command path", () => {
     expect(reviewId, "the script line is in the page").toBeTruthy();
     world.review = reviewId[1];
 
-    const protocol = require("../../src/shared/protocol.js");
+    const protocol = require("../../src/contract/script-tag.ts");
     const expected = protocol.scriptTag({
       src: /src="([^"]+)"/.exec(html)[1],
       review: world.review,

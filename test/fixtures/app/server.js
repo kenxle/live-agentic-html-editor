@@ -31,7 +31,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 
 const pages = require("./pages");
-const protocol = require("../../../src/shared/protocol.js");
+const protocol = require("../../../src/contract/script-tag.ts");
 
 const ASSET_ROOT = path.join(__dirname, "assets");
 const BUNDLE_PATH = path.join(__dirname, "..", "..", "..", "dist", "lahe-layer.js");

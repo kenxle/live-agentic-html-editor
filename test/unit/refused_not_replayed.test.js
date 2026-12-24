@@ -18,10 +18,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const record = require("../../src/shared/record.js");
-const replay = require("../../src/layer/replay.js");
-const anchor = require("../../src/layer/anchor.js");
-const fixtures = require("../../src/shared/record_fixtures.js").createFixtures({ seed: "refused-not-replayed" });
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-status.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/page-check.ts"), require("../../src/domain/accepted-page-texts.ts"));
+const replay = Object.assign({}, require("../../src/browser/review-layer/review/replay.ts"), require("../../src/browser/review-layer/review/replay-context.ts"), require("../../src/browser/review-layer/review/record-compare.ts"), require("../../src/browser/review-layer/review/conflicts.ts"), require("../../src/browser/review-layer/review/conflict-answer.ts"));
+const anchor = require("../../src/browser/review-layer/anchoring/mint-reference.ts");
+const fixtures = require("../support/data/record-fixtures.ts").createFixtures({ seed: "refused-not-replayed" });
 
 function el(tag, opts) {
   const options = opts || {};

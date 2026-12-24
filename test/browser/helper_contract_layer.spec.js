@@ -18,7 +18,7 @@ not-for: The CLI half of this check; see test/unit/helper_contract_cli.test.js.
 const { test, expect, startStaticServer, pollPage } = require("../helpers");
 const fw = require("./support/free_writing_page");
 const refusingHelper = require("./support/refusing_helper");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/service-contract.ts");
 
 let server;
 

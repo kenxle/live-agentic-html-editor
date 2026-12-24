@@ -17,10 +17,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const cli = require("../../src/cli/index.js");
-const protocol = require("../../src/shared/protocol.js");
-const styles = require("../../src/service/styles.js");
-const stateDirModule = require("../../src/service/state_dir.js");
+const cli = require("../../src/cli/main.ts");
+const protocol = require("../../src/contract/agent-commands.ts");
+const styles = require("../../src/server/rendering/styles.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures", "styles");
 

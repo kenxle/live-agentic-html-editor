@@ -16,12 +16,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const pageRoutes = require("../../src/service/page_routes.js");
-const markdown = require("../../src/service/markdown.js");
-const markdownLinks = require("../../src/service/markdown_links.js");
-const handledCheck = require("../../src/service/handled_check.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
+const pageRoutes = require("../../src/server/sites/page-files.ts");
+const markdown = require("../../src/server/rendering/markdown.ts");
+const markdownLinks = require("../../src/server/rendering/markdown-links.ts");
+const handledCheck = require("../../src/server/store/handled-check.ts");
+const protocol = require("../../src/contract/site-addresses.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
 const { sitesWorld, writeFile, getPage } = require("../helpers/sites_world.js");
 
 /** A hub Markdown page that links to doc.md in another folder, a review of it, and its mount. */

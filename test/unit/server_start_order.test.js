@@ -16,11 +16,11 @@ const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 
-const loginItem = require("../../src/service/login_item.js");
-const service = require("../../src/service/index.js");
+const loginItem = require("../../src/server/system/install-record.ts");
+const service = require("../../src/server/main.ts");
 const { freePort, freeUdpPort, portInUse } = require("../helpers/free_port.js");
 const { raw, tempRoot } = require("../helpers/sites_world.js");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/routes.ts");
 
 const LABEL = "lahe-test-" + process.pid;
 const LOGIN = { env: { XPC_SERVICE_NAME: LABEL }, ppid: 1 };

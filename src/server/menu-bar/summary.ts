@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { performance } from "node:perf_hooks";
 import type { MenuSections, MenuSummary } from "../../contract/menu-summary.ts";
 import { CATALOG } from "../../contract/library.ts";
-import { SUMMARY_VERSION } from "../../contract/protocol.ts";
+import { SUMMARY_VERSION } from "../../contract/headers.ts";
 import type { FoldedRows, SummaryPart } from "../library/listed-parts.ts";
 import { whyOf } from "../store/found-file.ts";
 import { catalogPath } from "../library/store.ts";
@@ -21,7 +21,7 @@ import { factsOf, sectionsOf } from "./sections.ts";
 import type { MenuRowFacts, Windows } from "./sections.ts";
 import { createUnreadReplies } from "./unread.ts";
 
-export { SUMMARY_VERSION } from "../../contract/protocol.ts";
+export { SUMMARY_VERSION } from "../../contract/headers.ts";
 
 export const BUDGET_MS = 30;
 

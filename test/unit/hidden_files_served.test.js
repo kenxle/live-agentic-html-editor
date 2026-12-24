@@ -20,7 +20,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const markdownLinks = require("../../src/service/markdown_links.js");
+const markdownLinks = Object.assign({}, require("../../src/server/sites/home-boundary.ts"), require("../../src/server/rendering/markdown-links.ts"));
 const { sitesWorld, writeFile, getPage } = require("../helpers/sites_world.js");
 
 function bindReview(w, folder, entry, source) {

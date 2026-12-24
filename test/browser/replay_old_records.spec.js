@@ -16,8 +16,8 @@ read-when: Changing replay for edit records made before run records, or when an 
 const path = require("node:path");
 const { test, expect, startStaticServer } = require("../helpers");
 const { openReplayPage, setItems } = require("./support/replay_run_page");
-const fixtures = require("../../src/shared/record_fixtures.js");
-const record = require("../../src/shared/record.js");
+const fixtures = require("../support/data/record-fixtures.ts");
+const record = require("../../src/contract/record.ts");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures");
 

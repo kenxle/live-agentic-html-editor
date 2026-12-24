@@ -72,10 +72,10 @@ var fs = require("node:fs");
 var path = require("node:path");
 var zlib = require("node:zlib");
 
-var protocol = require("../src/shared/protocol.js");
-var projection = require("../src/service/projection.js");
-var reviewFormat = require("../src/shared/review_format.js");
-var stateDir = require("../src/service/state_dir.js");
+var protocol = Object.assign({}, require("../src/contract/safe-id.ts"), require("../src/contract/events.ts"));
+var projection = Object.assign({}, require("../src/server/store/review-projection.ts"), require("../src/server/store/review-fold.ts"));
+var reviewFormat = require("../src/domain/review-json.ts");
+var stateDir = require("../src/server/store/state-dir.ts");
 
 var EVENT = protocol.EVENT;
 var EF = protocol.EVENT_FIELD;

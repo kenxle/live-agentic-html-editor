@@ -34,7 +34,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, pollPage, startStaticServer, startService, claimDecided } = require("../helpers");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/script-tag.ts");
 
 const REVIEW = "helper-restart-holds";
 const PAGE_FILE = "page.html";

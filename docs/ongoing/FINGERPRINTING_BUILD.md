@@ -28,8 +28,8 @@ in a live review (see the "Open questions, now decided" section there).
 
 ## What exists
 
-- `src/layer/anchor.js`, `src/layer/pointing.js`, `src/shared/regions.js`,
-  `src/shared/markers.js`: the August 26 engine work, uncommitted in the
+- `src/layer/anchor.js`, `src/browser/review-layer/anchoring/pointing.ts`, `src/browser/review-layer/anchoring/regions.ts`,
+  `src/contract/markers.ts`: the August 26 engine work, uncommitted in the
   working tree until task 1 lands it. Mints and finds the stamp, keeps two
   remembered identities (path and fingerprint), and has the whole point ladder
   (`bestGuess`, `whereItWas`, `verdictFor`). 61 unit tests pass.

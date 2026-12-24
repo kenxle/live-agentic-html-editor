@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const sitesModule = require("../../src/service/sites.js");
+const sitesModule = Object.assign({}, require("../../src/server/sites/sites.ts"), require("../../src/server/sites/site-entry.ts"), require("../../src/server/sites/site-names.ts"), require("../../src/server/sites/registry-files.ts"), require("../../src/server/sites/worktree.ts"), require("../../src/server/sites/cli-secret.ts"));
 const { tempRoot, writeFile, sitesWorld, getPage } = require("../helpers/sites_world.js");
 
 function caseInsensitive(dir) {

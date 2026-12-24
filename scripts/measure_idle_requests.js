@@ -123,10 +123,10 @@ function load(rel) {
   return require(path.join(ROOT, rel));
 }
 
-var storeModule = load("src/layer/store.js");
-var syncModule = load("src/layer/sync.js");
-var logModule = load("src/service/log.js");
-var reviewsModule = load("src/service/reviews.js");
+var storeModule = load("src/browser/review-layer/storage/store.ts");
+var syncModule = load("src/browser/review-layer/review/sync/sync.ts");
+var logModule = load("src/server/store/event-log.ts");
+var reviewsModule = load("src/server/store/reviews.ts");
 
 var PAGE_PATH = "/plan";
 

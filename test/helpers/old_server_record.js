@@ -15,8 +15,8 @@ read-when: Writing a Library test that needs the leftover record of a retired pa
 const fs = require("node:fs");
 const path = require("node:path");
 
-const stateDirModule = require("../../src/service/state_dir.js");
-const staticServers = require("../../src/service/static_servers.js");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const staticServers = require("../../src/server/sites/static-servers.ts");
 
 /**
  * @param {string} dir the state folder

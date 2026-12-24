@@ -1,4 +1,4 @@
-// read-when: Changing protection's vocabulary or its two predicates (src/layer/protect.js), or when its tests fail.
+// read-when: Changing protection's vocabulary or its two predicates (src/browser/review-layer/protection/protect.ts), or when its tests fail.
 // not-for: The three protection layers in a browser; see test/browser/protection_layers.spec.js.
 
 // Protection's vocabulary and its two predicates, without a browser.
@@ -24,7 +24,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const protect = require("../../src/layer/protect.js");
+const protect = Object.assign({}, require("../../src/browser/review-layer/protection/protect.ts"), require("../../src/browser/review-layer/protection/page-guard.ts"), require("../../src/browser/review-layer/protection/morph-frameworks.ts"));
+// Replay listens for a released edit. With no listener release() throws, on purpose.
+require("../../src/browser/review-layer/review/replay.ts");
 
 /** The smallest thing that answers contains() and carries attributes. */
 function fakeElement(attributes) {
@@ -109,7 +111,7 @@ test("marking writes every framework's skip attribute, plus the library's own ma
 });
 
 test("release runs a replay pass immediately, which is the commit seam", () => {
-  const replay = require("../../src/layer/replay.js");
+  const replay = Object.assign({}, require("../../src/browser/review-layer/review/replay.ts"), require("../../src/browser/review-layer/review/replay-context.ts"));
   const block = fakeElement({ "data-region": "live-note" });
   protect.mark(block, { reason: "edit_block" });
 
@@ -123,8 +125,8 @@ test("release runs a replay pass immediately, which is the commit seam", () => {
 });
 
 test("a release inside a write runs its pass after the write closes", async () => {
-  const replay = require("../../src/layer/replay.js");
-  const epoch = require("../../src/shared/epoch.js");
+  const replay = Object.assign({}, require("../../src/browser/review-layer/review/replay.ts"), require("../../src/browser/review-layer/review/replay-context.ts"));
+  const epoch = require("../../src/browser/review-layer/editing/write-epoch.ts");
   const block = fakeElement({ "data-region": "live-note" });
   protect.mark(block, { reason: "edit_block", item: "itm_1" });
   const before = replay.counters.passes;

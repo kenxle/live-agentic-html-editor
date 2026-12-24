@@ -24,8 +24,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const loginItem = require("../../src/service/login_item.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const loginItem = Object.assign({}, require("../../src/server/system/install-record.ts"), require("../../src/server/system/stop-hold.ts"));
+const { startOwnServer } = require("../helpers/own_server.js");
 
 const LABEL = "lahe-test-" + process.pid;
 
@@ -81,10 +81,10 @@ test("V27: lahe review's start path refuses while stopped, so the command exits 
   const w = world(t);
   writeMarker(w.dir, "2026-10-12T15:41:00.000Z");
   const launchd = unloadedLaunchd();
-  // session.startHelper is what lahe review, lahe session and lahe library
+  // ensureServer is what lahe review, lahe session and lahe library
   // call; nothing answers on this port, so it goes to the login item.
   await assert.rejects(
-    sessionCommand.startHelper(w.dir, w.record.port, { runner: launchd.runner, waitMs: 0 }),
+    startOwnServer(w.dir, w.record.port, { runner: launchd.runner, waitMs: 0 }),
     /stopped.*from the menu bar/i
   );
   assert.deepEqual(launchd.calls, []);
@@ -99,8 +99,8 @@ test("V27: lahe review's start path refuses while stopped, so the command exits 
 // ---------------------------------------------------------------------------
 
 const childProcess = require("node:child_process");
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
+const protocol = require("../../src/contract/helper-address.ts");
+const service = require("../../src/server/main.ts");
 const { freePort } = require("../helpers/free_port.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 

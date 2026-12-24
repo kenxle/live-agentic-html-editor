@@ -20,9 +20,9 @@ const net = require("node:net");
 const path = require("node:path");
 const { spawn, execFile } = require("node:child_process");
 
-const staticServers = require("../../src/service/static_servers.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
+const staticServers = Object.assign({}, require("../../src/server/sites/static-servers.ts"), require("../../src/server/sites/folder-pages.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/session-names.ts"), require("../../src/server/sessions/monitor-files.ts"), require("../../src/server/sessions/liveness.ts"), require("../../src/server/sessions/command-block.ts"));
 const { pollUntil } = require("../helpers/poll.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { sitesWorld, writeFile, getPage, raw, tempRoot } = require("../helpers/sites_world.js");
@@ -80,7 +80,7 @@ test("V35: every helper start stops a leftover page server, after its health pro
   const file = writeOldRecord(state, "s_before", {
     id: "ss_old", instance: "inst_old", root: root, port: old.port, ports: [old.port], pid: old.child.pid, started_at: startedAt
   });
-  const helper = await require("../../src/service/index.js").serve({ port: 0, stateDir: state, quiet: true, pagesPort: 0 });
+  const helper = await require("../../src/server/main.ts").serve({ port: 0, stateDir: state, quiet: true, pagesPort: 0 });
   t.after(() => helper.close());
   await pollUntil(() => !alive(old.child.pid), { timeoutMs: 10000, message: "the leftover page server to stop" });
   const record = await pollUntil(() => {

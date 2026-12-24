@@ -40,7 +40,7 @@ read-when: Changing how the library coexists with the page's own controls and re
 const { test: base, expect, pollPage } = require("../helpers");
 const { startAppServer } = require("../fixtures/app/server");
 const { withLayer } = require("./support/with_layer");
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
+const { createFixtures } = require("../support/data/record-fixtures.ts");
 
 const REVIEW = "living-review";
 const TOKEN = "living-token";

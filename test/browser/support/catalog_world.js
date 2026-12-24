@@ -27,7 +27,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const protocol = require("../../../src/shared/protocol.js");
+const protocol = require("../../../src/contract/helper-address.ts");
 const { freePort, portInUse } = require("../../helpers/free_port.js");
 const { stopTempHelpers } = require("../../helpers/temp_helpers.js");
 

@@ -12,14 +12,14 @@ var fs = require("node:fs");
 var os = require("node:os");
 var path = require("node:path");
 
-var protocol = require("../../../src/shared/protocol.js");
-var record = require("../../../src/shared/record.js");
-var stateDir = require("../../../src/service/state_dir.js");
-var logModule = require("../../../src/service/log.js");
-var projection = require("../../../src/service/projection.js");
-var reviewWriter = require("../../../src/service/review_writer.js");
-var agentSessions = require("../../../src/service/agent_sessions.js");
-var catalogReader = require("../../../src/service/catalog_reader.js");
+var protocol = require("../../../src/contract/events.ts");
+var record = Object.assign({}, require("../../../src/contract/record.ts"), require("../../../src/domain/item-revisions.ts"), require("../../../src/domain/reply-unread.ts"));
+var stateDir = require("../../../src/server/store/state-dir.ts");
+var logModule = require("../../../src/server/store/event-log.ts");
+var projection = Object.assign({}, require("../../../src/server/store/review-projection.ts"), require("../../../src/server/store/review-fold.ts"));
+var reviewWriter = require("../../../src/server/store/review-writer.ts");
+var agentSessions = require("../../../src/server/sessions/agent-sessions.ts");
+var catalogReader = require("../../../src/server/library/reader.ts");
 
 // Comment text in this fixture carries this; nothing in a summary may.
 var MARKER = "MARKER-menubar-comment-text-never-in-the-summary";

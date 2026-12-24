@@ -4,7 +4,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { REPLY_FILE } from "../../contract/protocol.ts";
+import { REPLY_FILE } from "../../contract/replies.ts";
 import { isMissing, whyOf } from "../store/found-file.ts";
 import { eventsPath, reviewDir } from "../store/state-dir.ts";
 

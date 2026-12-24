@@ -16,11 +16,11 @@ const http = require("node:http");
 const path = require("node:path");
 const { spawn, execFile } = require("node:child_process");
 
-const agentSessions = require("../../src/service/agent_sessions.js");
-const installCommand = require("../../src/cli/commands/install.js");
-const loginItem = require("../../src/service/login_item.js");
-const service = require("../../src/service/index.js");
-const stateDirModule = require("../../src/service/state_dir.js");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const installCommand = Object.assign({}, require("../../src/cli/commands/install.ts"), require("../../src/cli/install/install-parts.ts"));
+const loginItem = Object.assign({}, require("../../src/server/system/login-item.ts"), require("../../src/server/system/install-record.ts"));
+const service = require("../../src/server/main.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
 const { freePort, onFreePort, ownHelper, portInUse } = require("../helpers/free_port.js");
 const { pollUntil } = require("../helpers/poll.js");
 const { tempRoot, writeFile } = require("../helpers/sites_world.js");

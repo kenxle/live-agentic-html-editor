@@ -77,7 +77,7 @@ The contract paragraph in review.json, the skill's component table and COMPONENT
 | --- | --- |
 | The kind, the field, the grammar, the checker | `src/shared/record.js` |
 | The field's class, the drain shape, the contract paragraph | `src/shared/review_format.js`, `src/cli/status/drain-line.ts` |
-| The gesture | `src/shared/gestures.js` |
+| The gesture | `src/domain/gestures.ts` |
 | The tag attribute | `src/shared/protocol.js`, `src/server/sites/served-tag.ts` |
 | Arming, minting, the chip | `src/browser/review-layer/review/choices.ts` |
 | The rung | `src/browser/review-layer/anchoring/anchor.ts` |

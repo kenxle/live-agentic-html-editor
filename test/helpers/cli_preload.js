@@ -39,5 +39,5 @@ if (process.env.LAHE_TEST_ENDLESS_STOP) {
 
 if (process.env.LAHE_TEST_ASK_LIMITS) {
   const [tryMs, totalMs] = process.env.LAHE_TEST_ASK_LIMITS.split(",").map(Number);
-  Object.assign(require(path.join(SRC, "cli", "ask_helper.js")).LIMITS || {}, { tryMs, totalMs });
+  Object.assign(require(path.join(SRC, "cli", "server", "ask-server.ts")).LIMITS || {}, { tryMs, totalMs });
 }

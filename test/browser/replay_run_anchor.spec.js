@@ -16,7 +16,7 @@ read-when: Changing how replay compares a run record's anchor, or when a repaint
 const path = require("node:path");
 const { test, expect, startStaticServer } = require("../helpers");
 const { openReplayPage, setItems } = require("./support/replay_run_page");
-const fixtures = require("../../src/shared/record_fixtures.js");
+const fixtures = require("../support/data/record-fixtures.ts");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures");
 

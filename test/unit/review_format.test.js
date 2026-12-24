@@ -23,8 +23,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const rf = require("../../src/shared/review_format.js");
-const record = require("../../src/shared/record.js");
+const rf = Object.assign({}, require("../../src/domain/review-json.ts"), require("../../src/domain/review-text.ts"), require("../../src/domain/review-bounds.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/field-class.ts"), require("../../src/domain/page-identity.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/page-check.ts"));
 
 function anEdit(overrides) {
   return record.newItem(
@@ -852,7 +852,7 @@ test("the chain is bounded like every other locating hint", () => {
 // ---------------------------------------------------------------------------
 
 test("the text formatter shows a run as the anchor change, then the new blocks by type", () => {
-  const { createFixtures } = require("../../src/shared/record_fixtures.js");
+  const { createFixtures } = require("../support/data/record-fixtures.ts");
   const worked = createFixtures({ seed: "text" }).runFixtures().find((f) => f.name === "worked example").item;
   const text = rf.renderText({ id: "rev_text", items: [worked] });
   assert.match(text, /Anchor after the edit \(page text\): What changed/);
@@ -864,7 +864,7 @@ test("the text formatter shows a run as the anchor change, then the new blocks b
 });
 
 test("the text formatter names a split tail as moved text", () => {
-  const { createFixtures } = require("../../src/shared/record_fixtures.js");
+  const { createFixtures } = require("../support/data/record-fixtures.ts");
   const split = createFixtures({ seed: "text" }).runFixtures().find((f) => f.name === "split tail, no typing").item;
   const text = rf.renderText({ id: "rev_text", items: [split] });
   assert.match(text, /Paragraph \(moved from the anchor\): Second half zqxcanary\./);

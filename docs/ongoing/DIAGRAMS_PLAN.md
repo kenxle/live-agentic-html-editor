@@ -182,7 +182,7 @@ back to ready, not a fifth box.
   agents get wrong: why a draft is invisible to them, and why answering with a
   question does not take the item off their plate.
 
-**Why it does not exist yet:** `src/shared/lifecycle.js` says out loud that the
+**Why it does not exist yet:** `src/domain/lifecycle.ts` says out loud that the
 architecture's state diagram IS its transition table. The table is in the code.
 The diagram it points at is not, in current form.
 

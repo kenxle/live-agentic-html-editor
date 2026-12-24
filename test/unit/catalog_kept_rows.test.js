@@ -14,11 +14,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const agentSessions = require("../../src/service/agent_sessions.js");
-const catalogReader = require("../../src/service/catalog_reader.js");
-const catalogSites = require("../../src/service/catalog_sites.js");
-const sitesModule = require("../../src/service/sites.js");
-const staticServers = require("../../src/service/static_servers.js");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const catalogReader = require("../../src/server/library/reader.ts");
+const catalogSites = require("../../src/server/library/sites.ts");
+const sitesModule = require("../../src/server/sites/sites.ts");
+const staticServers = require("../../src/server/sites/static-servers.ts");
 const fixture = require("../fixtures/catalog_state.js");
 const { countFsCalls } = require("../helpers/fs_calls.js");
 const { tempRoot, writeFile } = require("../helpers/sites_world.js");

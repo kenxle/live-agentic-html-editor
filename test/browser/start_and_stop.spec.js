@@ -20,9 +20,9 @@ const { pathToFileURL } = require("node:url");
 const { test, expect, pollPage, pollUntil, placeCaret, startService, SERVICE_ENTRY } = require("../helpers");
 const { layerBundle } = require("./support/bundles");
 const { scriptTagFor, BUNDLE_ROUTE } = require("./support/with_layer");
-const protocol = require("../../src/shared/protocol.js");
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
-const stateDirModule = require("../../src/service/state_dir.js");
+const protocol = Object.assign({}, require("../../src/contract/routes.ts"), require("../../src/contract/script-tag.ts"));
+const { createFixtures } = require("../support/data/record-fixtures.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
 
 const NO_SERVER = "http://127.0.0.1:1";
 const API = protocol.route("events.append").path.replace(/\/events$/, "");

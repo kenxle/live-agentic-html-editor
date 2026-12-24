@@ -37,7 +37,7 @@ const { pollUntil, pollPage } = require("../helpers/poll");
 const { buildWorld, REPO_ROOT, CLI } = require("./support/catalog_world");
 const { gotoLibrary, openedTabHeading } = require("./support/library_page");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/json-object.ts"), require("../../src/contract/safe-id.ts"), require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/review-write.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
 
 // Pick this up sits behind the row's Hand to agent menu.
 async function pickUp(rowLocator) {
@@ -45,7 +45,7 @@ async function pickUp(rowLocator) {
   if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
   await rowLocator.locator('[data-act="pickup"]').click();
 }
-const VM = require("../../src/layer/catalog/view_model.js");
+const VM = require("../../src/browser/library-page/wording.ts");
 
 const SHOTS = path.join(REPO_ROOT, "docs", "features", "20260922.02_lahe_library");
 const T = VM.TEXT;

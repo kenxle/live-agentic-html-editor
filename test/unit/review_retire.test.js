@@ -13,11 +13,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const sitesModule = require("../../src/service/sites.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const logModule = require("../../src/service/log.js");
+const protocol = Object.assign({}, require("../../src/contract/site-addresses.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const sitesModule = require("../../src/server/sites/cli-secret.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const logModule = require("../../src/server/store/event-log.ts");
 const { sitesWorld, writeFile, raw, getPage } = require("../helpers/sites_world.js");
 
 const RETIRE = protocol.route("review.retire");

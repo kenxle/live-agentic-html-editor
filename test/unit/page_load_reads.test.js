@@ -16,7 +16,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { sitesWorld, writeFile, getPage } = require("../helpers/sites_world.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
 
 const PAGE = "<!doctype html><html><head><title>p</title></head><body><p>x</p></body></html>";
 

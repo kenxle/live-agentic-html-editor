@@ -29,8 +29,8 @@ const childProcess = require("node:child_process");
 
 const { test, expect, pollPage, claimDecided } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
-const loginItem = require("../../src/service/login_item.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const loginItem = Object.assign({}, require("../../src/server/system/login-item.ts"), require("../../src/server/system/install-record.ts"));
+const { startOwnServer } = require("../helpers/own_server.js");
 const { freePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
@@ -99,9 +99,9 @@ test("V51: replaced through the login item at a quiet moment, and the helper-ser
 
   // Without the install: the open window keeps a stale helper where it is.
   process.env.LAHE_SOURCE_DIR = path.join(newerSource(world.root, "clone-source"), "src");
-  const kept = await sessionCommand.startHelper(world.stateDir, world.port);
-  expect(kept.started, "a clone leaves a stale helper alone while a page is open").toBe(false);
-  expect(kept.keptForReviewer).toBeTruthy();
+  const kept = await startOwnServer(world.stateDir, world.port);
+  expect(kept.change, "a clone leaves a stale helper alone while a page is open").toBe("kept");
+  expect(kept.sentence).toBeTruthy();
 
   // Installed: the login item runs the clone named in install.json, which is
   // newer than the helper.
@@ -122,10 +122,9 @@ test("V51: replaced through the login item at a quiet moment, and the helper-ser
     child.unref();
     return { status: 0, output: "" };
   };
-  const replaced = await sessionCommand.startHelper(world.stateDir, world.port, { runner, quietMs: 200, quietMaxMs: 5000 });
-  expect(replaced.started, "replaced with the window still open").toBe(true);
-  expect(replaced.stale).toBe(true);
-  expect(replaced.keptForReviewer).toBeNull();
+  const replaced = await startOwnServer(world.stateDir, world.port, { runner, quietMs: 200, quietMaxMs: 5000 });
+  expect(replaced.change, "replaced with the window still open").toBe("replaced");
+  expect(replaced.why).toBe("older-code");
   expect(asked.length, "the new helper came from the login item, not a spawn").toBe(1);
   const after = JSON.parse(fs.readFileSync(path.join(world.stateDir, "service.json"), "utf8"));
   expect(after.pid).not.toBe(before.pid);

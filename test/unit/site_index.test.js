@@ -14,8 +14,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const sitesModule = require("../../src/service/sites.js");
-const pageRoutes = require("../../src/service/page_routes.js");
+const sitesModule = require("../../src/server/sites/sites.ts");
+const pageRoutes = require("../../src/server/sites/page-files.ts");
 const { tempRoot } = require("../helpers/sites_world.js");
 
 const within = (candidate, base) => candidate === base || candidate.indexOf(base + path.sep) === 0;

@@ -22,10 +22,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const stateDir = require("../../src/service/state_dir.js");
-const storeModule = require("../../src/layer/store.js");
+const protocol = Object.assign({}, require("../../src/contract/site-addresses.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/page-identity.ts"), require("../../src/domain/item-revisions.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
 const { sitesWorld, writeFile, raw, getPage } = require("../helpers/sites_world.js");
 
 const OLD_PORT = 51234;

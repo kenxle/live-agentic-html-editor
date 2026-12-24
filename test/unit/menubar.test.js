@@ -10,7 +10,7 @@ const path = require("node:path");
 
 test("the helper's 15-second beat runs menubar.tick for an always-on helper only", async (t) => {
   // The check reads install.json before anything else, on a Mac, and only then.
-  const service = require("../../src/service/index.js");
+  const service = require("../../src/server/main.ts");
   const own = Object.getOwnPropertyDescriptor(process, "platform");
   t.after(() => Object.defineProperty(process, "platform", own));
   const ticked = [];

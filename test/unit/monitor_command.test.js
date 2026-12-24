@@ -9,12 +9,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const monitor = require("../../src/cli/commands/monitor.js");
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const record = require("../../src/shared/record.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
+const monitor = require("../../src/cli/commands/monitor.ts");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/agent-commands.ts"));
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-monitor-"));
@@ -104,7 +104,7 @@ test("the real monitor wakes once on an ended review, and the drain it hands ove
   // closed only to end that loop, and a closed session refuses a drain, so
   // reopen it first.
   sessions.reopen("s_ended");
-  const status = require("../../src/cli/commands/status.js");
+  const status = require("../../src/cli/commands/status.ts");
   const drain = async () => {
     const out = [];
     await status.run(["--session", "s_ended", "--json", "--quiet"], {

@@ -129,14 +129,14 @@ function load(rel) {
   return require(path.join(ROOT, rel));
 }
 
-var record = load("src/shared/record.js");
-var protocol = load("src/shared/protocol.js");
-var storeModule = load("src/layer/store.js");
-var syncModule = load("src/layer/sync.js");
-var logModule = load("src/service/log.js");
-var projection = load("src/service/projection.js");
-var routes = load("src/service/routes.js");
-var stateDir = load("src/service/state_dir.js");
+var record = Object.assign({}, load("src/contract/record.ts"), load("src/domain/item-revisions.ts"));
+var protocol = load("src/contract/events.ts");
+var storeModule = load("src/browser/review-layer/storage/store.ts");
+var syncModule = load("src/browser/review-layer/review/sync/sync.ts");
+var logModule = load("src/server/store/event-log.ts");
+var projection = Object.assign({}, load("src/server/store/projection.ts"), load("src/server/store/projector.ts"), load("src/server/store/review-projection.ts"), load("src/server/store/review-fold.ts"));
+var routes = load("src/server/http/routes.ts");
+var stateDir = load("src/server/store/state-dir.ts");
 
 var REVIEW = "rmeasure00001";
 var PAGE = { origin: "http://127.0.0.1:4000", path: "/plan", title: "Plan", seq: 1 };

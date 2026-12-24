@@ -45,7 +45,7 @@ const {
   SERVICE_ENTRY
 } = require("../helpers");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/routes.ts"), require("../../src/contract/script-tag.ts"));
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BUNDLE_PATH = path.join(REPO_ROOT, "dist", "lahe-layer.js");

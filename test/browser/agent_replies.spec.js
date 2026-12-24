@@ -32,7 +32,7 @@ const {
   SERVICE_ENTRY
 } = require("../helpers");
 const { startAppServer } = require("../fixtures/app/server");
-const { applySuggestions } = require("../../src/shared/record.js");
+const { applySuggestions } = require("../../src/domain/proofread.ts");
 
 const REVIEW = "agent-loop-review";
 const EPHEMERAL_PORT = ["--port", "0"];

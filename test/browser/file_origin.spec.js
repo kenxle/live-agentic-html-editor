@@ -25,7 +25,7 @@ const http = require("node:http");
 
 const { test, expect } = require("../helpers");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"));
 
 /** A server that answers everything, records the Origin header it saw, and
  *  offers CORS as generously as a loopback helper ever could. */

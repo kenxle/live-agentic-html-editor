@@ -18,16 +18,17 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const projectionModule = require("../../src/service/projection.js");
-const stateDirModule = require("../../src/service/state_dir.js");
-const reviewFormat = require("../../src/shared/review_format.js");
-const status = require("../../src/cli/commands/status.js");
-const reply = require("../../src/cli/commands/reply.js");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/agent-commands.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const projectionModule = Object.assign({}, require("../../src/server/store/review-projection.ts"), require("../../src/server/store/review-fold.ts"));
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const reviewFormat = require("../../src/domain/review-json.ts");
+const status = require("../../src/cli/commands/status.ts");
+const { drainLine } = require("../../src/cli/status/drain-line.ts");
+const reply = require("../../src/cli/commands/reply.ts");
 
 const SESSION = "s_batch";
 const REVIEW = "r_batch";
@@ -141,7 +142,7 @@ function itemLine(text) {
 
 test("drainLine as a drain keeps each agent turn's status and agent and leaves out its words", () => {
   const projected = reviewFormat.projectItem(aFollowUp(), null, undefined, {});
-  const line = status.drainLine({ review: REVIEW }, projected, true);
+  const line = drainLine(REVIEW, projected, { drain: true, takenOverAt: null });
   const text = JSON.stringify(line);
   assert.equal(text.includes("FIRST-ANSWER-WORDS"), false, text);
   assert.equal(text.includes("SECOND-ANSWER-WORDS"), false, text);
@@ -154,7 +155,7 @@ test("drainLine as a drain keeps each agent turn's status and agent and leaves o
 
 test("drainLine as a drain keeps everything the reviewer wrote in the thread", () => {
   const projected = reviewFormat.projectItem(aFollowUp(), null, undefined, {});
-  const line = status.drainLine({ review: REVIEW }, projected, true);
+  const line = drainLine(REVIEW, projected, { drain: true, takenOverAt: null });
   assert.equal(line.note, "THIRD-REVIEWER-NOTE now the footer");
   assert.equal(line.thread[0].reviewer.note, "FIRST-REVIEWER-NOTE move the table");
   assert.equal(line.thread[1].reviewer.note, "SECOND-REVIEWER-NOTE and the heading");
@@ -168,7 +169,7 @@ test("drainLine leaves out the words of a current top-level reply too, and keeps
   });
   const projected = reviewFormat.projectItem(item, null, undefined, {});
   assert.ok(projected.reply && projected.reply.text, "the projection holds the reply");
-  const line = status.drainLine({ review: REVIEW }, projected, true);
+  const line = drainLine(REVIEW, projected, { drain: true, takenOverAt: null });
   assert.equal(JSON.stringify(line).includes("PENDING-QUESTION-WORDS"), false);
   assert.equal(line.reply.status, "question");
   assert.equal(line.reply.agent, "claude");
@@ -188,7 +189,7 @@ test("a proofread turn's fixes stay on the drain, because the contract sends the
     ]
   });
   const projected = reviewFormat.projectItem(item, null, undefined, {});
-  const line = status.drainLine({ review: REVIEW }, projected, true);
+  const line = drainLine(REVIEW, projected, { drain: true, takenOverAt: null });
   // The proofread question is the thread's last turn, and the reviewer's button
   // answers it, so its words stay with its fixes.
   assert.equal(line.thread[0].agent.text, "I placed it as written.");
@@ -197,7 +198,7 @@ test("a proofread turn's fixes stay on the drain, because the contract sends the
 
 test("drainLine without the drain flag prints the agent's words in full", () => {
   const projected = reviewFormat.projectItem(aFollowUp(), null, undefined, {});
-  const line = status.drainLine({ review: REVIEW }, projected);
+  const line = drainLine(REVIEW, projected, { drain: false, takenOverAt: null });
   assert.equal(line.thread[0].agent.text, FIRST_ANSWER);
   assert.equal(line.thread[1].agent.text, SECOND_ANSWER);
   assert.equal(line.thread[1].agent.reason, SECOND_REASON);
@@ -258,7 +259,7 @@ test("a question that is not the thread's last turn is dropped like any answer",
     agent: { status: "handled", agent: "claude", text: "LATER-ANSWER-WORDS done", reason: null, files: [], at: "2026-10-14T20:21:00.000Z" }
   };
   const projected = reviewFormat.projectItem(aFollowUp({ rev: 4, thread: questionThread(later) }), null, undefined, {});
-  const text = JSON.stringify(status.drainLine({ review: REVIEW }, projected, true));
+  const text = JSON.stringify(drainLine(REVIEW, projected, { drain: true, takenOverAt: null }));
   assert.equal(text.includes("ASKED-QUESTION-WORDS"), false);
   assert.equal(text.includes("LATER-ANSWER-WORDS"), false);
 });
@@ -286,10 +287,10 @@ test("after a takeover, a turn written before it keeps its words and a newer tur
 
 test("drainLine takes the takeover time as its fourth argument", () => {
   const projected = reviewFormat.projectItem(aFollowUp(), null, undefined, {});
-  const kept = status.drainLine({ review: REVIEW }, projected, true, "2026-10-14T20:05:00.000Z");
+  const kept = drainLine(REVIEW, projected, { drain: true, takenOverAt: "2026-10-14T20:05:00.000Z" });
   assert.equal(kept.thread[0].agent.text, FIRST_ANSWER, "turn at 20:01 is before 20:05");
   assert.equal(kept.thread[1].agent.text, undefined, "turn at 20:11 is after 20:05");
-  const never = status.drainLine({ review: REVIEW }, projected, true, null);
+  const never = drainLine(REVIEW, projected, { drain: true, takenOverAt: null });
   assert.equal(never.thread[0].agent.text, undefined, "a session never taken over drops them");
 });
 

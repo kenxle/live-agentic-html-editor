@@ -23,7 +23,7 @@ const { test, expect } = require("@playwright/test");
 const { startService, readEventLog, SERVICE_ENTRY } = require("../helpers");
 const { pollUntil, pollPage } = require("../helpers/poll");
 const { startAppServer } = require("../fixtures/app/server");
-const failures = require("../../src/shared/failures.js");
+const failures = require("../../src/contract/failures.ts");
 
 const REVIEW = "takeover-walk";
 const EPHEMERAL_PORT = ["--port", "0"];

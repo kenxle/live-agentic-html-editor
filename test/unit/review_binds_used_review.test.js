@@ -67,10 +67,10 @@ test("lahe review of a page a folder review holds binds the folder review, the o
   const origin = new URL(/^\s*open\s+(\S+)/m.exec(first.stdout)[1]).origin;
 
   // A committed comment on two.html, so the folder review holds it.
-  const record = require("../../src/shared/record.js");
-  const protocol = require("../../src/shared/protocol.js");
+  const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+  const protocol = require("../../src/contract/events.ts");
   const item = record.newItem({ kind: record.KIND.COMMENT, state: record.STATE.READY, note: "x", page_origin: origin, page_path: "/two.html", page_title: "t", page_seq: 1 });
-  require("../../src/service/log.js").createEventLog({ dir: world.state }).append(folderReview, [protocol.newEvent({
+  require("../../src/server/store/event-log.ts").createEventLog({ dir: world.state }).append(folderReview, [protocol.newEvent({
     event: protocol.EVENT.ITEM_READY, event_id: "ev_used_1", review: folderReview, item: item.id, rev: item.rev,
     page_path: "/two.html", page_title: "t", page_seq: 1, payload: { draft: false, record: item }
   })]);

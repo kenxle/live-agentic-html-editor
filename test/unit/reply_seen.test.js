@@ -28,14 +28,14 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const logModule = require("../../src/service/log.js");
-const stateDir = require("../../src/service/state_dir.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const projection = require("../../src/service/projection.js");
-const storeModule = require("../../src/layer/store.js");
-const overlay = require("../../src/layer/overlay.js");
-const tabDone = require("../../src/layer/tab_done.js");
+const logModule = require("../../src/server/store/event-log.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/library.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/mint.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/item-status.ts"), require("../../src/domain/tool-round.ts"), require("../../src/domain/page-check.ts"), require("../../src/domain/reply-unread.ts"));
+const projection = Object.assign({}, require("../../src/server/store/review-projection.ts"), require("../../src/server/store/review-fold.ts"));
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const overlay = Object.assign({}, require("../../src/browser/review-layer/rail/rail.ts"), require("../../src/browser/review-layer/rail/rail-names.ts"));
+const tabDone = require("../../src/browser/review-layer/rail/tabs/done.ts");
 
 const REVIEW = "reply-seen-review";
 const F = record.FIELD;
@@ -322,7 +322,7 @@ test("a polled reply.seen for the current reply is adopted into this browser's m
 // Fix round (code and security review of the integrated diff)
 // ---------------------------------------------------------------------------
 
-const syncModule = require("../../src/layer/sync.js");
+const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
 
 test("Hold holds agent work, not read marks: a held review posts its reply.seen and keeps the rest queued", async (t) => {
   const store = storeModule.createStore();

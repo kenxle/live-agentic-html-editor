@@ -41,9 +41,9 @@ var net = require("node:net");
 var os = require("node:os");
 var path = require("node:path");
 
-var loginItem = require("../src/service/login_item.js");
-var service = require("../src/service/index.js");
-var stateDirModule = require("../src/service/state_dir.js");
+var loginItem = Object.assign({}, require("../src/server/system/login-item.ts"), require("../src/server/system/service-manager.ts"), require("../src/server/system/install-record.ts"));
+var service = require("../src/server/main.ts");
+var stateDirModule = require("../src/server/store/state-dir.ts");
 
 var ENTRY = path.join(__dirname, "..", "bin", "lahe.js");
 var HOST = "127.0.0.1";

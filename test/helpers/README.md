@@ -484,7 +484,7 @@ make every browser self-test depend on an artifact no builder may refresh.
 The cost of that is that the stub holds copies of the kernel's names, and a copy
 drifts. The guard is `test/unit/harness_stub_vocabulary.test.js`, which reads the
 names out of the stub source and compares them against `src/shared/record.js`,
-`src/shared/gestures.js` and `src/layer/protect.js`. Rename a state, a kind, a
+`src/domain/gestures.ts` and `src/layer/protect.js`. Rename a state, a kind, a
 gesture, a protection counter, or a record field, and it fails in the unit suite
 with both spellings side by side, rather than in a browser test three phases later
 with a symptom that looks like a broken assertion.
@@ -501,7 +501,7 @@ everything else does.
 
 `test/helpers/service.js` exports `SERVICE_ENTRY` (the real one) and
 `STUB_SERVICE_ENTRY` (the stand-in). The real one is `src/server/direct-start.ts`,
-which starts a helper from its environment. `src/service/index.js` only hands
+which starts a helper from its environment. `src/server/main.ts` only hands
 names on: running it starts nothing.
 
 **The readiness contract it depends on:** the helper writes

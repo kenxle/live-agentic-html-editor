@@ -35,7 +35,7 @@ read-when: Changing how a human edit and an agent change coexist, or when typing
 const path = require("node:path");
 // The product's own string, not a copy of it: a conflict block's heading is
 // design copy, and a spec that re-types it drifts the day the copy changes.
-const LAHE_CONFLICT_TITLE = require("../../src/layer/replay.js").CONFLICT_TITLE;
+const LAHE_CONFLICT_TITLE = require("../../src/browser/review-layer/review/conflicts.ts").CONFLICT_TITLE;
 const {
   test,
   expect,

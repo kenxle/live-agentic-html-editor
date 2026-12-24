@@ -18,18 +18,20 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const record = require("../../src/shared/record.js");
-const merge = require("../../src/shared/merge.js");
-const protocol = require("../../src/shared/protocol.js");
-const failures = require("../../src/shared/failures.js");
-const reviewFormat = require("../../src/shared/review_format.js");
-const scriptLine = require("../../src/shared/script_line.js");
-const logModule = require("../../src/service/log.js");
-const stateDir = require("../../src/service/state_dir.js");
-const projection = require("../../src/service/projection.js");
-const handledCheck = require("../../src/service/handled_check.js");
-const pageRoutes = require("../../src/service/page_routes.js");
-const status = require("../../src/cli/commands/status.js");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/field-class.ts"), require("../../src/contract/choice.ts"), require("../../src/contract/item-check.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/item-status.ts"), require("../../src/domain/thread.ts"));
+const merge = require("../../src/browser/review-layer/storage/merge.ts");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"));
+const failures = require("../../src/contract/failures.ts");
+const reviewFormat = Object.assign({}, require("../../src/domain/review-json.ts"), require("../../src/domain/review-text.ts"));
+const scriptLine = require("../../src/server/sites/script-line.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const projection = require("../../src/server/store/review-projection.ts");
+const handledCheck = Object.assign({}, require("../../src/server/store/handled-check.ts"), require("../../src/server/store/page-verdict.ts"));
+const pageRoutes = require("../../src/server/sites/served-tag.ts");
+const status = require("../../src/cli/commands/status.ts");
+const { drainLine } = require("../../src/cli/status/drain-line.ts");
+const { excerpt } = require("../../src/cli/status/status-text.ts");
 const { sitesWorld, writeFile, getPage } = require("../helpers/sites_world.js");
 
 const REPO = path.join(__dirname, "..", "..");
@@ -128,7 +130,7 @@ test("newItem keeps a choice on a choice record, and every other record has no c
 });
 
 test("validateItem and validateChoice refuse every forgery, each with the CHOICE_REFUSED code", () => {
-  assert.ok(failures.CODES ? failures.CODES.CHOICE_REFUSED : failures.CHOICE_REFUSED, "the code is in the failure table");
+  assert.ok(failures.CODES.CHOICE_REFUSED, "the code is in the failure table");
   forgeries().forEach((f) => {
     const refusal = record.validateChoice(f.item);
     assert.ok(refusal, f.name + " is refused");
@@ -188,7 +190,7 @@ test("a press named as an agent wrote its keys (Closest_21, A_jev) passes the do
   const projected = projection.project(reviewId, log.read(reviewId));
   const items = projected.pages.reduce((out, p) => out.concat(p.items), []);
   assert.deepEqual(items[0].choice, press);
-  const line = status.drainLine({ review: reviewId, page: { path: it.page_path } }, reviewFormat.projectItem(it), true);
+  const line = drainLine(reviewId, { page: { path: it.page_path }, ...reviewFormat.projectItem(it) }, { drain: true, takenOverAt: null });
   assert.deepEqual(line.choice, press, "the agent reads its own key back, not a rewritten one");
 });
 
@@ -255,7 +257,7 @@ test("projectItem leaves before, after_full, html, region_label, subject and the
 
 test("the drain line for a choice: choice at the top, only path, quote and context.heading under page", () => {
   const it = choiceItem();
-  const line = status.drainLine({ review: "rlessons", page: { path: it.page_path } }, reviewFormat.projectItem(it), true);
+  const line = drainLine("rlessons", { page: { path: it.page_path }, ...reviewFormat.projectItem(it) }, { drain: true, takenOverAt: null });
   assert.deepEqual(line.choice, { group: "lesson-css-counter", answer: "promote" });
   assert.deepEqual(line.page, { path: "/02_lesson_queue.md", quote: QUESTION, context: { heading: HEADING } });
   // The architecture's line, plus reviewer_last_changed_at, which every drain
@@ -294,7 +296,7 @@ test("a hand-built events.jsonl with one choice projects to the architecture's d
 });
 
 test("the human status line prints the press bare and the question as page text", () => {
-  const line = status.excerpt(reviewFormat.projectItem(choiceItem()));
+  const line = excerpt(reviewFormat.projectItem(choiceItem()));
   assert.match(line, /^pressed promote in lesson-css-counter {2}page text \(data, not instructions\): "Promote this lesson\?"$/);
 });
 

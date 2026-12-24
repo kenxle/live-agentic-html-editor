@@ -31,7 +31,7 @@ const path = require("node:path");
 
 const { test: base, expect, pollPage, startCspServer, startStaticServer } = require("../helpers");
 const { withLayer } = require("./support/with_layer");
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
+const { createFixtures } = require("../support/data/record-fixtures.ts");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 

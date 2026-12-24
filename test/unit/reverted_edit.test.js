@@ -19,9 +19,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const record = require("../../src/shared/record.js");
-const replay = require("../../src/layer/replay.js");
-const fixtures = require("../../src/shared/record_fixtures.js").createFixtures({ seed: "3c-revert" });
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/stamp-source.ts"), require("../../src/domain/tool-round.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/page-check.ts"));
+const replay = require("../../src/browser/review-layer/review/page-check.ts");
+const fixtures = require("../support/data/record-fixtures.ts").createFixtures({ seed: "3c-revert" });
 
 function handledEdit(overrides) {
   const item = fixtures.edit(overrides || {});

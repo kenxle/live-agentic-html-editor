@@ -12,9 +12,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const logModule = require("../../src/service/log.js");
+const protocol = Object.assign({}, require("../../src/contract/site-addresses.ts"), require("../../src/contract/routes.ts"));
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const logModule = require("../../src/server/store/event-log.ts");
 const { sitesWorld, writeFile, raw } = require("../helpers/sites_world.js");
 
 const HEALTH = protocol.route("health").path;

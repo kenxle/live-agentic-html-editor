@@ -27,7 +27,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/library.ts");
 
 const ROOT = path.join(__dirname, "..", "..");
 const SCRIPT = path.join(ROOT, "scripts", "catalog_opens.py");

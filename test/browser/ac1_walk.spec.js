@@ -56,8 +56,8 @@ const {
   SERVICE_ENTRY
 } = require("../helpers");
 
-const protocol = require("../../src/shared/protocol.js");
-const exporter = require("../../src/layer/export.js");
+const protocol = require("../../src/contract/script-tag.ts");
+const exporter = require("../../src/browser/review-layer/review/export.ts");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BUNDLE_PATH = path.join(REPO_ROOT, "dist", "lahe-layer.js");

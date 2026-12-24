@@ -14,7 +14,7 @@ read-when: Changing block types, the bar's menu, hotkeys or lists in free writin
 
 const { test, expect, startStaticServer, pollPage } = require("../helpers");
 const fw = require("./support/free_writing_page");
-const { NEW_BLOCKS_MAX_BYTES, validateRun } = require("../../src/shared/record.js");
+const { NEW_BLOCKS_MAX_BYTES, validateRun } = Object.assign({}, require("../../src/contract/run-limits.ts"), require("../../src/domain/run-check.ts"));
 
 const MAC = process.platform === "darwin";
 const CHORD = {

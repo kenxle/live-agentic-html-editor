@@ -17,8 +17,8 @@ read-when: Changing the page check on a run record, or when a handled run is reo
 const path = require("node:path");
 const { test, expect, startStaticServer } = require("../helpers");
 const { openReplayPage, setItems } = require("./support/replay_run_page");
-const fixtures = require("../../src/shared/record_fixtures.js");
-const record = require("../../src/shared/record.js");
+const fixtures = require("../support/data/record-fixtures.ts");
+const record = require("../../src/contract/record.ts");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures");
 

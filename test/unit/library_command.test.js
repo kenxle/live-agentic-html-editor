@@ -14,15 +14,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
-const library = require("../../src/cli/commands/library.js");
+const protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/library.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/command-block.ts"));
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const { startOwnServer, stopOwnServer } = require("../helpers/own_server.js");
+const library = require("../../src/cli/commands/library.ts");
 const { openLibrary } = require("../../src/cli/library/open-library.ts");
 const { onFreePort } = require("../helpers/free_port.js");
-const cli = require("../../src/cli/index.js");
+const cli = require("../../src/cli/main.ts");
 
 const C = protocol.CATALOG;
 
@@ -72,7 +72,7 @@ test("lahe library starts the helper, attaches the session, and prints the Libra
   const store = agentSessions.createStore({ dir });
   store.create({ id: "s_agent", name: "document index" });
   store.create({ id: "s_second" });
-  t.after(async () => { await sessionCommand.stopVerifiedHelper(dir); });
+  t.after(async () => { await stopOwnServer(dir); });
 
   const started = await onFreePort(
     (p) => run(["--session", "s_agent", "--state-dir", dir, "--port", String(p), "--json"]),
@@ -129,8 +129,8 @@ test("lahe library with nobody attached mints a session with no reviews, attache
   const dir = tempDir();
   // The helper is started first, so a port another test took is retried
   // before any session is made (test/helpers/free_port.js).
-  const { port } = await onFreePort((p) => sessionCommand.startHelper(dir, p));
-  t.after(async () => { await sessionCommand.stopVerifiedHelper(dir); });
+  const { port } = await onFreePort((p) => startOwnServer(dir, p));
+  t.after(async () => { await stopOwnServer(dir); });
 
   const out = await run(["--name", "library bot", "--state-dir", dir, "--port", String(port)]);
   assert.equal(out.code, protocol.CLI_EXIT.OK, out.stderr);
@@ -156,8 +156,8 @@ test("lahe library with no --session always starts a new session and attaches it
   const dir = tempDir();
   // The helper is started first, so a port another test took is retried
   // before any session is made (test/helpers/free_port.js).
-  const { port } = await onFreePort((p) => sessionCommand.startHelper(dir, p));
-  t.after(async () => { await sessionCommand.stopVerifiedHelper(dir); });
+  const { port } = await onFreePort((p) => startOwnServer(dir, p));
+  t.after(async () => { await stopOwnServer(dir); });
 
   // The command cannot tell one agent from another, so it never hands out a
   // session that is already attached: that may be another agent's live one.
@@ -189,10 +189,10 @@ test("lahe library --session with --name names that session", async (t) => {
   const dir = tempDir();
   // The helper is started first, so a port another test took is retried
   // before any session is made (test/helpers/free_port.js).
-  const { port } = await onFreePort((p) => sessionCommand.startHelper(dir, p));
+  const { port } = await onFreePort((p) => startOwnServer(dir, p));
   const store = agentSessions.createStore({ dir });
   store.create({ id: "s_agent" });
-  t.after(async () => { await sessionCommand.stopVerifiedHelper(dir); });
+  t.after(async () => { await stopOwnServer(dir); });
 
   assert.equal((await run(["--name", "--state-dir", dir])).code, protocol.CLI_EXIT.BAD_USAGE);
 

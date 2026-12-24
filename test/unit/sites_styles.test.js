@@ -17,9 +17,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const styles = require("../../src/service/styles.js");
-const stateDirModule = require("../../src/service/state_dir.js");
-const markdown = require("../../src/service/markdown.js");
+const styles = require("../../src/server/rendering/style-install.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const markdown = require("../../src/server/rendering/artifact.ts");
 const { sitesWorld, writeFile, raw } = require("../helpers/sites_world.js");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures", "styles");

@@ -20,7 +20,7 @@ read-when: Changing the change field an edit commit sends the agent, or when an 
 
 const path = require("node:path");
 const { test, expect, startStaticServer, pollPage, placeCaret } = require("../helpers");
-const reviewFormat = require("../../src/shared/review_format.js");
+const reviewFormat = Object.assign({}, require("../../src/domain/review-json.ts"), require("../../src/domain/review-bounds.ts"));
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const FIXTURE = "test/fixtures/editing-doc.html";

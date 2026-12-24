@@ -39,12 +39,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const projection = require("../../src/service/projection.js");
-const storeModule = require("../../src/layer/store.js");
-const syncModule = require("../../src/layer/sync.js");
-const editingModule = require("../../src/layer/editing.js");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"));
+const record = require("../../src/contract/record.ts");
+const projection = require("../../src/server/store/review-projection.ts");
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
+const editingModule = require("../../src/browser/review-layer/editing/editing.ts");
 
 const REVIEW = "review-refused-reword";
 const DEBOUNCE = protocol.FLUSH.HELPER_DEBOUNCE_MS;
@@ -301,7 +301,7 @@ test("a refused edit left withdrawn by an older page still recovers on the next 
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const reviewFormat = require("../../src/shared/review_format.js");
+const reviewFormat = require("../../src/domain/review-json.ts");
 
 // A committed hand edit (it has history), as the browser holds it after commit.
 

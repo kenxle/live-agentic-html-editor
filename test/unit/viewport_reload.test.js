@@ -8,7 +8,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const sync = require("../../src/layer/sync.js");
+const sync = require("../../src/browser/review-layer/review/reload/reading-place.ts");
 
 function memoryStorage(initial) {
   const values = Object.assign(Object.create(null), initial || {});

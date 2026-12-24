@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 
 const { livePage, loadAgain, editRecord, passes } = require("./replay_live_page.js");
 const { seeded } = require("./browser/review-layer/support/random-page.ts");
-const replay = require("../../src/layer/replay.js");
+const replay = Object.assign({}, require("../../src/browser/review-layer/review/replay.ts"), require("../../src/browser/review-layer/review/conflicts.ts"));
 const { revertOf } = require("../../src/domain/revert.ts");
 const { bumpRev } = require("../../src/domain/item-revisions.ts");
 const { blockText } = require("../../src/domain/block-text.ts");

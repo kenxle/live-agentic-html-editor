@@ -25,9 +25,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const record = require("../../src/shared/record.js");
-const gestures = require("../../src/shared/gestures.js");
-const protect = require("../../src/layer/protect.js");
+const record = require("../../src/contract/record.ts");
+const gestures = require("../../src/domain/gestures.ts");
+const protect = require("../../src/browser/review-layer/protection/protect.ts");
 
 const STUB_PATH = path.join(__dirname, "..", "fixtures", "assets", "harness-stub.js");
 const source = fs.readFileSync(STUB_PATH, "utf8");
@@ -73,7 +73,7 @@ test("the stub's STATE values are the record module's four", () => {
   assert.equal(Object.keys(stubState).length, 4, "exactly four states; question and reopened are not states");
 });
 
-test("the stub's LAYER values are protect.js's three", () => {
+test("the stub's LAYER values are protect.ts's three", () => {
   const stubLayer = constBlock("LAYER");
   Object.keys(stubLayer).forEach((key) => {
     assert.equal(stubLayer[key], protect.LAYER[key], "stub LAYER." + key + " has drifted");
@@ -99,7 +99,7 @@ test("every gesture the stub names is a gesture the table defines", () => {
   });
 });
 
-test("the stub publishes protection's counters under protect.js's names", () => {
+test("the stub publishes protection's counters under protect.ts's names", () => {
   // The harness reads window.__lahe.counters.restores in
   // assertCaretRestoredAcrossRepaints. If 2B publishes a different name than the
   // stub, the assertion silently scores zero restores and every layer-three test
@@ -108,7 +108,7 @@ test("the stub publishes protection's counters under protect.js's names", () => 
     assert.match(
       source,
       new RegExp("counters\\." + name + "\\s*="),
-      "the stub should initialize counters." + name + ", which src/layer/protect.js publishes"
+      "the stub should initialize counters." + name + ", which protection/protect.ts publishes"
     );
   });
 });

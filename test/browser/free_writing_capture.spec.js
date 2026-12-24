@@ -13,7 +13,7 @@ read-when: Changing which record shapes typing produces in free writing, or when
 "use strict";
 
 const { test, expect, startStaticServer, pollPage } = require("../helpers");
-const fixtures = require("../../src/shared/record_fixtures.js").createFixtures().runFixtures();
+const fixtures = require("../support/data/record-fixtures.ts").createFixtures().runFixtures();
 const fw = require("./support/free_writing_page");
 
 function fixture(name) {

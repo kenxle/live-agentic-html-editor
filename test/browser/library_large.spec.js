@@ -12,7 +12,7 @@ const { startService, SERVICE_ENTRY } = require("../helpers");
 const { pollPage } = require("../helpers/poll");
 const { bigList, BIG_NOW } = require("../unit/browser/library-page/support/big-list.ts");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/routes.ts");
 const { gotoLibrary } = require("./support/library_page");
 
 const EPHEMERAL_PORT = ["--port", "0"];

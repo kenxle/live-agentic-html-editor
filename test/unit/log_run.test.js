@@ -16,13 +16,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const logModule = require("../../src/service/log.js");
-const stateDir = require("../../src/service/state_dir.js");
-const projection = require("../../src/service/projection.js");
-const service = require("../../src/service/index.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
+const logModule = require("../../src/server/store/event-log.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const projection = require("../../src/server/store/projector.ts");
+const service = require("../../src/server/main.ts");
+const protocol = require("../../src/contract/events.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/run-limits.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/run-record.ts"), require("../../src/domain/run-check.ts"));
+const { createFixtures } = require("../support/data/record-fixtures.ts");
 
 const fx = () => createFixtures({ seed: "logrun" });
 

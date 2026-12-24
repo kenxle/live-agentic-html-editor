@@ -12,9 +12,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const record = require("../../src/shared/record.js");
-const lifecycle = require("../../src/shared/lifecycle.js");
-const fixtures = require("../../src/shared/record_fixtures.js").createFixtures().runFixtures();
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/field-class.ts"), require("../../src/contract/run-limits.ts"), require("../../src/contract/choice.ts"), require("../../src/contract/item-check.ts"), require("../../src/domain/mint.ts"), require("../../src/domain/page-identity.ts"), require("../../src/domain/stamp-source.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/item-status.ts"), require("../../src/domain/tool-round.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/page-check.ts"), require("../../src/domain/reply-unread.ts"), require("../../src/domain/accepted-page-texts.ts"), require("../../src/domain/subject.ts"), require("../../src/domain/change-text.ts"), require("../../src/domain/revert.ts"), require("../../src/domain/run-record.ts"), require("../../src/domain/run-check.ts"), require("../../src/domain/proofread.ts"), require("../../src/domain/choice-state.ts"));
+const lifecycle = require("../../src/domain/lifecycle.ts");
+const fixtures = require("../support/data/record-fixtures.ts").createFixtures().runFixtures();
 
 function runItem() {
   return JSON.parse(JSON.stringify(fixtures.find((f) => f.name === "worked example").item));
@@ -52,17 +52,17 @@ test("undo on a handled item takes back; a not_handled one drops, as before", ()
 
 // ---- code_lead 20: a shape spelled once --------------------------------------
 
-test("the F1 layer files read placement names and block tags from src/shared, not their own copies", () => {
+test("the F1 layer files read placement names and block tags from src/contract, not their own copies", () => {
   const fs = require("node:fs");
   const path = require("node:path");
-  const read = (f) => fs.readFileSync(path.join(__dirname, "../../src/layer", f), "utf8");
+  const read = (f) => fs.readFileSync(path.join(__dirname, "../../src/browser/review-layer", f), "utf8");
   const engine = [
     "anchor", "mint-reference", "describe", "element-readers", "page-tree", "reading-session", "reference",
     "page-element", "page-reading", "page-headings", "element-markup", "signature", "identity", "candidates"
-  ].map((name) => "../browser/review-layer/anchoring/" + name + ".ts");
+  ].map((name) => "anchoring/" + name + ".ts");
   const protection = [
     "protect", "page-guard", "morph-frameworks", "region-key", "caret-offset", "block-snapshot", "run-snapshot"
-  ].map((name) => "../browser/review-layer/protection/" + name + ".ts");
+  ].map((name) => "protection/" + name + ".ts");
   for (const f of [...engine, ...protection]) {
     const code = read(f)
       .split("\n")

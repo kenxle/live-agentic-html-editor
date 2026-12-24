@@ -13,12 +13,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const failuresModule = require("../../src/shared/failures.js");
-const overlay = require("../../src/layer/overlay.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const storeModule = require("../../src/layer/store.js");
-const syncModule = require("../../src/layer/sync.js");
+const failuresModule = require("../../src/contract/failures.ts");
+const overlay = Object.assign({}, require("../../src/browser/review-layer/rail/rail.ts"), require("../../src/browser/review-layer/rail/rail-names.ts"));
+const protocol = Object.assign({}, require("../../src/contract/service-contract.ts"), require("../../src/contract/routes.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
 
 const REVIEW = "review-1";
 const HELPER = "http://127.0.0.1:7817";

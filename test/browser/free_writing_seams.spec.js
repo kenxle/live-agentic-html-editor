@@ -23,7 +23,7 @@ const { test, expect, pollPage, pollUntil } = require("../helpers");
 const fw = require("./support/free_writing_page");
 const world_ = require("./support/lahe_world");
 const agent = require("./support/scripted_agent");
-const { FLUSH } = require("../../src/shared/protocol.js");
+const { FLUSH } = require("../../src/contract/flush.ts");
 
 const {
   makeWorld,

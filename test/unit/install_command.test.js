@@ -20,12 +20,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
-const stateDir = require("../../src/service/state_dir.js");
-const loginItem = require("../../src/service/login_item.js");
-const installCommand = require("../../src/cli/commands/install.js");
-const menubar = require("../../src/service/menubar.js");
+const protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/agent-commands.ts"));
+const service = require("../../src/server/main.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const loginItem = Object.assign({}, require("../../src/server/system/login-item.ts"), require("../../src/server/system/install-record.ts"), require("../../src/server/system/stop-hold.ts"), require("../../src/server/system/admin-steps.ts"));
+const installCommand = Object.assign({}, require("../../src/cli/commands/install.ts"), require("../../src/cli/install/install-parts.ts"));
+const menubar = require("../../src/server/menu-bar/build.ts");
 const { fakeMac, writeMenubarSources } = require("../helpers/fake_mac.js");
 const { freePort, freeUdpPort, ownHelper } = require("../helpers/free_port.js");
 const net = require("node:net");
@@ -264,7 +264,7 @@ test("uninstall with nothing installed says so and succeeds", async (t) => {
 });
 
 test("lahe install and lahe uninstall are commands the dispatcher knows", async () => {
-  const cli = require("../../src/cli/index.js");
+  const cli = require("../../src/cli/main.ts");
   assert.ok(cli.COMMAND_NAMES.indexOf("install") !== -1);
   assert.ok(cli.COMMAND_NAMES.indexOf("uninstall") !== -1);
   assert.equal(typeof (await cli.COMMANDS.uninstall()).run, "function");

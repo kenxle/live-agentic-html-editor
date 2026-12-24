@@ -15,7 +15,7 @@ var fs = require("node:fs");
 var os = require("node:os");
 var path = require("node:path");
 
-var protocol = require("../../src/shared/protocol.js");
+var protocol = require("../../src/contract/library.ts");
 
 var SOURCE = path.join(__dirname, "catalog_state");
 

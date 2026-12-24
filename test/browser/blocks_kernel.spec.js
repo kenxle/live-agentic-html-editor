@@ -16,7 +16,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { test, expect, startStaticServer } = require("../helpers");
-const normalize = require("../../src/shared/normalize.js");
+const normalize = require("../../src/domain/run-match.ts");
 const corpus = require("../fixtures/free_writing/corpus.js");
 const { toolsBundle } = require("./support/bundles");
 

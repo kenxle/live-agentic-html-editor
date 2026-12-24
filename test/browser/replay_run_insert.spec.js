@@ -15,8 +15,8 @@ read-when: Changing replay's insert path for run records, or when a run is place
 const path = require("node:path");
 const { test, expect, startStaticServer } = require("../helpers");
 const { openReplayPage, setItems } = require("./support/replay_run_page");
-const fixtures = require("../../src/shared/record_fixtures.js");
-const record = require("../../src/shared/record.js");
+const fixtures = require("../support/data/record-fixtures.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/revert.ts"), require("../../src/domain/run-record.ts"));
 
 const FIXTURES = path.join(__dirname, "..", "fixtures");
 

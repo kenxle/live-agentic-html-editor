@@ -89,14 +89,30 @@ import * as storageStatus from "../../../src/browser/review-layer/review/sync/st
 import * as sync from "../../../src/browser/review-layer/review/sync/sync.ts";
 import * as windowHold from "../../../src/browser/review-layer/review/sync/window-hold.ts";
 import * as store from "../../../src/browser/review-layer/storage/store.ts";
+import * as agentCommands from "../../../src/contract/agent-commands.ts";
+import * as agentLiveness from "../../../src/contract/agent-liveness.ts";
 import * as choice from "../../../src/contract/choice.ts";
+import * as errorBody from "../../../src/contract/error-body.ts";
+import * as events from "../../../src/contract/events.ts";
 import * as failures from "../../../src/contract/failures.ts";
 import * as fieldClass from "../../../src/contract/field-class.ts";
+import * as flush from "../../../src/contract/flush.ts";
+import * as headers from "../../../src/contract/headers.ts";
+import * as helperAddress from "../../../src/contract/helper-address.ts";
 import * as itemCheck from "../../../src/contract/item-check.ts";
+import * as jsonObject from "../../../src/contract/json-object.ts";
+import * as library from "../../../src/contract/library.ts";
 import * as markers from "../../../src/contract/markers.ts";
-import * as protocol from "../../../src/contract/protocol.ts";
 import * as record from "../../../src/contract/record.ts";
+import * as replies from "../../../src/contract/replies.ts";
+import * as requestChecks from "../../../src/contract/request-checks.ts";
+import * as reviewWrite from "../../../src/contract/review-write.ts";
+import * as routes from "../../../src/contract/routes.ts";
 import * as runLimits from "../../../src/contract/run-limits.ts";
+import * as safeId from "../../../src/contract/safe-id.ts";
+import * as scriptTag from "../../../src/contract/script-tag.ts";
+import * as serviceContract from "../../../src/contract/service-contract.ts";
+import * as siteAddresses from "../../../src/contract/site-addresses.ts";
 import * as acceptedPageTexts from "../../../src/domain/accepted-page-texts.ts";
 import * as blockText from "../../../src/domain/block-text.ts";
 import * as changeText from "../../../src/domain/change-text.ts";
@@ -150,7 +166,11 @@ const STATELESS = {
     ...choiceState
   },
   sync: { ...blockScan },
-  protocol: { ...protocol },
+  protocol: {
+    ...agentCommands, ...agentLiveness, ...errorBody, ...events, ...flush, ...headers, ...helperAddress, ...jsonObject,
+    ...library, ...replies, ...requestChecks, ...reviewWrite, ...routes, ...safeId, ...scriptTag,
+    ...serviceContract, ...siteAddresses
+  },
   tabEdits: { ...edits }
 };
 

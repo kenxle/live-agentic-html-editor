@@ -16,9 +16,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const storeModule = require("../../src/layer/store.js");
-const commentsModule = require("../../src/layer/comments.js");
-const record = require("../../src/shared/record.js");
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const commentsModule = require("../../src/browser/review-layer/review/comments.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
 
 const PAGE = { origin: "http://127.0.0.1:4000", path: "/plan", title: "Plan", seq: 1, source_hint: null };
 
@@ -73,7 +73,7 @@ test("a comment keystroke whose write was refused does not post", (t) => {
   // the listener is what hands the record to sync.
   const backing = fullBacking();
   const store = storeModule.createStore({ backing: backing });
-  const syncModule = require("../../src/layer/sync.js");
+  const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
   const sync = syncModule.createSync({
     review: "review-ahead",
     token: "t",
@@ -128,7 +128,7 @@ test("a helper answer that cannot be written down is a chip, not an unhandled re
   const backing = fullBacking();
   const store = storeModule.createStore({ backing: backing });
   const raised = [];
-  const syncModule = require("../../src/layer/sync.js");
+  const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
   const sync = syncModule.createSync({
     review: "review-flush",
     token: "t",

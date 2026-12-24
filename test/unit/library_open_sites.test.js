@@ -16,12 +16,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const stateDirModule = require("../../src/service/state_dir.js");
-const staticServers = require("../../src/service/static_servers.js");
-const markdown = require("../../src/service/markdown.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"));
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+const catalogRequests = require("../../src/server/library/attach.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const staticServers = require("../../src/server/sites/static-servers.ts");
+const markdown = require("../../src/server/rendering/markdown-source.ts");
 const { writeOldServerRecord } = require("../helpers/old_server_record.js");
 const { sitesWorld, raw, writeFile, getPage } = require("../helpers/sites_world.js");
 
@@ -276,15 +276,15 @@ test("spec 20261015.01 R12: a moved row's launch hand-off is a takeover with no 
   w.helper.sites.bind({ root: fs.realpathSync(tree.folder), mode: "folder", entry: "page.html" });
   fs.renameSync(tree.wt, tree.wt + "-moved");
   await new Promise((resolve) => setImmediate(resolve));
-  const described = require("../../src/service/catalog_reader.js").createReader({ dir: w.state }).describeReview(review.id);
+  const described = require("../../src/server/library/reader.ts").createReader({ dir: w.state }).describeReview(review.id);
   assert.equal(described.kind, "static");
   assert.equal(described.site.moved, true);
-  const text = require("../../src/service/catalog_launch.js").handoffFor(w.state, described, { id: "q_test", session: "s_a" }, null);
+  const text = require("../../src/server/library/launch-handoff.ts").handoffFor(w.state, described, { id: "q_test", session: "s_a" }, null);
   assert.ok(text, "a hand-off message");
   assert.match(text, /takeover s_a/);
   assert.equal(text.indexOf(tree.wt), -1, "no worktree path");
   assert.equal(text.indexOf(tree.main), -1, "no main checkout path");
-  assert.equal(require("../../src/service/catalog_launch.js").launchRoot(described), path.dirname(fs.realpathSync(tree.copy)));
+  assert.equal(require("../../src/server/library/launch-handoff.ts").launchRoot(described), path.dirname(fs.realpathSync(tree.copy)));
 });
 
 test("spec 20261015.01 R12: a hand-over refused for no agent, or held for a confirm, gives the moved document no address and records nothing", async (t) => {

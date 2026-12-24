@@ -19,8 +19,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const reply = require("../../src/cli/commands/reply.js");
-const protocol = require("../../src/shared/protocol.js");
+const reply = require("../../src/cli/commands/reply.ts");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/agent-commands.ts"));
 
 const REVIEW = "rev_test";
 
@@ -233,8 +233,8 @@ test("--text - with an empty stdin is a refusal, not a reply with nothing in it"
 
 test("a rev the projection disagrees with warns on stderr and still writes the line", async () => {
   const dir = aStateDir();
-  const log = require("../../src/service/log.js").createEventLog({ dir: dir });
-  const record = require("../../src/shared/record.js");
+  const log = require("../../src/server/store/event-log.ts").createEventLog({ dir: dir });
+  const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
   const item = record.newItem({
     id: "itm_live",
     kind: record.KIND.COMMENT,

@@ -21,15 +21,15 @@ const os = require("node:os");
 const path = require("node:path");
 const http = require("node:http");
 
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
-const stateDirModule = require("../../src/service/state_dir.js");
-const markdown = require("../../src/service/markdown.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"));
+const service = require("../../src/server/main.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const markdown = require("../../src/server/rendering/doc-style.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
 const { writeOldServerRecord } = require("../helpers/old_server_record.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
+const catalogRequests = require("../../src/server/library/attach.ts");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const REVIEW = "review-cat-1";
@@ -470,7 +470,7 @@ test("catalog.asset serves each allowlisted file with its content type, and noth
   const helper = await startHelper();
   const port = helper.port;
   try {
-    const catalogPage = require("../../src/service/catalog_page.js");
+    const catalogPage = require("../../src/server/library/page.ts");
     const names = Object.keys(catalogPage.ASSETS);
     // The allowlist is the architecture's, exactly.
     assert.deepEqual(
@@ -511,7 +511,7 @@ test("catalog.asset returns 404 with no file bytes for ../, %2e%2e%2f, an absolu
   const port = helper.port;
   const pkg = fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8");
   const marker = JSON.parse(pkg).name;
-  const passwdish = fs.readFileSync(path.join(REPO_ROOT, "src", "service", "index.js"), "utf8").slice(0, 60);
+  const passwdish = fs.readFileSync(path.join(REPO_ROOT, "src", "server", "main.ts"), "utf8").slice(0, 60);
   try {
     const attempts = [
       "../package.json",

@@ -27,7 +27,7 @@ const { startStaticServer } = require("../helpers/servers");
 const world$ = require("./support/lahe_world");
 const styles = require("./support/style_fixtures");
 const { addTools, withLayer } = require("./support/with_layer");
-const { paneForItem } = require("../../src/layer/overlay.js");
+const { paneForItem } = require("../../src/browser/review-layer/rail/card-place.ts");
 
 const SHOT_DIR = process.env.LAHE_SCREENSHOT_DIR || null;
 const FIXTURES = path.join(__dirname, "..", "fixtures");

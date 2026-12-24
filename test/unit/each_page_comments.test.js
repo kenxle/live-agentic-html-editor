@@ -25,10 +25,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
+const protocol = Object.assign({}, require("../../src/contract/site-addresses.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
 const { sitesWorld, writeFile, raw, getPage } = require("../helpers/sites_world.js");
 
 const READ = protocol.route("records.read");
@@ -171,7 +171,7 @@ test("two reviews whose old ports and paths collide each get only their own reco
   assert.deepEqual(resA.json.others, []);
   assert.deepEqual(resB.json.others, []);
   // Each record maps to its own review's file, though the port and path collide.
-  const pageRoutes = require("../../src/service/page_routes.js");
+  const pageRoutes = Object.assign({}, require("../../src/server/sites/site-registry.ts"), require("../../src/server/sites/page-files.ts"));
   const entry = pageRoutes.registryFor(w.state);
   assert.equal(pageRoutes.fileOfItem(w.state, entry, rb, itemB), path.join(realB, "index.html"));
   assert.equal(pageRoutes.fileOfItem(w.state, entry, ra, itemA), path.join(realA, "index.html"));

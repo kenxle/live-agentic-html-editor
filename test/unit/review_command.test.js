@@ -35,10 +35,10 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const logModule = require("../../src/service/log.js");
-const projectionModule = require("../../src/service/projection.js");
+const protocol = require("../../src/contract/events.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const projectionModule = require("../../src/server/store/review-projection.ts");
 const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");

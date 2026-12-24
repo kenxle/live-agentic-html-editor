@@ -7,8 +7,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const { fakePage } = require("../helpers/fake_rail_page.js");
-const record = require("../../src/shared/record.js");
-const failures = require("../../src/shared/failures.js");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const failures = require("../../src/contract/failures.ts");
 const { createCardList } = require("../../src/browser/review-layer/rail/card-list.ts");
 const { createRailMemory } = require("../../src/browser/review-layer/rail/rail-memory.ts");
 const { NOT_HELD } = require("../../src/browser/review-layer/rail/held-queue.ts");

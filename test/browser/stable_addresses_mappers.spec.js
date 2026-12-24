@@ -26,13 +26,13 @@ const os = require("node:os");
 const path = require("node:path");
 const { test, expect } = require("@playwright/test");
 
-const service = require("../../src/service/index.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const stateDir = require("../../src/service/state_dir.js");
-const handledCheck = require("../../src/service/handled_check.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const scriptLine = require("../../src/shared/script_line.js");
+const service = require("../../src/server/main.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const handledCheck = require("../../src/server/store/handled-check.ts");
+const protocol = Object.assign({}, require("../../src/contract/site-addresses.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"), require("../../src/contract/script-tag.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const scriptLine = require("../../src/server/sites/script-line.ts");
 
 const SHOT_DIR = process.env.LAHE_SCREENSHOT_DIR || null;
 

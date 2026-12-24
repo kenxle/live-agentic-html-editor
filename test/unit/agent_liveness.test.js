@@ -6,9 +6,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { routeRow } = require("../helpers/contract_doc.js");
 
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const overlay = require("../../src/layer/overlay.js");
+const protocol = require("../../src/contract/agent-liveness.ts");
+const agentSessions = require("../../src/server/sessions/liveness.ts");
+const overlay = Object.assign({}, require("../../src/browser/review-layer/rail/rail.ts"), require("../../src/browser/review-layer/rail/rail-names.ts"));
 
 const NOW = Date.parse("2026-08-18T12:00:00.000Z");
 const LIVENESS = protocol.AGENT_LIVENESS;

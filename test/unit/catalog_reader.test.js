@@ -15,11 +15,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const catalogReader = require("../../src/service/catalog_reader.js");
-const staticServers = require("../../src/service/static_servers.js");
-const sitesModule = require("../../src/service/sites.js");
-const catalogSites = require("../../src/service/catalog_sites.js");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+const catalogReader = require("../../src/server/library/reader.ts");
+const staticServers = require("../../src/server/sites/static-servers.ts");
+const sitesModule = require("../../src/server/sites/sites.ts");
+const catalogSites = require("../../src/server/library/sites.ts");
 const fixture = require("../fixtures/catalog_state.js");
 
 const LIST_FIXTURE = path.join(__dirname, "..", "fixtures", "catalog_list.json");
@@ -527,7 +527,7 @@ test("attached names the attached session and whether its monitor is live", asyn
 
 /** A reader wired to the real queue over the fixture, as the helper wires it. */
 function queueReader(installed) {
-  const catalogRequests = require("../../src/service/catalog_requests.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
   const queue = catalogRequests.createQueue({ dir: installed.dir, pidAlive: () => true, log: () => {} });
   return catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true
@@ -535,7 +535,7 @@ function queueReader(installed) {
 }
 
 test("attached: the later of two attaches wins", async () => {
-  const catalogRequests = require("../../src/service/catalog_requests.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
   const installed = fixture.install();
   const reader = queueReader(installed);
   catalogRequests.writeAttach(installed.dir, "s_coach", Date.parse("2026-09-28T15:50:00.000Z"));
@@ -545,7 +545,7 @@ test("attached: the later of two attaches wins", async () => {
 });
 
 test("attached: a stale heartbeat gives watching false", async () => {
-  const catalogRequests = require("../../src/service/catalog_requests.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
   const installed = fixture.install();
   catalogRequests.writeAttach(installed.dir, "s_old3", Date.parse("2026-09-28T15:50:00.000Z"));
   const list = await queueReader(installed).list(installed.nowMs);
@@ -553,7 +553,7 @@ test("attached: a stale heartbeat gives watching false", async () => {
 });
 
 test("attached: an attach with nothing on disk behind it is no agent", async () => {
-  const catalogRequests = require("../../src/service/catalog_requests.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
   const installed = fixture.install();
   const reader = queueReader(installed);
   assert.equal((await reader.list(installed.nowMs)).attached, null, "no attach at all");
@@ -576,12 +576,12 @@ test("request carries the latest request on the review with the agent's name", a
 });
 
 test("wired to 1.4's real queue: attached comes from readAttached and each row's request from requestsAt", async () => {
-  const catalogRequests = require("../../src/service/catalog_requests.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
   const installed = fixture.install();
   const now = installed.nowMs;
   // The fixture's s_index is closed; the queue counts a closed session as not
   // listening, so the attached agent is reopened first, as a live one would be.
-  require("../../src/service/agent_sessions.js").createStore({ dir: installed.dir }).reopen("s_index");
+  require("../../src/server/sessions/agent-sessions.ts").createStore({ dir: installed.dir }).reopen("s_index");
   catalogRequests.writeAttach(installed.dir, "s_index", now - 5 * MINUTE);
   const queue = catalogRequests.createQueue({ dir: installed.dir, writeExpired: true, pidAlive: () => true, log: () => {} });
   const waiting = queue.append({ action: "pickup", review: "r_brief", session: "s_coach", for: "s_index" }, now - 2 * MINUTE);
@@ -605,11 +605,11 @@ test("one list call reads catalog-requests.jsonl once, not once per row, and eve
   // The page polls every POLL_MS; before this, each row's requestFor re-read
   // and re-folded the whole queue file, so a few hundred rows meant a few
   // hundred reads per poll.
-  const catalogRequests = require("../../src/service/catalog_requests.js");
-  const stateDir = require("../../src/service/state_dir.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+  const stateDir = require("../../src/server/store/state-dir.ts");
   const installed = fixture.install();
   const now = installed.nowMs;
-  require("../../src/service/agent_sessions.js").createStore({ dir: installed.dir }).reopen("s_index");
+  require("../../src/server/sessions/agent-sessions.ts").createStore({ dir: installed.dir }).reopen("s_index");
   catalogRequests.writeAttach(installed.dir, "s_index", now - 5 * MINUTE);
   const queueFile = stateDir.catalogRequestsPath(installed.dir);
   let queueReads = 0;
@@ -636,7 +636,7 @@ test("one list call reads catalog-requests.jsonl once, not once per row, and eve
 });
 
 test("attached.watching is the queue's own answer when the attach carries one, so the header and Open agree", async () => {
-  const catalogRequests = require("../../src/service/catalog_requests.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
   const installed = fixture.install();
   // s_index has a fresh heartbeat but is closed: the queue will not hand it a
   // request, so the Library must not say it is watching.
@@ -650,12 +650,12 @@ test("attached.watching is the queue's own answer when the attach carries one, s
 test("attached.closed is true when the attached session has closed_at, and false once it is reopened", async () => {
   // The page's header reads it: a closed attached session says "No agent
   // attached", not "stopped watching".
-  const catalogRequests = require("../../src/service/catalog_requests.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
   const installed = fixture.install();
   catalogRequests.writeAttach(installed.dir, "s_index", installed.nowMs - 5 * MINUTE);
   const reader = queueReader(installed);
   assert.equal((await reader.list(installed.nowMs)).attached.closed, true, "the fixture's s_index is closed");
-  require("../../src/service/agent_sessions.js").createStore({ dir: installed.dir }).reopen("s_index");
+  require("../../src/server/sessions/agent-sessions.ts").createStore({ dir: installed.dir }).reopen("s_index");
   const reopened = (await reader.list(installed.nowMs)).attached;
   assert.equal(reopened.closed, false);
   assert.equal(reopened.watching, true);
@@ -760,10 +760,10 @@ test("CR5: origin events an Open's swap appends do not move a review's last; the
 });
 
 test("an expired request's reason reaches the list, so the page can word attach_changed and a dead monitor apart", async () => {
-  const catalogRequests = require("../../src/service/catalog_requests.js");
+  const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
   const installed = fixture.install();
   const now = installed.nowMs;
-  require("../../src/service/agent_sessions.js").createStore({ dir: installed.dir }).reopen("s_index");
+  require("../../src/server/sessions/agent-sessions.ts").createStore({ dir: installed.dir }).reopen("s_index");
   catalogRequests.writeAttach(installed.dir, "s_index", now - 5 * MINUTE);
   const queue = catalogRequests.createQueue({ dir: installed.dir, writeExpired: true, pidAlive: () => true, log: () => {} });
   queue.append({ action: "launch", review: "r_brief", session: "s_coach", for: "s_index" }, now - 2 * MINUTE);
@@ -779,7 +779,7 @@ test("an expired request's reason reaches the list, so the page can word attach_
 // --- phase 8: listening, working, or last active --------------------------------
 
 function stampActivity(installed, sessionId, atMs) {
-  const stateDir = require("../../src/service/state_dir.js");
+  const stateDir = require("../../src/server/store/state-dir.ts");
   stateDir.writeAtomic(stateDir.activityPath(installed.dir, sessionId), JSON.stringify({ [protocol.MONITOR.ACTIVITY_FIELD.AT]: new Date(atMs).toISOString() }) + "\n");
 }
 
@@ -896,8 +896,8 @@ test("last: with no readable event, it is review.json's generated time, else met
 // --- project labels for files under a .claude folder ---------------------------
 
 function extraReview(installed, id, target) {
-  const reviewsModule = require("../../src/service/reviews.js");
-  const logModule = require("../../src/service/log.js");
+  const reviewsModule = require("../../src/server/store/reviews.ts");
+  const logModule = require("../../src/server/store/event-log.ts");
   reviewsModule.createReviews({ dir: installed.dir, log: logModule.createEventLog({ dir: installed.dir }) }).create({ id, agent_session_id: "s_coach", target_path: target });
 }
 
@@ -952,11 +952,11 @@ test("project_path: outside any project it is the ~ path, and under ~/.claude it
 
 // --- names, pages and folds from Ken's preview ---------------------------------
 
-const recordMod = require("../../src/shared/record.js");
+const recordMod = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
 
 /** One ready comment on `pagePath` of a review, with the page's title. */
 function commentOnPage(installed, reviewId, pagePath, title, n, atMs) {
-  const logModule = require("../../src/service/log.js");
+  const logModule = require("../../src/server/store/event-log.ts");
   const log = logModule.createEventLog({ dir: installed.dir });
   const at = new Date(atMs).toISOString();
   const it = recordMod.newItem({

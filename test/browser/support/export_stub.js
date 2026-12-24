@@ -34,7 +34,7 @@ const REPO_ROOT = path.join(__dirname, "..", "..", "..");
 const REVIEW_FORMAT = path.join(REPO_ROOT, "src", "shared", "review_format.js");
 const RECORD = path.join(REPO_ROOT, "src", "shared", "record.js");
 const NORMALIZE = path.join(REPO_ROOT, "src", "shared", "normalize.js");
-const MARKERS = path.join(REPO_ROOT, "src", "shared", "markers.js");
+const MARKERS = path.join(REPO_ROOT, "src", "contract", "markers.ts");
 
 // The stub's own body, evaluated in the page. It is a string because it runs in
 // the browser and this file runs in Node.

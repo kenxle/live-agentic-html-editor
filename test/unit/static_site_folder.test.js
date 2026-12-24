@@ -27,7 +27,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { folderEntryPage } = require("../../src/service/static_servers.js");
+const { folderEntryPage } = require("../../src/server/sites/folder-pages.ts");
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

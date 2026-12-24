@@ -20,7 +20,7 @@ read-when: Getting the shape of the system, its stack and folders, or deciding w
 - [README.md](../../README.md)
 - [package.json](../../package.json)
 - [the file manifest](../../src/shared/manifest.js)
-- [the state folder layout](../../src/service/state_dir.js)
+- [the state folder layout](../../src/server/store/state-dir.ts)
 - [the system overview](../diagrams/system_overview.md)
 - [the module map](../diagrams/module_map.md)
 - [CONTRACTS.md](../CONTRACTS.md)
@@ -139,7 +139,7 @@ Lahe calls no network service. Everything it touches is on the reviewer's own co
 
 ## The main records
 
-Everything lives in one state folder outside any checkout: `$LAHE_STATE_DIR`, else `$XDG_STATE_HOME/lahe`, else `~/.local/state/lahe`. The server refuses a state folder inside a git checkout. The full layout is in `src/service/state_dir.js`.
+Everything lives in one state folder outside any checkout: `$LAHE_STATE_DIR`, else `$XDG_STATE_HOME/lahe`, else `~/.local/state/lahe`. The server refuses a state folder inside a git checkout. The full layout is in `src/server/store/state-dir.ts`.
 
 | Record | Where | What it is |
 | --- | --- | --- |

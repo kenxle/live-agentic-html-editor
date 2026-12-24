@@ -21,8 +21,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const replay = require("../../src/layer/replay.js");
-const epoch = require("../../src/shared/epoch.js");
+const replay = Object.assign({}, require("../../src/browser/review-layer/review/replay.ts"), require("../../src/browser/review-layer/review/replay-context.ts"));
+const epoch = require("../../src/browser/review-layer/editing/write-epoch.ts");
 const { pollUntil } = require("../helpers/poll.js");
 
 test("finding 9: a repaint that owed a pass during replay's own write actually gets that pass", async () => {

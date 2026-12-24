@@ -15,10 +15,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const storeModule = require("../../src/layer/store.js");
-const syncModule = require("../../src/layer/sync.js");
+const protocol = require("../../src/contract/flush.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
 
 const REVIEW = "review-withdraw";
 const FLOOR = protocol.FLUSH.DRAFT_FLOOR_MS;

@@ -15,7 +15,7 @@ The script line is the `<script>` tag that loads the review layer into a static 
 
 Only Node runs it. It is not in the browser bundle, because only the server and the CLI edit files.
 
-The old path, `src/shared/script_line.js`, is a one-line forwarder until the migration's finishing slice, so callers that are still JavaScript reach this module unchanged.
+The old path, `src/server/sites/script-line.ts`, is a one-line forwarder until the migration's finishing slice, so callers that are still JavaScript reach this module unchanged.
 
 ### Finding the line
 

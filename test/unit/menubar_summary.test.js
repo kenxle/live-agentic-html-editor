@@ -38,15 +38,15 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const stateDir = require("../../src/service/state_dir.js");
-const projection = require("../../src/service/projection.js");
-const summaryModule = require("../../src/service/summary.js");
-const catalogReader = require("../../src/service/catalog_reader.js");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/reply-unread.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const projection = require("../../src/server/store/review-fold.ts");
+const summaryModule = Object.assign({}, require("../../src/server/menu-bar/summary.ts"), require("../../src/server/menu-bar/cutoff.ts"));
+const catalogReader = require("../../src/server/library/reader.ts");
 const menuText = require("../../src/server/menu-bar/menu-text.ts");
 const { createUnreadReplies } = require("../../src/server/menu-bar/unread.ts");
-const sitesModule = require("../../src/service/sites.js");
+const sitesModule = require("../../src/server/sites/sites.ts");
 const fixture = require("../fixtures/menubar/state.js");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures", "menubar");
@@ -917,7 +917,7 @@ test("a write the helper did not make shows on the next beat; one it made shows 
   state.review("r_b", { session: "s_one", title: "B" });
   clock.ms += SECOND;
   summary.read();
-  const other = require("../../src/service/log.js").createEventLog({ dir: state.dir });
+  const other = require("../../src/server/store/event-log.ts").createEventLog({ dir: state.dir });
   const b = record.newItem({ id: "itm_b", kind: record.KIND.COMMENT, state: record.STATE.READY, note: "x", page_origin: "http://127.0.0.1:4321", page_path: "/b.html", page_seq: 1 });
   other.append("r_b", [protocol.newEvent({ event: protocol.EVENT.ITEM_READY, event_id: "evt_other_b", review: "r_b", item: b.id, rev: b.rev, page_path: b.page_path, page_seq: 1, payload: { draft: false, record: b } })]);
   other.append("r_b", [protocol.newEvent({ event: protocol.EVENT.REPLY_FOLDED, event_id: "evt_other_fold", review: "r_b", item: b.id, rev: b.rev, ts: iso(T - 2 * SECOND), payload: { accepted: true, state: "ready", file: "replies.jsonl", reply: { status: "question", agent: "claude", text: "which?" } } })]);

@@ -40,9 +40,9 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { pollUntil } = require("../helpers/poll.js");
-const service = require("../../src/service/index.js");
-const sourceStamp = require("../../src/service/source_stamp.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const service = require("../../src/server/main.ts");
+const sourceStamp = require("../../src/server/system/source-stamp.ts");
+const { startOwnServer } = require("../helpers/own_server.js");
 const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
@@ -208,26 +208,19 @@ test("session reopen replaces a stale helper and says why", async () => {
   process.env.LAHE_SOURCE_DIR = source.dir;
 
   try {
-    const { port, result: boot } = await onFreePort((p) => sessionCommand.startHelper(stateDir, p));
-    assert.deepEqual(
-      boot,
-      { started: true, stale: false, keptForReviewer: null },
-      "nothing was running, so one was started"
-    );
+    const { port, result: boot } = await onFreePort((p) => startOwnServer(stateDir, p));
+    assert.equal(boot.change, "started", "nothing was running, so one was started");
     const first = readyFile(stateDir);
 
     setMtime(source.file, Date.parse(first.started_at) - 1000);
-    assert.deepEqual(
-      await sessionCommand.startHelper(stateDir, port),
-      { started: false, stale: false, keptForReviewer: null },
-      "a current helper is left running"
-    );
+    assert.equal((await startOwnServer(stateDir, port)).change, "none", "a current helper is left running");
     assert.equal(readyFile(stateDir).pid, first.pid, "same process, same run");
 
     setMtime(source.file, Date.parse(first.started_at) + 1000);
+    const replaced = await startOwnServer(stateDir, port);
     assert.deepEqual(
-      await sessionCommand.startHelper(stateDir, port),
-      { started: true, stale: true, keptForReviewer: null },
+      [replaced.change, replaced.why],
+      ["replaced", "older-code"],
       "a helper older than the code is replaced, and the caller is told why so it can print it"
     );
     assert.notEqual(readyFile(stateDir).pid, first.pid, "a new process is answering");

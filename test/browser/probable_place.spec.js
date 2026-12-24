@@ -34,7 +34,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, pollPage, pollUntil, startStaticServer, startService, placeCaret, claimReview } = require("../helpers");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/script-tag.ts"));
 const { addTools } = require("./support/with_layer");
 
 const REVIEW = "probable-place";

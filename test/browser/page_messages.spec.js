@@ -20,7 +20,7 @@ const path = require("node:path");
 
 const { test, expect, pollPage, pollUntil, startStaticServer, startService, readEventLog } = require("../helpers");
 const { layerBundle } = require("./support/bundles.js");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/routes.ts"), require("../../src/contract/script-tag.ts"));
 
 const REVIEW = "page-messages";
 const LONG = 30000; // the ten-second grace, and room for a loaded machine

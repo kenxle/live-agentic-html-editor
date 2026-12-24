@@ -17,13 +17,13 @@ const path = require("node:path");
 
 const { sitesWorld, writeFile } = require("../helpers/sites_world.js");
 const { countFsCalls } = require("../helpers/fs_calls.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const projection = require("../../src/service/projection.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const stateDir = require("../../src/service/state_dir.js");
-const status = require("../../src/cli/commands/status.js");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const projection = Object.assign({}, require("../../src/server/store/projection.ts"), require("../../src/server/store/projector.ts"));
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const status = require("../../src/cli/commands/status.ts");
 
 const KEEP = projection.WATCH_KEEP_MS;
 

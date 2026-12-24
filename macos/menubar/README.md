@@ -73,7 +73,7 @@ on arm64. On an Intel Mac the target is `x86_64-apple-macosx13.0`.
 - The icon has four looks: the filled mark (nothing waiting), the mark and a
   count (to 99, then 99+), a struck-through outline (not running), and an
   outline with a question mark (can't tell). The mark is the Library page's
-  icon, `LIBRARY_ICON_URI` in `src/service/tab_icon.js`, without its
+  icon, `LIBRARY_ICON_URI` in `src/server/rendering/tab-icon.ts`, without its
   background plate. "Can't tell" covers a refused
   request, a timeout, an answer it cannot read, a bad signature, a version
   mismatch ("Lahe was updated. This icon is out of date.", with "If this

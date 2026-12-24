@@ -39,7 +39,7 @@ const { execFileSync } = require("node:child_process");
 const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { onFreePort } = require("../helpers/free_port.js");
-const { newItem } = require("../../src/shared/record.js");
+const { newItem } = require("../../src/domain/item-revisions.ts");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");

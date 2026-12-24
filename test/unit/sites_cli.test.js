@@ -16,8 +16,8 @@ const http = require("node:http");
 const path = require("node:path");
 const { execFileSync, execFile } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
+const protocol = Object.assign({}, require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
 const { pollUntil } = require("../helpers/poll.js");
 const { freePort } = require("../helpers/free_port.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");

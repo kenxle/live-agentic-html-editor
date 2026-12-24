@@ -15,8 +15,8 @@ const net = require("node:net");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const reviewFiles = require("../../src/service/review_files.js");
-const service = require("../../src/service/index.js");
+const reviewFiles = require("../../src/server/store/review-files.ts");
+const service = require("../../src/server/main.ts");
 const { freePort, portInUse } = require("../helpers/free_port.js");
 const { tempRoot, sitesWorld } = require("../helpers/sites_world.js");
 

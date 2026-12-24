@@ -28,12 +28,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const projection = require("../../src/service/projection.js");
-const routes = require("../../src/service/routes.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const storeModule = require("../../src/layer/store.js");
-const syncModule = require("../../src/layer/sync.js");
+const projection = Object.assign({}, require("../../src/server/store/projection.ts"), require("../../src/server/store/projector.ts"), require("../../src/server/store/review-projection.ts"), require("../../src/server/store/review-fold.ts"));
+const routes = require("../../src/server/http/routes.ts");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/item-status.ts"));
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
 
 // ---------------------------------------------------------------------------
 // outstanding_kept: what is still open, not how big the log is

@@ -8,10 +8,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const stateDir = require("../../src/service/state_dir.js");
-const routes = require("../../src/service/routes.js");
+const protocol = Object.assign({}, require("../../src/contract/json-object.ts"), require("../../src/contract/safe-id.ts"), require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/review-write.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const routes = Object.assign({}, require("../../src/server/http/routes.ts"), require("../../src/server/http/route-match.ts"));
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-wake-"));

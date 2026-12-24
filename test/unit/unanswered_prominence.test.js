@@ -22,10 +22,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const stateDir = require("../../src/service/state_dir.js");
-const watchersModule = require("../../src/service/watchers.js");
+const protocol = require("../../src/contract/agent-liveness.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const watchersModule = require("../../src/server/sessions/watchers.ts");
 
 const LIVENESS = protocol.AGENT_LIVENESS;
 const NOW = Date.parse("2026-09-16T20:00:00.000Z");

@@ -15,8 +15,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const markdownLinks = require("../../src/service/markdown_links.js");
-const sitesModule = require("../../src/service/sites.js");
+const markdownLinks = Object.assign({}, require("../../src/server/sites/home-boundary.ts"), require("../../src/server/rendering/markdown-links.ts"));
+const sitesModule = Object.assign({}, require("../../src/server/sites/sites.ts"), require("../../src/server/sites/site-entry.ts"), require("../../src/server/sites/site-names.ts"), require("../../src/server/sites/registry-files.ts"), require("../../src/server/sites/worktree.ts"), require("../../src/server/sites/cli-secret.ts"));
 const { sitesWorld, writeFile, getPage } = require("../helpers/sites_world.js");
 
 function outsideHome() {

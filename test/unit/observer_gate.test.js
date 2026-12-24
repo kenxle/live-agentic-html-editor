@@ -21,7 +21,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const replay = require("../../src/layer/replay.js");
+const replay = Object.assign({}, require("../../src/browser/review-layer/review/replay.ts"), require("../../src/browser/review-layer/review/replay-context.ts"));
 const { pollUntil } = require("../helpers/poll.js");
 
 // --- a few nodes, as a MutationRecord's target sees them ----------------------

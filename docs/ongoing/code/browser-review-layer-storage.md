@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/storage/`: what the review layer keeps in the browser
 
-This folder is everything the review layer keeps in the browser. `store.ts` puts it together; the page has one store. The old path, `src/layer/store.js`, forwards here until the migration's finishing slice.
+This folder is everything the review layer keeps in the browser. `store.ts` puts it together; the page has one store. The old path, `src/browser/review-layer/storage/store.ts`, forwards here until the migration's finishing slice.
 
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.

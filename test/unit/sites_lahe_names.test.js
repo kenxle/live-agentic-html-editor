@@ -17,10 +17,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const routes = require("../../src/service/routes.js");
-const pageRoutes = require("../../src/service/page_routes.js");
-const sitesModule = require("../../src/service/sites.js");
+const protocol = require("../../src/contract/routes.ts");
+const routes = Object.assign({}, require("../../src/server/http/routes.ts"), require("../../src/server/http/route-match.ts"));
+const pageRoutes = Object.assign({}, require("../../src/server/sites/site-registry.ts"), require("../../src/server/sites/page-files.ts"));
+const sitesModule = require("../../src/server/sites/sites.ts");
 const { sitesWorld, writeFile, raw, tempRoot } = require("../helpers/sites_world.js");
 
 const PAGE = "<!doctype html><html><head><title>t</title></head><body><p>hello</p></body></html>";

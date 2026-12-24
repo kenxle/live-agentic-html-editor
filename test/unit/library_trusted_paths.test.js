@@ -21,18 +21,18 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const routes = require("../../src/service/routes.js");
+const protocol = require("../../src/contract/agent-commands.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const routes = require("../../src/server/http/routes.ts");
 const { routeDeps } = require("../helpers/route_deps.js");
-const staticServers = require("../../src/service/static_servers.js");
-const catalogReader = require("../../src/service/catalog_reader.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const status = require("../../src/cli/commands/status.js");
-const library = require("../../src/cli/commands/library.js");
+const staticServers = require("../../src/server/sites/static-servers.ts");
+const catalogReader = require("../../src/server/library/reader.ts");
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const status = require("../../src/cli/commands/status.ts");
+const library = require("../../src/cli/commands/library.ts");
 
 const T0 = Date.now();
 

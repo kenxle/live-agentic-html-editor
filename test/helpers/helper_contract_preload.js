@@ -20,7 +20,7 @@ const http = require("node:http");
 const path = require("node:path");
 const { Readable } = require("node:stream");
 
-const protocol = require(path.join(__dirname, "..", "..", "src", "shared", "protocol.js"));
+const protocol = Object.assign({}, require(path.join(__dirname, "..", "..", "src", "contract", "service-contract.ts")), require(path.join(__dirname, "..", "..", "src", "contract", "routes.ts")));
 const skew = Number(process.env.LAHE_TEST_HELPER_CONTRACT_SKEW || 0);
 const request = http.request;
 

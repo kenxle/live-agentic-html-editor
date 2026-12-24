@@ -17,7 +17,7 @@ read-when: Writing or debugging a spec for how a card shows a refusal from the h
 
 "use strict";
 
-const protocol = require("../../../src/shared/protocol.js");
+const protocol = require("../../../src/contract/routes.ts");
 
 // The events.append answer has the real route's shape (src/service/routes.js):
 // accepted, stored, duplicates, rejected, seq, and a reason that leads with its

@@ -10,10 +10,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const format = require("../../src/shared/review_format.js");
-const record = require("../../src/shared/record.js");
-const gestures = require("../../src/shared/gestures.js");
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
+const format = Object.assign({}, require("../../src/domain/review-json.ts"), require("../../src/domain/review-text.ts"), require("../../src/domain/review-bounds.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/proofread.ts"));
+const gestures = require("../../src/domain/gestures.ts");
+const { createFixtures } = require("../support/data/record-fixtures.ts");
 
 const fx = () => createFixtures({ seed: "f3p" });
 
@@ -136,7 +136,7 @@ test("the export names block types with the menu's labels from gestures", () => 
 
 // --- ADV 6 / design call 8: a drain line carries a run's words at most twice --
 
-const status = require("../../src/cli/commands/status.js");
+const { drainLine } = require("../../src/cli/status/drain-line.ts");
 
 function countOf(haystack, needle) {
   let n = 0;
@@ -156,7 +156,7 @@ test("a run's words appear at most twice on a drain line, and review.json keeps 
   const projected = project([item])[0];
   assert.ok(projected.after_full.indexOf("zqxlastword") !== -1, "review.json keeps after_full whole");
   assert.ok(projected.after_html.indexOf("zqxlastword") !== -1, "review.json keeps after_html whole");
-  const line = JSON.stringify(status.drainLine({ review: "rev_f3" }, projected));
+  const line = JSON.stringify(drainLine("rev_f3", projected, { drain: false, takenOverAt: null }));
   assert.ok(countOf(line, "zqxlastword") <= 2, "seen " + countOf(line, "zqxlastword") + " times");
   assert.ok(countOf(line, "zqxlastword") >= 1);
 });
@@ -164,7 +164,7 @@ test("a run's words appear at most twice on a drain line, and review.json keeps 
 test("an ordinary edit's drain line is unchanged", () => {
   const edit = fx().edit();
   const projected = project([edit])[0];
-  const line = status.drainLine({ review: "rev_f3" }, projected);
+  const line = drainLine("rev_f3", projected, { drain: false, takenOverAt: null });
   assert.equal(line.page.after_full, projected.after_full);
   assert.equal(line.page.after_html, projected.after_html);
 });

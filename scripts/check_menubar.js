@@ -41,7 +41,7 @@ if (process.platform !== "darwin") {
   process.exit(0);
 }
 
-var menubar = require(path.join(ROOT, "src", "service", "menubar.js"));
+var menubar = require(path.join(ROOT, "src", "server", "menu-bar", "build.ts"));
 var source = path.join.apply(path, [ROOT].concat(menubar.SOURCE_DIR, [menubar.SOURCE_FILES[0]]));
 if (!fs.existsSync(source)) {
   console.log("check:menubar skipped: " + path.relative(ROOT, source) + " is not in this checkout");

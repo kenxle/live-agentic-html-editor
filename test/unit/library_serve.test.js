@@ -17,12 +17,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const library = require("../../src/cli/commands/library.js");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/agent-commands.ts"));
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const library = require("../../src/cli/commands/library.ts");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { freePort } = require("../helpers/free_port.js");
 
@@ -127,7 +127,7 @@ test("the drain says a legacy pickup keeps its old comments, and does not say it
   const doc = path.join(docs, "legacy.html");
   fs.writeFileSync(doc, '<!doctype html>\n<script src="http://127.0.0.1:7817/lahe-layer.js" data-lahe-review="r_legacy"></script>\n');
   const w = world(doc);
-  const status = require("../../src/cli/commands/status.js");
+  const status = require("../../src/cli/commands/status.ts");
   const stdout = [];
   await status.run(["--session", "s_agent", "--json", "--quiet", "--state-dir", w.dir], { stdout: (x) => stdout.push(x), stderr: () => {} });
   const lines = stdout.join("").split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l));

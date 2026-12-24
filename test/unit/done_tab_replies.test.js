@@ -16,12 +16,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const storeModule = require("../../src/layer/store.js");
-const overlay = require("../../src/layer/overlay.js");
-const tabDone = require("../../src/layer/tab_done.js");
-const record = require("../../src/shared/record.js");
-const protocol = require("../../src/shared/protocol.js");
-const failures = require("../../src/shared/failures.js");
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const overlay = Object.assign({}, require("../../src/browser/review-layer/rail/rail.ts"), require("../../src/browser/review-layer/rail/rail-names.ts"), require("../../src/browser/review-layer/rail/card-place.ts"));
+const tabDone = require("../../src/browser/review-layer/rail/tabs/done.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/mint.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/tool-round.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/page-check.ts"), require("../../src/domain/reply-unread.ts"));
+const protocol = require("../../src/contract/events.ts");
+const failures = require("../../src/contract/failures.ts");
 
 const REVIEW = "done-tab-review";
 const LATER_ANSWER = "2999-01-01T00:00:00.000Z";

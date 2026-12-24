@@ -14,9 +14,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const pageRoutes = require("../../src/service/page_routes.js");
-const sitesModule = require("../../src/service/sites.js");
+const protocol = require("../../src/contract/routes.ts");
+const pageRoutes = require("../../src/server/sites/file-review.ts");
+const sitesModule = require("../../src/server/sites/cli-secret.ts");
 const { sitesWorld, raw, writeFile, getPage } = require("../helpers/sites_world.js");
 
 const PAGE = "<!doctype html><html><head><title>t</title></head><body><p>page</p></body></html>";

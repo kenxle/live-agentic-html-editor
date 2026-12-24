@@ -48,7 +48,7 @@ read-when: Writing or debugging a spec that needs the real library on a page the
 
 "use strict";
 
-const protocol = require("../../../src/shared/protocol.js");
+const protocol = require("../../../src/contract/script-tag.ts");
 const { layerBundle, toolsBundle } = require("./bundles.js");
 
 // Same-origin by construction, so 'self' covers it under any CSP the app sends.

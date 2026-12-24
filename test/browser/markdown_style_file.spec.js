@@ -17,8 +17,8 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 const { test, expect } = require("../helpers");
-const markdown = require("../../src/service/markdown.js");
-const styles = require("../../src/service/styles.js");
+const markdown = require("../../src/server/rendering/artifact.ts");
+const styles = require("../../src/server/rendering/style-install.ts");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures", "styles");
 

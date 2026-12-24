@@ -13,15 +13,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const actionsModule = require("../../src/service/catalog_actions.js");
-const status = require("../../src/cli/commands/status.js");
-const vm = require("../../src/layer/catalog/view_model.js");
+const protocol = require("../../src/contract/agent-liveness.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const actionsModule = require("../../src/server/library/actions.ts");
+const status = require("../../src/cli/commands/status.ts");
+const vm = Object.assign({}, require("../../src/browser/library-page/view-model.ts"), require("../../src/browser/library-page/state.ts"), require("../../src/browser/library-page/library.ts"));
 
 const LIST = require(path.join(__dirname, "..", "fixtures", "catalog_list.json"));
 const T0 = Date.parse("2026-09-28T16:00:00.000Z");

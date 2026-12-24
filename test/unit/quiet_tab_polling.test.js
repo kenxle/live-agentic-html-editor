@@ -39,12 +39,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const record = require("../../src/shared/record.js");
-const storeModule = require("../../src/layer/store.js");
-const syncModule = require("../../src/layer/sync.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const routes = require("../../src/service/routes.js");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const syncModule = Object.assign({}, require("../../src/browser/review-layer/review/sync/sync.ts"), require("../../src/browser/review-layer/review/sync/attention.ts"), require("../../src/browser/review-layer/review/reload/page-reloader.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const routes = Object.assign({}, require("../../src/server/http/routes.ts"), require("../../src/server/http/route-match.ts"));
 
 const REVIEW = "review-quiet";
 const FAST = syncModule.POLL_INTERVAL_MS;

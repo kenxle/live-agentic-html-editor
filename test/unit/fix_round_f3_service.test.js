@@ -8,8 +8,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
+const protocol = require("../../src/contract/replies.ts");
+const record = require("../../src/contract/run-limits.ts");
 // --- SR 4: suggestions are bounded on the wire ------------------------------
 
 function line(suggestions) {

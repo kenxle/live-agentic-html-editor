@@ -6,7 +6,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const service = require("../../src/service/index.js");
+const service = require("../../src/server/main.ts");
 const { freePort, freeUdpPort, ownHelper, portInUse } = require("../helpers/free_port.js");
 
 // The systems hand out ports by themselves from 32768 (Linux) or 49152 (macOS,

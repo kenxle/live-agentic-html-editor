@@ -4,7 +4,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { SUMMARY_VERSION } from "../../contract/protocol.ts";
+import { SUMMARY_VERSION } from "../../contract/headers.ts";
 import { findJson, whyOf } from "../store/found-file.ts";
 import type { ReadText } from "../store/found-file.ts";
 import { writeAtomic } from "../store/state-dir.ts";

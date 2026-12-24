@@ -7,9 +7,9 @@
 "use strict";
 
 const { FakeDocument, FakeElement, FakeNode } = require("./browser/review-layer/support/fake-page.ts");
-const anchor = require("../../src/layer/anchor.js");
-const record = require("../../src/shared/record.js");
-const replay = require("../../src/layer/replay.js");
+const anchor = Object.assign({}, require("../../src/browser/review-layer/anchoring/anchor.ts"), require("../../src/browser/review-layer/anchoring/mint-reference.ts"), require("../../src/browser/review-layer/anchoring/describe.ts"), require("../../src/browser/review-layer/anchoring/element-readers.ts"), require("../../src/browser/review-layer/anchoring/page-tree.ts"), require("../../src/browser/review-layer/anchoring/reading-session.ts"), require("../../src/browser/review-layer/anchoring/reference.ts"));
+const record = require("../../src/domain/item-revisions.ts");
+const replay = require("../../src/browser/review-layer/review/replay.ts");
 const { blockText } = require("../../src/domain/block-text.ts");
 const { buildRunAfter } = require("../../src/domain/run-record.ts");
 

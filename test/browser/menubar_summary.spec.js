@@ -30,8 +30,8 @@ const { execFileSync } = require("node:child_process");
 const { test, expect, pollPage, pollUntil, claimDecided, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { onFreePort } = require("../helpers/free_port.js");
-const protocol = require("../../src/shared/protocol.js");
-const auth = require("../../src/service/auth.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"));
+const auth = require("../../src/server/http/proof.ts");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");

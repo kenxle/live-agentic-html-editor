@@ -52,7 +52,7 @@ const { pollUntil, pollPage } = require("../helpers/poll");
 const { buildWorld } = require("./support/catalog_world");
 const { gotoLibrary } = require("./support/library_page");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"));
 
 // Pick this up sits behind the row's Hand to agent menu.
 async function pickUp(rowLocator) {

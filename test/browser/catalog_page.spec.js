@@ -29,7 +29,7 @@ const { startService, SERVICE_ENTRY } = require("../helpers");
 const { pollPage } = require("../helpers/poll");
 const { startAppServer } = require("../fixtures/app/server");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/agent-liveness.ts"));
 const { gotoLibrary } = require("./support/library_page");
 
 const LIST = require("../fixtures/catalog_list.json");

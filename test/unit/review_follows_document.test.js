@@ -21,13 +21,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const pageRoutes = require("../../src/service/page_routes.js");
-const handled = require("../../src/service/handled_check.js");
+const protocol = Object.assign({}, require("../../src/contract/site-addresses.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"), require("../../src/contract/agent-liveness.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const { createFixtures } = require("../support/data/record-fixtures.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const pageRoutes = Object.assign({}, require("../../src/server/sites/site-registry.ts"), require("../../src/server/sites/gone-worktree.ts"), require("../../src/server/sites/page-files.ts"), require("../../src/server/sites/file-review.ts"));
+const handled = require("../../src/server/store/handled-check.ts");
 const { sitesWorld, tempRoot, writeFile, raw, getPage } = require("../helpers/sites_world.js");
 const { freePort } = require("../helpers/free_port.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
@@ -640,7 +640,7 @@ for (const slow of [false, true]) test("R14: a Library scan outside the helper r
   // The CLI's case (the drain, `lahe library serve`): no helper in this process.
   await w.helper.close();
   await pair.remove();
-  const reader = require("../../src/service/catalog_reader.js").createReader({ dir: w.state });
+  const reader = require("../../src/server/library/reader.ts").createReader({ dir: w.state });
   const sitesJson = path.join(w.state, "sites.json");
   const readyJson = path.join(w.state, "ready.json");
   const reads = [];

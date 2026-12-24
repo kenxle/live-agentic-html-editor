@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/events.ts");
 const scrub = require("../../scripts/scrub-log-fixtures.js");
 
 const FIXTURE_DIR = path.join(__dirname, "..", "fixtures", "logs");

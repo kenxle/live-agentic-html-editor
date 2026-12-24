@@ -10,10 +10,10 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const protocol = require("../../src/shared/protocol.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const service = require("../../src/service/index.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const service = require("../../src/server/main.ts");
 const { onFreePort } = require("../helpers/free_port.js");
 
 const ORIGIN = "http://127.0.0.1:4321";

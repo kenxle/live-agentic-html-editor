@@ -9,7 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, startStaticServer } = require("../helpers");
-const markdown = require("../../src/service/markdown.js");
+const markdown = require("../../src/server/rendering/artifact.ts");
 
 test("a fenced Mermaid flowchart renders as a diagram in generated Markdown HTML", async ({ page }) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-markdown-browser-"));
@@ -191,7 +191,7 @@ test("an agent-authored page gets the document style from the helper", async ({ 
   ].join("\n"));
 
   // The helper serves the page at its stable address, as `lahe review` would.
-  const service = require("../../src/service/index.js");
+  const service = require("../../src/server/main.ts");
   const helper = await service.serve({ port: 0, stateDir: state, quiet: true, pagesPort: 0 });
   try {
     const bound = helper.sites.bind({ root: fs.realpathSync(root), mode: "folder", entry: "page.html" });

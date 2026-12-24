@@ -22,9 +22,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const record = require("../../src/shared/record.js");
-const replay = require("../../src/layer/replay.js");
-const fixtures = require("../../src/shared/record_fixtures.js").createFixtures({ seed: "2c-pass" });
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/accepted-page-texts.ts"));
+const replay = Object.assign({}, require("../../src/browser/review-layer/review/replay.ts"), require("../../src/browser/review-layer/review/replay-context.ts"), require("../../src/browser/review-layer/review/record-compare.ts"), require("../../src/browser/review-layer/review/split-region.ts"), require("../../src/browser/review-layer/review/conflicts.ts"), require("../../src/browser/review-layer/review/conflict-answer.ts"), require("../../src/browser/review-layer/review/apply-record.ts"));
+const fixtures = require("../support/data/record-fixtures.ts").createFixtures({ seed: "2c-pass" });
 
 // ---------------------------------------------------------------------------
 // The simulated DOM
@@ -127,7 +127,7 @@ function pageOf(blocks) {
  * engine minted from the real node. Nothing here hand-writes a reference: a
  * hand-written one would let replay pass against a shape 1C never emits.
  */
-const anchor = require("../../src/layer/anchor.js");
+const anchor = Object.assign({}, require("../../src/browser/review-layer/anchoring/mint-reference.ts"), require("../../src/browser/review-layer/anchoring/reference.ts"));
 
 function anchored(item, node, root) {
   const ref = anchor.mint({ element: node, root: root });
@@ -581,7 +581,7 @@ test("every DOM write happens inside the write epoch, so replay does not retrigg
   const item = fixtures.edit();
   const page = pageOf(["Before it.", item.before, "After it."]);
   const anchoredItem = anchored(item, page.blocks[1], page.root);
-  const epoch = require("../../src/shared/epoch.js");
+  const epoch = require("../../src/browser/review-layer/editing/write-epoch.ts");
 
   const seen = [];
   const original = page.blocks[1];

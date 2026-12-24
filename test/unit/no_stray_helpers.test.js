@@ -15,8 +15,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const stateDir = require("../../src/service/state_dir.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const { startOwnServer } = require("../helpers/own_server.js");
 const { onFreePort } = require("../helpers/free_port.js");
 const { makeRunRoot, strayHelpers, reapStrayHelpers, stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { pollUntil } = require("../helpers/poll.js");
@@ -27,7 +27,7 @@ function alive(pid) {
 
 async function helperIn(root) {
   const dir = path.join(fs.mkdtempSync(path.join(root, "lahe-stray-")), "state");
-  await onFreePort((p) => sessionCommand.startHelper(dir, p));
+  await onFreePort((p) => startOwnServer(dir, p));
   return { dir, pid: JSON.parse(fs.readFileSync(stateDir.readyPath(dir), "utf8")).pid };
 }
 
@@ -158,7 +158,7 @@ test("package.json gives the unit run a limit", () => {
   assert.match(pkg.scripts["test:unit"], /no_stray_helpers\.js --limit-minutes \d+ node --test/);
 });
 
-const service = require("../../src/service/index.js");
+const service = require("../../src/server/main.ts");
 const net = require("node:net");
 
 test("probeHealth with a timeout gives up on a port that accepts and never answers", { timeout: 15000 }, async (t) => {

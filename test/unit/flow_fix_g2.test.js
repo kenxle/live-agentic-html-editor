@@ -15,10 +15,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const record = require("../../src/shared/record.js");
-const replay = require("../../src/layer/replay.js");
-const fixtures = require("../../src/shared/record_fixtures.js");
-const overlay = require("../../src/layer/overlay.js");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/run-record.ts"));
+const replay = require("../../src/browser/review-layer/review/page-check.ts");
+const fixtures = require("../support/data/record-fixtures.ts");
+const overlay = Object.assign({}, require("../../src/browser/review-layer/rail/rail.ts"), require("../../src/browser/review-layer/rail/rail-names.ts"), require("../../src/browser/review-layer/rail/status-words.ts"), require("../../src/browser/review-layer/rail/card-words.ts"), require("../../src/browser/review-layer/rail/run-summary.ts"), require("../../src/browser/review-layer/rail/choice-answer.ts"), require("../../src/browser/review-layer/rail/time-words.ts"), require("../../src/browser/review-layer/rail/card-place.ts"), require("../../src/browser/review-layer/rail/turn.ts"), require("../../src/browser/review-layer/rail/head-words.ts"), require("../../src/browser/review-layer/rail/icons.ts"), require("../../src/browser/review-layer/rail/end-review-words.ts"), require("../../src/browser/review-layer/rail/rail-width.ts"), require("../../src/browser/review-layer/rail/toast-swipe.ts"), require("../../src/browser/review-layer/rail/pane-search.ts"), require("../../src/browser/review-layer/rail/send-button.ts"), require("../../src/browser/review-layer/rail/locked-controls.ts"));
 
 function fx() {
   return fixtures.createFixtures({ seed: "g2-unit" });

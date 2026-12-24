@@ -18,11 +18,11 @@ const path = require("node:path");
 const { sitesWorld, writeFile, getPage, raw, siteHost } = require("../helpers/sites_world.js");
 const childProcess = require("node:child_process");
 const { countFsCalls } = require("../helpers/fs_calls.js");
-const protocol = require("../../src/shared/protocol.js");
-const reviewFiles = require("../../src/service/review_files.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const projection = require("../../src/service/projection.js");
-const siteIndex = require("../../src/service/site_index.js");
+const protocol = require("../../src/contract/routes.ts");
+const reviewFiles = require("../../src/server/store/review-files.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const projection = require("../../src/server/store/projection.ts");
+const siteIndex = require("../../src/server/sites/site-index.ts");
 
 const PAGE = "<!doctype html><html><head><title>p</title></head><body><p>x</p></body></html>";
 const answers = (page) => (/data-lahe-review="([^"]*)"/.exec(page.text) || [])[1] || null;
@@ -89,7 +89,7 @@ test("a review another process writes answers on the next load, with more review
   assert.equal(answers(await getPage(w, bound.name, "/fresh.html")), null);
   const inAnotherProcess = (body) => {
     childProcess.execFileSync(process.execPath, ["-e",
-      "const s=require(process.argv[1]+'/src/service/reviews.js');const l=require(process.argv[1]+'/src/service/log.js');" +
+      "const s=require(process.argv[1]+'/src/server/store/reviews.ts');const l=require(process.argv[1]+'/src/server/store/event-log.ts');" +
       "const dir=process.argv[2];const r=s.createReviews({dir,log:l.createEventLog({dir})});r.loadFromDisk();r.create(JSON.parse(process.argv[3]));",
       path.join(__dirname, "..", ".."), w.state, JSON.stringify(body)]);
   };

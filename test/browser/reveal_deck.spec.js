@@ -43,9 +43,9 @@ const path = require("node:path");
 
 const { test, expect, pollPage, pollUntil, startStaticServer, startService } = require("../helpers");
 const { layerBundle, toolsBundle } = require("./support/bundles");
-const protocol = require("../../src/shared/protocol.js");
-const highlightModule = require("../../src/layer/highlight.js");
-const replayModule = require("../../src/layer/replay.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/script-tag.ts"));
+const highlightModule = require("../../src/browser/review-layer/protection/highlight-names.ts");
+const replayModule = require("../../src/browser/review-layer/review/settling.ts");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const FIXTURE_REL = "test/fixtures/reveal-deck.html";

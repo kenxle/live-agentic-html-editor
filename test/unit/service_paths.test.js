@@ -13,9 +13,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const stateDir = require("../../src/service/state_dir.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-paths-"));

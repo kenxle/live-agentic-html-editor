@@ -9,12 +9,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const storeModule = require("../../src/layer/store.js");
-const overlay = require("../../src/layer/overlay.js");
-const tabDone = require("../../src/layer/tab_done.js");
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const overlay = Object.assign({}, require("../../src/browser/review-layer/rail/rail.ts"), require("../../src/browser/review-layer/rail/rail-names.ts"));
+const tabDone = require("../../src/browser/review-layer/rail/tabs/done.ts");
 const { forgetPageLife } = require("../../src/browser/review-layer/rail/tabs/reply-toasts.ts");
-const record = require("../../src/shared/record.js");
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/page-check.ts"));
+const { createFixtures } = require("../support/data/record-fixtures.ts");
 
 const REVIEW = "done-tab-rules";
 const AT = "2026-08-19T10:00:00.000Z";

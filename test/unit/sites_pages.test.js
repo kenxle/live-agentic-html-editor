@@ -15,9 +15,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const pageRoutes = require("../../src/service/page_routes.js");
-const sites = require("../../src/service/sites.js");
-const stateDir = require("../../src/service/state_dir.js");
+const pageRoutes = Object.assign({}, require("../../src/server/sites/site-registry.ts"), require("../../src/server/sites/page-paths.ts"), require("../../src/server/sites/recorded-files.ts"), require("../../src/server/sites/gone-worktree.ts"), require("../../src/server/sites/moved-page.ts"), require("../../src/server/sites/old-origins.ts"), require("../../src/server/sites/page-files.ts"), require("../../src/server/sites/file-review.ts"), require("../../src/server/sites/page-records.ts"), require("../../src/server/sites/named-files.ts"), require("../../src/server/sites/page-render.ts"), require("../../src/server/sites/site-render.ts"), require("../../src/server/sites/served-tag.ts"), require("../../src/server/sites/page-answers.ts"), require("../../src/server/sites/page-routes.ts"), require("../../src/server/sites/lahe-pages.ts"));
+const sites = require("../../src/server/sites/site-names.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
 const { sitesWorld, raw, writeFile, getPage, siteHost } = require("../helpers/sites_world.js");
 
 const PAGE = "<!doctype html><html><head><title>t</title></head><body><p id=x>hello page</p></body></html>";

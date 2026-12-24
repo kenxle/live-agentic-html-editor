@@ -29,7 +29,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const protocol = require("../../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../../src/contract/safe-id.ts"), require("../../../src/contract/service-contract.ts"), require("../../../src/contract/headers.ts"), require("../../../src/contract/routes.ts"), require("../../../src/contract/request-checks.ts"), require("../../../src/contract/error-body.ts"), require("../../../src/contract/events.ts"), require("../../../src/contract/replies.ts"));
 
 const stateDir = process.env.LAHE_STATE_DIR;
 if (!stateDir) {

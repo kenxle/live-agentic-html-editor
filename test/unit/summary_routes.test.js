@@ -31,13 +31,13 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const auth = require("../../src/service/auth.js");
-const sitesModule = require("../../src/service/sites.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const stateDirModule = require("../../src/service/state_dir.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"), require("../../src/contract/library.ts"));
+const auth = require("../../src/server/http/proof.ts");
+const sitesModule = require("../../src/server/sites/cli-secret.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
 const { writeOldServerRecord } = require("../helpers/old_server_record.js");
-const service = require("../../src/service/index.js");
+const service = require("../../src/server/main.ts");
 const { sitesWorld, raw, writeFile } = require("../helpers/sites_world.js");
 
 const VECTORS = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "menubar", "proof_vectors.json"), "utf8"));
@@ -373,8 +373,8 @@ test("a real helper's summary carries the Library's printed address, ending in /
 // Fix round 2: a reply to a document no page has open
 // ---------------------------------------------------------------------------
 
-const replyCommand = require("../../src/cli/commands/reply.js");
-const record = require("../../src/shared/record.js");
+const replyCommand = require("../../src/cli/commands/reply.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
 // The app asks every five seconds; a beat is fifteen.
 const APP_POLL_MS = 5000;
 const BEAT = protocol.CATALOG.POLL_MS;

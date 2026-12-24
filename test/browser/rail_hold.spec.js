@@ -29,7 +29,7 @@ const {
 } = require("../helpers");
 
 const { startAppServer } = require("../fixtures/app/server");
-const stateDirModule = require("../../src/service/state_dir.js");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
 
 const APP_REVIEW = "rail-hold-review";
 const SESSION_ID = "s_hold_review";

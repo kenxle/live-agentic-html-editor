@@ -19,13 +19,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
-const library = require("../../src/cli/commands/library.js");
+const protocol = require("../../src/contract/library.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const { startOwnServer, stopOwnServer } = require("../helpers/own_server.js");
+const library = require("../../src/cli/commands/library.ts");
 const { onFreePort } = require("../helpers/free_port.js");
 
 const C = protocol.CATALOG;
@@ -37,8 +37,8 @@ function tempDir() {
 
 test("the CLI marks a session bare lahe library started, and not one it was given", async (t) => {
   const dir = tempDir();
-  const { port } = await onFreePort((p) => sessionCommand.startHelper(dir, p));
-  t.after(async () => { await sessionCommand.stopVerifiedHelper(dir); });
+  const { port } = await onFreePort((p) => startOwnServer(dir, p));
+  t.after(async () => { await stopOwnServer(dir); });
   const out = [];
   await library.run(["--state-dir", dir, "--port", String(port), "--json"], { stdout: (x) => out.push(x), stderr: () => {} });
   const made = JSON.parse(out.join("").trim()).session;
@@ -50,7 +50,7 @@ test("the CLI marks a session bare lahe library started, and not one it was give
 });
 
 test("the helper's timer runs this sweep too", async (t) => {
-  const service = require("../../src/service/index.js");
+  const service = require("../../src/server/main.ts");
   const dir = tempDir();
   const ticks = [];
   const schedule = (fn, ms) => { ticks.push({ fn, ms }); return { unref() {} }; };
@@ -66,7 +66,7 @@ test("the helper's timer runs this sweep too", async (t) => {
 });
 
 test("an always-on helper is not asked to stop when the sweep closes the last session", async (t) => {
-  const service = require("../../src/service/index.js");
+  const service = require("../../src/server/main.ts");
   const ran = [];
   for (const alwaysOn of [false, true]) {
     const dir = tempDir();
@@ -84,7 +84,7 @@ test("an always-on helper is not asked to stop when the sweep closes the last se
 // What is left here needs a command or a real helper.
 
 test("in the helper, a sweep's longest turn does not grow with the sessions, and it stats no review", async (t) => {
-  const service = require("../../src/service/index.js");
+  const service = require("../../src/server/main.ts");
   const { countFsCalls } = require("../helpers/fs_calls.js");
   const cost = async (count) => {
     const dir = tempDir();

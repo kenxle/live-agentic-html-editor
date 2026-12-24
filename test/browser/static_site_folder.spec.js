@@ -26,7 +26,7 @@ const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, pollUntil } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/script-tag.ts");
 const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");

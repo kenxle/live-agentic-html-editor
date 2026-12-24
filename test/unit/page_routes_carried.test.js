@@ -14,10 +14,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const scriptLine = require("../../src/shared/script_line.js");
-const pageRoutes = require("../../src/service/page_routes.js");
-const markdown = require("../../src/service/markdown.js");
+const protocol = require("../../src/contract/script-tag.ts");
+const scriptLine = require("../../src/server/sites/script-line.ts");
+const pageRoutes = require("../../src/server/sites/served-tag.ts");
+const markdown = require("../../src/server/rendering/doc-style.ts");
 const { sitesWorld, writeFile, getPage } = require("../helpers/sites_world.js");
 
 const PAGE = "<!doctype html><html><head><title>t</title></head><body><p>words</p></body></html>";

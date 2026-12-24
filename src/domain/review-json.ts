@@ -1,6 +1,6 @@
 /*
  * read-when: Changing what review.json says, its field classes or its bytes.
- * not-for: Where review.json is written; see src/service/review_writer.js.
+ * not-for: Where review.json is written; see src/server/store/review-writer.ts.
  */
 
 import { isChoiceToken } from "../contract/choice.ts";

@@ -15,11 +15,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const loginItem = require("../../src/service/login_item.js");
-const menubar = require("../../src/service/menubar.js");
-const menubarCommand = require("../../src/cli/commands/menubar.js");
-const status = require("../../src/cli/commands/status.js");
+const protocol = require("../../src/contract/agent-commands.ts");
+const loginItem = Object.assign({}, require("../../src/server/system/install-record.ts"), require("../../src/server/system/stop-hold.ts"));
+const menubar = Object.assign({}, require("../../src/server/menu-bar/build.ts"), require("../../src/server/menu-bar/app.ts"));
+const menubarCommand = require("../../src/cli/commands/menubar.ts");
+const status = require("../../src/cli/commands/status.ts");
 const { fakeMac, writeMenubarSources } = require("../helpers/fake_mac.js");
 
 const LABEL = "lahe-test-menubar-" + process.pid;
@@ -151,7 +151,7 @@ test("lahe menubar off macOS says so and runs nothing; no subcommand is bad usag
 });
 
 test("lahe menubar is a command the dispatcher knows", async () => {
-  const cli = require("../../src/cli/index.js");
+  const cli = require("../../src/cli/main.ts");
   assert.ok(cli.COMMAND_NAMES.indexOf("menubar") !== -1);
   assert.equal(typeof (await cli.COMMANDS.menubar()).run, "function");
   assert.match(cli.USAGE, /^  menubar /m);

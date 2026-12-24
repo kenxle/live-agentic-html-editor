@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const zoom = require("../../src/layer/zoom.js");
+const zoom = Object.assign({}, require("../../src/browser/review-layer/rail/zoom.ts"), require("../../src/browser/review-layer/rail/zoom-rules.ts"));
 const { createRegistry } = require("../../src/browser/review-layer/listeners.ts");
 const { fakePage } = require("./zoom_fake_page.js");
 

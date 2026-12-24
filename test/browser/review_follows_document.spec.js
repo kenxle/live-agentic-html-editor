@@ -30,10 +30,10 @@ const os = require("node:os");
 const path = require("node:path");
 const { test, expect } = require("@playwright/test");
 
-const service = require("../../src/service/index.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
+const service = require("../../src/server/main.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const protocol = Object.assign({}, require("../../src/contract/site-addresses.ts"), require("../../src/contract/events.ts"));
+const record = require("../../src/contract/record.ts");
 const { gotoLibrary } = require("./support/library_page");
 
 const SHOT_DIR = process.env.LAHE_SCREENSHOT_DIR || null;

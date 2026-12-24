@@ -25,10 +25,10 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const markdown = require("../../src/service/markdown.js");
-const logModule = require("../../src/service/log.js");
-const projectionModule = require("../../src/service/projection.js");
+const protocol = Object.assign({}, require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"));
+const markdown = Object.assign({}, require("../../src/server/rendering/markdown.ts"), require("../../src/server/rendering/markdown-source.ts"), require("../../src/server/rendering/doc-style.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const projectionModule = require("../../src/server/store/review-projection.ts");
 const { freePort } = require("../helpers/free_port.js");
 
 // The review.json body for a review, folded from its log the way the helper

@@ -28,10 +28,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const storeModule = require("../../src/layer/store.js");
-const syncModule = require("../../src/layer/sync.js");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/run-record.ts"));
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
 
 const REVIEW = "review-cadence";
 const FLOOR = protocol.FLUSH.DRAFT_FLOOR_MS;
@@ -369,7 +369,7 @@ test("drafts typed during a post wait for the floor after it finishes", async (t
 // ---------------------------------------------------------------------------
 
 const RUN_FLOOR = protocol.FLUSH.RUN_DRAFT_FLOOR_MS;
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
+const { createFixtures } = require("../support/data/record-fixtures.ts");
 
 function runDraft() {
   const item = createFixtures({ seed: "cadence" }).runFixtures()[0].item;

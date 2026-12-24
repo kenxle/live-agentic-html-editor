@@ -12,7 +12,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const service = require("../../src/service/index.js");
+const service = require("../../src/server/main.ts");
 
 for (const [label, breakIn] of [
   // The look at the reviews gives its turn away, and that is where it fails.

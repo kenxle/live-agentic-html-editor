@@ -27,11 +27,11 @@ const childProcess = require("node:child_process");
 
 const { onFreePort } = require("../helpers/free_port.js");
 const { pollUntil } = require("../helpers/poll.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const stateDirModule = require("../../src/service/state_dir.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
-const serviceModule = require("../../src/service/index.js");
-const protocol = require("../../src/shared/protocol.js");
+const reviewsModule = Object.assign({}, require("../../src/server/store/reviews.ts"), require("../../src/server/store/window-table.ts"));
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const { startOwnServer } = require("../helpers/own_server.js");
+const serviceModule = require("../../src/server/main.ts");
+const protocol = require("../../src/contract/helper-address.ts");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -110,8 +110,8 @@ test("a stale helper with a reviewer on it is left running, and the caller is to
   process.env.LAHE_SOURCE_DIR = source.dir;
 
   try {
-    const { port, result: boot } = await onFreePort((free) => sessionCommand.startHelper(dir, free));
-    assert.equal(boot.started, true, "nothing was running, so one was started");
+    const { port, result: boot } = await onFreePort((free) => startOwnServer(dir, free));
+    assert.equal(boot.change, "started", "nothing was running, so one was started");
     const first = readyFile(dir);
 
     // The code on disk is now newer than the running helper, which is the whole
@@ -119,19 +119,17 @@ test("a stale helper with a reviewer on it is left running, and the caller is to
     setMtime(source.file, Date.parse(first.started_at) + 1000);
     pretendSomebodyIsReviewing(dir, "rkeep01", 8000);
 
-    const kept = await sessionCommand.startHelper(dir, port);
-    assert.equal(kept.started, false, "the reviewer's helper is not replaced under them");
-    assert.equal(kept.stale, true, "it is still behind the code, and the caller knows it");
-    assert.match(kept.keptForReviewer, /rkeep01/, "the sentence names the review that is open");
-    assert.match(kept.keptForReviewer, /8s ago/, "and how long ago that page spoke");
-    assert.match(kept.keptForReviewer, /lahe serve --restart/, "and how to override it");
+    const kept = await startOwnServer(dir, port);
+    assert.equal(kept.change, "kept", "the reviewer's helper is not replaced under them, and the caller knows it is behind the code");
+    assert.match(kept.sentence, /rkeep01/, "the sentence names the review that is open");
+    assert.match(kept.sentence, /8s ago/, "and how long ago that page spoke");
+    assert.match(kept.sentence, /lahe serve --restart/, "and how to override it");
     assert.equal(readyFile(dir).pid, first.pid, "same process, same run");
 
     // The same helper, the same staleness, nobody reviewing: replaced as before.
     fs.unlinkSync(stateDirModule.windowsPath(dir));
-    const replaced = await sessionCommand.startHelper(dir, port);
-    assert.equal(replaced.started, true, "with nobody on it, a stale helper is still replaced");
-    assert.equal(replaced.keptForReviewer, null);
+    const replaced = await startOwnServer(dir, port);
+    assert.equal(replaced.change, "replaced", "with nobody on it, a stale helper is still replaced");
     assert.notEqual(readyFile(dir).pid, first.pid, "a new process is answering");
   } finally {
     if (previous === undefined) delete process.env.LAHE_SOURCE_DIR;
@@ -144,8 +142,8 @@ test("lahe serve --restart replaces the helper anyway, and says whose page it in
   const dir = path.join(tempDir("lahe-force-restart-"), "state");
 
   try {
-    const { port, result: boot } = await onFreePort((free) => sessionCommand.startHelper(dir, free));
-    assert.equal(boot.started, true);
+    const { port, result: boot } = await onFreePort((free) => startOwnServer(dir, free));
+    assert.equal(boot.change, "started");
     const first = readyFile(dir);
     pretendSomebodyIsReviewing(dir, "rforce01", 3000);
 
@@ -180,8 +178,8 @@ test("lahe serve --restart returns once the new helper answers, and the helper o
   const dir = path.join(tempDir("lahe-restart-detached-"), "state");
   let child = null;
   try {
-    const { port, result: boot } = await onFreePort((free) => sessionCommand.startHelper(dir, free));
-    assert.equal(boot.started, true);
+    const { port, result: boot } = await onFreePort((free) => startOwnServer(dir, free));
+    assert.equal(boot.change, "started");
     const first = readyFile(dir);
     child = childProcess.spawn(
       process.execPath,

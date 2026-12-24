@@ -7,7 +7,7 @@ not-for: The ports, the timers and the login item, which are in server-system.md
 
 The files directly in `src/server/` put the server together. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
-`src/service/index.js` hands on what `main.ts` exports, as an ordinary object, because old code and tests replace functions on it.
+`src/server/main.ts` hands on what `main.ts` exports, as an ordinary object, because old code and tests replace functions on it.
 
 ## `main.ts`: the order of the start
 

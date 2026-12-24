@@ -16,7 +16,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const catalogReader = require("../../src/service/catalog_reader.js");
+const catalogReader = require("../../src/server/library/reader.ts");
 const fixture = require("../fixtures/catalog_state.js");
 
 /** Point r_wt_gone at `<alpha>/.claude/worktrees/wt-gone/<rel>` and describe it. */

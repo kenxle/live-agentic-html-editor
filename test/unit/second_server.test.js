@@ -16,7 +16,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const service = require("../../src/service/index.js");
+const service = require("../../src/server/main.ts");
 const { freePort, portInUse } = require("../helpers/free_port.js");
 const { pollUntil } = require("../helpers/poll.js");
 const { tempRoot } = require("../helpers/sites_world.js");

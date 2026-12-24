@@ -23,7 +23,7 @@ read-when: Changing the zoom viewer for graphs and images, or when the magnifier
 const path = require("node:path");
 const { test, expect, startStaticServer, pollPage } = require("../helpers");
 const fw = require("./support/free_writing_page");
-const zoomRules = require("../../src/layer/zoom.js");
+const zoomRules = require("../../src/browser/review-layer/rail/zoom-rules.ts");
 
 const FIXTURE = "test/fixtures/zoom/zoom.html";
 const SHOT_DIR = path.join(fw.REPO_ROOT, "docs", "features", "20261007.01_zoom_viewer");

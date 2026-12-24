@@ -20,15 +20,17 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const projectionModule = require("../../src/service/projection.js");
-const stateDirModule = require("../../src/service/state_dir.js");
-const status = require("../../src/cli/commands/status.js");
-const reply = require("../../src/cli/commands/reply.js");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/agent-commands.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const projectionModule = require("../../src/server/store/review-projection.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const status = require("../../src/cli/commands/status.ts");
+const { leanValue } = require("../../src/cli/status/drain-line.ts");
+const { summaryNeeded } = require("../../src/cli/status/drain.ts");
+const reply = require("../../src/cli/commands/reply.ts");
 
 const SESSION = "s_lean";
 const REVIEW = "r_lean";
@@ -147,7 +149,7 @@ function has(object, key) {
 // ---------------------------------------------------------------------------
 
 test("leanValue leaves out null, [], {}, false and empty strings at every depth, and keeps array entries", () => {
-  const lean = status.leanValue({
+  const lean = leanValue({
     a: null,
     b: [],
     c: {},
@@ -273,15 +275,15 @@ test("the summary line prints when a review ended, even with the helper up", asy
 
 test("summaryNeeded keys on ended reviews, Library requests and an unconnected page", () => {
   const healthy = { [REVIEW]: { helper_up: true, page_last_seen_at: "2026-10-14T20:48:39.468Z" } };
-  assert.equal(status.summaryNeeded({ ended_reviews: [], catalog_requests: [], liveness: healthy }), false);
-  assert.equal(status.summaryNeeded({ ended_reviews: [{ review: REVIEW }], catalog_requests: [], liveness: healthy }), true);
-  assert.equal(status.summaryNeeded({ ended_reviews: [], catalog_requests: [{ request: "cq_1" }], liveness: healthy }), true);
+  assert.equal(summaryNeeded({ ended_reviews: [], catalog_requests: [], liveness: healthy }), false);
+  assert.equal(summaryNeeded({ ended_reviews: [{ review: REVIEW }], catalog_requests: [], liveness: healthy }), true);
+  assert.equal(summaryNeeded({ ended_reviews: [], catalog_requests: [{ request: "cq_1" }], liveness: healthy }), true);
   assert.equal(
-    status.summaryNeeded({ ended_reviews: [], catalog_requests: [], liveness: { [REVIEW]: { helper_up: true, page_last_seen_at: null } } }),
+    summaryNeeded({ ended_reviews: [], catalog_requests: [], liveness: { [REVIEW]: { helper_up: true, page_last_seen_at: null } } }),
     true
   );
   assert.equal(
-    status.summaryNeeded({ ended_reviews: [], catalog_requests: [], liveness: { [REVIEW]: { helper_up: false, page_last_seen_at: null } } }),
+    summaryNeeded({ ended_reviews: [], catalog_requests: [], liveness: { [REVIEW]: { helper_up: false, page_last_seen_at: null } } }),
     true
   );
 });

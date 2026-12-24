@@ -17,7 +17,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const pageRoutes = require("../../src/service/page_routes.js");
+const pageRoutes = require("../../src/server/sites/page-files.ts");
 const { sitesWorld, writeFile, getPage } = require("../helpers/sites_world.js");
 
 const PAGE = "<!doctype html><html><head><title>t</title></head><body><p>words</p></body></html>";

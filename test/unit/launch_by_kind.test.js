@@ -21,14 +21,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const catalogReader = require("../../src/service/catalog_reader.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const catalogStore = require("../../src/service/catalog_store.js");
-const actionsModule = require("../../src/service/catalog_actions.js");
-const status = require("../../src/cli/commands/status.js");
-const vm = require("../../src/layer/catalog/view_model.js");
+const protocol = require("../../src/contract/error-body.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+const catalogReader = require("../../src/server/library/reader.ts");
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const catalogStore = require("../../src/server/library/store.ts");
+const actionsModule = require("../../src/server/library/actions.ts");
+const status = require("../../src/cli/commands/status.ts");
+const vm = Object.assign({}, require("../../src/browser/library-page/view-model.ts"), require("../../src/browser/library-page/state.ts"), require("../../src/browser/library-page/library.ts"));
 const fixture = require("../fixtures/catalog_state.js");
 
 const LIST = require(path.join(__dirname, "..", "fixtures", "catalog_list.json"));
@@ -125,17 +125,15 @@ for (const id of NO_TAKEOVER) {
     const res = await actions.request({ review: id, action: "launch", confirmed: true }, installed.nowMs);
     assert.equal(res.status, 409, JSON.stringify(res));
     assert.equal(res.error.code, "PROTO_NO_LAUNCH");
-    const file = require("../../src/service/state_dir.js").catalogRequestsPath(installed.dir);
+    const file = require("../../src/server/store/state-dir.ts").catalogRequestsPath(installed.dir);
     const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
     assert.equal(lines.some((l) => JSON.parse(l).review === id), false, "nothing queued");
   });
 }
 
 test("PROTO_NO_LAUNCH is a known failure with a remedy the page can show", () => {
-  const failures = require("../../src/shared/failures.js");
-  const all = failures.FAILURES || failures.CODES || failures;
-  const def = all.PROTO_NO_LAUNCH || (typeof failures.lookup === "function" ? failures.lookup("PROTO_NO_LAUNCH") : null);
-  assert.ok(def, "defined");
+  const { CODES } = require("../../src/contract/failures.ts");
+  assert.ok(CODES.PROTO_NO_LAUNCH, "defined");
   assert.equal(protocol.statusFor("PROTO_NO_LAUNCH"), 409);
 });
 

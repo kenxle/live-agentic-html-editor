@@ -9,9 +9,9 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
-const reviewCommand = require("../../src/cli/commands/review.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
-const scriptLine = require("../../src/shared/script_line.js");
+const reviewCommand = require("../../src/cli/commands/review.ts");
+const sessionCommand = require("../../src/cli/commands/session.ts");
+const scriptLine = require("../../src/server/sites/script-line.ts");
 const { onFreePort } = require("../helpers/free_port.js");
 
 function tempDir(prefix) {

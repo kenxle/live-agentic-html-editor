@@ -22,19 +22,19 @@
 "use strict";
 
 module.exports = {
-  markers: require("./markers.js"),
-  normalize: require("./normalize.js"),
-  failures: require("./failures.js"),
-  record: require("./record.js"),
-  lifecycle: require("./lifecycle.js"),
-  merge: require("./merge.js"),
-  regions: require("./regions.js"),
-  uniqueness: require("./uniqueness.js"),
-  gestures: require("./gestures.js"),
-  epoch: require("./epoch.js"),
-  elapsed: require("./elapsed.js"),
-  protocol: require("./protocol.js"),
-  review_format: require("./review_format.js"),
-  record_fixtures: require("./record_fixtures.js"),
+  markers: require("../contract/markers.ts"),
+  normalize: Object.assign({}, require("../domain/text.ts"), require("../domain/html-syntax.ts"), require("../domain/formatting.ts"), require("../domain/clean-markup.ts"), require("../domain/embedded-value.ts"), require("../domain/block-text.ts"), require("../domain/comparison.ts"), require("../domain/run-blocks.ts"), require("../domain/run-match.ts")),
+  failures: require("../contract/failures.ts"),
+  record: Object.assign({}, require("../contract/record.ts"), require("../contract/field-class.ts"), require("../contract/run-limits.ts"), require("../contract/choice.ts"), require("../contract/item-check.ts"), require("../domain/mint.ts"), require("../domain/page-identity.ts"), require("../domain/stamp-source.ts"), require("../domain/item-revisions.ts"), require("../domain/item-status.ts"), require("../domain/tool-round.ts"), require("../domain/thread.ts"), require("../domain/page-check.ts"), require("../domain/reply-unread.ts"), require("../domain/accepted-page-texts.ts"), require("../domain/subject.ts"), require("../domain/change-text.ts"), require("../domain/revert.ts"), require("../domain/run-record.ts"), require("../domain/run-check.ts"), require("../domain/proofread.ts"), require("../domain/choice-state.ts")),
+  lifecycle: require("../domain/lifecycle.ts"),
+  merge: require("../browser/review-layer/storage/merge.ts"),
+  regions: require("../browser/review-layer/anchoring/regions.ts"),
+  uniqueness: require("../browser/review-layer/anchoring/uniqueness.ts"),
+  gestures: require("../domain/gestures.ts"),
+  epoch: require("../browser/review-layer/editing/write-epoch.ts"),
+  elapsed: require("../domain/elapsed.ts"),
+  protocol: Object.assign({}, require("../contract/json-object.ts"), require("../contract/safe-id.ts"), require("../contract/service-contract.ts"), require("../contract/helper-address.ts"), require("../contract/review-write.ts"), require("../contract/site-addresses.ts"), require("../contract/headers.ts"), require("../contract/routes.ts"), require("../contract/request-checks.ts"), require("../contract/error-body.ts"), require("../contract/events.ts"), require("../contract/flush.ts"), require("../contract/replies.ts"), require("../contract/script-tag.ts"), require("../contract/agent-commands.ts"), require("../contract/agent-liveness.ts"), require("../contract/library.ts")),
+  review_format: Object.assign({}, require("../domain/review-json.ts"), require("../domain/review-text.ts"), require("../domain/review-bounds.ts"), require("../domain/review-pages.ts")),
+  record_fixtures: require("../../test/support/data/record-fixtures.ts"),
   manifest: require("./manifest.js")
 };

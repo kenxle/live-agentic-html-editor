@@ -18,10 +18,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const exporter = require("../../src/layer/export.js");
-const failures = require("../../src/shared/failures.js");
+const exporter = require("../../src/browser/review-layer/review/export.ts");
+const failures = require("../../src/contract/failures.ts");
 const manifest = require("../../src/shared/manifest.js");
-const fixtures = require("../../src/shared/record_fixtures.js").createFixtures({ seed: "3c-export" });
+const fixtures = require("../support/data/record-fixtures.ts").createFixtures({ seed: "3c-export" });
 
 const REVIEW = "rev_export";
 

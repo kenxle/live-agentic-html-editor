@@ -53,7 +53,7 @@ const { execFileSync } = require("node:child_process");
 const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { freshReview } = require("./support/fresh_review.js");
-const record = require("../../src/shared/record.js");
+const record = require("../../src/domain/change-text.ts");
 const { addTools } = require("./support/with_layer.js");
 const { onFreePort } = require("../helpers/free_port.js");
 

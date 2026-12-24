@@ -11,7 +11,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
 const { pollUntil } = require("../helpers/poll.js");
 
 const ENTRY = path.join(__dirname, "..", "..", "src", "server", "direct-start.ts");

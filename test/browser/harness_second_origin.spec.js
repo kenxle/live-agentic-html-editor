@@ -31,7 +31,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = Object.assign({}, require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"));
 
 const REVIEW = "review-1";
 const EVENTS_PATH = protocol.route("events.append").path;

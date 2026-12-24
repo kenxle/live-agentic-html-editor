@@ -13,7 +13,7 @@ const { test, expect } = require("@playwright/test");
 const { startService, SERVICE_ENTRY } = require("../helpers");
 const { pollPage } = require("../helpers/poll");
 
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/routes.ts");
 const { gotoLibrary } = require("./support/library_page");
 
 const LIST = require("../fixtures/catalog_list.json");

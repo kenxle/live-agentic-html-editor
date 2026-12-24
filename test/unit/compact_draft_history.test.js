@@ -22,9 +22,9 @@ const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const projection = require("../../src/service/projection.js");
+const protocol = require("../../src/contract/events.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/item-status.ts"));
+const projection = Object.assign({}, require("../../src/server/store/review-projection.ts"), require("../../src/server/store/review-fold.ts"));
 const compact = require("../../scripts/compact_draft_history.js");
 
 const REVIEW = "rcompact0001";
@@ -518,8 +518,8 @@ test("on the five scrubbed real logs, compaction drops drafts and the fold is un
 // failure, and an append that races the swap is not lost
 // ---------------------------------------------------------------------------
 
-const logModule = require("../../src/service/log.js");
-const reviewFormat = require("../../src/shared/review_format.js");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewFormat = require("../../src/domain/review-json.ts");
 
 // The reviewer's case. The browser keeps unacknowledged events in its outbox
 // and re-posts them on load; a page closed mid-post never read the answer. If

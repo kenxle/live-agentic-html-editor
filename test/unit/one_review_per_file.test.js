@@ -19,11 +19,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const logModule = require("../../src/service/log.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
+const protocol = require("../../src/contract/events.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
 const { freePort } = require("../helpers/free_port.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { tempRoot, writeFile, raw } = require("../helpers/sites_world.js");

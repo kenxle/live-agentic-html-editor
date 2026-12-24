@@ -24,8 +24,8 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { pollUntil } = require("../helpers/poll.js");
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
+const protocol = Object.assign({}, require("../../src/contract/service-contract.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"));
+const service = require("../../src/server/main.ts");
 const { freePort, onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
@@ -912,8 +912,8 @@ function commandsIn(markdown) {
 }
 
 test("every lahe command the docs tell a reader to run is a real command", () => {
-  const cli = require("../../src/cli/index.js");
-  const sessionCommand = require("../../src/cli/commands/session.js");
+  const cli = require("../../src/cli/main.ts");
+  const sessionCommand = require("../../src/cli/session/session-args.ts");
   const commands = new Set(cli.COMMAND_NAMES);
   const sessionActions = new Set(sessionCommand.ACTIONS);
 

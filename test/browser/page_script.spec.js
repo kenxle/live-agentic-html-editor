@@ -13,7 +13,7 @@ const path = require("node:path");
 const { test, expect, startStaticServer, pollPage } = require("../helpers");
 const fw = require("./support/free_writing_page");
 const { withLayer, BUNDLE_ROUTE, scriptTagFor } = require("./support/with_layer");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/script-tag.ts");
 
 const HELPER = "http://127.0.0.1:1";
 const TOKEN = "page-script-token";

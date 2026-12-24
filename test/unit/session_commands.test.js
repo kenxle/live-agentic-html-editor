@@ -8,11 +8,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const reviewCommand = require("../../src/cli/commands/review.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
-const service = require("../../src/service/index.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const staticServers = require("../../src/service/static_servers.js");
+const reviewCommand = require("../../src/cli/commands/review.ts");
+const sessionCommand = require("../../src/cli/commands/session.ts");
+const service = require("../../src/server/main.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const staticServers = require("../../src/server/sites/static-servers.ts");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { freePort, onFreePort } = require("../helpers/free_port.js");
 

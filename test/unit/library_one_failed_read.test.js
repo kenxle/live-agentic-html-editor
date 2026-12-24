@@ -12,13 +12,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const stateDir = require("../../src/service/state_dir.js");
-const reviewFiles = require("../../src/service/review_files.js");
-const summaryModule = require("../../src/service/summary.js");
-const catalogReader = require("../../src/service/catalog_reader.js");
-const catalogActions = require("../../src/service/catalog_actions.js");
-const catalogStore = require("../../src/service/catalog_store.js");
+const protocol = require("../../src/contract/library.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const reviewFiles = require("../../src/server/store/review-files.ts");
+const summaryModule = require("../../src/server/menu-bar/summary.ts");
+const catalogReader = require("../../src/server/library/reader.ts");
+const catalogActions = require("../../src/server/library/actions.ts");
+const catalogStore = require("../../src/server/library/store.ts");
 const fixture = require("../fixtures/menubar/state.js");
 
 const BEAT = protocol.CATALOG.POLL_MS;

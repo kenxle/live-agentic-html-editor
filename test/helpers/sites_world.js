@@ -17,7 +17,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
-const service = require("../../src/service/index.js");
+const service = require("../../src/server/main.ts");
 
 function tempRoot(prefix) {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix || "lahe-sites-")));

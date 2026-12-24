@@ -34,10 +34,10 @@
 var fs = require("node:fs");
 var path = require("node:path");
 
-var protocol = require("../../src/shared/protocol.js");
-var record = require("../../src/shared/record.js");
-var reviewFormat = require("../../src/shared/review_format.js");
-var projection = require("../../src/service/projection.js");
+var protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/events.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+var record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+var reviewFormat = require("../../src/domain/review-json.ts");
+var projection = require("../../src/server/store/review-projection.ts");
 
 var OUT = path.join(__dirname, "catalog_state");
 var STATE = "state";

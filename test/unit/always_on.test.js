@@ -27,13 +27,13 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
-const stateDir = require("../../src/service/state_dir.js");
-const selfStop = require("../../src/service/self_stop.js");
-const loginItem = require("../../src/service/login_item.js");
-const serveCommand = require("../../src/cli/commands/serve.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const protocol = Object.assign({}, require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/routes.ts"));
+const service = require("../../src/server/main.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const selfStop = require("../../src/server/system/state-id.ts");
+const loginItem = Object.assign({}, require("../../src/server/system/login-item.ts"), require("../../src/server/system/install-record.ts"));
+const serveCommand = require("../../src/cli/commands/serve.ts");
+const { startOwnServer } = require("../helpers/own_server.js");
 const { pollUntil } = require("../helpers/poll.js");
 const { onFreePort, freePort } = require("../helpers/free_port.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
@@ -114,14 +114,14 @@ function helperProcessesFor(dir) {
 
 // --- V50 -------------------------------------------------------------------
 
-test("V50: with install.json, startHelper asks the login item and does not spawn its own", async (t) => {
+test("V50: with install.json, ensureServer asks the login item and does not spawn its own", async (t) => {
   const w = tempState();
   t.after(() => stopTempHelpers(w.dir));
   const port = await freePort();
   install(w.dir, port);
   const item = fakeLoginItem(t, w.dir, port);
-  const result = await sessionCommand.startHelper(w.dir, port, { runner: item.runner });
-  assert.equal(result.started, true);
+  const result = await startOwnServer(w.dir, port, { runner: item.runner });
+  assert.equal(result.change, "started");
   assert.equal(item.calls.length, 1, "one start command");
   assert.deepEqual(item.calls[0], loginItem.startCommands(loginItem.readInstall(w.dir))[0]);
   const health = await service.probeHealth(protocol.DEFAULT_HOST, port);
@@ -136,7 +136,7 @@ test("V50: when the login item cannot start the helper, the CLI says so and spaw
   install(w.dir, port);
   const item = fakeLoginItem(t, w.dir, port, { fail: true });
   await assert.rejects(
-    sessionCommand.startHelper(w.dir, port, { runner: item.runner, waitMs: 300 }),
+    startOwnServer(w.dir, port, { runner: item.runner, waitMs: 300 }),
     /login item lahe-test-\d+ did not start the helper on 127\.0\.0\.1:\d+.*Could not find service/s
   );
   assert.equal(helperProcessesFor(w.dir).length, 0, "no helper was spawned behind the login item's back");
@@ -156,7 +156,7 @@ test("V52: a CLI with a different state folder is told so, not refused on the po
   const { result: helper } = await onFreePort((port) => service.serve({ port, stateDir: a.dir, quiet: true }));
   t.after(() => helper.close());
   await assert.rejects(
-    sessionCommand.startHelper(b.dir, helper.port),
+    startOwnServer(b.dir, helper.port),
     (err) => {
       assert.match(err.message, /the helper on 127\.0\.0\.1:\d+ uses a different state folder than /);
       assert.ok(err.message.indexOf(b.dir) !== -1, "it names the folder this command is using");
@@ -194,7 +194,7 @@ test("V52: a start is not done when the helper that answers uses a different sta
   const w = tempState();
   const port = await portTakenAfterTheFirstAsk(t);
   t.after(() => stopTempHelpers(w.dir));
-  await assert.rejects(sessionCommand.startHelper(w.dir, port), /uses a different state folder than /);
+  await assert.rejects(startOwnServer(w.dir, port), /uses a different state folder than /);
   assert.equal(fs.existsSync(stateDir.readyPath(w.dir)), false, "no helper was left running for this folder");
 });
 
@@ -237,7 +237,7 @@ async function installedHelper(t) {
   const port = await freePort();
   const record = install(w.dir, port, { clone: newerClone(w.root) });
   const item = fakeLoginItem(t, w.dir, port);
-  await sessionCommand.startHelper(w.dir, port, { runner: item.runner });
+  await startOwnServer(w.dir, port, { runner: item.runner });
   const before = await service.probeHealth(protocol.DEFAULT_HOST, port);
   return Object.assign(w, { port, record, item, before });
 }
@@ -245,10 +245,9 @@ async function installedHelper(t) {
 test("stale: an always-on helper older than the login item's clone is replaced at a quiet moment, window open", async (t) => {
   const w = await installedHelper(t);
   holdWindow(w.dir, "r_open");
-  const result = await sessionCommand.startHelper(w.dir, w.port, { runner: w.item.runner, quietMs: 50, quietMaxMs: 2000 });
-  assert.equal(result.started, true);
-  assert.equal(result.stale, true);
-  assert.equal(result.keptForReviewer, null, "an open window does not hold an always-on helper back");
+  const result = await startOwnServer(w.dir, w.port, { runner: w.item.runner, quietMs: 50, quietMaxMs: 2000 });
+  assert.equal(result.change, "replaced", "an open window does not hold an always-on helper back");
+  assert.equal(result.why, "older-code");
   const after = await service.probeHealth(protocol.DEFAULT_HOST, w.port);
   assert.notEqual(after.started_at, w.before.started_at, "a new helper answers");
   assert.equal(after.always_on, true, "started by the login item");
@@ -261,29 +260,14 @@ test("stale: a busy always-on helper is left for a later command, and the caller
   fs.mkdirSync(path.dirname(events), { recursive: true });
   fs.writeFileSync(events, "");
   // Written a moment ago, and the quiet window is longer than the wait.
-  const result = await sessionCommand.startHelper(w.dir, w.port, { runner: w.item.runner, quietMs: 60000, quietMaxMs: 200 });
-  assert.equal(result.started, false);
-  assert.equal(result.stale, true);
-  assert.match(result.keptForReviewer, /busy taking a reviewer's changes/);
+  const result = await startOwnServer(w.dir, w.port, { runner: w.item.runner, quietMs: 60000, quietMaxMs: 200 });
+  assert.equal(result.change, "kept");
+  assert.match(result.sentence, /busy taking a reviewer's changes/);
   const after = await service.probeHealth(protocol.DEFAULT_HOST, w.port);
   assert.equal(after.started_at, w.before.started_at, "the same helper still answers");
 });
 
 // --- the same rules in `lahe add` --------------------------------------------
-
-const addCommand = require("../../src/cli/commands/add.js");
-
-test("V50: lahe add's own start asks the login item when installed, and spawns nothing", async (t) => {
-  const w = tempState();
-  t.after(() => stopTempHelpers(w.dir));
-  const port = await freePort();
-  install(w.dir, port);
-  const item = fakeLoginItem(t, w.dir, port);
-  const health = await addCommand.startHelper(protocol.DEFAULT_HOST, port, w.dir, { runner: item.runner });
-  assert.equal(health.always_on, true);
-  assert.equal(item.calls.length, 1);
-  assert.equal(helperProcessesFor(w.dir).length, 1);
-});
 
 test("V52: lahe add against a helper with another state folder says so", async (t) => {
   const a = tempState();
@@ -329,7 +313,7 @@ test("installed: lahe serve --restart restarts through the login item instead of
   const port = await freePort();
   install(w.dir, port);
   const item = fakeLoginItem(t, w.dir, port);
-  await sessionCommand.startHelper(w.dir, port, { runner: item.runner });
+  await startOwnServer(w.dir, port, { runner: item.runner });
   const before = await service.probeHealth(protocol.DEFAULT_HOST, port);
   const out = [];
   const code = await serveCommand.run(["--restart", "--port", String(port), "--state-dir", w.dir], {
@@ -383,7 +367,7 @@ test("installed from another clone: an older contract is reported, not restarted
   install(w.dir, port, { clone: otherClone });
   const calls = [];
   await assert.rejects(
-    sessionCommand.startHelper(w.dir, port, { runner: (c, a) => { calls.push([c].concat(a)); return { status: 0, output: "" }; } }),
+    startOwnServer(w.dir, port, { runner: (c, a) => { calls.push([c].concat(a)); return { status: 0, output: "" }; } }),
     (err) => {
       assert.ok(err.message.indexOf("the login item runs " + otherClone) !== -1, err.message);
       assert.match(err.message, /[Rr]un `lahe install` from this clone/);

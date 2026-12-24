@@ -32,7 +32,7 @@ read-when: Writing or debugging a seam spec that needs a scripted agent answerin
 
 const path = require("node:path");
 
-const normalize = require(path.join(__dirname, "..", "..", "..", "src", "shared", "normalize.js"));
+const normalize = require(path.join(__dirname, "..", "..", "..", "src", "domain", "text.ts"));
 
 // ---------------------------------------------------------------------------
 // Words

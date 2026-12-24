@@ -14,15 +14,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const rf = require("../../src/shared/review_format.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const status = require("../../src/cli/commands/status.js");
+const protocol = require("../../src/contract/safe-id.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/field-class.ts"), require("../../src/contract/run-limits.ts"), require("../../src/contract/choice.ts"), require("../../src/contract/item-check.ts"), require("../../src/domain/mint.ts"), require("../../src/domain/page-identity.ts"), require("../../src/domain/stamp-source.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/item-status.ts"), require("../../src/domain/tool-round.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/page-check.ts"), require("../../src/domain/reply-unread.ts"), require("../../src/domain/accepted-page-texts.ts"), require("../../src/domain/subject.ts"), require("../../src/domain/change-text.ts"), require("../../src/domain/revert.ts"), require("../../src/domain/run-record.ts"), require("../../src/domain/run-check.ts"), require("../../src/domain/proofread.ts"), require("../../src/domain/choice-state.ts"));
+const rf = require("../../src/domain/review-json.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const status = require("../../src/cli/commands/status.ts");
 
 const T0 = Date.parse("2026-09-28T16:00:00.000Z");
 
@@ -39,7 +39,7 @@ async function entryFor(doc) {
     .create({ id: "r_doc", agent_session_id: "s_doc", target_path: doc });
   // The folder comes from the helper's server record, never from meta.json's
   // paths, which a page can rewrite with its review token.
-  const staticServers = require("../../src/service/static_servers.js");
+  const staticServers = require("../../src/server/sites/static-servers.ts");
   const record = stateDir.staticServerPath(dir, "s_doc", "ss_doc");
   fs.mkdirSync(path.dirname(record), { recursive: true });
   fs.writeFileSync(record, JSON.stringify({

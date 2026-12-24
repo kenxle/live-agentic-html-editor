@@ -5,7 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const replay = require("../../src/layer/replay.js");
+const replay = Object.assign({}, require("../../src/browser/review-layer/review/replay.ts"), require("../../src/browser/review-layer/review/replay-context.ts"));
 
 /** A body in a window whose observers are counted while they watch. */
 function pageWithWindow() {

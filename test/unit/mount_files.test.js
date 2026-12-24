@@ -16,14 +16,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const links = require("../../src/service/markdown_links.js");
-const markdown = require("../../src/service/markdown.js");
-const pageRoutes = require("../../src/service/page_routes.js");
-const { LOG_NOTE_CAP } = require("../../src/service/log.js");
-const pandoc = require("../../src/service/pandoc.js");
-const service = require("../../src/service/index.js");
-const sitesModule = require("../../src/service/sites.js");
-const stateDir = require("../../src/service/state_dir.js");
+const links = Object.assign({}, require("../../src/server/sites/home-boundary.ts"), require("../../src/server/rendering/markdown-links.ts"));
+const markdown = require("../../src/server/rendering/markdown.ts");
+const pageRoutes = require("../../src/server/sites/named-files.ts");
+const { LOG_NOTE_CAP } = require("../../src/server/store/helper-log.ts");
+const pandoc = require("../../src/server/rendering/pandoc-install.ts");
+const service = require("../../src/server/main.ts");
+const sitesModule = require("../../src/server/sites/registry-files.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
 const { sitesWorld, writeFile, getPage, tempRoot } = require("../helpers/sites_world.js");
 
 const PAGE = "<!doctype html><html><head><title>t</title></head><body><p>words</p></body></html>";
@@ -444,7 +444,7 @@ test("V18: a link spelled Todo.md to the file todo.md is listed as todo.md and a
 
 // --- Fix round: the check order, the scanner, the limit, the secret cache, the log ---
 
-const agentSessions = require("../../src/service/agent_sessions.js");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
 const NAVIGATE = { "sec-fetch-dest": "document", "sec-fetch-mode": "navigate" };
 
 test("the list check comes before the own-review branch: an unlisted file with its own review answers 404 to a page load and to a plain fetch", async (t) => {

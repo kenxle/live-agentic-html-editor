@@ -37,7 +37,7 @@ var rootArg = args.filter(function (a) {
   return a !== "--json";
 })[0];
 var ROOT = path.resolve(rootArg || path.join(__dirname, ".."));
-var normalize = require(path.join(ROOT, "src", "shared", "normalize.js"));
+var normalize = require(path.join(ROOT, "src", "domain", "run-blocks.ts"));
 
 function repeat(s, n) {
   var out = "";

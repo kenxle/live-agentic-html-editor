@@ -16,11 +16,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
-const library = require("../../src/cli/commands/library.js");
+const protocol = Object.assign({}, require("../../src/contract/routes.ts"), require("../../src/contract/agent-commands.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const { startOwnServer, stopOwnServer } = require("../helpers/own_server.js");
+const library = require("../../src/cli/commands/library.ts");
 const { onFreePort } = require("../helpers/free_port.js");
 const { raw } = require("../helpers/sites_world.js");
 
@@ -44,8 +44,8 @@ test("lahe library prints the Library's address at the pages port, and that addr
     if (prior === undefined) delete process.env.LAHE_PAGES_PORT;
     else process.env.LAHE_PAGES_PORT = prior;
   });
-  t.after(async () => { await sessionCommand.stopVerifiedHelper(dir); });
-  const { port } = await onFreePort((p) => sessionCommand.startHelper(dir, p));
+  t.after(async () => { await stopOwnServer(dir); });
+  const { port } = await onFreePort((p) => startOwnServer(dir, p));
   const ready = JSON.parse(fs.readFileSync(stateDir.readyPath(dir), "utf8"));
   const pagesPort = ready.pages.port;
   assert.ok(Number.isInteger(pagesPort) && pagesPort !== port && pagesPort !== 1483);

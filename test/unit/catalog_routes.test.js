@@ -24,16 +24,16 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
-const stateDir = require("../../src/service/state_dir.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+const service = require("../../src/server/main.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
 const { writeOldServerRecord } = require("../helpers/old_server_record.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const catalogStore = require("../../src/service/catalog_store.js");
-const statusCmd = require("../../src/cli/commands/status.js");
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const catalogStore = require("../../src/server/library/store.ts");
+const statusCmd = require("../../src/cli/commands/status.ts");
 
 const C = protocol.CATALOG;
 const T0 = Date.parse("2026-09-28T16:00:00.000Z");
@@ -561,8 +561,8 @@ test("CR4: with catalog.json corrupt, Open on an already open session still open
 });
 
 test("CR2: star and unstar act on every review in a fold, so a star never sticks when the fold's lead changes", async () => {
-  const catalogActions = require("../../src/service/catalog_actions.js");
-  const catalogReader = require("../../src/service/catalog_reader.js");
+  const catalogActions = require("../../src/server/library/actions.ts");
+  const catalogReader = require("../../src/server/library/reader.ts");
   const fixture = require("../fixtures/catalog_state.js");
   const installed = fixture.install();
   const reader = catalogReader.createReader({ dir: installed.dir, home: installed.home, pidAlive: () => true });

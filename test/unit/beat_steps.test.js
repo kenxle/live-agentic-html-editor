@@ -14,9 +14,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const reviewFiles = require("../../src/service/review_files.js");
-const service = require("../../src/service/index.js");
-const stateDirModule = require("../../src/service/state_dir.js");
+const reviewFiles = require("../../src/server/store/review-files.ts");
+const service = require("../../src/server/main.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
 const { tempRoot } = require("../helpers/sites_world.js");
 
 test("a real helper's beat runs its four steps, and one that throws or rejects costs only itself", async (t) => {

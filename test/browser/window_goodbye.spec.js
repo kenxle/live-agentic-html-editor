@@ -34,8 +34,8 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, pollPage, startStaticServer, startService, handBackTheReview } = require("../helpers");
-const protocol = require("../../src/shared/protocol.js");
-const { newItem } = require("../../src/shared/record.js");
+const protocol = require("../../src/contract/script-tag.ts");
+const { newItem } = require("../../src/domain/item-revisions.ts");
 
 const REVIEW = "window-goodbye";
 const PAGE_FILE = "page.html";

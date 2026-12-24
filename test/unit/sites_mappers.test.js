@@ -20,21 +20,21 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const reviewFormat = require("../../src/shared/review_format.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const routes = require("../../src/service/routes.js");
+const protocol = require("../../src/contract/site-addresses.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/page-identity.ts"), require("../../src/domain/item-revisions.ts"));
+const reviewFormat = require("../../src/domain/review-json.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const routes = require("../../src/server/http/routes.ts");
 const { routeDeps } = require("../helpers/route_deps.js");
-const sitesModule = require("../../src/service/sites.js");
-const pageRoutes = require("../../src/service/page_routes.js");
-const handledCheck = require("../../src/service/handled_check.js");
-const rebuildModule = require("../../src/service/rebuild.js");
-const markdown = require("../../src/service/markdown.js");
-const stateDir = require("../../src/service/state_dir.js");
+const sitesModule = require("../../src/server/sites/sites.ts");
+const pageRoutes = Object.assign({}, require("../../src/server/sites/site-registry.ts"), require("../../src/server/sites/old-origins.ts"), require("../../src/server/sites/page-files.ts"), require("../../src/server/sites/site-render.ts"));
+const handledCheck = require("../../src/server/store/handled-check.ts");
+const rebuildModule = require("../../src/server/sites/rebuild.ts");
+const markdown = require("../../src/server/rendering/artifact.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
 const { tempRoot, writeFile } = require("../helpers/sites_world.js");
-const { createFixtures } = require("../../src/shared/record_fixtures.js");
+const { createFixtures } = require("../support/data/record-fixtures.ts");
 
 // The id the old page servers gave their record: a hash of the root.
 function oldServerId(root) {

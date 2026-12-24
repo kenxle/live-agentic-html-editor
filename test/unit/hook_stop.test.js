@@ -16,12 +16,12 @@ const os = require("node:os");
 const path = require("node:path");
 const childProcess = require("node:child_process");
 
-const hook = require("../../src/cli/commands/hook.js");
-const cli = require("../../src/cli/index.js");
-const protocol = require("../../src/shared/protocol.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const stateDirModule = require("../../src/service/state_dir.js");
-const reviewFormat = require("../../src/shared/review_format.js");
+const hook = require("../../src/cli/commands/hook.ts");
+const cli = require("../../src/cli/main.ts");
+const protocol = Object.assign({}, require("../../src/contract/json-object.ts"), require("../../src/contract/safe-id.ts"), require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/review-write.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/command-block.ts"));
+const stateDirModule = require("../../src/server/store/state-dir.ts");
+const reviewFormat = require("../../src/domain/review-json.ts");
 
 const REPO = path.join(__dirname, "..", "..");
 const OURS = "s_0123456789abcdef";

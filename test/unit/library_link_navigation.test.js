@@ -18,8 +18,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const protocol = require("../../src/shared/protocol.js");
-const pageRoutes = require("../../src/service/page_routes.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"));
+const pageRoutes = Object.assign({}, require("../../src/server/sites/site-registry.ts"), require("../../src/server/sites/page-paths.ts"), require("../../src/server/sites/recorded-files.ts"), require("../../src/server/sites/gone-worktree.ts"), require("../../src/server/sites/moved-page.ts"), require("../../src/server/sites/old-origins.ts"), require("../../src/server/sites/page-files.ts"), require("../../src/server/sites/file-review.ts"), require("../../src/server/sites/page-records.ts"), require("../../src/server/sites/named-files.ts"), require("../../src/server/sites/page-render.ts"), require("../../src/server/sites/site-render.ts"), require("../../src/server/sites/served-tag.ts"), require("../../src/server/sites/page-answers.ts"), require("../../src/server/sites/page-routes.ts"), require("../../src/server/sites/lahe-pages.ts"));
 const { sitesWorld, raw } = require("../helpers/sites_world.js");
 
 const NAVIGATE = { "sec-fetch-site": "same-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
@@ -131,12 +131,14 @@ test("the assets are unchanged: a cross-site navigation does not open an asset",
 test("nothing on the Library page acts on load from its URL: no script reads the query or the fragment", () => {
   const fs = require("node:fs");
   const path = require("node:path");
-  const dir = path.join(__dirname, "..", "..", "src", "layer", "catalog");
-  for (const file of fs.readdirSync(dir)) {
+  const dir = path.join(__dirname, "..", "..", "src", "browser", "library-page");
+  const files = fs.readdirSync(dir).filter((name) => name.endsWith(".ts"));
+  assert.ok(files.includes("main.ts"), "the page's script is here");
+  for (const file of files) {
     const text = fs.readFileSync(path.join(dir, file), "utf8");
     assert.doesNotMatch(text, /location\s*\.\s*(search|hash|href|pathname)\b(?!\s*=[^=])/, file + " reads the page's own URL");
     assert.doesNotMatch(text, /URLSearchParams/, file);
   }
-  const page = require("../../src/service/catalog_page.js").renderPage("tok");
+  const page = require("../../src/server/library/page.ts").renderPage("tok");
   assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/, "no inline script");
 });

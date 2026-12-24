@@ -15,8 +15,8 @@ const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
+const protocol = require("../../src/contract/routes.ts");
+const service = require("../../src/server/main.ts");
 const { sitesWorld, raw, writeFile, siteHost, getPage, tempRoot } = require("../helpers/sites_world.js");
 
 const HEALTH = protocol.route("health").path;

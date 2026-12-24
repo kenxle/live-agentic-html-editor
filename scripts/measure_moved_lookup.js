@@ -59,10 +59,10 @@ for (var i = 0; i < args.length; i += 1) {
   else tree = path.resolve(args[i]);
 }
 
-var service = require(path.join(tree, "src", "service", "index.js"));
-var agentSessions = require(path.join(tree, "src", "service", "agent_sessions.js"));
-var protocol = require(path.join(tree, "src", "shared", "protocol.js"));
-var record = require(path.join(tree, "src", "shared", "record.js"));
+var service = require(path.join(tree, "src", "server", "main.ts"));
+var agentSessions = require(path.join(tree, "src", "server", "sessions", "agent-sessions.ts"));
+var protocol = Object.assign({}, require(path.join(tree, "src", "contract", "site-addresses.ts")), require(path.join(tree, "src", "contract", "routes.ts")), require(path.join(tree, "src", "contract", "events.ts")));
+var record = Object.assign({}, require(path.join(tree, "src", "contract", "record.ts")), require(path.join(tree, "src", "domain", "item-revisions.ts")));
 
 function writeFile(base, rel, text) {
   var full = path.join(base, rel);

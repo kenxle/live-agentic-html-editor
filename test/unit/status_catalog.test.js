@@ -13,17 +13,17 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const stateDir = require("../../src/service/state_dir.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const catalogRequests = require("../../src/service/catalog_requests.js");
-const status = require("../../src/cli/commands/status.js");
+const protocol = Object.assign({}, require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/liveness.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));
+const status = require("../../src/cli/commands/status.ts");
 const { drain: drainOf } = require("../../src/cli/status/drain.ts");
 const { createReviewIndex } = require("../../src/cli/status/which-reviews.ts");
-const monitor = require("../../src/cli/commands/monitor.js");
-const catalogReader = require("../../src/service/catalog_reader.js");
+const monitor = require("../../src/cli/commands/monitor.ts");
+const catalogReader = require("../../src/server/library/reader.ts");
 
 const C = protocol.CATALOG;
 const T0 = Date.parse("2026-09-28T16:00:00.000Z");
@@ -123,7 +123,7 @@ test("a pending request for the drained session gets past --quiet with nothing e
   );
   // The field classes that fence the page-text fields travel in review.json's
   // contract, not in the drain (the drain was trimmed on main).
-  assert.equal(require("../../src/shared/review_format.js").PROJECTED_FIELD_CLASS["catalog_requests[].title"], "data");
+  assert.equal(require("../../src/domain/review-json.ts").PROJECTED_FIELD_CLASS["catalog_requests[].title"], "data");
 });
 
 test("a pending request also gets past --quiet when the session owns reviews with nothing ready", async () => {
@@ -324,7 +324,7 @@ test("a title holding the fence's closing marker and a newline stays one fenced 
 
 /** A static server record the helper would have written, with no process behind it. */
 function serverRecord(dir, sessionId, id, root) {
-  const staticServers = require("../../src/service/static_servers.js");
+  const staticServers = require("../../src/server/sites/static-servers.ts");
   const file = stateDir.staticServerPath(dir, sessionId, id);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({

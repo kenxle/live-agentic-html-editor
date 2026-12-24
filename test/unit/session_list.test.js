@@ -17,12 +17,14 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const agentSessionsModule = require("../../src/service/agent_sessions.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const agentSessionsModule = require("../../src/server/sessions/agent-sessions.ts");
+const sessionCommand = require("../../src/cli/commands/session.ts");
+const { parseSession } = require("../../src/cli/session/session-args.ts");
+const { sessionRows, watcherText } = require("../../src/cli/session/session-rows.ts");
 
 function tempState() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-session-list-"));
@@ -130,7 +132,7 @@ test("list sorts open sessions first, then newest activity first", async () => {
     JSON.stringify({ at: "2026-08-20T00:00:00.000Z" })
   );
 
-  const rows = sessionCommand.collect({ dir, nowMs: Date.parse("2026-08-20T01:00:00.000Z") });
+  const rows = sessionRows({ dir, nowMs: Date.parse("2026-08-20T01:00:00.000Z") });
   assert.deepEqual(rows.map((row) => row.id), ["s_newer", "s_older", "s_gone"]);
 });
 
@@ -146,19 +148,19 @@ test("the watcher column reports listening, nobody, or that it could not tell", 
   // A heartbeat with a pid that really exists, so the pid check passes.
   sessions.writeMonitor("s_watched", { pid: process.pid, handoff_rev: 0, at: "2026-08-20T11:59:55.000Z" });
 
-  const rows = sessionCommand.collect({ dir, nowMs });
+  const rows = sessionRows({ dir, nowMs });
   const by = {};
   rows.forEach((row) => { by[row.id] = row; });
-  assert.equal(sessionCommand.watcherText(by.s_watched, nowMs), "listening");
+  assert.equal(watcherText(by.s_watched, nowMs), "listening");
   // Nothing holds the feed open and there is no heartbeat. The probe has not
   // been warmed in this process, so the honest word is that we cannot tell.
-  assert.equal(sessionCommand.watcherText(by.s_none, nowMs), "watcher unknown");
+  assert.equal(watcherText(by.s_none, nowMs), "watcher unknown");
 
   // A heartbeat whose process is gone is not a watcher, however fresh it is.
   sessions.writeMonitor("s_none", { pid: 424242, handoff_rev: 0, at: "2026-08-20T11:59:55.000Z" });
-  const refreshed = sessionCommand.collect({ dir, nowMs });
+  const refreshed = sessionRows({ dir, nowMs });
   const gone = refreshed.filter((row) => row.id === "s_none")[0];
-  assert.notEqual(sessionCommand.watcherText(gone, nowMs), "listening");
+  assert.notEqual(watcherText(gone, nowMs), "listening");
 });
 
 test("--json prints one object per session and one summary line", async () => {
@@ -204,12 +206,11 @@ test("--json prints one object per session and one summary line", async () => {
 });
 
 test("list takes no id and no --port, and --json is refused on the write actions", async () => {
-  assert.equal(sessionCommand.parse(["list"]).action, "list");
-  assert.equal(sessionCommand.parse(["list"]).id, null);
-  assert.equal(sessionCommand.parse(["list", "--json"]).json, true);
-  assert.match(sessionCommand.parse(["list", "--port", "9999"]).error, /no --port/);
-  assert.match(sessionCommand.parse(["takeover", "s_x", "--json"]).error, /--json is only for/);
-  assert.match(sessionCommand.parse(["bogus", "s_x"]).error, /expected list, close, reopen, takeover, or name/);
+  assert.deepEqual(parseSession(["list"]), { state: "ok", args: { action: "list", json: false, stateDir: null } });
+  assert.equal(parseSession(["list", "--json"]).args.json, true);
+  assert.match(parseSession(["list", "--port", "9999"]).message, /no --port/);
+  assert.match(parseSession(["takeover", "s_x", "--json"]).message, /--json is only for/);
+  assert.match(parseSession(["bogus", "s_x"]).message, /expected list, close, reopen, takeover, or name/);
 });
 
 test("a takeover handoff shows up in the list's handoff column", async () => {

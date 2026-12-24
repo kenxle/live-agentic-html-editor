@@ -42,7 +42,7 @@ const {
   startService,
   readEventLog
 } = require("../helpers");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/script-tag.ts");
 
 const REVIEW = "quiet-tab-polling";
 const PAGE_FILE = "page.html";

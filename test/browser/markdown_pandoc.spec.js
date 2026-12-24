@@ -17,11 +17,11 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, pollPage, startStaticServer, startService } = require("../helpers");
-const protocol = require("../../src/shared/protocol.js");
-const markdown = require("../../src/service/markdown.js");
-const pandoc = require("../../src/service/pandoc.js");
-const helperModule = require("../../src/service/index.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
+const protocol = require("../../src/contract/script-tag.ts");
+const markdown = Object.assign({}, require("../../src/server/rendering/markdown-source.ts"), require("../../src/server/rendering/artifact.ts"));
+const pandoc = Object.assign({}, require("../../src/server/rendering/pandoc-install.ts"), require("../../src/server/rendering/pandoc.ts"));
+const helperModule = require("../../src/server/main.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
 const { fakePandoc, SKIP } = require("../helpers/fake_pandoc.js");
 
 const REVIEW = "markdown-pandoc";

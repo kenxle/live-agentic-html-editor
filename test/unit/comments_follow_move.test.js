@@ -15,13 +15,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const logModule = require("../../src/service/log.js");
-const pageRoutes = require("../../src/service/page_routes.js");
-const handled = require("../../src/service/handled_check.js");
-const sitesModule = require("../../src/service/sites.js");
+const protocol = Object.assign({}, require("../../src/contract/site-addresses.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const pageRoutes = Object.assign({}, require("../../src/server/sites/site-registry.ts"), require("../../src/server/sites/page-files.ts"), require("../../src/server/sites/file-review.ts"));
+const handled = require("../../src/server/store/handled-check.ts");
+const sitesModule = require("../../src/server/sites/cli-secret.ts");
 const { sitesWorld, writeFile, raw, getPage } = require("../helpers/sites_world.js");
 
 const READ = protocol.route("records.read");

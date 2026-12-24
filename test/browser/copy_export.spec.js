@@ -53,7 +53,7 @@ const { startAppServer } = require("../fixtures/app/server");
 // The label's wording lives in the library. The test imports the constant
 // rather than restating it, because a test that restates a sentence passes
 // while the reviewer reads a different one.
-const exporter = require("../../src/layer/export.js");
+const exporter = require("../../src/browser/review-layer/review/export.ts");
 
 const REVIEW = "copy-export-review";
 const EPHEMERAL_PORT = ["--port", "0"];

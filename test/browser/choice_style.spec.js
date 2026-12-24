@@ -24,7 +24,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, startStaticServer } = require("../helpers");
-const markdown = require("../../src/service/markdown.js");
+const markdown = require("../../src/server/rendering/artifact.ts");
 
 const FIXTURE = path.join(__dirname, "..", "fixtures", "choice-doc.md");
 const INK = "rgb(31, 30, 26)";

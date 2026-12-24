@@ -3,7 +3,7 @@
  */
 
 // Lint check 1c: a syntax check for the Lua files under src/ (today, the pandoc
-// filter src/service/lahe_render.lua). Lint used to read .js files only, so the
+// filter src/server/rendering/lahe_render.lua). Lint used to read .js files only, so the
 // filter got no check at all (LAHE-lint-non-js-files).
 //
 // Compiled, never run. `luac -p` when the machine has it; otherwise pandoc's

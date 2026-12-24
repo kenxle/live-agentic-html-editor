@@ -307,7 +307,7 @@ spec guarantees will never be given a meaning of its own.
 
 ## The gestures
 
-`src/shared/gestures.js`. D3's vocabulary, and D3's rule that makes it small: **browse is the page
+`src/domain/gestures.ts`. D3's vocabulary, and D3's rule that makes it small: **browse is the page
 untouched.** Links navigate, buttons act, forms submit, and the app's own JavaScript sees every event
 it would see without the library (R13, which outranks editing convenience).
 
@@ -847,7 +847,7 @@ for a review the site's page rule could hand that page.
 ### The tab icon
 
 The other thing the response carries, and the same rule governs it: LAHE may
-change the response, never the reviewer's file (`src/service/tab_icon.js`).
+change the response, never the reviewer's file (`src/server/rendering/tab-icon.ts`).
 
 A page served under review that names no icon of its own is served one, a blue
 rounded square with a white speech bubble, as an inline `data:` URI so there is
@@ -1027,7 +1027,7 @@ page A therefore never reloads page B in the same review. It still stats every r
 repair (an empty file is a page still being written, so its `target_mtime` is null), and those stats
 are where healing happens: when a file changed and no longer
 carries this review's script line, the helper writes the line back (`protocol.scriptTag`, placed by
-`src/shared/script_line.js`, the same module `lahe add` writes with) and refreshes the sibling
+`src/server/sites/script-line.ts`, the same module `lahe add` writes with) and refreshes the sibling
 `lahe-layer.js` fallback copy. The rules: a new mtime is examined only after it has stood still for one
 poll interval (a build writes in pieces), the write is a temp file renamed in the same directory, a file
 carrying a DIFFERENT review's line is logged and left alone, a file a site SERVES is
@@ -1427,7 +1427,7 @@ The name is the rest of the path exactly as it arrived, matched before any URL n
 is decoded, joined or resolved, so `../`, `%2e%2e%2f`, an absolute path, or any other name is a 404
 with no file bytes. An allowlisted file not on disk yet is a 404 too.
 
-**New error codes.** Messages and remedies are in `src/shared/failures.js`; the page shows the remedy.
+**New error codes.** Messages and remedies are in `src/contract/failures.ts`; the page shows the remedy.
 
 | Code | Status | When |
 |---|---|---|
@@ -1863,7 +1863,7 @@ as the machine counts somebody as being on the review.
 **`listening` is read off the machine, and the wake feed is why the inference is sound.**
 `<state-dir>/agent-sessions/<id>/wake.log` is our file, created for exactly one purpose, and nothing
 else on the computer has any reason to hold it open. So a process holding it open IS an agent
-watching this session. `src/service/watchers.js` asks with `lsof -t -- <path>`, cached for 15 seconds
+watching this session. `src/server/sessions/watchers.ts` asks with `lsof -t -- <path>`, cached for 15 seconds
 and refreshed off the poll path, so the reply poll (one per second from a focused page) never waits
 on a subprocess. A machine with no `lsof` answers `null`, which means CANNOT TELL and is asked only
 once; null never becomes "nobody". `listening` is `false` only when that look saw nobody **and** no
@@ -2106,7 +2106,7 @@ superseded record.
 
 ### The failure table
 
-`src/shared/failures.js`. The send, acknowledgement, session and verification codes are gone with the
+`src/contract/failures.ts`. The send, acknowledgement, session and verification codes are gone with the
 model they belonged to. Added by this rework: `ANCHOR_LOST`, `REPLAY_NEITHER_MATCHES`,
 `SECOND_WINDOW_REFUSED`, `CSP_REFUSED`, `REPLY_LINE_MALFORMED`, and `HELPER_UNREACHABLE`.
 Added by free writing: the helper's run refusals (`RUN_BLOCK_REFUSED`, `RUN_OVER_CEILING`,

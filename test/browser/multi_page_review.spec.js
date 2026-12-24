@@ -32,7 +32,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, pollPage, startStaticServer, startService } = require("../helpers");
-const protocol = require("../../src/shared/protocol.js");
+const protocol = require("../../src/contract/script-tag.ts");
 
 const REVIEW = "two-pages";
 const PAGE_A = "report.html";

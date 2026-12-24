@@ -18,13 +18,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const monitor = require("../../src/cli/commands/monitor.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const stateDir = require("../../src/service/state_dir.js");
-const logModule = require("../../src/service/log.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const sitesModule = require("../../src/service/sites.js");
+const monitor = require("../../src/cli/commands/monitor.ts");
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/agent-commands.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const stateDir = require("../../src/server/store/state-dir.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const sitesModule = require("../../src/server/sites/sites.ts");
 
 const MINE = "s_mine";
 const THEIRS = "s_theirs";

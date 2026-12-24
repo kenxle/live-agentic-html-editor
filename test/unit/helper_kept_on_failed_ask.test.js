@@ -17,11 +17,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawn, execFile } = require("node:child_process");
 
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const stateDirModule = require("../../src/service/state_dir.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"));
+const service = require("../../src/server/main.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const stateDirModule = require("../../src/server/store/state-dir.ts");
 const { tempRoot, writeFile, raw } = require("../helpers/sites_world.js");
 const { onFreePort, ownHelper } = require("../helpers/free_port.js");
 const { pollUntil } = require("../helpers/poll.js");

@@ -35,11 +35,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const record = require("../../src/shared/record.js");
-const protocol = require("../../src/shared/protocol.js");
-const projection = require("../../src/service/projection.js");
-const storeModule = require("../../src/layer/store.js");
-const editingModule = require("../../src/layer/editing.js");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-status.ts"));
+const protocol = require("../../src/contract/events.ts");
+const projection = require("../../src/server/store/review-projection.ts");
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const editingModule = require("../../src/browser/review-layer/editing/editing.ts");
 
 const REVIEW = "review-reopen";
 const PAGE = { origin: "http://localhost:3000", path: "/plan", title: "Plan", seq: 1, source_hint: null };

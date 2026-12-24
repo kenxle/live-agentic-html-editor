@@ -19,12 +19,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const reviewFormat = require("../../src/shared/review_format.js");
-const logModule = require("../../src/service/log.js");
-const projectionModule = require("../../src/service/projection.js");
-const routes = require("../../src/service/routes.js");
+const protocol = require("../../src/contract/events.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/field-class.ts"), require("../../src/domain/item-revisions.ts"));
+const reviewFormat = require("../../src/domain/review-json.ts");
+const logModule = require("../../src/server/store/event-log.ts");
+const projectionModule = require("../../src/server/store/review-projection.ts");
+const routes = Object.assign({}, require("../../src/server/http/routes.ts"), require("../../src/server/http/route-match.ts"));
 
 const COMMITTED = "2026-10-15T14:00:00.000Z";
 const RELEASED_MS = Date.parse("2026-10-15T14:45:00.000Z");

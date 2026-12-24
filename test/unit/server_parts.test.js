@@ -10,10 +10,10 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const auth = require("../../src/service/auth.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const sitesModule = require("../../src/service/sites.js");
+const auth = require("../../src/server/http/proof.ts");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const sitesModule = require("../../src/server/sites/cli-secret.ts");
 const { raw, sitesWorld, writeFile } = require("../helpers/sites_world.js");
 
 const NOW = Date.parse("2026-12-01T12:00:00.000Z");

@@ -38,15 +38,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const stateDir = require("../../src/service/state_dir.js");
-const routes = require("../../src/service/routes.js");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const routes = require("../../src/server/http/routes.ts");
 const { routeDeps } = require("../helpers/route_deps.js");
-const projectionModule = require("../../src/service/projection.js");
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const reviewWriter = require("../../src/service/review_writer.js");
+const projectionModule = Object.assign({}, require("../../src/server/store/projection.ts"), require("../../src/server/store/review-projection.ts"));
+const protocol = require("../../src/contract/events.ts");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/item-status.ts"));
+const reviewWriter = require("../../src/server/store/review-writer.ts");
 
 let counter = 0;
 function eventId() {

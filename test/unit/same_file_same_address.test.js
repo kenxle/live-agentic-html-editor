@@ -14,7 +14,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const sitesModule = require("../../src/service/sites.js");
+const sitesModule = require("../../src/server/sites/sites.ts");
 const { tempRoot, writeFile, raw } = require("../helpers/sites_world.js");
 const { freePort } = require("../helpers/free_port.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");

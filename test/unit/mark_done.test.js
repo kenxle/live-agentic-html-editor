@@ -23,8 +23,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const record = require("../../src/shared/record.js");
-const lifecycle = require("../../src/shared/lifecycle.js");
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/reply-unread.ts"));
+const lifecycle = require("../../src/domain/lifecycle.ts");
 
 function comment(overrides) {
   return record.newItem(

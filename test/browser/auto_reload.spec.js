@@ -32,8 +32,8 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, pollPage, pollUntil, startStaticServer, startService, claimReview } = require("../helpers");
-const protocol = require("../../src/shared/protocol.js");
-const syncModule = require("../../src/layer/sync.js");
+const protocol = Object.assign({}, require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/script-tag.ts"));
+const syncModule = Object.assign({}, require("../../src/browser/review-layer/review/reload/reading-place.ts"), require("../../src/browser/review-layer/review/reload/rail-marker.ts"));
 
 const REVIEW = "auto-reload";
 const PAGE_FILE = "page.html";

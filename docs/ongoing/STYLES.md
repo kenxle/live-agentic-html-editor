@@ -25,7 +25,7 @@ The folder's name is the style's id. The folder holds:
 - `fonts/*.woff2`, optional, at most 16 files of at most 2 MB each
 - `DESIGN.md` and licence files, optional, copied for the reader and never served
 
-The id pattern, the hex colour rule and the name limits are spelled once, in `src/shared/style_rules.js`, which loads in Node and in the layer bundle, so the service and the rail check the same rules.
+The id pattern, the hex colour rule and the name limits are spelled once, in `src/contract/style-rules.ts`, which loads in Node and in the layer bundle, so the service and the rail check the same rules.
 
 The id is the folder's name, lowercased, with spaces and underscores turned into hyphens. It is lowercase letters, digits and hyphens, starts with a letter or digit, and is at most 40 characters. `international` is the house style's id and cannot be installed.
 

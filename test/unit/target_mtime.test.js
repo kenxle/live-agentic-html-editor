@@ -20,10 +20,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
-const routes = require("../../src/service/routes.js");
-const syncModule = require("../../src/layer/sync.js");
+const logModule = require("../../src/server/store/event-log.ts");
+const reviewsModule = require("../../src/server/store/reviews.ts");
+const routes = require("../../src/server/http/routes.ts");
+const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-mtime-"));

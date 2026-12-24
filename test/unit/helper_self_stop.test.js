@@ -26,12 +26,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = require("../../src/shared/protocol.js");
-const service = require("../../src/service/index.js");
-const stateDir = require("../../src/service/state_dir.js");
-const selfStop = require("../../src/service/self_stop.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
-const sessionCommand = require("../../src/cli/commands/session.js");
+const protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/agent-commands.ts"));
+const service = require("../../src/server/main.ts");
+const stateDir = require("../../src/server/store/state-dir.ts");
+const selfStop = require("../../src/server/system/self-stop.ts");
+const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+const sessionCommand = require("../../src/cli/commands/session.ts");
+const { startOwnServer } = require("../helpers/own_server.js");
 const { pollUntil } = require("../helpers/poll.js");
 const { onFreePort } = require("../helpers/free_port.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
@@ -79,7 +80,7 @@ async function realHelper(t) {
     if (saved.sweep === undefined) delete process.env.LAHE_SELF_STOP_SWEEP_MS;
     else process.env.LAHE_SELF_STOP_SWEEP_MS = saved.sweep;
   });
-  const { port } = await onFreePort((p) => sessionCommand.startHelper(w.dir, p));
+  const { port } = await onFreePort((p) => startOwnServer(w.dir, p));
   const pid = JSON.parse(fs.readFileSync(stateDir.readyPath(w.dir), "utf8")).pid;
   // Whatever the test proves, this helper does not outlive it.
   t.after(() => stopTempHelpers(w.dir));

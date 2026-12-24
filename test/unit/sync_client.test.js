@@ -15,12 +15,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const protocol = require("../../src/shared/protocol.js");
-const record = require("../../src/shared/record.js");
-const storeModule = require("../../src/layer/store.js");
-const syncModule = require("../../src/layer/sync.js");
-const overlay = require("../../src/layer/overlay.js");
-const failuresModule = require("../../src/shared/failures.js");
+const protocol = Object.assign({}, require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"), require("../../src/contract/replies.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const storeModule = require("../../src/browser/review-layer/storage/store.ts");
+const syncModule = Object.assign({}, require("../../src/browser/review-layer/review/sync/sync.ts"), require("../../src/browser/review-layer/review/sync/attention.ts"));
+const overlay = Object.assign({}, require("../../src/browser/review-layer/rail/rail-names.ts"), require("../../src/browser/review-layer/rail/status-words.ts"));
+const failuresModule = require("../../src/contract/failures.ts");
 
 function draft(note) {
   return record.newItem({

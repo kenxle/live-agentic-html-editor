@@ -34,12 +34,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const rf = require("../../src/shared/review_format.js");
-const record = require("../../src/shared/record.js");
-const protocol = require("../../src/shared/protocol.js");
-const logModule = require("../../src/service/log.js");
-const status = require("../../src/cli/commands/status.js");
-const reply = require("../../src/cli/commands/reply.js");
+const rf = Object.assign({}, require("../../src/domain/review-json.ts"), require("../../src/domain/review-text.ts"));
+const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/item-revisions.ts"));
+const protocol = Object.assign({}, require("../../src/contract/events.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"));
+const logModule = require("../../src/server/store/event-log.ts");
+const status = require("../../src/cli/commands/status.ts");
+const { lastItemAt } = require("../../src/cli/status/open-items.ts");
+const reply = require("../../src/cli/commands/reply.ts");
 
 const YESTERDAY = "2026-09-22T14:15:57.244Z";
 const A_MINUTE_AGO = "2026-09-23T23:33:10.000Z";
@@ -144,7 +145,7 @@ test("the drain's item line carries the reviewer's last-changed time", async () 
 });
 
 test("lastItemAt reads the new field names", () => {
-  const newest = status.lastItemAt([
+  const newest = lastItemAt([
     { reviewer_last_changed_at: YESTERDAY, card_first_created_at: YESTERDAY },
     { reviewer_last_changed_at: A_MINUTE_AGO, card_first_created_at: YESTERDAY }
   ]);
@@ -233,9 +234,9 @@ test("question with only a --reason is refused, because the fold needs text", as
 });
 
 test("lahe session dates the oldest unanswered item by the rework, not the card", () => {
-  const sessionCommand = require("../../src/cli/commands/session.js");
-  const agentSessions = require("../../src/service/agent_sessions.js");
-  const reviewsModule = require("../../src/service/reviews.js");
+  const { sessionRows } = require("../../src/cli/session/session-rows.ts");
+  const agentSessions = require("../../src/server/sessions/agent-sessions.ts");
+  const reviewsModule = require("../../src/server/store/reviews.ts");
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-session-age-"));
   // The helper's clock sits behind the backdated record, so the rework is not
@@ -262,7 +263,7 @@ test("lahe session dates the oldest unanswered item by the rework, not the card"
     })
   ]);
 
-  const rows = sessionCommand.collect({ dir: dir, nowMs: Date.parse("2026-09-23T23:34:00.000Z") });
+  const rows = sessionRows({ dir: dir, nowMs: Date.parse("2026-09-23T23:34:00.000Z") });
   const row = rows.find((r) => r.id === "s_one");
   assert.ok(row, "the session is listed");
   assert.equal(row.unanswered_ready, 1);
