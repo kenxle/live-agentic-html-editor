@@ -943,11 +943,17 @@ test.describe("a large review stays responsive", () => {
     });
     await page.keyboard.type("y", { delay: 10 });
     await page.evaluate(`(${twoFrames.toString()})()`);
+    // A key that comes a second after the one before starts a new undo step,
+    // and that reads the markup. So one more key goes in the same call as the
+    // ten, and the counting starts as it comes up: no pause can fall between.
     await page.evaluate(() => {
-      Object.assign(window.__longRun, { markups: 0, boxes: 0, styles: 0 });
-      window.__longRun.written.clear();
+      const start = () => {
+        Object.assign(window.__longRun, { markups: 0, boxes: 0, styles: 0 });
+        window.__longRun.written.clear();
+      };
+      window.addEventListener("keyup", start, { capture: true, once: true });
     });
-    await page.keyboard.type(TYPED, { delay: 10 });
+    await page.keyboard.type("y" + TYPED, { delay: 10 });
     expect(await longRunCounts(page)).toEqual({ markups: TYPED.length, boxes: 0, styles: 0, written: 1 });
   });
 
