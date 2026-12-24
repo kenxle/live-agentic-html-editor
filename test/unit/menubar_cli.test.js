@@ -165,9 +165,9 @@ test("lahe menubar is a command the dispatcher knows", () => {
 // rebuild restarts the app only when it was already running (V24).
 test("V23: the commands an agent runs (review, monitor, session, add, library, serve) never require the menu bar module themselves; lahe status only reads its state", () => {
   const agentPaths = ["cli/commands/review.js", "cli/commands/monitor.js", "cli/commands/session.js", "cli/commands/add.js", "cli/commands/library.js", "cli/commands/serve.js"]
-    .concat(["server", "session", "status"].flatMap((folder) => fs.readdirSync(path.join(SRC, "cli", folder))
-      .filter((name) => name.endsWith(".ts") && name !== "machine-lines.ts")
-      .map((name) => "cli/" + folder + "/" + name)));
+    .concat(["server", "reviews", "add", "review", "library", "session", "status"].flatMap((folder) =>
+      fs.readdirSync(path.join(SRC, "cli", folder)).filter((name) => name.endsWith(".ts") && name !== "machine-lines.ts")
+        .map((name) => "cli/" + folder + "/" + name)));
   agentPaths.forEach((rel) => {
     const text = fs.readFileSync(path.join(SRC, rel), "utf8");
     assert.doesNotMatch(text, /(?:require\(|from )[^)\n]*menu-?bar/, rel + " must not load the menu bar module");

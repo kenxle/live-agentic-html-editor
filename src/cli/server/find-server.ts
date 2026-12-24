@@ -6,6 +6,7 @@ import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/helper-address.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { readyOrNull } from "../../server/store/ready-reading.ts";
 import type { Health } from "../../server/system/health-probe.ts";
+import { runsAsUs } from "../../server/system/one-server.ts";
 import { differentFolderSentence, stateFolderMismatch } from "../../server/system/state-id.ts";
 import { ask, askOnce, LIMITS, pause } from "./ask-server.ts";
 
@@ -94,9 +95,9 @@ export async function findAnswering(dir: string, port: number): Promise<Health |
   throw new Error(whyUnusable(dir, port, found));
 }
 
-export function isOnRecord(dir: string, health: Health): boolean {
+export function isOnRecord(dir: string, port: number, health: Health): boolean {
   const ready = readyOrNull(dir);
-  return ready !== null && ready.started_at === health.started_at;
+  return ready !== null && ready.started_at === health.started_at && ready.port === port && runsAsUs(ready.pid);
 }
 
 export function serverPort(dir: string, flag: number | null): number {

@@ -75,8 +75,10 @@ A port that something else holds is named at once, and nothing is started. When 
 - `lahe session close` closes the session and leaves the helper running, with the ask to stop once it is quiet.
 - `lahe review` needs the helper to give the page an address. If it does, the command succeeds, even when an earlier request went unanswered. If it does not, the command exits `1`.
 - `lahe add` exits `1` when the helper never confirms the review, and puts no script line into the page.
+- A command hands a review's token or the CLI secret only to the helper that `service.json` names. When the program on the port does not show within 20 seconds that it is that helper, the command stops with nothing sent, and says to run it again: a helper that is only slow will answer then.
+- `lahe add` reads the page again just before it writes the script line. When the page got another script line meanwhile, it is left alone and the command exits `1`.
 - A review made before a failure is on disk. Running the same command again uses it. Without `--session`, `lahe review` closes the new session it made when it fails, and the second run prints how to take that session over.
-- A review the helper holds is changed by the helper only. When it refuses a change, the command prints the reason. One such refusal is an `--origin` that is not on this computer: only a new review can take that, with `lahe add <page> --new --origin <origin>`.
+- While a helper runs, a review that exists is changed by the helper only. When it refuses a change, the command prints the reason. One such refusal is an `--origin` that is not on this computer: only a new review can take that, with `lahe add <page> --new --origin <origin>`.
 
 `helper.log` in the state folder has one line for each failed try, with its reason (`ECONNRESET`, `TIMEOUT`, `status 503`), and one line before any command stops the helper, with the command, its process id, the agent session and why. The menu bar's Stop and a signal from the system are not in it.
 

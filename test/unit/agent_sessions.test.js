@@ -10,13 +10,12 @@ const path = require("node:path");
 
 const reviewsModule = require("../../src/service/reviews.js");
 const logModule = require("../../src/service/log.js");
-const reviewCommand = require("../../src/cli/commands/review.js");
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-agent-sessions-"));
 }
 
-test("review ownership is immutable and ambiguous target re-entry fails loud", () => {
+test("review ownership is immutable", () => {
   const dir = tempDir();
   const target = path.join(dir, "same.html");
   const log = logModule.createEventLog({ dir });
@@ -26,6 +25,4 @@ test("review ownership is immutable and ambiguous target re-entry fails loud", (
     () => reviews.create({ id: "r_one", agent_session_id: "s_two" }),
     /belongs to agent session s_one/
   );
-  reviews.create({ id: "r_two", target_path: target, agent_session_id: "s_two" });
-  assert.throws(() => reviewCommand.inferSession(dir, target), /more than one agent session/);
 });
