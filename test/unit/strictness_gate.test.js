@@ -90,8 +90,8 @@ const ALL_SRC = [
   "src/browser/library-page"
 ];
 
-// The folder table in docs/features/20261112.01_typescript_migration/parts/target_layout.md
-// ("The folders"), and docs/ongoing/code/README.md's project table.
+// The folder table in docs/diagrams/module_map.md, and docs/ongoing/code/README.md's
+// project table.
 const PROJECTS = {
   "src/contract": { lib: ["es2024"], types: [], references: [] },
   "src/domain": { lib: ["es2024"], types: [], references: ["src/contract"] },

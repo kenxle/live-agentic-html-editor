@@ -4,16 +4,15 @@ read-when: Changing a shape that builders share, such as records, protocol messa
 
 # Contracts
 
-Twenty-one files under `src/` cite this document. It is the one place the shapes every
-builder shares are written down.
+It is the one place the shapes every builder shares are written down.
 
 **The rule this document exists to enforce:** a builder imports a name from here. They never type
 the string. Five builders given a noun phrase invent five schemas, and the merge finds out.
 
 Two halves, with two owners:
 
-- **0A-kernel** owns the shapes in the browser and in the store: the module wrapper, the record, the
-  lifecycle, the merge rule, the comparison modes, the gestures, and the ownership map.
+- **0A-kernel** owns the shapes in the browser and in the store: the record, the lifecycle, the
+  merge rule, the comparison modes and the gestures.
 - **0A-wire** owns the bytes that leave this repo: the `events.jsonl` line schema, the reply line
   schema, the `review.json` data projection, the script tag's attributes, and the wire checks. Those
   sections are marked and are 0A-wire's to write.
@@ -24,56 +23,19 @@ Everything here is frozen at CP0. A change goes through the orchestrator.
 
 ## How a shared module loads
 
-A shared module is a TypeScript file under `src/contract/` or `src/domain/`. Both sides import the same
-file, and neither needs a wrapper:
+A shared module is an ES module under `src/contract/` or `src/domain/`. Node imports it, and so does the
+browser's code. esbuild builds the page's file from one entry, `src/browser/review-layer/main.ts`, and
+follows its imports.
 
-- **Node** runs the `.ts` file as it is. JavaScript that still requires an old path under `src/shared/`
-  gets it through a one-line forwarder there.
-- **The browser** gets it inside the built file. `scripts/build-layer.js` starts from one entry,
-  `src/browser/review-layer/main.ts`, and follows its imports.
-
-Three rules that come with it:
-
-1. **A module that is only loaded changes nothing outside itself.** No listener, no storage, no name on
-   the page. The file may run twice on one page, and the second copy must be able to do nothing.
-2. **`window.LAHE` holds `version` and `layer`, and no module.** What a running copy shows is
-   `window.__lahe.handle`. A page's own names on `window.LAHE` stay.
-3. **An old path hands back a copy.** A module exports functions and constants only, never a `let` it
-   reassigns.
-
-[docs/ongoing/code/README.md](ongoing/code/README.md) has the folders, what each may import, and how the
-build is set up.
-
-`src/shared/contracts.js` is a Node-side barrel re-export that nothing imports. It is waiting to be
-removed.
-
----
-
-## The ownership map
-
-`src/shared/manifest.js` is the plan's ownership table as code, and it is frozen at CP0.
-`scripts/lint.js` checks that every file under `src/` appears in it exactly once.
-
-Three kinds of entry:
-
-| Field | Meaning |
-| --- | --- |
-| (plain) | The file exists. The two browser entries are what the build starts from |
-| `planned: true` | A later task creates this file. The ownership question has an answer before the file exists, which is what stopped two tasks implicitly claiming the same work. The build script skips it |
-| `cut: true` | Dead code, on the Phase 4B cleanup batch. Nothing is deleted during the build |
-
-`manifest.builtFiles()` is the entry the review layer is built from. `manifest.plannedFiles()` and
-`manifest.cutFiles()` are what the gate reports, so "nobody built it" is visible rather than
-discovered at a checkpoint.
-
-**Builders never commit `dist/`.** A builder may rebuild it locally to run a browser test and must
-not stage it. The orchestrator rebuilds and commits it once at each checkpoint.
+A module that is only loaded changes nothing outside itself: no listener, no storage, no name on the
+page. The page's file may run twice on one page, and the second copy must be able to do nothing.
+[docs/diagrams/module_map.md](diagrams/module_map.md) has the folders and what each may import.
 
 ---
 
 ## The record
 
-`src/shared/record.js`. Import `record.FIELD` for every field name.
+`src/contract/record.ts`. Import `FIELD` for every field name.
 
 | Field | Class | What it is |
 | --- | --- | --- |
@@ -97,7 +59,7 @@ not stage it. The orchestrator rebuilds and commits it once at each checkpoint.
 | `reply` | data | The folded agent reply, or null. Its `at` is the durable agent-turn timestamp |
 | `thread` | data | Completed reviewer/agent rounds, presented in stable timestamp order |
 | `created_at`, `updated_at` | n/a | ISO 8601 |
-| `new_blocks` | data | Free writing, optional. The run of new blocks written after the anchor, in order: `[{tag, html, from_anchor?}]`. Each `tag` is one of `WRITABLE_BLOCK_TAGS` (p, h2, h3, h4, ul, ol) and each `html` is exactly what `cleanBlock` writes, both in `src/domain/run-blocks.ts` (still read as `normalize.WRITABLE_BLOCK_TAGS` and `normalize.cleanBlock` until the layer converts). `from_anchor: true` marks the tail of an anchor the reviewer split with Enter. A record with a non-empty `new_blocks` is a RUN RECORD (`record.isRunRecord`) |
+| `new_blocks` | data | Free writing, optional. The run of new blocks written after the anchor, in order: `[{tag, html, from_anchor?}]`. Each `tag` is one of `WRITABLE_BLOCK_TAGS` (p, h2, h3, h4, ul, ol) and each `html` is exactly what `cleanBlock` writes, both in `src/domain/run-blocks.ts`. `from_anchor: true` marks the tail of an anchor the reviewer split with Enter. A record with a non-empty `new_blocks` is a RUN RECORD (`record.isRunRecord`) |
 | `anchor_after_html` | data | Free writing, optional. The anchor's own inner markup after the sitting. `after_html` stays the whole sitting: this, then each new block as its own element (`record.buildRunAfter`) |
 | `anchor_tag_after` | data | Free writing, optional. The anchor's new tag, or null. Writable tags only |
 | `placement` | data | Free writing, optional. `after_anchor`, or `start_of_container` when the page had no content blocks and the anchor is its container (`record.PLACEMENTS`) |
@@ -263,8 +225,8 @@ nothing in the browser answers it today. The store keeps the confirmed revisions
 
 ## The two comparison modes
 
-The ten modules of `src/domain/` that replace `src/shared/normalize.js` (`text.ts` for text, `clean-markup.ts` for markup, `comparison.ts` for the two modes) are the one normalizer, and no other module may define its own text
-normalization. The old path forwards to them, so callers still read `normalize.<name>`. Two normalizers that disagree is how a replay engine ends up fighting the reviewer's
+The normalizer is ten modules of `src/domain/` (`text.ts` for text, `clean-markup.ts` for markup, `comparison.ts` for the two modes), and no other module may define its own text
+normalization. Two normalizers that disagree is how a replay engine ends up fighting the reviewer's
 cursor.
 
 | Mode | Used by | What it compares |
@@ -379,10 +341,10 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 | --- | --- | --- |
 | `browser/review-layer/review/replay.ts` | 2C, TypeScript B5 | **Real**: the reason enum, the **counters** and the four-branch compare (`record-compare.ts`) |
 | `browser/review-layer/anchoring/anchor.ts` and `mint-reference.ts` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
-| `browser/review-layer/rail/rail.ts`, its interface in `rail-types.ts` | 1B, TypeScript B6 | **Real**: the rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`). `layer/overlay.js` forwards to it |
+| `browser/review-layer/rail/rail.ts`, its interface in `rail-types.ts` | 1B, TypeScript B6 | **Real**: the rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`). |
 | `browser/review-layer/protection/protect.ts` | 2B, TypeScript B5 | **Real**: `mark`, `veto`, `snapshot`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
-| `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). `layer/store.js` forwards to it |
-| `browser/review-layer/review/comments.ts` | 1D | **Real**: comment boxes that write a draft on every keystroke and mark it ready on the send key; the pill, pick mode and card notes. `layer/comments.js` forwards to it |
+| `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). |
+| `browser/review-layer/review/comments.ts` | 1D | **Real**: comment boxes that write a draft on every keystroke and mark it ready on the send key; the pill, pick mode and card notes. |
 | `test/support/data/record-fixtures.ts` | 0A-kernel | Realistic records for 2B and 2C, including the **twice-reworded** edit branch three needs |
 
 **The counters are real from Phase 0** on purpose. Ranked test 1 asserts the replay pass counter
@@ -400,7 +362,7 @@ is the single reason 0A-kernel exists as a task, and they are on the Phase 4B cl
 
 Everything below is read or written by something **outside this repo**: an agent, a browser, or a
 person typing a script tag. That is why it is pinned here rather than left to whoever writes the
-code first. `src/shared/protocol.js` is this section as code, and
+code first. The modules of `src/contract/` are this section as code, one for each part of it, and
 `src/domain/review-json.ts` is the `review.json` half.
 
 ### The `events.jsonl` line
@@ -587,7 +549,7 @@ the reviewer's words, so it carries no trust class of its own. The record it nam
 file, still `handled`, because it is the only place the applied wording is written down (R38). The
 item carrying `reverts` is ordinary ready work whose `before` is what the source holds now and whose
 `after_full` is what it should hold again, so an agent applies it exactly as it applies any edit and
-the result is the change coming back out of the file. `src/shared/record.js` mints it
+the result is the change coming back out of the file. `src/domain/revert.ts` mints it
 (`revertOf`), and `replay.revertedHandledEditIds` reads it to tell a reviewer's deliberate take-back
 from the page having lost an applied fix, which look identical on the page and different only here.
 
@@ -740,7 +702,7 @@ the reviewer has read (the `reply.seen` event above). review.json does not carry
 it, and the file is read on every wake. It travels on `records.read`'s records and as the `reply.seen`
 events `replies.poll` hands the page, and the menu bar's summary folds it from `events.jsonl`. There is
 one unread rule, and it lives in
-`src/shared/record.js` so the rail's "1 new" tag and the menu bar's "waiting on you" count call the
+`src/domain/reply-unread.ts` so the rail's "1 new" tag and the menu bar's "waiting on you" count call the
 same function: an item is unread when `record.needsToSeeReply(reply)` holds (a `question`, a
 `not_handled`, or a reply flagged `user_needs_to_see_reply` with words in `text` or `reason`), the
 reply is not a tool round, `closed_by_reviewer` is false, and `reply_seen` is not
@@ -1413,8 +1375,8 @@ with no `Access-Control-*` header. The Library page is same-origin and never pre
 route paths and constants reach the page script through the protocol module, which is built into the page's script.
 
 **`catalog.asset` serves a fixed allowlist and nothing else.** The page's script is one built file,
-`dist/lahe-library.js`, which `npm run build:layer` makes from the manifest's `CATALOG_PAGE` list
-(`src/browser/library-page/main.ts` and what it imports) and `npm run check:layer`
+`dist/lahe-library.js`, which `npm run build:layer` makes from
+`src/browser/library-page/main.ts` and what it imports, and `npm run check:layer`
 keeps current:
 
 | Name | File |
@@ -2106,7 +2068,7 @@ superseded record.
 
 ### The failure table
 
-`src/contract/failures.ts`. The send, acknowledgement, session and verification codes are gone with the
+`src/contract/failure-table.ts`. The send, acknowledgement, session and verification codes are gone with the
 model they belonged to. Added by this rework: `ANCHOR_LOST`, `REPLAY_NEITHER_MATCHES`,
 `SECOND_WINDOW_REFUSED`, `CSP_REFUSED`, `REPLY_LINE_MALFORMED`, and `HELPER_UNREACHABLE`.
 Added by free writing: the helper's run refusals (`RUN_BLOCK_REFUSED`, `RUN_OVER_CEILING`,

@@ -8,7 +8,7 @@ corpus for this feature reads it from here.
 | --- | --- | --- |
 | `blog.html` | A styled blog page whose CSS leans on child and sibling selectors (`article > p`, `p + p`, `h2 + p`). New blocks must keep the page's spacing and type on it. | The editing-host spike, `host_spike/fixtures/blog.html`, unchanged. |
 | `doc.md` | A short Markdown document with a lede, two sections and a list. | The editing-host spike, `host_spike/fixtures/doc.md`, unchanged. |
-| `md_render.html` | `doc.md` rendered by this repo's `src/service/markdown.js`: `sheet-head` and the "Section N" label, the inlined document style. | Re-rendered from `doc.md` with this branch's renderer, the way the spike's `make_md_fixture.js` did. Re-render it the same way if the renderer's markup changes. |
+| `md_render.html` | `doc.md` rendered by this repo's `src/server/rendering/markdown.ts`: `sheet-head` and the "Section N" label, the inlined document style. | Re-rendered from `doc.md` with this branch's renderer, the way the spike's `make_md_fixture.js` did. Re-render it the same way if the renderer's markup changes. |
 | `empty_notes.md` | An empty Markdown file. | New. |
 | `empty_notes.html` | `empty_notes.md` rendered by today's `markdown.js`, with the file-name title marker (`markers.FILE_TITLE_ATTR`) added to the hero `h1` by hand. Task 2.11 makes the renderer add it; its test compares the render against this file, ids aside. | New. |
 | `dark.html` | A page with a dark background. Every dark screenshot for this feature is taken on it, because the layer samples its scheme from the page and the Markdown style has no dark mode. | New. |

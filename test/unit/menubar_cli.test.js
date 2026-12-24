@@ -159,12 +159,12 @@ test("lahe menubar is a command the dispatcher knows", async () => {
 
 // --- V23: the agent commands never touch the app's item ------------------------
 
-// The helper itself (src/service/index.js) does load the menu bar module, for
+// The helper itself (src/server/main.ts) does load the menu bar module, for
 // its rebuild tick; what it may do with it is proved by behavior in
 // menubar.test.js: the tick runs on an always-on helper's beat only, and a
 // rebuild restarts the app only when it was already running (V24).
 test("V23: the commands an agent runs (review, monitor, session, add, library, serve) never require the menu bar module themselves; lahe status only reads its state", () => {
-  const agentPaths = ["cli/commands/review.ts", "cli/commands/monitor.ts", "cli/commands/session.ts", "cli/commands/add.ts", "cli/commands/library.ts", "cli/commands/serve.ts"]
+  const agentPaths = ["cli/command.ts", "cli/clone.ts", "cli/commands/review.ts", "cli/commands/monitor.ts", "cli/commands/session.ts", "cli/commands/add.ts", "cli/commands/library.ts", "cli/commands/serve.ts"]
     .concat(["server", "reviews", "add", "review", "library", "session", "status", "watch", "serve"].flatMap((folder) =>
       fs.readdirSync(path.join(SRC, "cli", folder)).filter((name) => name.endsWith(".ts") && name !== "machine-lines.ts")
         .map((name) => "cli/" + folder + "/" + name)));

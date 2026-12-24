@@ -33,14 +33,7 @@ Run `npm run gate:unit` while you work. Green means it prints no failures and ex
 
 ## The gates
 
-Each gate is a chain of the layers below it.
-
-| Command | lint | `check:layer` | `check:menubar` | unit | browsers |
-| --- | --- | --- | --- | --- | --- |
-| `npm run gate:unit` | yes | no | no | yes | none |
-| `npm run gate:builder` | yes | no | no | yes | Chromium |
-| `npm run gate` | yes | yes | yes | yes | Chromium |
-| `npm run gate:all` | yes | yes | yes | yes | Chromium, Firefox, WebKit |
+Each gate is a chain of the layers below it. [CLAUDE.md](../../CLAUDE.md) has the table of the four, under "Running the gate".
 
 - A builder runs `npm run gate:unit`.
 - The orchestrator runs `npm run gate` and `npm run gate:all` at a checkpoint, with no other build or browser run going at the same time.
@@ -50,10 +43,10 @@ Each gate is a chain of the layers below it.
 
 | Layer | Command | What it checks |
 | --- | --- | --- |
-| Lint | `npm run lint` | `tsc -b` over every TypeScript project, ESLint over every `.ts` file (the strict rules in [code/README.md](code/README.md)), syntax of every `.js` file, no jsdom anywhere, kebab-case `.ts` names, and every `.js` file under `src/` listed once in `src/shared/manifest.js`. Needs `npm install` once per checkout. |
+| Lint | `npm run lint` | `tsc -b` over every TypeScript project, ESLint over every `.ts` file (the strict rules in [code/README.md](code/README.md)), syntax of every `.js` file and no function declared twice in one, a compile of the pandoc filter (`luac` or `pandoc lua`; skipped with a line when the machine has neither), no jsdom anywhere, only TypeScript under `src/`, no import cycle there, kebab-case `.ts` names, and no package loaded in `bin/`. Needs `npm install` once per checkout. |
 | Bundle | `npm run check:layer` | The committed `dist/lahe-layer.js` (the review layer) and `dist/lahe-library.js` (the Library page) match a fresh esbuild build. |
 | Menu bar app | `npm run check:menubar` | Builds the Mac menu bar app, runs its self-test and its tests against a fake helper. Skips with one line off macOS. |
-| Unit | `npm run test:unit` | `node --test "test/unit/*.test.js"`, wrapped to fail if a helper is left running. |
+| Unit | `npm run test:unit` | `node --test "test/unit/*.test.js" "test/unit/**/*.test.ts"`, wrapped to fail if a helper is left running. |
 | Browser, Chromium | `npm run test:browser` | The Playwright suite in `test/browser/`, Chromium only. |
 | Browser, three engines | `npm run test:browser:all` | The same suite on Chromium, Firefox and WebKit. |
 
@@ -61,7 +54,7 @@ Responsiveness has its own spec, `test/browser/large_review.spec.js`: a page of 
 
 Other commands you may need:
 
-- `npm run build:layer` rebuilds both files in `dist/`. Do not commit them as a builder; the orchestrator does that. Put them back with `git checkout -- dist/`.
+- `npm run build:layer` rebuilds both files in `dist/`. Who commits them is in [CLAUDE.md](../../CLAUDE.md).
 - `npm run docs:tests` regenerates the [test index page](../tests/index.html), which lists every test and what it claims. Every number on it comes from the script.
 
 ## Run one spec
@@ -81,7 +74,7 @@ LAHE_ALL_BROWSERS=1 npx playwright test --project=webkit test/browser/<file>.spe
 Run one unit file:
 
 ```
-LAHE_DIRECT_LAUNCH=off node --test test/unit/<file>.test.js
+LAHE_DIRECT_LAUNCH=off LAHE_MARKDOWN_ENGINE=marked LAHE_PAGES_PORT=0 node --test test/unit/<folder>/<file>.test.ts
 ```
 
 Notes on the browser run:
@@ -135,7 +128,8 @@ Anything above the starting count is a leak to fix before pushing. Never kill by
 
 ## Test folders
 
-- `test/unit/` holds `node:test` unit tests, named `*.test.js`.
+- `test/unit/` holds `node:test` unit tests. A `*.test.ts` stands in a folder that mirrors its source; the older `*.test.js` stand directly in `test/unit/`.
+- `test/support/` holds what tests share in TypeScript ([code/test-support.md](code/test-support.md)).
 - `test/browser/` holds Playwright specs, named `*.spec.js`. `test/browser/support/` holds the global teardown and page helpers.
 - `test/helpers/` is the shared browser harness. Specs import it once: `require("../helpers")`. Its [README](../../test/helpers/README.md) explains the two enforced rules: no jsdom, and no arbitrary sleeps.
 - `test/fixtures/` holds the static pages, servers and sample data the tests review. Fixtures use made-up styles; the paid Lahe Styles never enter the repo.

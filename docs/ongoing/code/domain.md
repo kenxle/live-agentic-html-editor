@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/domain/`: logic the server and the browser both run
 
-This folder holds the code that the server and the review layer both run and must agree on. It holds `elapsed.ts`, `gestures.ts` with `send-key.ts`, `history-keys.ts` and `gesture-hints.ts`, the nine modules that replace the old normalizer (`text.ts`, `html-syntax.ts`, `formatting.ts`, `clean-markup.ts`, `embedded-value.ts`, `block-text.ts`, `comparison.ts`, `run-blocks.ts` and `run-match.ts`), the record's rules (from `mint.ts` to `choice-state.ts` below; the record's shape is in [contract.md](contract.md)), the readers of stored values (`values.ts`), the item states (`lifecycle.ts`), and what an agent reads (`review-bounds.ts`, `review-pages.ts`, `review-shape.ts`, `review-json.ts` and `review-text.ts`).
+This folder holds the code that the server and the review layer both run and must agree on. It holds `elapsed.ts`, `gestures.ts` with `send-key.ts`, `history-keys.ts` and `gesture-hints.ts`, the normalizer's modules (`text.ts`, `html-syntax.ts`, `formatting.ts`, `clean-markup.ts`, `embedded-value.ts`, `block-text.ts`, `comparison.ts`, `run-blocks.ts` and `run-match.ts`), the record's rules (from `mint.ts` to `choice-state.ts` below; the record's shape is in [contract.md](contract.md)), the readers of stored values (`values.ts`), the item states (`lifecycle.ts`), and what an agent reads (`review-bounds.ts`, `review-pages.ts`, `review-shape.ts`, `review-json.ts` and `review-text.ts`).
 
 A file here imports only `src/contract/`, and nothing that needs Node or a DOM. The compiler enforces it: this project has neither Node's types nor the DOM's.
 
@@ -13,10 +13,8 @@ Source files carry no comments except their `read-when` header. The why, the tra
 
 ## How a domain module reaches both sides
 
-- **Node** imports the `.ts` file directly; Node strips the types. CommonJS callers that are still JavaScript reach it through a one-line forwarder at the module's old path under `src/shared/`, listed in the manifest's `FORWARDERS`. The forwarder copies the exports into an ordinary object.
+- **Node** imports the `.ts` file directly; Node strips the types. The tests that are still CommonJS `require` it.
 - **The browser** gets it inside the review-layer bundle. The browser's modules import it as they import each other, and the build follows the imports.
-
-The forwarder hands callers an ordinary, writable copy of the module's exports, not the read-only module namespace, because old code and tests replace functions on these objects. One old file can be several modules: `src/shared/normalize.js` copies all ten of the normalizer's into one object, so a caller still reads `normalize.cleanMarkup` and `normalize.COMPARISON_MODE` off one name. A copy taken once is why a module here exports functions and constants only, never a `let` it reassigns ([README.md](README.md#moving-a-file)).
 
 ## `elapsed.ts`: how long something has been going on, in words
 
@@ -73,9 +71,9 @@ Every function here is pure over a plain description of the event, not a DOM eve
 
 ## The normalizer: ten modules, one answer to "are these the same"
 
-The normalizer is the one place Lahe decides when two pieces of text, or two pieces of markup, are the same. Replay, the anchor engine, the edit recorder, the helper's handled check, the review projection and the CLI all ask it, and they must all get one answer. The old `src/shared/normalize.js` is split by job into the ten modules below. Its path is a forwarder that copies all ten into one object, and the bundle registers the same copy as `LAHE.normalize`, so no caller changed how it reads them. Both bridges go when the layer's own files convert.
+The normalizer is the one place Lahe decides when two pieces of text, or two pieces of markup, are the same. Replay, the anchor engine, the edit recorder, the helper's handled check, the review projection and the CLI all ask it, and they must all get one answer. It is the ten modules below, split by job.
 
-Some exports exist only for the sibling modules, and nothing outside this folder should import them: `readTag`, `tokenizeMarkup`, `skipDeclaration`, `nbspToSpace`, `breakOfTag`, `isVoidTag` and `isWhitespacePreservingTag` in `html-syntax.ts`, `cleanCharacters` and `collapseSpaces` in `text.ts`, and `resetTagsForStyle` and `isStructuralTag` in `formatting.ts`. The forwarder carries them, harmlessly.
+Some exports exist only for the sibling modules, and nothing outside this folder should import them: `readTag`, `tokenizeMarkup`, `skipDeclaration`, `nbspToSpace`, `breakOfTag`, `isVoidTag` and `isWhitespacePreservingTag` in `html-syntax.ts`, `cleanCharacters` and `collapseSpaces` in `text.ts`, and `resetTagsForStyle` and `isStructuralTag` in `formatting.ts`.
 
 ## `text.ts`
 

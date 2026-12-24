@@ -525,7 +525,7 @@ test("catalog.asset returns 404 with no file bytes for ../, %2e%2e%2f, an absolu
       "/" + path.join(REPO_ROOT, "package.json"),
       encodeURIComponent(path.join(REPO_ROOT, "package.json")),
       "package.json",
-      "../../src/service/index.js",
+      "../../src/server/main.ts",
       "catalog/page.js",
       "./page.js",
       "page.js/",

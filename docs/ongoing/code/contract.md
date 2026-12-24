@@ -106,7 +106,7 @@ Review ids, agent names, session ids and Library request ids all end up in a fil
 
 `API_VERSION` names the URL scheme and can stay `v1` while the helper's behavior moves on. The helper is long-running and shared: it keeps its modules in memory while it serves a freshly rebuilt browser bundle from disk, so a new rail can end up talking to yesterday's helper. `SERVICE_CONTRACT` is an integer bumped whenever a helper that old cannot safely back a newly built CLI or layer. The CLI and the layer read it from `/health`: an older helper is restarted; a newer one means this clone is behind, and it must not bounce a newer shared helper backward. A helper that reports no number is older.
 
-This is not the source-stamp check (`source_stamp.js`), which restarts a helper whose loaded files changed on disk. The contract number is what catches a different clone, or a helper started before a protocol change.
+This is not the source-stamp check (`source-stamp.ts`), which restarts a helper whose loaded files changed on disk. The contract number is what catches a different clone, or a helper started before a protocol change.
 
 **When you bump it,** add a row below in the same commit. `test/unit/contract/service-contract.test.ts` fails if the current number has no row.
 
@@ -410,7 +410,3 @@ A legacy pick-up has no session, so it is served as a fresh review and its comme
 - **A draft is held to a lighter bar on purpose.** A draft is the reviewer mid-sentence, and refusing to store a half-written thought is the work-losing behavior this tool exists to remove.
 - A missing `thread` is accepted for records made before threads existed; `threadOf` reads them as an empty thread.
 - It checks the fields the rules name and trusts the rest, because only `newItem` and the revision functions build records. A full parse would refuse records the layer stores today.
-
-## `protocol.ts`: the bridge
-
-Re-exports every module in this list under one namespace, for one reader only: the forwarder at `src/shared/protocol.js`, which unconverted JavaScript requires. New TypeScript imports the module it needs. The forwarder hands back an ordinary object (a copy of the exports), not the module namespace, because old code and tests replace functions on it. Two modules may not export the same name: `export *` of both fails to compile. The finishing slice removes this file.

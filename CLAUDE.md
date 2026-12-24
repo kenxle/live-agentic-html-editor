@@ -10,10 +10,8 @@ the page; everything goes to their coding agent. See
 `docs/features/20260812.01_live_agentic_html_editor/` for the brief,
 architecture, and plan. Read the architecture doc before touching `src/`;
 it pins the design decisions (D1-D12) that every component below has to
-honor. Some code in `src/` predates the current architecture (it was built
-against an archived draft with different decision numbering); where code
-and the architecture doc disagree, the doc wins and the code is what
-changes.
+honor. Where code and the architecture doc disagree, the doc wins and the
+code is what changes.
 
 ## Priorities for decisions about the project
 
@@ -122,8 +120,11 @@ checked in; run `nvm use` if you have nvm, and CI runs Node 24.
 An older Node gets a message, not a crash. `bin/lahe.js` checks the running
 version before it loads anything and prints the version found, the version
 needed and the fix (install Node 24, then run `npm run install-cli` and
-`lahe install` in the clone). `npm run install-cli` refuses to write a wrapper
-from an older Node. Both use `bin/node_floor.js`, which is written in plain
+`lahe install` in the clone). `bin/` is CommonJS for that reason, and
+says so in a `package.json` of its own, while the rest of the repo is ES
+modules: an old Node shows a stack trace for `bin/lahe.js` as an ES module, and
+never reaches the message. `npm run install-cli` refuses to write a wrapper from
+an older Node. Both use `bin/node_floor.js`, which is written in plain
 ES5 so it still parses on an old Node. Change the floor there, in
 `package.json`, in `.nvmrc` and in the CI workflow together;
 `test/unit/node_floor.test.js` checks that they agree.
@@ -137,29 +138,34 @@ the install reports success and the command is then not found.
 ## Directory layout
 
 ```
-src/
-  service/   Local Node service: auth, event log, projection, HTTP endpoints
-  layer/     Vanilla JS review layer (browser-side): overlay, anchor engine,
-             item store, edit recorder, replay engine, sync client, in-page
-             injection/remount
-  shared/    The one place a wire-protocol field name or item-record shape
-             is spelled. Both service and layer import from here. If you
-             find yourself defining the same shape twice, it belongs here
-             instead.
-  cli/       The helper's commands (serve, add, status)
+src/         TypeScript only. Six folders, each a project whose imports the
+             compiler checks
+  contract/  The shapes and names that leave a process: records, events, routes,
+             tokens, failures. The one place a wire field name is spelled
+  domain/    The rules the server and the browser must agree on
+  server/    The local Node server: requests, the store, sessions, sites,
+             rendering, the Library's server side, the menu bar's summary
+  cli/       The lahe commands
+  browser/review-layer/   The review layer that runs in the reviewed page
+  browser/library-page/   The Library page's script
+bin/         lahe.js, the command. CommonJS on purpose, see "Node version"
 test/
-  unit/      node:test unit tests
+  unit/      node:test unit tests. New ones are .ts, in folders that mirror src/
   browser/   Playwright tests (Chromium by default, three lanes on gate:all)
-  fixtures/  Static HTML pages used as review targets in tests
+  support/   What tests share in TypeScript: records, and the layer with names
+             for the specs
+  helpers/   The browser harness, and starting and stopping helpers in a test
+  fixtures/  Static pages used as review targets, and sample data
 macos/
   menubar/   The optional Mac menu bar app: one Swift file and its plist,
              built on the Mac by `lahe install --menu-bar`. Nothing here is
              required; see docs/ongoing/MENU_BAR.md
 ```
 
-Put new code in the directory that matches its job in the architecture doc,
-not wherever is convenient. If nothing fits, that's a sign the architecture
-needs an update, not that `src/` needs a new top-level folder.
+Put new code in the folder that matches its job in
+[the module map](docs/diagrams/module_map.md), not wherever is convenient. If
+nothing fits, that's a sign the architecture needs an update, not that `src/`
+needs a new top-level folder.
 
 ## Running the gate
 
@@ -196,15 +202,12 @@ rebuilding it means a machine-generated conflict at every checkpoint. Rebuild it
 locally if you need it for a browser test, but do not stage it. The orchestrator
 rebuilds and commits it once per checkpoint, then runs `gate` and `gate:all`.
 
-`lint` is more than syntax. It runs `tsc -b` over every TypeScript project and
+`lint` is more than syntax. It runs `tsc -b` over every TypeScript project,
 ESLint over every `.ts` file, with the strict rules described in
-`docs/ongoing/code/README.md`. It also runs `node --check` over every `.js` file, no
-function declared twice at a file's top level, a compile of every `.lua` file
-under `src/` (with `luac` or `pandoc lua`, skipped with a line when the machine
-has neither), **no jsdom** (not in `package.json`, not imported anywhere under
-`test/`), and **manifest completeness** (every non-TypeScript file under `src/`
-appears exactly once across `src/shared/manifest.js`'s lists, forwarders
-included). `npm run test:unit`
+`docs/ongoing/code/README.md`, and `scripts/lint.js`, whose checks
+[TESTING.md](docs/ongoing/TESTING.md) lists. Among them: **no jsdom**, under
+`src/` **only TypeScript** (each folder's `tsconfig.json` and the pandoc filter
+aside), and **no import cycle** there. `npm run test:unit`
 and `npm run test:browser` also run individually. `test:unit` stops itself and
 fails after 30 minutes (`--limit-minutes` in `scripts/no_stray_helpers.js`), so a
 stuck test cannot hold the run.

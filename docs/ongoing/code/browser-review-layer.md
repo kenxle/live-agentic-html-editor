@@ -124,7 +124,7 @@ The history functions are hooked once, at `start`, because a hook added again at
 
 A page can run the script twice: two tags, or a framework that runs body scripts at each visit. The second run once replaced every module under the first copy and then threw: replay stopped, and edits no longer came back. So `main.ts` asks `takeTurn` (`one-copy.ts`) first. A copy does nothing when one has booted (`window.__lahe`), or when one already ran in a document that is still loading, because a script at the end of the body boots only at `DOMContentLoaded`. A new document has neither mark, and a teardown removes `window.__lahe`. A page can set the name itself and keep Lahe from starting; it can do that in other ways too.
 
-The guard can only be there if **a module that is merely loaded changes nothing outside itself**: by the time `main.ts` runs, every module it imports has run too. So no module listens, writes to storage, draws or puts a name on the page as it loads. The shared store is the one that nearly did: it is made on load and claims a window id, so it is made over a storage in memory. `build_layer_one_copy.test.js` runs the built file twice in one page and looks at everything the page has.
+The guard can only be there if **a module that is merely loaded changes nothing outside itself**: by the time `main.ts` runs, every module it imports has run too. So no module listens, writes to storage, draws or puts a name on the page as it loads. `build_layer_one_copy.test.js` runs the built file twice in one page and looks at everything the page has.
 
 A copy whose start failed gives its turn back, so a later copy can try.
 

@@ -22,7 +22,7 @@ const NO_NODE = {
 function notFolders(names) {
   return {
     regex: "^(?:\\.\\./)+(?:" + names.join("|") + ")(?:/|$)",
-    message: "This folder may not import from " + names.join(", ") + ". See the folder table in docs/features/20261112.01_typescript_migration/parts/target_layout.md."
+    message: "This folder may not import from " + names.join(", ") + ". See the folder table in docs/diagrams/module_map.md."
   };
 }
 
@@ -114,7 +114,7 @@ export default defineConfig(
         { selector: "ExportSpecifier[exported.name='default']", message: "Use a named export; default exports are banned." },
         {
           selector: "ExportNamedDeclaration > VariableDeclaration[kind!='const']",
-          message: "Export a const or a function, never a let or var: forwarders and the browser bundle copy the exports once, so a reassignment would not reach them."
+          message: "Export a const or a function, never a let or var: whoever kept the value would not see the change."
         },
         {
           selector: "AwaitExpression:not(:function AwaitExpression)",

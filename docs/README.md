@@ -43,4 +43,4 @@ were written for the tree of their day, and most will not start any more.
 The living truth for how the tool works today is this repo's `README.md`,
 [the Lahe skill](../skills/lahe/SKILL.md) for agent instructions, and
 [CONTRACTS.md](CONTRACTS.md) for the review data format. Each `review.json` is
-authored by `src/shared/review_format.js` and contains review data only.
+authored by `src/domain/review-json.ts` and contains review data only.

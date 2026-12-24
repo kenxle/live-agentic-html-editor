@@ -7,7 +7,7 @@ not-for: How the app looks and behaves, and what the helper tells it; see ../MEN
 
 The app is Swift, in `macos/menubar/`, and macOS only. The summary's modules are plain Node and run everywhere. The rest of this folder turns that source into `<state>/menubar/Lahe.app`, writes its login item and rebuilds it when the source changes. Every system call goes through a runner, so the tests play the Mac.
 
-Source files carry no comments except their `read-when` header. The why, the traps and the history live here. The old path `src/service/menubar.js` forwards to the three install modules, and `src/service/summary.js` to `summary.ts`.
+Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 ## `build.ts`: one recipe
 

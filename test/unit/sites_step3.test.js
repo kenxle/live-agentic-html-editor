@@ -113,15 +113,18 @@ test("V35: a process that does not answer as the recorded server is never signal
 
 test("V36: no code path spawns a page server", () => {
   const offenders = [];
+  let read = 0;
   (function walk(dir) {
     fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) return walk(full);
-      if (!entry.name.endsWith(".js")) return;
+      if (!entry.name.endsWith(".ts")) return;
+      read += 1;
       const text = fs.readFileSync(full, "utf8");
-      if (/["']--serve["']/.test(text) || /require\.main === module/.test(text) && /static_servers/.test(full)) offenders.push(full);
+      if (/["']--serve["']/.test(text) || /import\.meta\.main/.test(text) && /static-servers/.test(full)) offenders.push(full);
     });
   })(path.join(REPO_ROOT, "src"));
+  assert.ok(read > 300, "the source is TypeScript, and was read");
   assert.deepEqual(offenders, []);
   ["start", "runServer", "restartAll", "stopAll", "registerMount", "createCatalogOps"].forEach((name) => {
     assert.equal(staticServers[name], undefined, name + " is gone");

@@ -8,7 +8,8 @@ Reviewed with Ken in a LAHE session on 2026-09-04. Seventeen comments, every
 one of them recorded inline below: what was approved, what was renamed, what was
 cut and why. Kept because the CUTS are the useful part. Two proposals did not
 survive the test Ken set, and the test itself is written down here so the next
-person adding a diagram is held to it.
+person adding a diagram is held to it. Paths are as of then, before the source
+became TypeScript.
 
 **The test:** if the thing has no branch, no ordering that matters, and no two
 parties passing something back and forth, it is a table. Write the table.

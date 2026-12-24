@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/protection/`: keeping an open edit safe, and what Lahe draws on the page
 
-This folder holds two things. The open edit: `protect.ts`, `page-guard.ts`, `morph-frameworks.ts`, `region-key.ts`, `caret-offset.ts`, `block-snapshot.ts` and `run-snapshot.ts`. What Lahe draws: `highlight.ts`, `highlight-names.ts`, `surface-names.ts`, `whole-paint.ts`, `painted-ranges.ts`, `passing-marks.ts`, `page-stylesheet.ts`, `surface.ts`, `page-scheme.ts` and `typing-fence.ts`. The old paths `src/layer/protect.js` and `src/layer/highlight.js` forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
+This folder holds two things. The open edit: `protect.ts`, `page-guard.ts`, `morph-frameworks.ts`, `region-key.ts`, `caret-offset.ts`, `block-snapshot.ts` and `run-snapshot.ts`. What Lahe draws: `highlight.ts`, `highlight-names.ts`, `surface-names.ts`, `whole-paint.ts`, `painted-ranges.ts`, `passing-marks.ts`, `page-stylesheet.ts`, `surface.ts`, `page-scheme.ts` and `typing-fence.ts`.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -19,7 +19,7 @@ A whole block is never written to. The caret in use is right and the copy is out
 
 What the page tried to say is kept before it is written over. Otherwise an agent that rewrote this very block is swallowed: the page holds the reviewer's words, the record holds the same, and nothing says the source moved. A block that is whole and only lost its caret is put back too, and nothing is kept: the page said nothing new. A block the page built new is not a change to this block; it is the server's own version.
 
-Protection does not know replay. It tells whoever listens that an edit was released, and throws if nobody does, because the commit pass is what puts the words into the page for good. The old path `src/layer/protect.js` loads replay for that reason, so a unit test that loads only the editor still has a listener. The hand-over waits until no write is open; a pass asked for during a write is refused.
+Protection does not know replay. It tells whoever listens that an edit was released, and throws if nobody does, because the commit pass is what puts the words into the page for good. The page's entry loads both. A unit test that calls `release` imports `review/replay.ts` itself. The hand-over waits until no write is open; a pass asked for during a write is refused.
 
 A restore gives the whole editing surface back, not only the words. A rebuilt block is ordinary page markup, with nothing editable on it, and a restore of the text alone works for exactly one keystroke. `onRestore` is where the editor moves its session onto the new elements.
 

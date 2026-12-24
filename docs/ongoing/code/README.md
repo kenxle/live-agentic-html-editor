@@ -5,7 +5,7 @@ not-for: Why one source folder's code works the way it does; see that folder's d
 
 # The TypeScript build and its rules
 
-Lahe is moving from JavaScript to strict TypeScript in slices; the [plan](../../features/20261112.01_typescript_migration/02_plan_typescript_migration.md) lists them and the [target layout](../../features/20261112.01_typescript_migration/parts/target_layout.md) says where every file goes. This page says how the build is set up while the move is under way, and what to do when you add to it.
+The source is strict TypeScript. The tests and the scripts are moving to it in slices; the [plan](../../features/20261112.01_typescript_migration/02_plan_typescript_migration.md) lists them. This page says how the build is set up, and what to do when you add to it. Which folder a file belongs in is in [the module map](../../diagrams/module_map.md).
 
 This folder also holds one doc per source folder (`server-sites.md` for `src/server/sites/`, and so on). Source files carry no comments except their `read-when` header, so the why, the traps and the history live in those docs.
 
@@ -13,7 +13,7 @@ This folder also holds one doc per source folder (`server-sites.md` for `src/ser
 
 `npm run lint` runs three things, and `gate:unit` runs `lint` first:
 
-1. `node scripts/lint.js`: syntax of every `.js` file, duplicate declarations, Lua, no jsdom, manifest completeness, kebab-case `.ts` names under `src/`, and no package import in a `.js` file under `src/` or in `bin/` (only a relative path or a Node built-in; ESLint's package ban covers the `.ts` files).
+1. `node scripts/lint.js`: everything the compiler and ESLint do not see. [TESTING.md](../TESTING.md) lists its checks.
 2. `tsc -b`: the compiler, over every project below.
 3. `eslint --max-warnings 0`: the rules below, over every `.ts` and `.mts` file. A warning fails it too.
 
@@ -40,7 +40,7 @@ Each folder is its own TypeScript project, and a project can import only the pro
 
 Every project's `tsconfig.json` extends `tsconfig.base.json` and sets only `lib`, `types` and `outDir`. The root `tsconfig.json` lists every project. `test/unit/strictness_gate.test.js` holds this table too, with every flag of the base, and fails when what tsc resolves for any project differs from it, so a flag turned off for one folder, a `lib` or `types` added, or a reference added fails the gate. A deliberate change edits that test's table in the same commit.
 
-**Every project keeps `"files": []` beside its `include`. Never remove it.** A project whose `include` matches nothing is an error (TS18003), and several folders have no `.ts` file yet. An explicit `files` list stops that check, and `include` still picks up every `.ts` file the folder gains. So a slice that adds a folder's first file changes no config: the folder is already built, and its references are already in place.
+**Every project keeps `"files": []` beside its `include`. Never remove it.** A project whose `include` matches nothing is an error (TS18003), and a folder can be set up before its first `.ts` file. An explicit `files` list stops that check, and `include` still picks up every `.ts` file the folder gains.
 
 **Projects write declarations, not nothing.** The architecture asked for `noEmit`, but tsc refuses it for a project another project references (TS6310). Each project writes `.d.ts` files and its build info into `.tsbuild/<folder>/`, which git ignores. `noEmitOnError` keeps a failing build from writing a stray `.d.ts` beside the source. The build info also makes a second `tsc -b` with nothing changed much faster.
 
@@ -49,51 +49,33 @@ Every project's `tsconfig.json` extends `tsconfig.base.json` and sets only `lib`
 1. Add its `tsconfig.json`: extend the base, set `lib`, `types` and `outDir` (`.tsbuild/` plus the folder's path), keep `"files": []` and `"include": ["**/*.ts"]`, and list the projects it may import as `references`.
 2. Add it to the root `tsconfig.json`.
 3. Add a `no-restricted-imports` block for it in `eslint.config.mjs`, so a forbidden import also gets a readable message.
-4. If it is a new top-level folder, give it a `package.json` holding `{"type": "module"}` (next section).
+4. If it stands under a folder that is CommonJS (next section), give it a `package.json` holding `{"type": "module"}`.
 
-## ES modules while the root is CommonJS
+## ES modules, and the folders that are not
 
-The root `package.json` has no `"type"` until the finishing slice, so every `.js` file stays CommonJS. A `.ts` file with `import` syntax in such a folder is refused by tsc (TS1295, TS1287) and warned about by Node. So each folder that holds `.ts` files has a `package.json` holding only `{"type": "module"}`: `src/contract`, `src/domain`, `src/server`, `src/browser`, `test/unit/server` and `scripts/eslint-rules` and `src/cli`. The `.js` files left in `src/cli/` hand on in ES module syntax (`export * from`), which CommonJS code can still `require`.
+The root `package.json` says `"type": "module"`. Four folders hold CommonJS and say so in a `package.json` of their own:
 
-`scripts/` itself holds CommonJS scripts, so its one TypeScript entry point is `import-layers.mts`; `.mts` is always an ES module.
+- **`bin/`, for good.** An old Node has to read `bin/lahe.js` far enough to say what to install. As an ES module it would show that Node's own stack trace. The path is in people's login items, wrappers and Stop hooks, so the file cannot become `.cjs` either.
+- **`skills/verify-lahe/bin/`.** `lahe-verify` has no extension, so only that file says how Node reads it.
+- **`test/` and `scripts/`,** until their files are TypeScript. A folder of `.ts` files under them says `"module"` again: tsc refuses `import` in a `.ts` file that Node would run as CommonJS (TS1295).
 
-CommonJS code can `require` a converted module on Node 24 with no warning, as long as the module has no top-level `await` (lint bans it).
+`test/unit/module_kinds.test.js` holds this.
+
+CommonJS code can `require` a module on Node 24 with no warning, as long as the module has no top-level `await` (lint bans it). What it gets is read-only. Writing to an export throws in strict code and **does nothing at all in the rest**, so a test never replaces a function of a module: hand the function in.
+
+**A module exports functions and constants only, never a `let` it reassigns later.** A reader that kept the value would not see the change. Lint refuses `export let` and `export var`; it cannot see a `let` exported by name later (`let x; export { x }`), so do not write that either.
 
 Playwright translates TypeScript its own way, into CommonJS, which has no `import.meta`. So `playwright.config.js` names `src/` under `build.external`, and a browser spec runs the source as Node does. `test/unit/browser_specs_load.test.js` loads every spec, so a module Playwright cannot take fails the unit gate.
 
-## Moving a file
+## The two browser files
 
-When a `.js` file becomes a `.ts` file somewhere else, its old path keeps a one-line CommonJS forwarder, so callers that are still JavaScript keep working:
+`scripts/build-layer.js` builds `dist/lahe-layer.js` and `dist/lahe-library.js`, each from one entry: `src/browser/review-layer/main.ts` and `src/browser/library-page/main.ts`. An entry imports everything else, and a module's imports are its order. A new browser file needs only somebody who imports it.
 
-```js
-module.exports = require("../server/sites/script-line.ts");
-```
+**`window.LAHE` is not a namespace of modules.** It holds two names of Lahe's, `version` and `layer`; a page's own names on it stay. What a running copy lets others read is `window.__lahe.handle` (`Handle` in `boot/public-handle.ts`).
 
-The forwarder is listed in `FORWARDERS` in `src/shared/manifest.js`. The `.ts` file is not in the manifest, unless it is one of the two browser entries (next section): lint's completeness check skips `.ts` files and the `package.json` and `tsconfig.json` files, because the folder owns them. Forwarders are removed in the finishing slice.
+Browser specs take the layer from `test/browser/support/bundles.js`, which runs the same build in memory, so they test the source in front of them. A spec that needs an inner function gets `toolsBundle`, the same entry with names added for tests; [test-support.md](test-support.md) says which bundle is for what. `npm run build:layer` writes both files and `npm run check:layer` checks both. Who commits them is in [CLAUDE.md](../../../CLAUDE.md).
 
-A module whose functions old code or tests replace gets an ordinary object at its old path instead, a copy of its exports, because an assignment needs a writable object and an ES module namespace is read-only. When several modules replace one old file, the forwarder copies all of them:
-
-```js
-module.exports = Object.assign({}, require("../domain/elapsed.ts"));
-```
-
-**A converted module exports functions and constants only, never a `let` it reassigns later.** The forwarder hands callers a copy of the exports, taken once when the module loads. A reassigned export would change in the module and not in the copy. Lint refuses `export let` and `export var`; it cannot see a `let` exported by name later (`let x; export { x }`), so do not write that either.
-
-### Moving a browser file
-
-The review layer (`dist/lahe-layer.js`) and the Library page (`dist/lahe-library.js`) are each built by `scripts/build-layer.js` from one entry: `src/browser/review-layer/main.ts` and `src/browser/library-page/main.ts`, named in the manifest as `LAYER_FILES` and `CATALOG_PAGE`. An entry imports everything else, so a new browser file needs no line in the manifest, only somebody who imports it. There is no list with an order: a module's imports are its order.
-
-**`window.LAHE` is not a namespace of modules.** It once held every module, because the files found each other there. Now it holds two names of Lahe's, `version` and `layer`; a page's own names on it stay. What a running copy lets others read is `window.__lahe.handle` (`Handle` in `boot/public-handle.ts`).
-
-Browser specs take the layer from `test/browser/support/bundles.js`, which runs the same build in memory, so they test the source in front of them. A spec that needs an inner function gets `toolsBundle`, the same entry with names added for tests; [test-support.md](test-support.md) says which bundle is for what. `npm run build:layer` writes both files and `npm run check:layer` checks both. Builders never commit `dist/`.
-
-A `.ts` file may import only `.ts` files (`lahe/no-js-imports`). To see what you can convert now, run:
-
-```
-node scripts/import-layers.mts
-```
-
-It prints the unconverted `.js` files under `src/` in layers. Layer 0 imports nothing unconverted. Files in an import cycle print as one group, to convert together.
+A `.ts` file may import only `.ts` files (`lahe/no-js-imports`).
 
 ## The lint rules
 
@@ -103,10 +85,10 @@ It prints the unconverted `.js` files under `src/` in layers. Layer 0 imports no
 - no `@ts-` comment directives, no `as` casts (`as const` is fine), no `x!`;
 - a `switch` on a union handles every member, and a `default` does not count as handling one;
 - names: types in PascalCase, values in camelCase, constants in camelCase or UPPER_CASE. Object keys may also be snake_case or PascalCase, because the wire format and outside APIs set them;
-- no default exports (`export default` or `export { x as default }`), no exported `let` or `var` (see "Moving a file"), no top-level `await`, no `enum`, no `namespace`, no `require`;
+- no default exports (`export default` or `export { x as default }`), no exported `let` or `var` (see "ES modules, and the folders that are not"), no top-level `await`, no `enum`, no `namespace`, no `require`;
 - per folder, no import of a package (Lahe has no runtime dependencies), of `node:` modules outside the server and CLI, or of a folder the table above forbids;
 - `lahe/no-comments` and `lahe/no-js-imports`, the two local rules in `scripts/eslint-rules/`;
-- `max-lines`, configured but off until each area's split slice turns it on.
+- `max-lines`: 400 for a file under `src/`. Split a longer one by what belongs together, not by length. Tests have no limit.
 
 Comments that configure ESLint itself (`eslint-disable` and the like) are switched off, so no file can turn a rule off for itself.
 
@@ -124,7 +106,7 @@ The header routes an agent to the file; it never summarizes what the file does. 
 
 ### Tests in TypeScript
 
-A `.ts` unit test lives under `test/unit/`, in a folder that mirrors its source (`test/unit/server/sites/script-line.test.ts`), and follows every rule above. A test of browser code goes under `test/unit/browser/`, a project of its own with DOM types, so it can import a module whose signatures name `Element` or `Range`. There is no page behind those types: the test builds the fake it needs. The `test/unit` project excludes that folder, because it has no DOM. `npm run test:unit` runs `test/unit/*.test.js` and `test/unit/**/*.test.ts`. A test cannot import a `.js` file either. For a realistic record import `test/support/data/record-fixtures.ts`; build anything else it needs (a tag) as literal text in the test. `node:test`'s own calls (`test`, `describe`, `before` and the rest) return promises the runner handles, so `no-floating-promises` allows them in test files; any other floating promise is still refused.
+A `.ts` unit test lives under `test/unit/`, in a folder that mirrors its source (`test/unit/server/sites/script-line.test.ts`), and follows every rule above. A test of browser code goes under `test/unit/browser/`, a project of its own with DOM types, so it can import a module whose signatures name `Element` or `Range`. There is no page behind those types: the test builds the fake it needs. The `test/unit` project excludes that folder, because it has no DOM. A test of the rail's `card-list.ts` is `test/unit/browser/review-layer/rail/card-list.test.ts`. A `.ts` test cannot import a `.js` file either. For a realistic record import `test/support/data/record-fixtures.ts`; build anything else it needs (a tag) as literal text in the test. `node:test`'s own calls (`test`, `describe`, `before` and the rest) return promises the runner handles, so `no-floating-promises` allows them in test files; any other floating promise is still refused.
 
 ### Proving a rule
 

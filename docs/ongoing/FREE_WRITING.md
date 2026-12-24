@@ -4,7 +4,7 @@ read-when: Changing free writing in the layer, blocks, replay or the run fields 
 
 # Free writing
 
-Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/browser/review-layer/editing/`, `blocks.ts`, `apply-run.ts`, `run-anchor.ts`, `place-run.ts`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/browser/review-layer/editing/`, `blocks.ts`, `apply-run.ts`, `run-anchor.ts`, `place-run.ts`, or the run fields in `src/contract/record.ts`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
 ## Summary
 
@@ -34,7 +34,7 @@ Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/browser/review
 
 ## The run record
 
-An edit record gains these fields. They are spelled in `src/shared/record.js`; the wire and review.json side is in `docs/CONTRACTS.md`.
+An edit record gains these fields. They are spelled in `src/contract/record.ts`; the wire and review.json side is in `docs/CONTRACTS.md`.
 
 | Field | Meaning |
 | --- | --- |
@@ -83,7 +83,7 @@ There are two checks, and they do different jobs.
 
 ## Proofreading
 
-- The helper sets `proofread: true` on a run item whose `run_words` (the run's words without `from_anchor` blocks, counted by one function, `runWords` in `src/domain/run-blocks.ts`) is over `PROOFREAD_MIN_WORDS` (150, in `review_format.js`), unless the review is a notes review. The agent never counts.
+- The helper sets `proofread: true` on a run item whose `run_words` (the run's words without `from_anchor` blocks, counted by one function, `runWords` in `src/domain/run-blocks.ts`) is over `PROOFREAD_MIN_WORDS` (150, in `src/domain/review-json.ts`), unless the review is a notes review. The agent never counts.
 - The agent places the words as written, rebuilds, and replies `question` with `--proofread` and one `--suggest <block> <from> <to>` per fix. `lahe reply` refuses a `<from>` that is not in that block's words exactly once.
 - The card shows two buttons, only for a proofread reply. "Use the fixes" applies the suggestions as the reviewer's own reword of the same record at a new revision; replay then rewrites the placed blocks in place. "Keep mine" posts a thread reply, and the agent changes nothing. A plain placement question keeps today's question card.
 
@@ -91,11 +91,11 @@ There are two checks, and they do different jobs.
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Blocks in one run | 400 | `NEW_BLOCKS_MAX`, `src/shared/record.js` |
+| Blocks in one run | 400 | `NEW_BLOCKS_MAX`, `src/contract/run-limits.ts` |
 | Bytes of run markup | 200000 | `NEW_BLOCKS_MAX_BYTES`, `record.js` |
 | Whole committed record | 4 MiB | `RUN_RECORD_MAX_BYTES`, `record.js` |
 | Revisions that keep `new_blocks` in `after_history` | 3 | `RUN_HISTORY_KEEP`, `record.js` |
-| Draft floor for a run record | 30 seconds (10 for other records) | `FLUSH.RUN_DRAFT_FLOOR_MS`, `src/shared/protocol.js` |
+| Draft floor for a run record | 30 seconds (10 for other records) | `FLUSH.RUN_DRAFT_FLOOR_MS`, `src/contract/flush.ts` |
 | Session undo steps | 100 | `SESSION_HISTORY_MAX`, `step-history.ts` |
 
 - The helper refuses an event over a ceiling with `RUN_OVER_CEILING`. The bar warns at 90 percent and refuses input that would grow the run at the ceiling. A refused event is not re-posted; the card says the agent has not seen it and the words stay in the browser.
@@ -124,9 +124,9 @@ There are two checks, and they do different jobs.
 | Empty-container rung, tag tie-breaker | `src/browser/review-layer/anchoring/anchor.ts` |
 | `cleanBlock`, `run_words` | `src/domain/run-blocks.ts` |
 | run matcher, string block reader | `src/domain/run-match.ts` |
-| Run fields, validation, ceilings, take-back | `src/shared/record.js` |
-| Contract lines, projection, `PROOFREAD_MIN_WORDS` | `src/shared/review_format.js` |
+| Run fields, validation, ceilings, take-back | `src/contract/record.ts`, `src/domain/run-check.ts`, `src/contract/run-limits.ts`, `src/domain/run-record.ts` |
+| Projection, `PROOFREAD_MIN_WORDS` | `src/domain/review-json.ts` |
 | Helper checks and the size ceiling | `src/server/store/event-refusal.ts`, `src/server/store/handled-check.ts`, `page-verdict.ts`, `run-verdict.ts` |
 | `lahe write` and its notes address | `src/cli/commands/write.ts`, `src/server/sites/sites.ts`, `src/server/sites/page-routes.ts` |
 
-The contract lines an agent reads (place blocks in order, escape them as literal text, `from_anchor`, `anchor_tag_after`, `placement`, proofreading) are in `skills/lahe/SKILL.md` and `docs/CONTRACTS.md`, and travel with the contract in `review_format.js`.
+The contract lines an agent reads (place blocks in order, escape them as literal text, `from_anchor`, `anchor_tag_after`, `placement`, proofreading) are in `skills/lahe/SKILL.md` and `docs/CONTRACTS.md`.

@@ -7,7 +7,7 @@ not-for: How fingerprinting works; see docs/ongoing/FINGERPRINTING.md.
 
 The plan for finishing what `FINGERPRINTING.md` describes. That doc is the
 design and the cases; this one is the work, in order, with what "done" means
-for each piece. Written 2026-09-11 after Ken decided the four open questions
+for each piece. Paths are as of then, before the source became TypeScript. Written 2026-09-11 after Ken decided the four open questions
 in a live review (see the "Open questions, now decided" section there).
 
 ## The decisions this build is bound by

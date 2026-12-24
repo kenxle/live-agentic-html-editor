@@ -93,7 +93,7 @@ Its own file, because the CLI writes it and the server writes `catalog.json`. A 
 
 **The token lives in one place,** a meta tag. The policy forbids inline script, so that is where the page's script can read it. It is in no file, log or health answer.
 
-**Files are a fixed list, looked up by exact name.** Nothing in a request becomes a path. The built script's path is spelled here, because the manifest is JavaScript; `catalog_auth.test.js` compares the served bytes with the built file.
+**Files are a fixed list, looked up by exact name.** Nothing in a request becomes a path. The built script's path is spelled here, because the build script is not part of the server; `catalog_auth.test.js` compares the served bytes with the built file.
 
 **The style is inline and allowed by its hash,** so no other inline style or script runs. Its colours have `--lib-*` names that point at the shared tokens, which must not be redefined. The dark palette points the same names elsewhere, with the values the feature-doc template uses.
 

@@ -46,7 +46,7 @@ first H2 is the lede inside it, and every H2 opens a numbered `section.sheet`.
 The one class it still writes for the stylesheet is `.scrollx` around a table,
 because the base does not wrap a bare table for horizontal scroll. When pandoc
 is installed, the same page shape comes from the filter
-`src/service/lahe_render.lua`, which also maps pandoc fenced divs onto the
+`src/server/rendering/lahe_render.lua`, which also maps pandoc fenced divs onto the
 components here (the table is in `COMPONENTS.md`, "Components in Markdown").
 `.card` and `.cards` were added to `document.css` on 2026-10-18 for that
 mapping. Mermaid gets

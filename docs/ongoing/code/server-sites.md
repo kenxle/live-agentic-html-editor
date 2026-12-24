@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/sites/`: serving the pages a site publishes
 
-This folder holds the server code that names a site, serves its pages and keeps the lahe script line in them. It holds `sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts`, `site-index.ts`, `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `address-checks.ts`, `address-seams.ts`, `static-servers.ts`, `folder-pages.ts`, the modules that map an address to a file and a review, and the modules that draw and serve a page: `page-routes.ts`, `own-address.ts`, `page-render.ts` (described in [server-rendering.md](server-rendering.md)), `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` and `rebuild.ts`. The old `page_routes.js` and `rebuild.js` only forward.
+This folder holds the server code that names a site, serves its pages and keeps the lahe script line in them. It holds `sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts`, `site-index.ts`, `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `address-checks.ts`, `address-seams.ts`, `static-servers.ts`, `folder-pages.ts`, the modules that map an address to a file and a review, and the modules that draw and serve a page: `page-routes.ts`, `own-address.ts`, `page-render.ts` (described in [server-rendering.md](server-rendering.md)), `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` and `rebuild.ts`.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -14,8 +14,6 @@ Source files carry no comments except their `read-when` header. The why, the tra
 The script line is the `<script>` tag that loads the review layer into a static page. Two programs write it: `lahe add` (`src/cli/add/add-page.ts`), and the server when it heals a page that a rebuild stripped the line out of (`heal.ts`). They must write the same line in the same place, so the placement logic lives in this one module and both call it. It used to live inside `add.js`, where nothing else could reach it. The tag's own text is `protocol.scriptTag`'s, and is not restated here.
 
 Only Node runs it. It is not in the browser bundle, because only the server and the CLI edit files.
-
-The old path, `src/server/sites/script-line.ts`, is a one-line forwarder until the migration's finishing slice, so callers that are still JavaScript reach this module unchanged.
 
 ### Finding the line
 

@@ -41,7 +41,7 @@ The fold reads all of this, so all of it survives byte for byte:
 - every event type, item id, revision, review id and `page_seq`
 - every lifecycle field: `state`, `status`, `kind`, `accepted`, `draft`, and the
   shape of `reply`
-- the LENGTH of every piece of text, because `src/shared/review_format.js`
+- the LENGTH of every piece of text, because `src/domain/review-bounds.ts`
   bounds page-derived text at a maximum and a shorter fake would not be bounded
 - the LENGTH of `thread` and `after_history`, because the fold's continuation
   rule compares them

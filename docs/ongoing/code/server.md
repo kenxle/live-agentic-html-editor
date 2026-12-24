@@ -7,8 +7,6 @@ not-for: The ports, the timers and the login item, which are in server-system.md
 
 The files directly in `src/server/` put the server together. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
-`src/server/main.ts` hands on what `main.ts` exports, as an ordinary object, because old code and tests replace functions on it.
-
 ## `main.ts`: the order of the start
 
 What can fail without a trace comes first: the folder, the Stop hold, the layer's file, another server on this folder. Then the folder and its id, because the first answer already says which folder it is. Then the ports, because a port that is taken must be found out before a file is touched. Then everything is read. `service.json` comes when all is there: a command that finds it uses everything it names, the CLI secret and each review's token.

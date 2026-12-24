@@ -19,7 +19,6 @@ read-when: Getting the shape of the system, its stack and folders, or deciding w
 - [CLAUDE.md](../../CLAUDE.md)
 - [README.md](../../README.md)
 - [package.json](../../package.json)
-- [the file manifest](../../src/shared/manifest.js)
 - [the state folder layout](../../src/server/store/state-dir.ts)
 - [the system overview](../diagrams/system_overview.md)
 - [the module map](../diagrams/module_map.md)
@@ -44,12 +43,12 @@ read-when: Getting the shape of the system, its stack and folders, or deciding w
 - Around that core sit the Library page (every review on the machine), the `lahe` CLI, and an optional Mac menu bar app.
 - A picture of all of it is [the system overview](../diagrams/system_overview.md).
 
-The code and the older docs call the server "the helper". It lives in `src/service/`.
+The code and the older docs call the server "the helper". It lives in `src/server/`.
 
 ## The stack
 
 - **Server:** plain Node, `node:` core modules and the global `fetch`. `engines.node` is `>=24.12.0`. The entry point is `bin/lahe.js`.
-- **Review layer:** vanilla browser JavaScript, standard DOM APIs, no framework. It ships as one built file, `dist/lahe-layer.js`, that the build script concatenates in the manifest's order.
+- **Review layer:** vanilla browser JavaScript, standard DOM APIs, no framework. It ships as one built file, `dist/lahe-layer.js`, that the build script makes from one entry and what it imports.
 - **Menu bar app:** one Swift file plus a plist, built on the Mac with `xcrun`. AppKit, Foundation and CryptoKit only.
 - **Tests:** `node:test` for unit tests and Playwright (the one dev dependency) for the browser suite. CI on GitHub runs lint, the bundle check and the unit tests only. See [TESTING.md](TESTING.md).
 
@@ -58,11 +57,8 @@ The code and the older docs call the server "the helper". It lives in `src/servi
 | Folder | What it holds |
 | --- | --- |
 | `bin/` | `lahe.js`, the one command the CLI wrapper runs |
-| `src/shared/` | The one spelling of every wire field, record shape and rule both sides use |
-| `src/layer/` | The review layer that runs in the browser, with the converted parts in `src/browser/`, among them the Library page's script in `src/browser/library-page/` |
-| `src/service/` | The server: routes, auth, the store, serving pages, the Library, the menu bar's summary |
-| `src/cli/` | The command dispatcher and one file per `lahe` command |
-| `dist/` | The built review layer. Generated and committed |
+| `src/` | The source, TypeScript only, in six folders: [the module map](../diagrams/module_map.md) |
+| `dist/` | The two built browser files: the review layer and the Library page's script. Generated and committed |
 | `macos/menubar/` | The optional Mac menu bar app |
 | `skills/lahe/` | The skill an agent host loads to run a review |
 | `vendor/` | Copied third-party files, each with its licence and a README naming the version |
@@ -72,27 +68,7 @@ The code and the older docs call the server "the helper". It lives in `src/servi
 
 ## Which file owns what
 
-[The file manifest](../../src/shared/manifest.js) is the source of truth. It gives every file under `src/` one owner and a one-line reason, and lint fails when a file is missing from it. It has three lists:
-
-- `LAYER_FILES`: the review layer, one entry. The build follows its imports into `dist/lahe-layer.js`.
-- `NON_BUNDLE_FILES`: everything that runs in Node. That is the server, the CLI, and the Node-only shared files such as `manifest.js` and `script_line.js`.
-- `CATALOG_PAGE`: the Library page's script, one entry. The build follows its imports into `dist/lahe-library.js`.
-
-The groups below follow the manifest, which describes the code as it is until the TypeScript migration finishes. [The module map](../diagrams/module_map.md) draws the target layout the migration moves toward.
-
-| Area | Files | Job |
-| --- | --- | --- |
-| Shared kernel | `markers`, `normalize`, `record`, `lifecycle`, `merge`, `regions`, `uniqueness`, `gestures`, `epoch`, `elapsed`, `failures`, `protocol`, `review_format`, `style_rules` | The record shape, its four states, the merge rule, the routes and tokens, and the human-readable format |
-| Layer: finding text | `selection`, `blocks`, `anchor`, `pointing`, `store` | Where the caret is, what a block is, minting and finding an anchor, browser storage |
-| Layer: protecting and drawing | `protect`, `highlight`, `overlay`, `rail/tabs/active`, `rail/tabs/done`, `rail/tabs/edits`, `conflict_toast`, `rail/style-switch`, `zoom` | Guarding the block being edited, highlights, the rail and its tabs, the style button, the zoom view |
-| Layer: the loop | `sync`, `comments`, `editing`, `export`, `replay`, `boot/` | Posting records and polling replies, comment boxes, edits, copy and export, replay after a repaint, boot |
-| Service: requests | `index`, `routes`, `auth`, `log` | Serve, the router, the per-request checks, the log appender |
-| Service: the store | `state_dir`, `reviews`, `projection`, `review_writer`, `replies`, `handled_check` | The state folder, review creation and tokens, `review.json`, reading reply files, checking a handled claim on the built page |
-| Service: sessions | `agent_sessions`, `wake_feed`, `watchers`, `self_stop` | Session ownership and liveness, the wake feed a host tails, when the server stops itself |
-| Service: pages and addresses | `sites`, `page_routes`, `static_servers`, `addresses`, `name_server`, `login_item`, `heal`, `rebuild`, `markdown`, `pandoc`, `markdown_links`, `styles`, `tab_icon`, `source_stamp` | The name registry, serving every page at its address, the `.lahe` names and port 80 forward, start at login, Markdown rendering (through pandoc and `lahe_render.lua` when pandoc is installed, marked otherwise), installed styles |
-| Service: the Library | `server/library/` (`reader`, `catalog`, `placed-reviews`, `placing`, `document-checks`, `actions`, `open`, `hand-over`, `idle-sessions`, `sites`, `site-plan`, `store`, `requests`, `attach`, `launch`, `page`) | The list, stars and names, the request queue, Open, launching a new agent |
-| Service: the menu bar | `server/menu-bar/` (`summary` and its modules), `menubar` | The summary the icon reads, and building and keeping the app current |
-| CLI | `index` plus `commands/` | One file per command: `review`, `write`, `add`, `session`, `status`, `reply`, `monitor`, `library`, `style`, `install`, `menubar`, `hook`, `serve` |
+[The module map](../diagrams/module_map.md) says what each folder under `src/` holds. A folder is a TypeScript project, and the compiler holds its borders.
 
 ## The surfaces
 
@@ -145,7 +121,7 @@ Everything lives in one state folder outside any checkout: `$LAHE_STATE_DIR`, el
 | --- | --- | --- |
 | Agent session | `agent-sessions/<id>/`: `session.json`, `wake.log` | One agent's workstream. It owns its reviews |
 | Review | `reviews/<id>/`: `events.jsonl`, `review.json`, `meta.json`, `replies*.jsonl` | One document under review. The log is the truth; `review.json` is built from it; `meta.json` holds its token and origins |
-| Item | A record inside a review (`src/shared/record.js`) | One comment, edit, delete, format-only change, note, or choice (a press on a choice group an agent put on a document page). It has an id, a revision, one of four states, and the page it was made on |
+| Item | A record inside a review (`src/contract/record.ts`) | One comment, edit, delete, format-only change, note, or choice (a press on a choice group an agent put on a document page). It has an id, a revision, one of four states, and the page it was made on |
 | Site | `sites.json`, rebuilt from the append-only `sites.log` | One served folder or notes page, and its name. The name is the page's browser origin |
 | Library state | `catalog.json`, `catalog-requests.jsonl` | Stars and names, and the queue of requests the Library sends an agent |
 | Machine settings | `service.json`, `install.json`, `summary.json`, `styles/<id>/` | The running server and its tokens, the login item, the menu bar's settings, installed styles |
@@ -171,8 +147,6 @@ These began as the first build's key decisions, in [the original architecture](.
 
 ## Where new work goes
 
-- Put code in the folder that matches its job: `src/shared/` for anything both sides spell, `src/layer/` for the browser, `src/service/` for the server, `src/cli/` for a command.
-- Dependencies point one way. The layer and the server both use `src/shared/`, and neither uses the other.
+- Put code in the folder that matches its job, by [the module map](../diagrams/module_map.md).
 - Nothing is added to `dependencies` in `package.json`. A third-party file is copied into `vendor/` with its licence.
-- Every new file under `src/` gets a line in the manifest.
 - A change that needs a new top-level folder, a new process, a new port or a new kind of record changes this doc first.

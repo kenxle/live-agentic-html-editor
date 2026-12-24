@@ -219,7 +219,7 @@ const result = await assertCaretRestoredAcrossRepaints(page, {
 ```
 
 `restoreCounter` names the counter to read, and defaults to `restores`, which is
-what `src/layer/protect.js` calls it.
+what `protection/protect.ts` calls it.
 
 ### `assertNoSecondWrite(page, { selector, action, minReplayPasses })`
 
@@ -402,7 +402,7 @@ window.__lahe.counters.regionsWritten  // ++ once per region replay wrote to the
 window.__lahe.counters.restores        // ++ once per protection-layer-three restore
 ```
 
-`restores` is 2B's, and it is what `src/layer/protect.js` already calls it. The
+`restores` is 2B's, and it is what `protection/protect.ts` already calls it. The
 same module publishes `marked`, `vetoes`, `snapshots` and `restoreFailures`, and
 the stub carries all five under those names so a test reads the same counter
 whichever is loaded. `assertCaretRestoredAcrossRepaints` takes `restoreCounter`
@@ -483,8 +483,8 @@ make every browser self-test depend on an artifact no builder may refresh.
 
 The cost of that is that the stub holds copies of the kernel's names, and a copy
 drifts. The guard is `test/unit/harness_stub_vocabulary.test.js`, which reads the
-names out of the stub source and compares them against `src/shared/record.js`,
-`src/domain/gestures.ts` and `src/layer/protect.js`. Rename a state, a kind, a
+names out of the stub source and compares them against `src/contract/record.ts`,
+`src/domain/gestures.ts` and `protection/protect.ts`. Rename a state, a kind, a
 gesture, a protection counter, or a record field, and it fails in the unit suite
 with both spellings side by side, rather than in a browser test three phases later
 with a symptom that looks like a broken assertion.
@@ -492,7 +492,7 @@ with a symptom that looks like a broken assertion.
 ### A note on the normalizer
 
 The stub layer carries its **own** small normalizer, deliberately, so the harness
-does not take a dependency on `src/shared/normalize.js` while another builder is
+does not take a dependency on `src/domain/text.ts` while another builder is
 still changing it. It is not the contract and no test should assert against it.
 It disappears with the stub. The real layer uses the one normalizer, as
 everything else does.
@@ -554,7 +554,7 @@ Named rather than left to be discovered:
 - **The stub's protection layer three is a stand-in, not a design.** It snapshots
   on `input` and restores from a document-level MutationObserver, keyed by region
   name rather than by node reference, because the no-hook repaint destroys the
-  region element itself. 2B owns the real one in `src/layer/protect.js`.
+  region element itself. 2B owns the real one in `protection/protect.ts`.
 - **`commitOnBlur` exists for a reason worth reading.** A repaint that destroys
   the focused region fires blur; the stub used to commit a record there, and
   replay then wrote that record straight back. The page looked repaired, the

@@ -6,7 +6,8 @@ read-when: Changing the default document style, or tracing how it was built.
 
 Board row: `LAHE-default-doc-style` in `docs/BULLETIN.md` (Ken, 2026-09-11).
 Kicked off 2026-09-16. This file is the spec the builder works from and the
-progress record. The board row keeps the "why"; this file keeps the "how".
+progress record. The board row keeps the "why"; this file keeps the "how". Paths are as of
+then, before the source became TypeScript.
 
 ## What changes
 

@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `test/support/`: what tests share
 
-TypeScript modules that tests import. Nothing here is in either file that ships. The old path, `test/support/data/record-fixtures.ts`, forwards to the fixtures so tests that are still JavaScript reach them.
+TypeScript modules that tests import. Nothing here is in either file that ships.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 

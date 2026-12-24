@@ -16,7 +16,7 @@ Read this before touching `src/server/menu-bar/`, the `reply.seen` event, the `A
 
 ## What counts as waiting on you
 
-A document waits on the reviewer while one of its items is unread, by the one rule in `src/shared/record.js`: the reply needs reading (`needsToSeeReply`: a `question`, a `not_handled`, or a reply flagged `user_needs_to_see_reply` with words in `text` or `reason`), it is not a tool round, the reviewer has not closed the card, and the recorded read mark is not the current reply's stamp (`replyStamp`: the reply's `at`, `@`, the revision it answered). A routine `handled` reply arrives already read and never counts. A question is not a special case: opening its card reads it, and the rail still shows it as asking.
+A document waits on the reviewer while one of its items is unread, by the one rule in `src/domain/reply-unread.ts`: the reply needs reading (`needsToSeeReply`: a `question`, a `not_handled`, or a reply flagged `user_needs_to_see_reply` with words in `text` or `reason`), it is not a tool round, the reviewer has not closed the card, and the recorded read mark is not the current reply's stamp (`replyStamp`: the reply's `at`, `@`, the revision it answered). A routine `handled` reply arrives already read and never counts. A question is not a special case: opening its card reads it, and the rail still shows it as asking.
 
 Only replies newer than `seeded_at` in `<state>/summary.json` count. That file is written the first time the installed app asks, so the day the icon is installed it shows zero, not the dozens of old unanswered questions a long-running state folder holds. A missing or unreadable file starts fresh, which can only make the count smaller.
 

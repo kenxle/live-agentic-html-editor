@@ -7,6 +7,8 @@ read-when: Checking which guidance from the old skill was missing or moved after
 The refactor kept the main review workflow, but it left some useful guidance
 hard to find or missing. I compared the [skill before the split](https://github.com/kenxle/live-agentic-html-editor/blob/cce0fb6823aa9a5f5f2b2f21494b566ce3c7b5f9/skills/lahe/SKILL.md) with the current [skill router](../../skills/lahe/SKILL.md) and its runbooks. I also checked the [last embedded review contract](https://github.com/kenxle/live-agentic-html-editor/blob/d0413e3196686e6dd4fa0cecb88b13572afbb00e/src/shared/review_format.js) before its instructions moved into the skill.
 
+Paths are as of then, before the source became TypeScript.
+
 ## Gaps repaired
 
 | Guidance that was hard to find or missing | Where it lives now |

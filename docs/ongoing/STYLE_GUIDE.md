@@ -26,7 +26,7 @@ First draft by Seneschal.
 
 Lahe has two looks, and they do not share rules.
 
-- **The rail and its pieces** (cards, toast, pill, menus, zoom viewer, page highlights). It is drawn by `src/layer/` inside a closed shadow root, in a system font, with its own tokens in `src/browser/review-layer/rail/rail-theme.ts`. Those tokens are independent of the document styles, so switching a document's style never changes the rail. It follows the reviewed page's light or dark, not the operating system's.
+- **The rail and its pieces** (cards, toast, pill, menus, zoom viewer, page highlights). It is drawn by `src/browser/review-layer/` inside a closed shadow root, in a system font, with its own tokens in `src/browser/review-layer/rail/rail-theme.ts`. Those tokens are independent of the document styles, so switching a document's style never changes the rail. It follows the reviewed page's light or dark, not the operating system's.
 - **Documents and the Library page.** Rendered Markdown, agent-written pages and the Library page use the house document style in `vendor/stclair-doc-style/`. The documents are light only. The Library page also follows the operating system's dark setting.
 
 The rules that cross both: the border carries meaning on all four sides; a recommended option gets a badge, not a colored edge; no em dashes in any text the product draws; a visual change ships with a screenshot.

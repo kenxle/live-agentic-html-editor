@@ -9,19 +9,15 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 A person and an agent read "helper" for the server. Slice W1 changes that.
 
-`command.ts` and `clone.ts` are in `server/`, where every folder already imports them from.
+`command.ts` holds what every command is given, and `clone.ts` where this clone's own files are.
 
 ## `main.ts`: one command, its own files
 
 `COMMANDS` loads a command's module with `import()` when it runs, and a command loads what only one of its actions needs in the same way. The Stop hook runs at the end of every agent turn, so what it loads is time a person waits. `test/unit/cli/entry/loads.test.ts` counts the files of `lahe --help`, `lahe hook stop` and one drain.
 
-`bin/lahe.js` stays CommonJS that a very old Node can read, and reaches `main.ts` with `require`. That works while no module below it has a top-level `await`, which lint bans.
+`bin/lahe.js` is CommonJS ([why](README.md#es-modules-and-the-folders-that-are-not)) and reaches `main.ts` with `require`. That works while no module below it has a top-level `await`, which lint bans.
 
 A command sets an exit code and returns. It must leave nothing open that keeps the process alive, and it never ends the process itself, so output still being written is not cut.
-
-## The old paths
-
-`index.js`, `ask_helper.js`, `codex_monitor.js` and `commands/<name>.js` only hand on, for the tests written for the CommonJS commands, until F1. Some add names those tests read. An ES module's exports cannot be written to, so a test that replaced a function hands its own in instead.
 
 ## `serve/`
 

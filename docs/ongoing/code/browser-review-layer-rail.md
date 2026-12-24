@@ -136,7 +136,7 @@ Each draws one thing that is not a card: the head's five controls, the search an
 
 ## The frame and what ties it together
 
-**`rail.ts`** builds the rail, mounts it, and hands every call to the file that answers it. What each file decides is in its header. `rail-messages.ts` holds what happens when sync says something, `rail-view.ts` what happens when the reviewer opens, folds or switches, `rail-draw.ts` what is drawn after either. `src/layer/overlay.js` only forwards here, for the callers that are still JavaScript.
+**`rail.ts`** builds the rail, mounts it, and hands every call to the file that answers it. What each file decides is in its header. `rail-messages.ts` holds what happens when sync says something, `rail-view.ts` what happens when the reviewer opens, folds or switches, `rail-draw.ts` what is drawn after either.
 
 **`rail-refresh.ts`.** The counts, the pill, Hold and the Send buttons are drawn once at the end of a batch, however many cards were in it. Batches nest. A batch that throws still draws, or the counts would stay old until the next one.
 
