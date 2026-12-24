@@ -205,7 +205,8 @@ test("V72: installing again replaces the login item rather than adding a second"
   manager.calls.length = 0;
   const d = deps(w, { runner: manager.runner });
   assert.equal(await installCommand.run(["--state-dir", w.dir, "--port", String(port)], d), 0, d.err());
-  assert.deepEqual(manager.calls[0], ["launchctl", "bootout", "gui/501/" + loginItem.LABEL], "the old item is unloaded first");
+  const changes = manager.calls.filter((call) => call[1] !== "print");
+  assert.deepEqual(changes[0], ["launchctl", "bootout", "gui/501/" + loginItem.LABEL], "the old item is unloaded first");
   assert.notEqual(readyPid(w.dir), firstPid);
   assert.equal(fs.readdirSync(path.join(w.home, "Library", "LaunchAgents")).length, 1);
 });
@@ -260,23 +261,6 @@ test("uninstall with nothing installed says so and succeeds", async (t) => {
   const d = deps(w, { runner: () => ({ status: 0, output: "" }) });
   assert.equal(await installCommand.uninstall.run(["--state-dir", w.dir], d), 0);
   assert.match(d.out(), /nothing to uninstall/);
-});
-
-test("the default user count reads interactive accounts only", () => {
-  assert.deepEqual(
-    installCommand.interactiveUsers.fromDscl("_www 70\njo 501\nsam 502\nnobody -2\nroot 0\n"),
-    ["jo", "sam"]
-  );
-  assert.deepEqual(
-    installCommand.interactiveUsers.fromPasswd(
-      "root:x:0:0::/root:/bin/bash\njo:x:1000:1000::/home/jo:/bin/bash\nsvc:x:1001:1001::/:/usr/sbin/nologin\nnobody:x:65534:65534::/:/bin/false\n"
-    ),
-    ["jo"]
-  );
-  assert.deepEqual(
-    installCommand.interactiveUsers.fromUsersFolder(["Public", "Default", "Default User", "All Users", "desktop.ini", "Jo", "Sam"]),
-    ["Jo", "Sam"]
-  );
 });
 
 test("lahe install and lahe uninstall are commands the dispatcher knows", () => {

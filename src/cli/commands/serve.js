@@ -33,6 +33,7 @@ var asking = require("../server/ask-server.ts");
 var command = require("../server/command.ts");
 var ensure = require("../server/ensure-server.ts");
 var finding = require("../server/find-server.ts");
+var helperLog = require("../../server/store/helper-log.ts");
 var stopping = require("../server/stop-server.ts");
 // The signals that stop the helper, and the exit code when one ends it at once.
 var STOP_SIGNALS = { SIGTERM: 143, SIGINT: 130, SIGHUP: 129 };
@@ -230,7 +231,7 @@ async function whoHasThePort(options, streams) {
   if (found.state === "ours" || found.state === "other-folder") {
     streams.out(
       "lahe serve: a helper is already answering on " + protocol.DEFAULT_HOST + ":" + port +
-        " (api " + found.health.api + "). Nothing to do.\n"
+        " (api " + helperLog.visible(found.health.api) + "). Nothing to do.\n"
     );
     // Say it, do not act on it. `serve` starts the helper; deciding to
     // replace a shared one belongs to the commands that are about to use it

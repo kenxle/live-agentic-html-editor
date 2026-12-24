@@ -133,6 +133,9 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | Today | Target | Slice |
 | --- | --- | --- |
 | `ask_helper.js`, the starts and stops in `commands/session.js`, `serve.js` and `add.js` | `cli/server/`: `ask-server.ts`, `find-server.ts`, `ensure-server.ts`, `stop-server.ts`, `last-close.ts`, `port-holder.ts`; `command.ts` and `clone.ts`, which move to `cli/` in CLI-6 | CLI-1 |
+| `commands/install.js` | `cli/install/`: `install-parts.ts`, `run-install.ts`, `login-item-step.ts`, `address-setup.ts`, `icon.ts`, `accounts.ts`, `interruption.ts` | CLI-5 |
+| `commands/reply.js` | `cli/reply/`: `reply-args.ts`, `reply-rules.ts`, `reply-batch.ts`, `write-replies.ts`, `run-reply.ts` | CLI-5 |
+| `commands/hook.js` | `cli/hook/`: `transcript.ts`, `stop-decision.ts`, `run-hook.ts` | CLI-5 |
 | `index.js` | `cli/main.ts` | CLI |
 | `codex_monitor.js` | `cli/codex-monitor.ts` | CLI |
 | `commands/add.js` | `cli/add/`: `add-options.ts`, `target.ts`, `pick-review.ts`, `record-review.ts`, `layer-copy.ts`, `remove-line.ts`, `add-page.ts`, `add-text.ts`; `cli/reviews/review-index.ts`; `cli/server/ask-ours.ts` | CLI-4 |

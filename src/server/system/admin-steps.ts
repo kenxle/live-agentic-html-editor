@@ -2,6 +2,8 @@
  * read-when: Changing what `lahe install --port-80` or `--lahe-names` runs as root, or the files those steps write.
  */
 
+import type { Command } from "./login-item.ts";
+
 export const MARKER = "# lahe-managed";
 export const RESOLVER_PATH = "/etc/resolver/lahe";
 export const FORWARD_RULE_PATH = "/etc/pf.anchors/lahe";
@@ -116,6 +118,8 @@ function rootWrite(printer: string, target: string, withPort: boolean): readonly
   ];
 }
 
+const ROOT_PATH = "PATH=/usr/bin:/bin:/usr/sbin:/sbin";
+
 const CHECK_PORT = 'lahe_port_ok "$1" || { echo "lahe: not a port number" >&2; exit 2; }';
 
 export const ROOT_SCRIPTS: {
@@ -125,6 +129,7 @@ export const ROOT_SCRIPTS: {
   readonly removeForward: string;
 } = {
   installResolver: [
+    ROOT_PATH,
     "set -e",
     ROOT_TEXT_FUNCTIONS,
     CHECK_PORT,
@@ -134,8 +139,9 @@ export const ROOT_SCRIPTS: {
     ...rootWrite("lahe_resolver_text", RESOLVER_PATH, true)
   ].join("\n"),
   removeResolver:
-    "if [ -f " + RESOLVER_PATH + " ]; then grep -qF '" + MARKER + "' " + RESOLVER_PATH + " && rm -f " + RESOLVER_PATH + " || true; fi",
+    ROOT_PATH + "\nif [ -f " + RESOLVER_PATH + " ]; then grep -qF '" + MARKER + "' " + RESOLVER_PATH + " && rm -f " + RESOLVER_PATH + " || true; fi",
   installForward: [
+    ROOT_PATH,
     "set -e",
     ROOT_TEXT_FUNCTIONS,
     CHECK_PORT,
@@ -148,6 +154,7 @@ export const ROOT_SCRIPTS: {
     "/bin/launchctl bootstrap system " + FORWARD_DAEMON_PATH
   ].join("\n"),
   removeForward: [
+    ROOT_PATH,
     "if [ -f " +
       FORWARD_DAEMON_PATH +
       " ] && grep -qF '" +
@@ -171,9 +178,9 @@ export const ROOT_SCRIPTS: {
   ].join("\n")
 };
 
-export function rootCommand(name: InstallStep, port: number): string[];
-export function rootCommand(name: RemoveStep): string[];
-export function rootCommand(name: InstallStep | RemoveStep, port?: number): string[] {
-  const command = ["sudo", "/bin/sh", "-c", ROOT_SCRIPTS[name], "lahe"];
+export function rootCommand(name: InstallStep, port: number): Command;
+export function rootCommand(name: RemoveStep): Command;
+export function rootCommand(name: InstallStep | RemoveStep, port?: number): Command {
+  const command: Command = ["sudo", "/bin/sh", "-c", ROOT_SCRIPTS[name], "lahe"];
   return port === undefined ? command : [...command, String(checkedPort(port))];
 }

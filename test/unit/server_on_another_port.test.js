@@ -111,6 +111,16 @@ describe("something that is not a helper holds the port", { concurrency: 3 }, ()
   });
 });
 
+test("lahe serve prints what another program says of itself without the characters a terminal acts on", async (t) => {
+  const w = folder(t);
+  const other = http.createServer((req, res) => { res.end(JSON.stringify({ ok: true, api: "1\u001b[2J\nlahe serve: all is well" })); });
+  await new Promise((resolve) => other.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => { other.close(resolve); other.closeAllConnections(); }));
+  const out = await lahe(w, ["serve", "--port", String(other.address().port)]);
+  assert.equal(out.code, 0, out.stderr);
+  assert.match(out.stdout, /\(api 1\\x1b\[2J\\x0alahe serve: all is well\)\. Nothing to do\.\n/);
+});
+
 /** lahe install with a stand-in for launchd that starts a real helper, and starts it again when it ends, as launchd does. */
 function launchd(t, w, port) {
   const home = path.join(w.root, "home");
