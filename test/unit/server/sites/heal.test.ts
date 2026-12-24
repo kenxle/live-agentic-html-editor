@@ -23,6 +23,15 @@ function safe(id: string): SafeId {
   return id;
 }
 
+function canStillRead(file: string): boolean {
+  try {
+    fs.readFileSync(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 interface Rig {
   readonly dir: string;
   readonly file: string;
@@ -257,6 +266,10 @@ test("a page that cannot be read once stable is tried again on the next call", (
   const r = rig(t);
   const iso = r.write(PAGE);
   fs.chmodSync(r.file, 0o000);
+  if (canStillRead(r.file)) {
+    t.skip("this user can read a file with no read permission, as root can");
+    return;
+  }
   assert.equal(r.settle(), iso);
   assert.deepEqual(r.lines, []);
   fs.chmodSync(r.file, 0o600);

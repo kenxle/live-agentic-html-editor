@@ -226,11 +226,21 @@ test("fix round 1: a style refused for a new reason is said again, once per reas
   assert.match(lines[1], /symlink/);
 });
 
+function canStillList(folder) {
+  try {
+    fs.readdirSync(folder);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 test("fix round 1: an error while answering a style is a 404 and one helper-log line, not silence", async (t) => {
   const f = await setup(t);
   const fonts = path.join(f.installed, "fonts");
   fs.chmodSync(fonts, 0o000);
   t.after(() => fs.chmodSync(fonts, 0o700));
+  if (canStillList(fonts)) return t.skip("this user can read a folder with no read permission, as root can");
   assert.equal((await request(f, "/.lahe-styles/sample/style.css")).status, 404);
   assert.equal((await request(f, "/.lahe-styles/sample/style.css")).status, 404);
   const lines = logLines(f.state, "could not answer");
