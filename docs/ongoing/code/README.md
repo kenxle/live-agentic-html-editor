@@ -53,7 +53,7 @@ Every project's `tsconfig.json` extends `tsconfig.base.json` and sets only `lib`
 
 ## ES modules while the root is CommonJS
 
-The root `package.json` has no `"type"` until the finishing slice, so every `.js` file stays CommonJS. A `.ts` file with `import` syntax in such a folder is refused by tsc (TS1295, TS1287) and warned about by Node. So each folder that holds `.ts` files has a `package.json` holding only `{"type": "module"}`: `src/contract`, `src/domain`, `src/server`, `src/browser`, `test/unit/server` and `scripts/eslint-rules`. `src/cli` gets one in the slice that converts it whole.
+The root `package.json` has no `"type"` until the finishing slice, so every `.js` file stays CommonJS. A `.ts` file with `import` syntax in such a folder is refused by tsc (TS1295, TS1287) and warned about by Node. So each folder that holds `.ts` files has a `package.json` holding only `{"type": "module"}`: `src/contract`, `src/domain`, `src/server`, `src/browser`, `test/unit/server` and `scripts/eslint-rules` and `src/cli`. The `.js` files left in `src/cli/` hand on in ES module syntax (`export * from`), which CommonJS code can still `require`.
 
 `scripts/` itself holds CommonJS scripts, so its one TypeScript entry point is `import-layers.mts`; `.mts` is always an ES module.
 

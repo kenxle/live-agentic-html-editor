@@ -447,6 +447,9 @@ test.describe("zoom viewer: the view", () => {
 
   test("the page is not written to by hovering or by the viewer", async ({ page }) => {
     await open(page);
+    // The first paint of the marks, after settling, adds Lahe's own stylesheet
+    // to the head. Watch only once that load has ended.
+    await pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the load and the settling to end" });
     await page.evaluate((rootId) => {
       window.__zoomRecords = [];
       const host = document.getElementById(rootId);

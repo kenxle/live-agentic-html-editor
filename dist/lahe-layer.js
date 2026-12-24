@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+b5a21840f610
+ * version 0.4.0+bac5fe091869
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+b5a21840f610";
+  g.LAHE.version = "0.4.0+bac5fe091869";
 })();
 (() => {
   var __create = Object.create;
@@ -124,7 +124,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+b5a21840f610";
+        var VERSION = "0.4.0+bac5fe091869";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -7480,6 +7480,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function wordsOf(el) {
     return blockWords(cleanMarkup(el.innerHTML));
   }
+  function holdsWords(el, known2) {
+    const found = known2?.get(el) ?? wordsOf(el) !== "";
+    known2?.set(el, found);
+    return found;
+  }
   function offsetOf(parent, before) {
     let offset = 0;
     for (let node = parent.firstChild; node !== null && node !== before; node = node.nextSibling) offset += 1;
@@ -7491,11 +7496,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function isPassedOver(el) {
     return isNotContent2(el) || isFileTitle(el);
   }
-  function takeLeaves(first, limit, out) {
+  function takeLeaves(first, limit, out, known2) {
     for (let el = first; el !== null && out.length < limit; el = el.nextElementSibling) {
       if (isPassedOver(el)) continue;
-      if (!isLeaf(el)) takeLeaves(el.firstElementChild, limit, out);
-      else if (wordsOf(el) !== "") out.push(el);
+      if (!isLeaf(el)) takeLeaves(el.firstElementChild, limit, out, known2);
+      else if (holdsWords(el, known2)) out.push(el);
     }
   }
   function elementFrom(node) {
@@ -7513,11 +7518,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     range.collapse(true);
     return out.filter((el) => range.comparePoint(el, 0) === AFTER_POINT);
   }
-  function leavesAfter(root, from, limit) {
+  function leavesAfter(root, from, limit, known2) {
     const out = [];
     if (root === null) return out;
     if (from.parent === null) {
-      takeLeaves(root.firstElementChild, limit, out);
+      takeLeaves(root.firstElementChild, limit, out, known2);
       return out;
     }
     const top = root;
@@ -7530,7 +7535,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (isElement2(parent) && (isPassedOver(parent) || isLeaf(parent))) levels.length = 0;
       next = parent.nextSibling;
     }
-    for (const level of levels) takeLeaves(elementFrom(level), limit, out);
+    for (const level of levels) takeLeaves(elementFrom(level), limit, out, known2);
     return out;
   }
   function takeLeavesBack(last2, limit, out) {
@@ -31337,12 +31342,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var BELOW_REACH = 64;
   var BELOW_LINE = 14;
   var LIST_TAGS6 = /* @__PURE__ */ new Set(["ul", "ol"]);
-  function leafAfter(body, from) {
-    return leavesAfter(body, from, 1)[0] ?? null;
+  function leafAfter(body, from, known2) {
+    return leavesAfter(body, from, 1, known2)[0] ?? null;
   }
-  function visibleAfter(body, block) {
+  function visibleAfter(body, block, known2) {
     for (let at = block; ; ) {
-      const next = leafAfter(body, { parent: at.parentNode, before: at.nextSibling });
+      const next = leafAfter(body, { parent: at.parentNode, before: at.nextSibling }, known2);
       if (!next || !isInsideOverlay(next) && next.getClientRects().length > 0) return next;
       at = next;
     }
@@ -31357,13 +31362,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     return list ?? nearest2;
   }
-  function gapUnder(body, block, pointer) {
+  function gapUnder(body, block, pointer, known2) {
     const { x, y, slack, isStrict } = pointer;
     const box2 = block.getBoundingClientRect();
     if (x < box2.left - COLUMN_REACH || x > box2.right + COLUMN_REACH) return null;
     const isBelowIt = isStrict ? y > box2.bottom : y >= box2.bottom - slack;
     if (!isBelowIt) return null;
-    const next = visibleAfter(body, block)?.getBoundingClientRect();
+    const next = visibleAfter(body, block, known2)?.getBoundingClientRect();
     if (!next) {
       if (y > box2.bottom + BELOW_REACH) return null;
       return { block, y: box2.bottom + BELOW_LINE, top: box2.bottom, bottom: box2.bottom + BELOW_REACH, left: box2.left, right: box2.right };
@@ -31387,6 +31392,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const pointer = { x, y, slack: options.strict ? 0 : LINE_SLACK, isStrict: options.strict };
     const body = page.body;
     const endsTheSearch = /* @__PURE__ */ new Map();
+    const known2 = /* @__PURE__ */ new Map();
     for (let above = y; above >= 0; above -= STEP) {
       for (const column of COLUMNS) {
         const hit2 = elementAt2(page, x + column, above);
@@ -31394,8 +31400,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         if (!block) continue;
         let ends = endsTheSearch.get(block);
         if (ends === void 0) {
-          const isLeaf2 = leafAfter(body, { parent: block.parentNode, before: block }) === block;
-          const gap = isLeaf2 ? gapUnder(body, block, pointer) : null;
+          const isLeaf2 = leafAfter(body, { parent: block.parentNode, before: block }, known2) === block;
+          const gap = isLeaf2 ? gapUnder(body, block, pointer, known2) : null;
           if (gap) return gap;
           ends = isLeaf2 && y > block.getBoundingClientRect().top + LINE_SLACK;
           endsTheSearch.set(block, ends);

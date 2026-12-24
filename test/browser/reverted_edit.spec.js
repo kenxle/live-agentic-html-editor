@@ -60,15 +60,17 @@ const R_AFTER = "Warm up before every session. Five minutes of easy jogging is e
 // the page as one block while its before text is still sitting there.
 const R_AS_APPLIED = "Five minutes of easy jogging is plenty.";
 
-function docHtml(p, q, scriptLine, r, extra) {
+/** `stamps` maps a block's id to the data-lahe-id a build carries for it. */
+function docHtml(p, q, scriptLine, r, extra, stamps = {}) {
+  const stamp = (id) => (stamps[id] ? ' data-lahe-id="' + stamps[id] + '"' : "");
   return [
     "<!doctype html>",
     '<html lang="en">',
     '<head><meta charset="utf-8" /><title>Steady Pace</title></head>',
     "<body>",
     "<main>",
-    '<p id="p">' + p + "</p>",
-    '<p id="q">' + q + "</p>",
+    '<p id="p"' + stamp("p") + ">" + p + "</p>",
+    '<p id="q"' + stamp("q") + ">" + q + "</p>",
     '<p id="r">' + (typeof r === "string" ? r : R_BEFORE) + "</p>",
     extra ? '<p id="extra">' + extra + "</p>" : "",
     "</main>",
@@ -186,8 +188,8 @@ test.describe("a handled hand edit that a build took back out stays handled", ()
   }
 
   /** A build: the source is rewritten, and the page reloads itself off it. */
-  function rebuild(p, q, r, extra) {
-    fs.writeFileSync(world.pagePath, docHtml(p, q, "", r, extra));
+  function rebuild(p, q, r, extra, stamps) {
+    fs.writeFileSync(world.pagePath, docHtml(p, q, "", r, extra, stamps));
     // The mtime is the reload signal, and a coarse-timestamp filesystem can
     // give two quick writes the same one.
     const later = new Date(Date.now() + 10000);
@@ -284,8 +286,12 @@ test.describe("a handled hand edit that a build took back out stays handled", ()
       return { id: found.id, rev: found.rev };
     }, after);
 
-    // What the agent does: put the change in the source, rebuild, then answer.
-    rebuild(p, q);
+    // What the agent does: put the change in the source, the block's
+    // data-lahe-id with it, rebuild, then answer. Without the stamp, any load
+    // that sees this build with the answer in hand reopens the item, by design.
+    const stamp = await page.evaluate((id) => document.getElementById(id).getAttribute("data-lahe-id"), blockId);
+    expect(stamp, "the hand edit stamped #" + blockId).toBeTruthy();
+    rebuild(p, q, undefined, undefined, { [blockId]: stamp });
     await helperHasRev(made.id, made.rev);
     reply(made.id, made.rev);
     await pollPage(

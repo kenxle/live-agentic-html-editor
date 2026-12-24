@@ -8,7 +8,7 @@
 // 3B (install and add) adds the package.json field and the documented
 // invocation alongside `add`.
 //
-// Everything real is in src/cli/index.js. This file exists so there is one path
+// Everything real is in src/cli/main.ts. This file exists so there is one path
 // to type and one place the exit code is turned into a process exit.
 
 // The Node check runs before anything else loads. Until it passes, this file
@@ -28,7 +28,7 @@ if (require.main === module) {
     process.stderr.write("lahe: " + tooOld + "\n");
     process.exitCode = 1;
   } else {
-    require("../src/cli/index.js")
+    require("../src/cli/main.ts")
       .main(process.argv.slice(2))
       .then(function (code) {
         process.exitCode = typeof code === "number" ? code : 0;

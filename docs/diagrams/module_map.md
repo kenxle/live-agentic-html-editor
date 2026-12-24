@@ -44,7 +44,7 @@ An arrow means "may import". The two browser folders may not import each other, 
 | `src/contract/` | anywhere | nothing in `src/` | nothing yet |
 | `src/domain/` | anywhere | `contract` | nothing yet |
 | `src/server/` | Node | `contract`, `domain` | `sites/script-line.ts` |
-| `src/cli/` | Node | `contract`, `domain`, `server` | nothing yet |
+| `src/cli/` | Node | `contract`, `domain`, `server` | all of it, ES modules |
 | `src/browser/review-layer/` | browser | `contract`, `domain` | nothing yet |
 | `src/browser/library-page/` | browser | `contract`, `domain` | nothing yet |
 

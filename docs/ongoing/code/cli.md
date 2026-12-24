@@ -5,11 +5,29 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/cli/`: the commands
 
-The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/`, `library/`, `status/`, `session/`, `watch/`, `install/`, `reply/` and `hook/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
+`src/cli/` is one project of ES modules. `main.ts` routes a command, `commands/<name>.ts` parses, calls and prints, and each folder beside them does one command's work. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 A person and an agent read "helper" for the server. Slice W1 changes that.
 
-`command.ts` and `clone.ts` belong one folder up. They stay in `server/` until `src/cli/` itself holds ES modules, because the old files beside them are CommonJS.
+`command.ts` and `clone.ts` are in `server/`, where every folder already imports them from.
+
+## `main.ts`: one command, its own files
+
+`COMMANDS` loads a command's module with `import()` when it runs, and a command loads what only one of its actions needs in the same way. The Stop hook runs at the end of every agent turn, so what it loads is time a person waits. `test/unit/cli/entry/loads.test.ts` counts the files of `lahe --help`, `lahe hook stop` and one drain.
+
+`bin/lahe.js` stays CommonJS that a very old Node can read, and reaches `main.ts` with `require`. That works while no module below it has a top-level `await`, which lint bans.
+
+A command sets an exit code and returns. It must leave nothing open that keeps the process alive, and it never ends the process itself, so output still being written is not cut.
+
+## The old paths
+
+`index.js`, `ask_helper.js`, `codex_monitor.js` and `commands/<name>.js` only hand on, for the tests written for the CommonJS commands, until F1. Some add names those tests read. An ES module's exports cannot be written to, so a test that replaced a function hands its own in instead.
+
+## `serve/`
+
+`lahe serve` on a port that is taken prints what the other program says of itself, escaped (`visible`): a terminal obeys what is in between the words. The menu's Stop is read before anything is stopped, so `--restart` does not stop a server that it then may not start.
+
+The server's own code is loaded only when this process is going to serve.
 
 ## `server/`: there, busy, or not there
 
@@ -134,6 +152,8 @@ A file whose page already belongs to a notes review stays a notes page, whicheve
 
 ## `library/`
 
+`openLibrary` takes the start of the server as its last argument. The command hands it `ensureServer`, and a test hands it its own.
+
 `lahe library` without `--session` makes a new session every time. It cannot tell one agent from another, and an agent that got another one's session would have its monitor refused. It prints the address and opens no browser.
 
 **`serve-request.ts`** reads the document's path itself and hands it to `lahe review` as one argument, without a shell: the path is what a page recorded. A review from before sessions is served only when the recorded file is there, is the person's own, and holds that review's script line. A page can record any path with its own token; it cannot write its line into that file.
@@ -178,7 +198,7 @@ A model turn that waits for a monitor keeps Codex from restarting. So a process 
 
 **A watcher that is slow to start is left running.** The command says that it timed out. The next one finds the watcher, or starts one, and then the heartbeat decides.
 
-The process runs from `src/cli/codex_monitor.js`. The check for processes that a test left behind looks for that path.
+The process runs from `watch/codex-worker.ts`, which starts when Node runs that file. `codex_monitor.js` does the same for a command that was started before the move. The check for processes that a test left behind looks for both paths.
 
 ## `status/read-reviews.ts`
 

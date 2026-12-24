@@ -129,3 +129,17 @@ export async function codexWorker(argv: readonly string[]): Promise<number> {
     queue.release();
   }
 }
+
+export function runFromCommandLine(argv: readonly string[]): void {
+  codexWorker(argv).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      process.stderr.write((error instanceof Error ? (error.stack ?? error.message) : String(error)) + "\n");
+      process.exitCode = 1;
+    }
+  );
+}
+
+if (import.meta.main) runFromCommandLine(process.argv.slice(2));

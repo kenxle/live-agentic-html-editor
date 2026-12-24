@@ -157,9 +157,11 @@ async function closeReview(world) {
 function rebuild(world, blocks) {
   fs.writeFileSync(world.pagePath, docHtml(blocks));
   // The mtime is the reload signal, and a coarse-timestamp filesystem can give
-  // two quick writes the same one.
-  const later = new Date(Date.now() + 10000);
-  fs.utimesSync(world.pagePath, later, later);
+  // two quick writes the same one, so it is set from the clock. Never ahead of
+  // it: a page asked for before the file's time is loaded once more, by design,
+  // and that second load lands wherever the test has got to by then.
+  const now = new Date();
+  fs.utimesSync(world.pagePath, now, now);
 }
 
 /**
