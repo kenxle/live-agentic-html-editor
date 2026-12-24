@@ -126,6 +126,19 @@ test("what another program says is escaped before it is printed", async (t) => {
   assert.equal(out.wrong().includes("\u001b"), false);
 });
 
+test("a page gets no line for a review that needs no change and that the server does not take", async (t) => {
+  const w = world(t);
+  const review = onDisk(w, { target_path: w.page, origins: ["null"] });
+  const program = await secretKeeper(t, says(w.dir, NEWER), (response) => {
+    response.writeHead(410).end(JSON.stringify({ error: { code: "PROTO_REVIEW_RETIRED", detail: "it is retired" } }));
+  });
+  record(w.dir, program.port, process.pid, NEWER);
+  const out = said();
+  assert.equal((await add(w, program.port, out)).code, 1);
+  assert.match(out.wrong(), new RegExp("^lahe add: the helper refused review " + review.id + ": it is retired\\. It was left running\\."));
+  assert.equal(fs.readFileSync(w.page, "utf8"), PAGE);
+});
+
 describe("a page that changes while the server starts", { concurrency: 2 }, () => {
   test("keeps what was written into it", async (t) => {
     const w = world(t);
