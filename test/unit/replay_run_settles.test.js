@@ -76,7 +76,8 @@ function splitTitle({ head, tail = TITLE, tag = "h1", tailTag = "p", between = [
 
 const HEADS = [
   "a", "A", "I", "Q", "ab", "an", "7", "10", ".", "-", "?", "🙂", "é", "я", "字",
-  "Warm", "Opening", "Coming", "back", "a layoff", "<strong>a</strong>", "<br>"
+  "Warm", "Opening", "Coming", "back", "a layoff", "<strong>a</strong>", "<br>",
+  "&amp;", "Q &amp; A", "&lt;b", "&amp;amp;"
 ];
 for (const head of HEADS) {
   test("a title split after a typed " + JSON.stringify(head) + " settles", () => {
@@ -84,20 +85,6 @@ for (const head of HEADS) {
     assertSettles(source, wanted, [item], head);
   });
 }
-
-// blockText keeps "&amp;" as written and the page says "&", so this one is
-// called a conflict. That is a fault of its own; what is held here is that no
-// copy is made.
-test("a title split after a typed & is written once", () => {
-  for (const head of ["&amp;", "Q &amp; A", "&lt;b"]) {
-    const { source, wanted, item } = splitTitle({ head });
-    assertPutIn(source, wanted, [item], head);
-    for (const { html, wrote } of load(wanted, [item])) {
-      assert.equal(html, wanted);
-      assert.equal(wrote, 0);
-    }
-  }
-});
 
 const TYPES = [
   ["h1", "p"], ["h2", "h2"], ["h3", "h3"], ["h4", "h4"], ["h5", "p"], ["h6", "p"],
@@ -194,7 +181,7 @@ test("copies already in the page's own source are left: nobody can tell whose th
 // The guard: any run record, any small page
 // ---------------------------------------------------------------------------
 
-const WORDS = ["a", "I", "easy", "plan", "week", "the", "hard", "1", "30", "-", "é", "字", "🙂", "rest", "run", "an", "Q"];
+const WORDS = ["a", "I", "easy", "plan", "week", "the", "hard", "1", "30", "-", "é", "字", "🙂", "rest", "run", "an", "Q", "&amp;", "&lt;b&gt;"];
 const PAGE_TAGS = ["p", "p", "h1", "h2", "h5", "blockquote", "pre", "div"];
 const SEEDS = 500;
 

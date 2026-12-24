@@ -31,13 +31,16 @@ export function elementsHolding(reading: PageReading, probe: SavedProbe): readon
   return reading.innermostWithSignature(probe.signature, probe.spelling);
 }
 
+export function ringSides(reading: PageReading, element: PageElement, level: number): Sides {
+  const rings = reading.rings(element);
+  const want = level > 0 ? Math.min(level, rings.length - 1) : 0;
+  return reading.sides(rings[want] ?? rings[0] ?? element);
+}
+
 export function sidesAt(reading: PageReading, element: PageElement, context: SavedContext): Sides {
   const { prefix, suffix } = context;
   if (!prefix && !suffix) return { before: "", after: "" };
-  const rings = reading.rings(element);
-  const want = context.level > 0 ? Math.min(context.level, rings.length - 1) : 0;
-  const ring = rings[want] ?? rings[0] ?? element;
-  const sides = reading.sides(ring);
+  const sides = ringSides(reading, element, context.level);
   return {
     before: prefix ? sides.before.slice(Math.max(0, sides.before.length - prefix.length)) : "",
     after: suffix ? sides.after.slice(0, suffix.length) : ""

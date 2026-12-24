@@ -26,7 +26,7 @@ test("only probe_kind element makes a signature, and a reference from before tha
 });
 
 test("any age and any damage reads as a region with the missing parts missing", () => {
-  const empty = { kind: "region", probe: { kind: "none" }, stamp: null, tag: null, attr: null, prefix: null, suffix: null, level: 0 };
+  const empty = { kind: "region", probe: { kind: "none" }, stamp: null, tag: null, attr: null, prefix: null, suffix: null, level: 0, twins: 1 };
   for (const stored of [undefined, null, 7, "text", [], {}, { probe: 7, stamp: {}, attr: 2, prefix: 1, suffix: false, fingerprint: { tag: 3 }, context_level: "2" }]) {
     assert.deepEqual(readReference(stored), empty, JSON.stringify(stored));
   }
@@ -36,6 +36,6 @@ test("any age and any damage reads as a region with the missing parts missing", 
 test("the fields that are read are kept, and the rest ignored", () => {
   assert.deepEqual(
     readReference({ stamp: "e1", attr: "pitch", prefix: "a", suffix: "", fingerprint: { tag: "p" }, context_level: 2, ok: false, where: "x" }),
-    { kind: "region", probe: { kind: "none" }, stamp: "e1", tag: "p", attr: "pitch", prefix: "a", suffix: "", level: 2 }
+    { kind: "region", probe: { kind: "none" }, stamp: "e1", tag: "p", attr: "pitch", prefix: "a", suffix: "", level: 2, twins: 1 }
   );
 });

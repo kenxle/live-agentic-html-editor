@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+d5f07291f3ad
+ * version 0.4.0+b5a21840f610
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+d5f07291f3ad";
+  g.LAHE.version = "0.4.0+b5a21840f610";
 })();
 (() => {
   var __create = Object.create;
@@ -124,7 +124,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+d5f07291f3ad";
+        var VERSION = "0.4.0+b5a21840f610";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -1876,6 +1876,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     blockText: () => blockText,
     blockTextFromNode: () => blockTextFromNode,
     rawTextOf: () => rawTextOf,
+    savedWords: () => savedWords,
     textOf: () => textOf,
     topLevelBlocks: () => topLevelBlocks
   });
@@ -1933,6 +1934,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (dropDepth === 0) parts.push(breakOfTag(token.tag.name));
     }
     return finishText(parts);
+  }
+  function savedWords(value) {
+    return normalizeBlockText(decodeEntities(textOf(value)));
   }
   function collectNodeText(node, parts, skip, preDepth) {
     const type = node.nodeType;
@@ -5136,6 +5140,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     MATCH: () => MATCH,
     REASON: () => REASON2,
     REASON_FAILURE_CODE: () => REASON_FAILURE_CODE,
+    contextMatches: () => contextMatches,
     selectUnique: () => selectUnique
   });
   var MATCH = { EXACT: "exact", CONTAINS: "contains", STRUCTURE: "structure" };
@@ -8563,13 +8568,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (probe.kind === "words") return reading2.innermostWithWords(probe.words);
     return reading2.innermostWithSignature(probe.signature, probe.spelling);
   }
+  function ringSides(reading2, element, level) {
+    const rings = reading2.rings(element);
+    const want = level > 0 ? Math.min(level, rings.length - 1) : 0;
+    return reading2.sides(rings[want] ?? rings[0] ?? element);
+  }
   function sidesAt(reading2, element, context2) {
     const { prefix, suffix } = context2;
     if (!prefix && !suffix) return { before: "", after: "" };
-    const rings = reading2.rings(element);
-    const want = context2.level > 0 ? Math.min(context2.level, rings.length - 1) : 0;
-    const ring = rings[want] ?? rings[0] ?? element;
-    const sides = reading2.sides(ring);
+    const sides = ringSides(reading2, element, context2.level);
     return {
       before: prefix ? sides.before.slice(Math.max(0, sides.before.length - prefix.length)) : "",
       after: suffix ? sides.after.slice(0, suffix.length) : ""
@@ -9810,6 +9817,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     const fingerprint = fields["fingerprint"];
     const level = fields["context_level"];
+    const ordinal = fields["ordinal"];
+    const twins = isJsonObject(ordinal) ? ordinal["of"] : null;
     return {
       kind: "region",
       probe: probeIn(fields["probe"], fields["probe_kind"]),
@@ -9818,7 +9827,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       attr: textIn(fields["attr"]) || null,
       prefix: textIn(fields["prefix"]),
       suffix: textIn(fields["suffix"]),
-      level: typeof level === "number" && level > 0 ? level : 0
+      level: typeof level === "number" && level > 0 ? level : 0,
+      twins: typeof twins === "number" && twins > 1 ? twins : 1
     };
   }
 
@@ -17103,7 +17113,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     let query = "";
     let filter = FILTER.ALL;
     let observer = null;
-    function wordsOf6(node) {
+    function wordsOf5(node) {
       const walker = win.document.createTreeWalker(node, win.NodeFilter.SHOW_TEXT);
       const words2 = [];
       for (let text2 = walker.nextNode(); text2; text2 = walker.nextNode()) {
@@ -17112,7 +17122,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return words2.join(" ");
     }
     function match(node) {
-      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf6(node), query) ? null : "true");
+      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf5(node), query) ? null : "true");
     }
     function touched(records) {
       const changed2 = /* @__PURE__ */ new Set();
@@ -26479,6 +26489,290 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     applyItem: () => applyItem
   });
 
+  // src/browser/review-layer/review/record-compare.ts
+  var record_compare_exports = {};
+  __export(record_compare_exports, {
+    BRANCH: () => BRANCH,
+    compare: () => compare,
+    formattingLost: () => formattingLost,
+    markupSaysAfter: () => markupSaysAfter,
+    missingEmphasis: () => missingEmphasis
+  });
+
+  // src/browser/review-layer/review/split-pieces.ts
+  var FOLD_MEMO_MAX = 500;
+  var TAG_NAME = /<\/?([a-z][a-z0-9-]*)/g;
+  var foldMemo = /* @__PURE__ */ new Map();
+  function linesOf(text2) {
+    return text2.split("\n").map(normalizeText).filter((line) => line !== "");
+  }
+  function piecesOf(value) {
+    return linesOf(savedWords(value));
+  }
+  function foldedWords(text2) {
+    const known2 = foldMemo.get(text2);
+    if (known2 !== void 0) return known2;
+    if (foldMemo.size >= FOLD_MEMO_MAX) foldMemo.clear();
+    const words2 = foldTypography(text2);
+    foldMemo.set(text2, words2);
+    return words2;
+  }
+  function samePiece(a, b, fold) {
+    return a === b || fold && foldedWords(a) === foldedWords(b);
+  }
+  function mayFold(item) {
+    if (typeof item.before !== "string" || typeof item.after !== "string") return true;
+    return foldedWords(item.before) !== foldedWords(item.after);
+  }
+  function splitPieces(item) {
+    if (item.kind !== KIND.EDIT || !item.after?.includes("\n")) return null;
+    const pieces = piecesOf(item.after);
+    return pieces.length > 1 ? pieces : null;
+  }
+  function blocksSpell(blocks, pieces, fold) {
+    let at = 0;
+    for (const block of blocks) {
+      if (at === pieces.length) return true;
+      const own = linesOf(block);
+      if (own.length === 0) return false;
+      for (const line of own) {
+        const piece = pieces[at];
+        if (piece === void 0 || !samePiece(line, piece, fold)) return false;
+        at += 1;
+      }
+    }
+    return at === pieces.length;
+  }
+  function splitApplied(item, domText, following2) {
+    const pieces = splitPieces(item);
+    if (!pieces) return false;
+    const blocks = [domText, ...following2 ?? []];
+    return blocksSpell(blocks, pieces, false) || mayFold(item) && blocksSpell(blocks, pieces, true);
+  }
+  function isInline(markup) {
+    return [...markup.matchAll(TAG_NAME)].every(([, name = ""]) => name !== "br" && !isBlockTag(name));
+  }
+  function pieceMarkup(item, pieces, index) {
+    const blocks = item.after_html ? topLevelBlocks(item.after_html) : null;
+    if (blocks?.length !== pieces.length) return null;
+    const spellsThePieces = blocks.every((block, i) => {
+      const [only, second] = piecesOf(block);
+      return second === void 0 && only === pieces[i];
+    });
+    const piece = blocks[index];
+    return spellsThePieces && piece !== void 0 && isInline(piece) ? piece : null;
+  }
+
+  // src/browser/review-layer/review/record-compare.ts
+  var BRANCH = {
+    ALREADY_APPLIED: "already_applied",
+    REAPPLY: "reapply",
+    EARLIER_REVISION: "earlier_revision",
+    CONTENT_CHANGED: "content_changed"
+  };
+  var APPLIED = { branch: BRANCH.ALREADY_APPLIED };
+  var REAPPLY = { branch: BRANCH.REAPPLY };
+  var CHANGED = { branch: BRANCH.CONTENT_CHANGED };
+  function markupSaysAfter(item) {
+    if (!item.after_html || typeof item.after !== "string") return false;
+    return savedWords(blockText(item.after_html)) === savedWords(item.after);
+  }
+  function covers(have, tag, text2) {
+    return have.some((run) => run.tag === tag && run.text.includes(text2));
+  }
+  function missingEmphasis(afterHtml, html) {
+    const wanted = emphasisRuns(afterHtml);
+    if (wanted.length === 0) return false;
+    const have = emphasisRuns(html);
+    return wanted.some(({ tag, text: text2 }) => {
+      if (tag === "not-bold") return covers(have, "strong", text2);
+      if (tag === "not-italic") return covers(have, "em", text2);
+      return !covers(have, tag, text2);
+    });
+  }
+  function formattingLost(item, html) {
+    if (item.kind !== KIND.EDIT || !item.after_html || !markupSaysAfter(item)) return false;
+    return missingEmphasis(item.after_html, html);
+  }
+  function reflowed(item, pageText) {
+    if (item.kind !== KIND.EDIT) return null;
+    const after = item.after === null ? null : normalizeText(savedWords(item.after));
+    const before = item.before === null ? null : normalizeText(savedWords(item.before));
+    const here = normalizeText(pageText);
+    if (here === "" || after === before) return null;
+    if (here === after) return APPLIED;
+    if (item.before === null || here !== before) return null;
+    return linesOf(pageText).length <= piecesOf(item.before).length ? REAPPLY : null;
+  }
+  function compare(item, page) {
+    const isDelete = item.kind === KIND.DELETE;
+    if (page === null) {
+      if (isDelete) return APPLIED;
+      throw new TypeError("replay.compare: only a delete can be compared with a block that is gone, not a " + item.kind + " record");
+    }
+    const mode = comparisonMode(item);
+    const fields = comparisonFields(item);
+    const isMarkup = mode === COMPARISON_MODE.STRUCTURE;
+    const text2 = normalizeBlockText(page.text);
+    const pageSays = (value) => typeof value === "string" && (isMarkup ? equalsInMode(mode, page.text, value) : text2 === savedWords(value));
+    const isAccepted = () => acceptedPageTexts(item).some((said2) => isMarkup ? pageSays(said2) : text2 === normalizeBlockText(said2));
+    if (isDelete) return pageSays(item[fields.before]) || isAccepted() ? REAPPLY : CHANGED;
+    if (pageSays(item[fields.after])) {
+      return typeof page.html === "string" && formattingLost(item, page.html) ? REAPPLY : APPLIED;
+    }
+    if (splitApplied(item, page.text, page.following ?? null)) return APPLIED;
+    if (pageSays(item[fields.before])) return REAPPLY;
+    const earlierAfter = priorAfters(item, fields.after).find(pageSays);
+    if (earlierAfter !== void 0) return { branch: BRANCH.EARLIER_REVISION, earlierAfter };
+    if (isAccepted()) return REAPPLY;
+    return reflowed(item, page.text) ?? CHANGED;
+  }
+
+  // src/browser/review-layer/review/record-memory.ts
+  function isSameBasis(before, now) {
+    return before.length === now.length && before.every((part, at) => part === now[at]);
+  }
+  function createRecordMemory2() {
+    const entries = /* @__PURE__ */ new Map();
+    const entryFor = (id, basis) => {
+      const entry = entries.get(id);
+      if (!entry || !basis || !isSameBasis(entry.basis, basis)) return null;
+      entry.isUsed = true;
+      return entry;
+    };
+    const keep = (id, basis, value) => {
+      if (basis) entries.set(id, { basis, value, isUsed: true });
+      else entries.delete(id);
+    };
+    return {
+      known: (id, basis) => entryFor(id, basis)?.value ?? null,
+      keep,
+      recall: (id, basis, work) => {
+        const entry = entryFor(id, basis);
+        if (entry) return entry.value;
+        const value = work();
+        keep(id, basis, value);
+        return value;
+      },
+      endPass: () => {
+        for (const [id, entry] of entries) {
+          if (entry.isUsed) entry.isUsed = false;
+          else entries.delete(id);
+        }
+      }
+    };
+  }
+  var recordsBefore = [];
+  function sameRecordsToken(wordings) {
+    if (!isSameBasis(recordsBefore, wordings)) recordsBefore = wordings;
+    return recordsBefore;
+  }
+
+  // src/browser/review-layer/review/split-region.ts
+  var split_region_exports = {};
+  __export(split_region_exports, {
+    followingTexts: () => followingTexts,
+    splitRegion: () => splitRegion,
+    splitWritePlan: () => splitWritePlan
+  });
+  var ELEMENT_NODE12 = 1;
+  var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
+  function isElement14(node) {
+    return node.nodeType === ELEMENT_NODE12;
+  }
+  function nextBlock(element) {
+    for (let node = element.nextSibling; node; node = node.nextSibling) {
+      if (isElement14(node)) {
+        if (!isToolNode(node)) return node;
+      } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
+        return null;
+      }
+    }
+    return null;
+  }
+  function followingTexts(element, count3) {
+    const texts = [];
+    for (let block = nextBlock(element); block && texts.length < count3; block = nextBlock(block)) texts.push(blockTextFromNode(block));
+    return texts;
+  }
+  function runAt(element, text2, pieces, fold) {
+    const [first] = linesOf(text2);
+    const [piece] = pieces;
+    if (first === void 0 || piece === void 0 || !samePiece(first, piece, fold)) return null;
+    const following2 = followingTexts(element, pieces.length - 1);
+    return blocksSpell([text2, ...following2], pieces, fold) ? { element, following: following2 } : null;
+  }
+  function runsInside(parent, pieces, fold) {
+    const [piece = ""] = pieces;
+    const wanted = fold ? foldedWords(piece) : piece;
+    const runs2 = [];
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (!isElement14(child) || isToolNode(child)) continue;
+      const text2 = blockTextFromNode(child);
+      const words2 = normalizeText(text2);
+      if (!(fold ? foldedWords(words2) : words2).includes(wanted)) continue;
+      const run = runAt(child, text2, pieces, fold);
+      if (run) runs2.push(run);
+      else runs2.push(...runsInside(child, pieces, fold));
+    }
+    return runs2;
+  }
+  function splitRegion(item, element, searchInside = true) {
+    const pieces = splitPieces(item);
+    if (!pieces) return null;
+    const find2 = (fold) => {
+      const here = runAt(element, blockTextFromNode(element), pieces, fold);
+      if (here || !searchInside) return here;
+      const [only, second] = runsInside(element, pieces, fold);
+      return only && !second ? only : null;
+    };
+    return find2(false) ?? (mayFold(item) ? find2(true) : null);
+  }
+  function splitWritePlan(item, element) {
+    const [first, ...rest] = splitPieces(item) ?? [];
+    const [second] = rest;
+    if (first === void 0 || second === void 0) return { kind: "whole" };
+    const below = followingTexts(element, rest.length);
+    const [next] = linesOf(below[0] ?? "");
+    if (next === void 0 || !samePiece(next, second, true)) return { kind: "whole" };
+    const fold = mayFold(item);
+    const restIsThere = blocksSpell(below, rest, false) || fold && blocksSpell(below, rest, true);
+    const [here, more] = linesOf(blockTextFromNode(element));
+    if (here !== void 0 && more === void 0 && samePiece(here, first, fold)) return { kind: "nothing", restIsThere };
+    return { kind: "first", text: first, html: pieceMarkup(item, [first, ...rest], 0), restIsThere };
+  }
+
+  // src/browser/review-layer/review/comparison-memory.ts
+  var splits = createRecordMemory2();
+  var verdicts = createRecordMemory2();
+  function endComparisonsPass() {
+    splits.endPass();
+    verdicts.endPass();
+  }
+  function valueOf(item, element) {
+    return item.kind === KIND.FORMAT_ONLY ? markupAsCompared(element) : textAsCompared(element);
+  }
+  function valueInMarkup(item, html) {
+    const text2 = blockText(html);
+    return item.kind === KIND.FORMAT_ONLY ? text2 : decodeEntities(text2);
+  }
+  function splitAt(item, element, on2) {
+    if (!splitPieces(item)) return null;
+    const stamp2 = pageStampOf(on2.root);
+    return splits.recall(item.id, stamp2 && [on2.wordingOf(item), element, stamp2.page], () => {
+      const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
+      return splitRegion(item, element, holdsNoVersion);
+    });
+  }
+  function verdictAt(item, theirs, element, split, on2) {
+    const html = markupAsCompared(element);
+    return verdicts.recall(
+      item.id,
+      [on2.wordingOf(item), theirs, html, split],
+      () => compare(item, { text: theirs, html, following: split?.following ?? null })
+    );
+  }
+
   // src/browser/review-layer/review/conflicts.ts
   var conflicts_exports = {};
   __export(conflicts_exports, {
@@ -26624,10 +26918,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   });
 
   // src/browser/review-layer/review/leaf-index.ts
-  function createLeafIndex(leaves, wordsOf6) {
+  function createLeafIndex(leaves, wordsOf5) {
     let byWords2 = null;
     const add = (index2, leaf) => {
-      const words2 = wordsOf6(leaf);
+      const words2 = wordsOf5(leaf);
       const same = index2.get(words2);
       if (same) same.add(leaf);
       else index2.set(words2, /* @__PURE__ */ new Set([leaf]));
@@ -26639,7 +26933,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return byWords2;
     };
     return {
-      holds: (words2, except) => [...index().get(words2) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf6(leaf) === words2),
+      holds: (words2, except) => [...index().get(words2) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf5(leaf) === words2),
       wrote: (come) => {
         if (byWords2) for (const leaf of come()) add(byWords2, leaf);
       }
@@ -26647,186 +26941,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function nextLeafAfter(last2) {
     return leavesAfter(last2.ownerDocument.body, insertPointAfter(last2), 1)[0] ?? null;
-  }
-
-  // src/browser/review-layer/review/record-compare.ts
-  var record_compare_exports = {};
-  __export(record_compare_exports, {
-    BRANCH: () => BRANCH,
-    compare: () => compare,
-    formattingLost: () => formattingLost,
-    markupSaysAfter: () => markupSaysAfter,
-    missingEmphasis: () => missingEmphasis
-  });
-
-  // src/browser/review-layer/review/split-pieces.ts
-  var FOLD_MEMO_MAX = 500;
-  var TAG_NAME = /<\/?([a-z][a-z0-9-]*)/g;
-  var foldMemo = /* @__PURE__ */ new Map();
-  function piecesOf(value) {
-    return textOf(value).split("\n").map(normalizeText).filter((line) => line !== "");
-  }
-  function foldedWords(text2) {
-    const known2 = foldMemo.get(text2);
-    if (known2 !== void 0) return known2;
-    if (foldMemo.size >= FOLD_MEMO_MAX) foldMemo.clear();
-    const words2 = foldTypography(text2);
-    foldMemo.set(text2, words2);
-    return words2;
-  }
-  function samePiece(a, b, fold) {
-    return a === b || fold && foldedWords(a) === foldedWords(b);
-  }
-  function mayFold(item) {
-    if (typeof item.before !== "string" || typeof item.after !== "string") return true;
-    return foldedWords(item.before) !== foldedWords(item.after);
-  }
-  function splitPieces(item) {
-    if (item.kind !== KIND.EDIT || !item.after?.includes("\n")) return null;
-    const pieces = piecesOf(item.after);
-    return pieces.length > 1 ? pieces : null;
-  }
-  function blocksSpell(blocks, pieces, fold) {
-    let at = 0;
-    for (const block of blocks) {
-      if (at === pieces.length) return true;
-      const own = piecesOf(block);
-      if (own.length === 0) return false;
-      for (const line of own) {
-        const piece = pieces[at];
-        if (piece === void 0 || !samePiece(line, piece, fold)) return false;
-        at += 1;
-      }
-    }
-    return at === pieces.length;
-  }
-  function splitApplied(item, domText, following2) {
-    const pieces = splitPieces(item);
-    if (!pieces) return false;
-    const blocks = [domText, ...following2 ?? []];
-    return blocksSpell(blocks, pieces, false) || mayFold(item) && blocksSpell(blocks, pieces, true);
-  }
-  function decodeBasicEntities(markup) {
-    return markup.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-  }
-  function isInline(markup) {
-    return [...markup.matchAll(TAG_NAME)].every(([, name = ""]) => name !== "br" && !isBlockTag(name));
-  }
-  function pieceMarkup(item, pieces, index) {
-    const blocks = item.after_html ? topLevelBlocks(item.after_html) : null;
-    if (blocks?.length !== pieces.length) return null;
-    const spellsThePieces = blocks.every((block, i) => {
-      const [only, second] = piecesOf(decodeBasicEntities(block));
-      return second === void 0 && only === pieces[i];
-    });
-    const piece = blocks[index];
-    return spellsThePieces && piece !== void 0 && isInline(piece) ? piece : null;
-  }
-
-  // src/browser/review-layer/review/record-compare.ts
-  var BRANCH = {
-    ALREADY_APPLIED: "already_applied",
-    REAPPLY: "reapply",
-    EARLIER_REVISION: "earlier_revision",
-    CONTENT_CHANGED: "content_changed"
-  };
-  var APPLIED = { branch: BRANCH.ALREADY_APPLIED };
-  var REAPPLY = { branch: BRANCH.REAPPLY };
-  var CHANGED = { branch: BRANCH.CONTENT_CHANGED };
-  function markupSaysAfter(item) {
-    if (!item.after_html || typeof item.after !== "string") return false;
-    return blockText(item.after_html) === normalizeBlockText(item.after);
-  }
-  function covers(have, tag, text2) {
-    return have.some((run) => run.tag === tag && run.text.includes(text2));
-  }
-  function missingEmphasis(afterHtml, html) {
-    const wanted = emphasisRuns(afterHtml);
-    if (wanted.length === 0) return false;
-    const have = emphasisRuns(html);
-    return wanted.some(({ tag, text: text2 }) => {
-      if (tag === "not-bold") return covers(have, "strong", text2);
-      if (tag === "not-italic") return covers(have, "em", text2);
-      return !covers(have, tag, text2);
-    });
-  }
-  function formattingLost(item, html) {
-    if (item.kind !== KIND.EDIT || !item.after_html || !markupSaysAfter(item)) return false;
-    return missingEmphasis(item.after_html, html);
-  }
-  function wordsOf5(value) {
-    return normalizeText(textOf(value));
-  }
-  function reflowed(item, pageText) {
-    if (item.kind !== KIND.EDIT) return null;
-    const after = item.after === null ? null : wordsOf5(item.after);
-    const before = item.before === null ? null : wordsOf5(item.before);
-    const here = wordsOf5(pageText);
-    if (here === "" || after === before) return null;
-    if (here === after) return APPLIED;
-    if (item.before === null || here !== before) return null;
-    return piecesOf(pageText).length <= piecesOf(item.before).length ? REAPPLY : null;
-  }
-  function compare(item, page) {
-    const isDelete = item.kind === KIND.DELETE;
-    if (page === null) {
-      if (isDelete) return APPLIED;
-      throw new TypeError("replay.compare: only a delete can be compared with a block that is gone, not a " + item.kind + " record");
-    }
-    const mode = comparisonMode(item);
-    const fields = comparisonFields(item);
-    const pageSays = (value) => typeof value === "string" && equalsInMode(mode, page.text, value);
-    const isAccepted = () => acceptedPageTexts(item).some(pageSays);
-    if (isDelete) return pageSays(item[fields.before]) || isAccepted() ? REAPPLY : CHANGED;
-    if (pageSays(item[fields.after])) {
-      return typeof page.html === "string" && formattingLost(item, page.html) ? REAPPLY : APPLIED;
-    }
-    if (splitApplied(item, page.text, page.following ?? null)) return APPLIED;
-    if (pageSays(item[fields.before])) return REAPPLY;
-    const earlierAfter = priorAfters(item, fields.after).find(pageSays);
-    if (earlierAfter !== void 0) return { branch: BRANCH.EARLIER_REVISION, earlierAfter };
-    if (isAccepted()) return REAPPLY;
-    return reflowed(item, page.text) ?? CHANGED;
-  }
-
-  // src/browser/review-layer/review/record-memory.ts
-  function isSameBasis(before, now) {
-    return before.length === now.length && before.every((part, at) => part === now[at]);
-  }
-  function createRecordMemory2() {
-    const entries = /* @__PURE__ */ new Map();
-    const entryFor = (id, basis) => {
-      const entry = entries.get(id);
-      if (!entry || !basis || !isSameBasis(entry.basis, basis)) return null;
-      entry.isUsed = true;
-      return entry;
-    };
-    const keep = (id, basis, value) => {
-      if (basis) entries.set(id, { basis, value, isUsed: true });
-      else entries.delete(id);
-    };
-    return {
-      known: (id, basis) => entryFor(id, basis)?.value ?? null,
-      keep,
-      recall: (id, basis, work) => {
-        const entry = entryFor(id, basis);
-        if (entry) return entry.value;
-        const value = work();
-        keep(id, basis, value);
-        return value;
-      },
-      endPass: () => {
-        for (const [id, entry] of entries) {
-          if (entry.isUsed) entry.isUsed = false;
-          else entries.delete(id);
-        }
-      }
-    };
-  }
-  var recordsBefore = [];
-  function sameRecordsToken(wordings) {
-    if (!isSameBasis(recordsBefore, wordings)) recordsBefore = wordings;
-    return recordsBefore;
   }
 
   // src/browser/review-layer/review/run-view.ts
@@ -27361,7 +27475,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     } else if (item.after_html !== null && (item.kind === KIND.FORMAT_ONLY || markupSaysAfter(item))) {
       element.innerHTML = cleanMarkup(item.after_html, { keepWhitespace: true });
     } else {
-      writeText2(element, item.after ?? "");
+      writeText2(element, savedWords(item.after ?? ""));
     }
   }
   function moveChildren(from, to) {
@@ -27432,6 +27546,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/anchoring/exact-places.ts
+  var STANDINGS = ["between both", "between both, reworded", "beside one", "beside none"];
   function onlyOneInContext(stored, elements, root) {
     const saved = readReference(stored);
     const scope = scopeOf(root);
@@ -27439,13 +27554,44 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const verdict = selectUnique(candidatesAmong(pageReadingOf(scope), elements, saved.probe, saved), saved);
     return elements.find((element) => element === verdict.key) ?? null;
   }
-  function elementsSaying(text2, root) {
+  function standingInContext(stored, element, root) {
+    const saved = readReference(stored);
+    const scope = scopeOf(root);
+    if (!scope || saved.kind === "choice") return "beside none";
+    const { before, after } = ringSides(pageReadingOf(scope), element, saved.level);
+    const prefix = normalizeText(saved.prefix ?? "");
+    const suffix = normalizeText(saved.suffix ?? "");
+    const near = {
+      before: prefix === "" ? before : before.slice(-prefix.length),
+      after: suffix === "" ? after : after.slice(0, suffix.length)
+    };
+    const isAfterPrefix = near.before === prefix;
+    const isBeforeSuffix = near.after === suffix;
+    if (isAfterPrefix && isBeforeSuffix) return "between both";
+    if (contextMatches(prefix, near.before) && contextMatches(suffix, near.after)) return "between both, reworded";
+    return isAfterPrefix && prefix !== "" || isBeforeSuffix && suffix !== "" ? "beside one" : "beside none";
+  }
+  function nearestInContext(stored, elements, root) {
+    const standings = Map.groupBy(elements, (element) => standingInContext(stored, element, root));
+    const nearest2 = STANDINGS.find((standing) => standings.has(standing));
+    return (nearest2 && standings.get(nearest2)) ?? [];
+  }
+  function wholeElements(text2, root, tag, pick) {
     const words2 = normalizeText(text2);
     const scope = scopeOf(root);
     if (!scope || words2 === "") return [];
     const reading2 = pageReadingOf(scope);
-    const saying = reading2.innermostWithWords(words2).filter((element) => reading2.words(element) === words2);
-    return saying.flatMap((element) => isInside(scope, element) ? [element] : []);
+    const tags = new Set(tag ? [tag] : []);
+    return pick(reading2.innermostWithWords(words2), (element) => reading2.words(element) === words2).flatMap((element) => {
+      const whole = climbToTag(reading2, element, tags);
+      return isInside(scope, whole) ? [whole] : [];
+    });
+  }
+  function elementsSaying(text2, root, tag = null) {
+    return wholeElements(text2, root, tag, (holding, saysAll) => holding.filter(saysAll));
+  }
+  function elementsHolding2(text2, root, tag, most) {
+    return wholeElements(text2, root, tag, (holding) => holding.slice(0, most));
   }
 
   // src/browser/review-layer/review/bindings.ts
@@ -27471,6 +27617,56 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
+  // src/browser/review-layer/review/edit-place.ts
+  var NOWHERE2 = { kind: "nowhere" };
+  var MOST_PLACES = 50;
+  var BETWEEN_BOTH = /* @__PURE__ */ new Set(["between both", "between both, reworded"]);
+  function several(...places2) {
+    return { kind: "several", count: new Set(places2).size };
+  }
+  function branchAt(item, element) {
+    const { branch } = compare(item, { text: textAsCompared(element) });
+    return branch === BRANCH.CONTENT_CHANGED && splitRegion(item, element) ? BRANCH.ALREADY_APPLIED : branch;
+  }
+  function holdsManyWordsOf(element, texts) {
+    const words2 = normalizeText(textAsCompared(element));
+    return texts.some((text2) => text2.split(" ").length >= SHORT_BLOCK_WORDS && words2.includes(text2));
+  }
+  function editPlace(item, first, { texts, root, places: places2 }) {
+    const { ref } = item.region;
+    const saved = readReference(ref);
+    if (saved.kind === "choice") return NOWHERE2;
+    const standing = (element) => standingInContext(ref, element, root);
+    const nearest2 = (elements) => nearestInContext(ref, elements, root);
+    const isBetweenBoth = (element) => BETWEEN_BOTH.has(standing(element));
+    const fits = (element) => {
+      const tag = element.tagName.toLowerCase();
+      return (tag === saved.tag || isBlockTag(tag)) && branchAt(item, element) !== BRANCH.CONTENT_CHANGED;
+    };
+    const isOwnTwin = (element, isAlone) => {
+      if (saved.twins === 1 || branchAt(item, element) === BRANCH.ALREADY_APPLIED) return true;
+      return isAlone ? standing(element) === "between both" : isBetweenBoth(element);
+    };
+    const isStamped = saved.stamp !== null && first?.getAttribute(STAMP_ATTR) === saved.stamp;
+    if (first && (isStamped || standing(first) === "between both" && fits(first))) return { kind: "at", element: first };
+    const found = first ? places2() : [];
+    const saying = texts.flatMap((text2) => elementsSaying(text2, root, saved.tag));
+    const fitting = [.../* @__PURE__ */ new Set([...found, ...saying.length > MOST_PLACES ? [] : saying])].filter(fits);
+    const [only, ...rivals] = nearest2(fitting);
+    if (only) {
+      if (!isOwnTwin(only, fitting.length === 1)) return NOWHERE2;
+      if (rivals.length > 0) return several(only, ...rivals);
+      return found.includes(only) || standing(only) !== "beside none" ? { kind: "at", element: only } : several(only, ...found);
+    }
+    if (saying.length > MOST_PLACES) return several(...saying);
+    const holding = first ? found : texts.flatMap((text2) => elementsHolding2(text2, root, saved.tag, MOST_PLACES + 1));
+    if (holding.length > MOST_PLACES) return several(...holding);
+    const changed = [...new Set(holding)].filter((element) => holdsManyWordsOf(element, texts) || isBetweenBoth(element));
+    const [held, ...others] = nearest2(changed);
+    if (!held) return NOWHERE2;
+    return others.length > 0 ? several(held, ...others) : { kind: "at", element: held };
+  }
+
   // src/browser/review-layer/review/record-place.ts
   var bindings = createBindings();
   function certain(element) {
@@ -27478,17 +27674,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function textsOf(item, ref) {
     const fields = comparisonFields(item);
-    const known2 = [
-      item[fields.after],
-      item.after,
-      item[fields.before],
-      item.before,
-      ...priorAfters(item, fields.after),
+    const saved = [item[fields.after], item.after, item[fields.before], item.before, ...priorAfters(item, fields.after)];
+    const probe = isJsonObject(ref) ? ref["probe"] : null;
+    const texts = [
+      ...saved.map((value) => savedWords(value ?? "")),
       ...acceptedPageTexts(item),
-      isJsonObject(ref) ? ref["probe"] : null
-    ];
-    const texts = known2.map((value) => typeof value === "string" ? textOf(value) : "").filter((text2) => text2 !== "");
-    return [...new Set(texts)];
+      typeof probe === "string" ? probe : ""
+    ].map(normalizeText);
+    return [...new Set(texts)].filter((text2) => text2 !== "");
   }
   var places = createRecordMemory2();
   function remembered(item, on2, options, find2) {
@@ -27502,24 +27695,74 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function placeOf(item, on2, options) {
     return remembered(item, on2, options, () => findPlace(item, on2, options));
   }
+  function resolverFor(ref, on2, options) {
+    const known2 = /* @__PURE__ */ new Map();
+    return (probe) => {
+      const found = known2.get(probe) ?? resolve({ ...ref, probe }, on2.root, options);
+      known2.set(probe, found);
+      return found;
+    };
+  }
+  function elementsFor(texts, resolved) {
+    return [...new Set(texts.map((probe) => resolved(probe).element))].filter((element) => element !== null);
+  }
   function placesOf(item, on2, options) {
     const { ref } = item.region;
-    if (!ref) return [];
-    const found = textsOf(item, ref).map((probe) => resolve({ ...ref, probe }, on2.root, options).element);
-    return [...new Set(found)].flatMap((element) => element ? [certain(element)] : []);
+    return ref ? elementsFor(textsOf(item, ref), resolverFor(ref, on2, options)).map(certain) : [];
+  }
+  var NOWHERE3 = {
+    bound: false,
+    element: null,
+    via: "words",
+    reason: "no_text_match",
+    failureCode: "ANCHOR_NO_TEXT_MATCH",
+    considered: 0,
+    survivors: 0
+  };
+  function amongSeveral(count3) {
+    return {
+      bound: false,
+      element: null,
+      via: "words",
+      reason: "ambiguous",
+      failureCode: "ANCHOR_AMBIGUOUS",
+      considered: count3,
+      survivors: count3
+    };
   }
   function findPlace(item, on2, options) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
-    let refusal2 = null;
-    for (const probe of textsOf(item, ref)) {
-      const found2 = resolve({ ...ref, probe }, on2.root, options);
-      if (found2.bound) return certain(found2.element);
-      if (!refusal2 || found2.reason === "ambiguous" && refusal2.reason !== "ambiguous") refusal2 = found2;
+    const texts = textsOf(item, ref);
+    const resolved = resolverFor(ref, on2, options);
+    const first = firstPlace(texts, resolved) ?? placeIn2(resolve(ref, on2.root, options));
+    if (item.kind !== KIND.EDIT && item.kind !== KIND.DELETE || hasRunFields(item)) return first;
+    if (first.kind === "refused" && first.refusal.reason !== "ambiguous") return first;
+    const place2 = editPlace(item, first.kind === "certain" ? first.element : null, {
+      texts,
+      root: on2.root,
+      places: () => elementsFor(texts, resolved)
+    });
+    switch (place2.kind) {
+      case "at":
+        return certain(place2.element);
+      case "several":
+        return { kind: "refused", refusal: first.kind === "refused" ? first.refusal : amongSeveral(place2.count) };
+      case "nowhere":
+        return { kind: "refused", refusal: NOWHERE3 };
     }
-    if (refusal2) return { kind: "refused", refusal: refusal2 };
-    const found = resolve(ref, on2.root, options);
+  }
+  function placeIn2(found) {
     return found.bound ? certain(found.element) : { kind: "refused", refusal: found };
+  }
+  function firstPlace(texts, resolved) {
+    let refusal2 = null;
+    for (const probe of texts) {
+      const found = resolved(probe);
+      if (found.bound) return certain(found.element);
+      if (!refusal2 || found.reason === "ambiguous" && refusal2.reason !== "ambiguous") refusal2 = found;
+    }
+    return refusal2 && { kind: "refused", refusal: refusal2 };
   }
   function groupOf(item, on2) {
     return remembered(item, on2, void 0, () => findGroup(item, on2));
@@ -27633,7 +27876,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function rivalsOf({ says, blocks, on: on2 }) {
     const texts = says.some((html) => blockWords(html) === "") ? blocks.slice(0, 1).map(({ html }) => html) : says;
-    const found = new Set(texts.flatMap((html) => elementsSaying(textOf(html), on2.root)));
+    const found = new Set(texts.flatMap((html) => elementsSaying(exactWords(html), on2.root)));
     return found.size > MOST_RIVALS ? [] : [...found].map((element) => blockHolding(element) ?? element);
   }
   function anchorAnywhere(sought) {
@@ -27854,15 +28097,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
 
   // src/browser/review-layer/review/apply-run.ts
   var EARLIER_REVISION_MESSAGE = "An earlier version of this edit had already landed. Your current version was re-applied.";
-  var NO_CONTAINER = {
-    bound: false,
-    element: null,
-    via: "words",
-    reason: "no_text_match",
-    failureCode: "ANCHOR_NO_TEXT_MATCH",
-    considered: 0,
-    survivors: 0
-  };
   function isAtContainerStart(item) {
     return item.placement === PLACEMENT.START_OF_CONTAINER;
   }
@@ -27870,7 +28104,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const committed2 = committedPlace(item, on2);
     if (committed2) return { kind: "found", place: committed2 };
     const isContainer = isAtContainerStart(item);
-    let refusal2 = NO_CONTAINER;
+    let refusal2 = NOWHERE3;
     if (isContainer) {
       const container = containerPlace(item, on2);
       if (container) return { kind: "found", place: container };
@@ -27929,7 +28163,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (isCompared && on2.commit?.item === id) {
       endDisplaced(id);
       const said2 = on2.commit.pageSaid;
-      const theirs2 = said2 ? blockText(said2.html) : null;
+      const theirs2 = said2 ? valueInMarkup(item, said2.html) : null;
       if (theirs2 !== null && compare(view, { text: theirs2 }).branch === BRANCH.CONTENT_CHANGED) {
         return holdRun(item, view, { element, theirs: theirs2, displaced: true }, on2);
       }
@@ -27938,7 +28172,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (verdict?.branch === BRANCH.CONTENT_CHANGED || verdict && anchor.kind === "guessed") {
       return holdRun(item, view, { element, theirs, displaced: false }, on2);
     }
-    if (anchor.kind === "guessed") return markLost(item, NO_CONTAINER, on2, page);
+    if (anchor.kind === "guessed") return markLost(item, NOWHERE3, on2, page);
     const written = writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
     if (written.isQuiet) standingRuns.keep(id, basis, written);
     return written.outcome;
@@ -27983,107 +28217,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return { kind: "protected", element };
   }
 
-  // src/browser/review-layer/review/split-region.ts
-  var split_region_exports = {};
-  __export(split_region_exports, {
-    followingTexts: () => followingTexts,
-    splitRegion: () => splitRegion,
-    splitWritePlan: () => splitWritePlan
-  });
-  var ELEMENT_NODE12 = 1;
-  var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
-  function isElement14(node) {
-    return node.nodeType === ELEMENT_NODE12;
-  }
-  function nextBlock(element) {
-    for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (isElement14(node)) {
-        if (!isToolNode(node)) return node;
-      } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
-        return null;
-      }
-    }
-    return null;
-  }
-  function followingTexts(element, count3) {
-    const texts = [];
-    for (let block = nextBlock(element); block && texts.length < count3; block = nextBlock(block)) texts.push(blockTextFromNode(block));
-    return texts;
-  }
-  function runAt(element, text2, pieces, fold) {
-    const [first] = piecesOf(text2);
-    const [piece] = pieces;
-    if (first === void 0 || piece === void 0 || !samePiece(first, piece, fold)) return null;
-    const following2 = followingTexts(element, pieces.length - 1);
-    return blocksSpell([text2, ...following2], pieces, fold) ? { element, following: following2 } : null;
-  }
-  function runsInside(parent, pieces, fold) {
-    const [piece = ""] = pieces;
-    const wanted = fold ? foldedWords(piece) : piece;
-    const runs2 = [];
-    for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (!isElement14(child) || isToolNode(child)) continue;
-      const text2 = blockTextFromNode(child);
-      const words2 = normalizeText(textOf(text2));
-      if (!(fold ? foldedWords(words2) : words2).includes(wanted)) continue;
-      const run = runAt(child, text2, pieces, fold);
-      if (run) runs2.push(run);
-      else runs2.push(...runsInside(child, pieces, fold));
-    }
-    return runs2;
-  }
-  function splitRegion(item, element, searchInside = true) {
-    const pieces = splitPieces(item);
-    if (!pieces) return null;
-    const find2 = (fold) => {
-      const here = runAt(element, blockTextFromNode(element), pieces, fold);
-      if (here || !searchInside) return here;
-      const [only, second] = runsInside(element, pieces, fold);
-      return only && !second ? only : null;
-    };
-    return find2(false) ?? (mayFold(item) ? find2(true) : null);
-  }
-  function splitWritePlan(item, element) {
-    const [first, ...rest] = splitPieces(item) ?? [];
-    const [second] = rest;
-    if (first === void 0 || second === void 0) return { kind: "whole" };
-    const below = followingTexts(element, rest.length);
-    const [next] = piecesOf(below[0] ?? "");
-    if (next === void 0 || !samePiece(next, second, true)) return { kind: "whole" };
-    const fold = mayFold(item);
-    const restIsThere = blocksSpell(below, rest, false) || fold && blocksSpell(below, rest, true);
-    const [here, more] = piecesOf(blockTextFromNode(element));
-    if (here !== void 0 && more === void 0 && samePiece(here, first, fold)) return { kind: "nothing", restIsThere };
-    return { kind: "first", text: first, html: pieceMarkup(item, [first, ...rest], 0), restIsThere };
-  }
-
-  // src/browser/review-layer/review/comparison-memory.ts
-  var splits = createRecordMemory2();
-  var verdicts = createRecordMemory2();
-  function endComparisonsPass() {
-    splits.endPass();
-    verdicts.endPass();
-  }
-  function valueOf(item, element) {
-    return item.kind === KIND.FORMAT_ONLY ? markupAsCompared(element) : textAsCompared(element);
-  }
-  function splitAt(item, element, on2) {
-    if (!splitPieces(item)) return null;
-    const stamp2 = pageStampOf(on2.root);
-    return splits.recall(item.id, stamp2 && [on2.wordingOf(item), element, stamp2.page], () => {
-      const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
-      return splitRegion(item, element, holdsNoVersion);
-    });
-  }
-  function verdictAt(item, theirs, element, split, on2) {
-    const html = markupAsCompared(element);
-    return verdicts.recall(
-      item.id,
-      [on2.wordingOf(item), theirs, html, split],
-      () => compare(item, { text: theirs, html, following: split?.following ?? null })
-    );
-  }
-
   // src/browser/review-layer/review/apply-record.ts
   function skipped(why, element = null) {
     return { kind: "skipped", why, element };
@@ -28094,6 +28227,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       on2.onResolved?.(item.id);
     }
     if (item.region.lost) clearLost(item, on2);
+  }
+  function saysAfter(item, element) {
+    return normalizeBlockText(textAsCompared(element)) === savedWords(item.after ?? "");
   }
   function applyChoice(item, on2, page) {
     const group2 = groupOf(item, on2);
@@ -28114,6 +28250,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const committed2 = committedPlace(item, on2);
     if (committed2) return applyAt(item, committed2, on2);
     if (isReviewerIn(item, on2)) return protectedOutcome(bindings.of(item.id));
+    const kept2 = boundPlace(item);
+    if (kept2 && item.kind === KIND.EDIT && saysAfter(item, kept2.element)) return applyAt(item, kept2, on2);
     const found = placeOf(item, on2);
     if (found.kind === "no reference") return skipped("no reference");
     if (found.kind === "certain") return applyAt(item, found, on2);
@@ -28124,8 +28262,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       clearConflict(item.id, on2);
       return { kind: "applied", element: null };
     }
-    const bound = boundPlace(item);
-    if (bound) return applyAt(item, bound, on2);
+    if (kept2) return applyAt(item, kept2, on2);
     const stamped2 = stampedPlace(item, refusal2, on2);
     if (!stamped2) return markLost(item, refusal2, on2, page);
     forgetGuess(item, stamped2.element, on2);
@@ -28144,7 +28281,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (!isHandEdit(item)) return skipped("nothing to write", element);
     if (on2.commit?.item === id) {
       endDisplaced(id);
-      const theirs2 = on2.commit.pageSaid ? blockText(on2.commit.pageSaid.html) : null;
+      const theirs2 = on2.commit.pageSaid ? valueInMarkup(item, on2.commit.pageSaid.html) : null;
       if (theirs2 !== null) {
         const following2 = followingTexts(element, (splitPieces(item)?.length ?? 1) - 1);
         if (compare(item, { text: theirs2, following: following2 }).branch === BRANCH.CONTENT_CHANGED) {
@@ -33692,7 +33829,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function wordsLanded(item, pageWords) {
     const blocks = listOf(item.new_blocks);
     if (blocks.length > 0) return blocks.every((block) => pageWords.includes(exactWords(block.html)));
-    const after = normalizeText(item.after ?? "");
+    const after = normalizeText(savedWords(item.after ?? ""));
     return after !== "" && pageWords.includes(after);
   }
   function stampIsMissing(item, { stamps, stampCarriable }) {

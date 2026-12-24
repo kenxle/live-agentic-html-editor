@@ -37,6 +37,8 @@ flowchart LR
   Del["delete record"] --> DelCmp["idempotent by absence:<br/>block gone = applied,<br/>block back = re-apply"]
 ```
 
+"Found" means a place whose words fit the record. A place that only contains the new words, like "Warm up for ten minutes" for "Warm", gives way to one that says a version of the record, and the saved neighbors decide between two that do ([edit-place.ts](../ongoing/code/browser-review-layer-review.md)).
+
 The questions are asked in a fixed order, and the first that fits decides: the after (and whether its bold and italic are there), the after split over this block and the next ones, the before, an earlier after, a page text the reviewer already answered with Keep mine, and last the same words with other line breaks. A split is asked before the before, because a reviewer who added paragraphs under an unchanged first one has a first block that is both.
 
 One record that fails (a full browser store, a page that throws) does not stop the pass. The others are still put back, the pass counts it, and the error is thrown afterwards so the console shows it.

@@ -112,7 +112,7 @@ export class FakeNode {
 
   serialize(): string {
     if (this.nodeType === COMMENT) return "<!--" + this.data + "-->";
-    return this.data.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return this.data.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\u00A0/g, "&nbsp;");
   }
 }
 
