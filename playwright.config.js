@@ -2,6 +2,9 @@
  * read-when: Changing how the browser tests run, which browsers they cover, or where they look for specs.
  */
 
+import { fileURLToPath } from "node:url";
+import { defineConfig, devices } from "@playwright/test";
+
 // A helper under test never opens a real Terminal window for Launch a new
 // agent (src/server/library/launch.ts reads this).
 process.env.LAHE_DIRECT_LAUNCH = "off";
@@ -24,8 +27,6 @@ process.env.LAHE_DIRECT_LAUNCH = "off";
 //   npx playwright install firefox webkit
 
 // @ts-check
-const { defineConfig, devices } = require("@playwright/test");
-
 const DEFAULT_PROJECT = "chromium";
 
 const ALL_PROJECTS = [
@@ -74,9 +75,9 @@ const projects =
         return project.name === DEFAULT_PROJECT;
       });
 
-module.exports = defineConfig({
+export default defineConfig({
   // The suite fails if a helper it started on a temp state dir outlives it.
-  globalSetup: require.resolve("./test/browser/support/no_stray_helpers.js"),
+  globalSetup: fileURLToPath(new URL("./test/browser/support/no_stray_helpers.js", import.meta.url)),
   testDir: "./test/browser",
   // The source runs as Node runs it, not as Playwright translates it. Its own
   // TypeScript step turns every module into CommonJS, which has no import.meta.

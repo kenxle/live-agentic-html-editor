@@ -2,6 +2,7 @@
   "name": "live-agentic-html-editor",
   "version": "0.4.0",
   "private": true,
+  "type": "module",
   "description": "Comment on and edit a live HTML page in the browser; hand every change back to your coding agent.",
   "bin": {
     "lahe": "bin/lahe.js"

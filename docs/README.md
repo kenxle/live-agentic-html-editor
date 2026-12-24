@@ -37,7 +37,8 @@ The README is the short version. Everything longer lives here.
 brief, the architecture, the plan, the review rounds, and the notes each builder
 left behind. It is history, not current documentation. It says what we set out
 to build and why we chose what we chose, and it is not rewritten as the tool
-changes. When it disagrees with the tool, the tool is right.
+changes. When it disagrees with the tool, the tool is right. The scripts kept there
+were written for the tree of their day, and most will not start any more.
 
 The living truth for how the tool works today is this repo's `README.md`,
 [the Lahe skill](../skills/lahe/SKILL.md) for agent instructions, and
