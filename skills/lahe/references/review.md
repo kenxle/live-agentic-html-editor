@@ -173,6 +173,8 @@ none. Handle every item it prints, rebuild, verify, append your replies, then ru
 it again. Repeat until it prints nothing. Work stays listed until your reply
 lands, so a wake you miss costs you nothing.
 
+A drain that exits 2 has named, on standard error, what it could not read. Run it again.
+
 Its last line can be a summary. It prints only when something in it needs you:
 an ended review, a Library request, or a page that is not connected (under
 `liveness`). Two lists in it are work too: `ended_reviews` (read [finish](finish.md)) and `catalog_requests`, requests from the Library page (read [Library](library.md)).

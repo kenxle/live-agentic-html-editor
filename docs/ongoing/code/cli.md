@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/cli/`: the commands
 
-The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/`, `library/`, `install/`, `reply/` and `hook/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
+The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/`, `library/`, `status/`, `session/`, `install/`, `reply/` and `hook/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 A person and an agent read "helper" for the server. Slice W1 changes that.
 
@@ -137,6 +137,34 @@ A file whose page already belongs to a notes review stays a notes page, whicheve
 `lahe library` without `--session` makes a new session every time. It cannot tell one agent from another, and an agent that got another one's session would have its monitor refused. It prints the address and opens no browser.
 
 **`serve-request.ts`** reads the document's path itself and hands it to `lahe review` as one argument, without a shell: the path is what a page recorded. A review from before sessions is served only when the recorded file is there, is the person's own, and holds that review's script line. A page can record any path with its own token; it cannot write its line into that file.
+
+## `status/drain.ts`
+
+The drain is what an agent acts on, so it must not be quiet about what it could not read. A drain over a review that would not open printed nothing and exited 0, and the agent took that for "nothing waits". Now the review is named, and the exit code says so. A `meta.json` that cannot be read counts too: without it nobody can tell whose the review is, and leaving it out would be the same silence.
+
+Reading marks nothing: work is listed until an answer lands, so a missed wake costs nothing. An ended review is the one thing that never stops being true, so it is written down who was told.
+
+The marks come after the output. A drain that never reached its reader has told nobody.
+
+**The ledger of ended reviews** is one for each session, shared by the monitor (`woke`) and the drain (`drained`), each mark with the handoff's number. A takeover keeps the session id, so without the number the old agent's marks would hide an ending from the new one. While work is left in an ended review every drain says that it ended: an agent can be compacted or cut off in the middle of a batch. So `drained` is written only by a drain that shows the ending with nothing open in it.
+
+`drain()` answers data and a `commit()`. The command prints and commits. The monitor still calls the command (`commands/status.js`) until CLI-3, with the options `markEndedDelivered`, `deferDelivery`, `reviewOwners`, `patience`, `onSilent` and `suppressActivityTouch`.
+
+## `status/read-reviews.ts`
+
+With a server, 8 reviews are asked about at a time, each lane with its own allowance of time, so one slow answer does not use up the time of the others. With none, the log is folded, not `review.json` read: `review.json` holds no drafts, and `status` counts them.
+
+The server proves itself before it gets a token: `isOnRecord`, once for a command, and again after a request that failed. `service.json` stays after a crash, and its process number can belong to another program by then. That program's empty answer would hide work, so an unproved server is not believed either: the review is read from the disk. An answer is taken up to 64 MB and no redirect is followed.
+
+`status` takes the server's port and each review's token from `service.json` (`service-list.ts`). The list leaves that file in CLI-6, and this is the one place that reads it.
+
+## `session/`
+
+**Two takeovers at the same moment.** Both read the same number and both wrote the next one, so both agents were told that the session is theirs, and `--handoff-rev` could not tell them apart. Each number is now claimed by a line in `handoffs.log` in the session's folder, and the first line with a number has it. The later takeover wins, and the first one's monitor ends as after any takeover. A number is given once, also when a takeover has to be written again. When the line cannot be written the takeover goes on without it: a full disk must not keep a person from handing work over.
+
+`list` reads `review.json` when the log is no newer. It folded every log of every review, which was 43,000 reads at 5,000 reviews.
+
+**A takeover holds.** A rename in another process could read the old record, then write it back over a takeover, and the old monitor went on. `setName` reads the record again just before its file goes into place, and `takeover` looks once more before it prints.
 
 ## `install/`: `lahe install` and `lahe uninstall`
 

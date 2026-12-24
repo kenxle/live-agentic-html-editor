@@ -4,6 +4,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import { WAKE } from "../../contract/agent-commands.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { CATALOG } from "../../contract/library.ts";
@@ -11,6 +12,7 @@ import { isSafeId } from "../../contract/safe-id.ts";
 import {
   agentSessionPath,
   agentSessionsRoot,
+  appendLine,
   ensureAgentSessionDir,
   flagFor,
   wakeLogPath,
@@ -29,6 +31,8 @@ import type { WatchAnswer, Watchers } from "./watchers.ts";
 
 export const SCHEMA = 1;
 export const LEGACY_ID = "legacy";
+
+const HANDOFFS_FILE = "handoffs.log";
 
 export interface AgentSession extends Named {
   readonly schema: 1;
@@ -158,10 +162,41 @@ export function createStore(options: StoreOptions): SessionStore {
     return session;
   }
 
+  const asFile = (session: AgentSession): string => JSON.stringify(session, null, 2) + "\n";
+
   function write(session: AgentSession): AgentSession {
     ensureAgentSessionDir(dir, session.id);
-    writeAtomic(agentSessionPath(dir, session.id), JSON.stringify(session, null, 2) + "\n");
+    writeAtomic(agentSessionPath(dir, session.id), asFile(session));
     return session;
+  }
+
+  function rename(id: string, name: string | null, source: string | undefined): AgentSession {
+    let renamed = withName(known(id), name, source);
+    ensureAgentSessionDir(dir, id);
+    writeAtomic(agentSessionPath(dir, id), asFile(renamed), () => {
+      renamed = withName(known(id), name, source);
+      return asFile(renamed);
+    });
+    return renamed;
+  }
+
+  function claimHandoff(id: string, above: number): number {
+    const file = path.join(ensureAgentSessionDir(dir, id), HANDOFFS_FILE);
+    const mine = " " + crypto.randomUUID();
+    try {
+      for (let number = above + 1; ; number += 1) {
+        appendLine(file, String(number) + mine + "\n");
+        const first = fs.readFileSync(file, "utf8").split("\n").find((line) => line.startsWith(String(number) + " "));
+        if (first === String(number) + mine) return number;
+      }
+    } catch {
+      return above + 1;
+    }
+  }
+
+  function takenOver(session: AgentSession, by: { readonly name?: string | null | undefined }, rev: number, at: string): AgentSession {
+    const named = by.name === undefined ? session : withName(session, by.name);
+    return { ...named, closed_at: null, handoff_rev: rev, taken_over_at: at };
   }
 
   function announce(id: string, kind: "takeover" | "closed"): void {
@@ -247,12 +282,18 @@ export function createStore(options: StoreOptions): SessionStore {
     },
     takeover(id, takenBy = {}) {
       const session = known(id);
-      const named = takenBy.name === undefined ? session : withName(session, takenBy.name);
-      const taken = write({ ...named, closed_at: null, handoff_rev: handoffRev(named) + 1, taken_over_at: now() });
+      const rev = claimHandoff(id, handoffRev(session));
+      const at = now();
+      let taken = takenOver(session, takenBy, rev, at);
+      writeAtomic(agentSessionPath(dir, id), asFile(taken), () => {
+        const latest = known(id);
+        taken = takenOver(latest, takenBy, rev, at);
+        return asFile(handoffRev(latest) > rev ? latest : taken);
+      });
       announce(id, WAKE.KIND.TAKEOVER);
       return taken;
     },
-    setName: (id, name, how) => write(withName(known(id), name, how?.source)),
+    setName: (id, name, how) => rename(id, name, how?.source),
     warmWatching(ids) {
       const watchers = probe();
       if (watchers.refresh === undefined) return Promise.resolve([]);
