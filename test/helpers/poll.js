@@ -66,12 +66,16 @@ async function pollUntil(check, options = {}) {
  * @param {import('@playwright/test').Page} page
  * @param {Function} pageFunction evaluated in the page, must return truthy
  * @param {any} arg passed to pageFunction
- * @param {{timeoutMs?: number, message?: string}} options
+ * A page waiting on a stylesheet may draw no frames at all, in WebKit for one, so
+ * a wait that has to pass while one is pending polls on a clock: `polling` is
+ * the number of milliseconds between looks.
+ *
+ * @param {{timeoutMs?: number, message?: string, polling?: number}} options
  */
 async function pollPage(page, pageFunction, arg = undefined, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   try {
-    await page.waitForFunction(pageFunction, arg, { timeout: timeoutMs });
+    await page.waitForFunction(pageFunction, arg, { timeout: timeoutMs, polling: options.polling });
   } catch (err) {
     throw new Error(
       "Timed out after " +

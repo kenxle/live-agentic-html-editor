@@ -237,19 +237,27 @@ test.describe("free writing: the editing host", () => {
     // A drop event carrying rich and plain text, aimed at the end of the run
     // block. The layer takes the drop itself (onRunDrop) and inserts the plain
     // text at the point; the rich markup never arrives.
-    await page.evaluate(() => {
-      const dt = new DataTransfer();
-      dt.setData("text/html", "<h3 style='color:red'>Dropped <b>bold</b></h3>");
-      dt.setData("text/plain", "Dropped bold");
+    //
+    // The layer asks the page what is at that point, and the edit bar can still
+    // be over the new line for a moment after it is typed. So wait until the
+    // point belongs to the run before dropping on it.
+    const runEnd = `(() => {
       const run = window.__lahe.handle.editing.sessionElements()[1];
       const r = document.createRange();
       r.selectNodeContents(run);
       const rects = r.getClientRects();
       const last = rects[rects.length - 1];
-      run.dispatchEvent(
-        new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt, clientX: last.right - 1, clientY: last.top + last.height / 2 })
-      );
+      return { run, x: last.right - 1, y: last.top + last.height / 2 };
+    })()`;
+    await pollPage(page, `(({ run, x, y }) => run.contains(document.elementFromPoint(x, y)))(${runEnd})`, undefined, {
+      message: "the end of the run block to be clear of the edit bar"
     });
+    await page.evaluate(`(({ run, x, y }) => {
+      const dt = new DataTransfer();
+      dt.setData("text/html", "<h3 style='color:red'>Dropped <b>bold</b></h3>");
+      dt.setData("text/plain", "Dropped bold");
+      run.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+    })(${runEnd})`);
     await fw.commitByEsc(page);
     const item = await fw.onlyEdit(page);
     expect(item.new_blocks).toHaveLength(1);
