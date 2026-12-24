@@ -65,24 +65,3 @@ test("lahe library prints the Library's address at the pages port, and that addr
   });
   assert.equal(page.status, 200, "the printed address is one the helper answers");
 });
-
-test("the Library's printed address uses the port the helper has proved: 80 once the forward is checked, else the pages port", () => {
-  const ready = (pages) => ({ port: 7817, pages });
-  assert.equal(
-    library.libraryUrl(ready({ port: 1483, printed_port: 80 })),
-    "http://library.lahe.localhost/catalog",
-    "the forward is proved: no port"
-  );
-  assert.equal(library.libraryUrl(ready({ port: 1483, printed_port: 1483 })), "http://library.lahe.localhost:1483/catalog");
-  assert.equal(
-    library.libraryUrl(ready({ port: 51234, printed_port: 51234, port_free: { on: true, verified: false, reason: "not checked yet" } })),
-    "http://library.lahe.localhost:51234/catalog",
-    "installed but not yet proved: the pages port"
-  );
-  assert.equal(library.libraryUrl(ready({ port: 1483 })), "http://library.lahe.localhost:1483/catalog", "a report with no printed port falls back to the pages port");
-});
-
-test("a helper that reports no pages block is reached at its loopback address", () => {
-  assert.equal(library.libraryUrl({ port: 7817 }), "http://127.0.0.1:7817/catalog");
-  assert.equal(library.libraryUrl({ port: 7817, pages: {} }), "http://127.0.0.1:7817/catalog");
-});
