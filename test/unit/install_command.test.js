@@ -142,7 +142,7 @@ test("V48: install refuses to run without a terminal, and tells an agent what to
   const code = await installCommand.run(["--state-dir", w.dir], d);
   assert.notEqual(code, 0);
   assert.match(d.err(), /needs a terminal/);
-  assert.match(d.err(), /! lahe install/);
+  assert.match(d.err(), /An agent asks its human to run `lahe install` in their own terminal window\./);
   assert.equal(fs.existsSync(loginItem.installPath(w.dir)), false);
 });
 

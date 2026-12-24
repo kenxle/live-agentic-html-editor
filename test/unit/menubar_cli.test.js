@@ -83,7 +83,7 @@ test("V23 and R17: lahe menubar show needs a terminal, so nothing an agent runs 
   const d = deps(w, mac, { isTTY: false });
   assert.equal(await menubarCommand.run(["show", "--state-dir", w.dir], d), 1);
   assert.match(d.err(), /needs a terminal/);
-  assert.match(d.err(), /! lahe menubar show/);
+  assert.match(d.err(), /An agent asks its human to run `lahe menubar show` in their own terminal window\./);
   assert.deepEqual(mac.calls, []);
   assert.equal(mac.job(LABEL).running, false);
 });

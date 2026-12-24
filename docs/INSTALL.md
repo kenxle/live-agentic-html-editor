@@ -231,7 +231,7 @@ lahe install                 # Windows: node bin/lahe.js install
 ```
 
 Run it yourself, in a terminal. It refuses to run without a terminal, so an
-agent asks you to type `! lahe install`. It also refuses to run as root.
+agent asks you to run it. It also refuses to run as root.
 
 **What it sets up, per system.** A login item that starts the helper when you
 log in and starts it again if it stops:
