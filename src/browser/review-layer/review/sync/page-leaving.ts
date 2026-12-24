@@ -56,11 +56,13 @@ export function createPageLeaving(options: {
     personActed,
     leave,
     start: () => {
+      page = "here";
       win?.addEventListener("beforeunload", mayLeave);
       win?.addEventListener("pagehide", leave);
       win?.addEventListener("pageshow", shown);
     },
     stop: () => {
+      page = "gone";
       win?.removeEventListener("beforeunload", mayLeave);
       win?.removeEventListener("pagehide", leave);
       win?.removeEventListener("pageshow", shown);

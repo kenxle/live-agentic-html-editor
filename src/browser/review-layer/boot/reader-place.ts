@@ -6,7 +6,7 @@ import type { Rail, RailState } from "../rail/rail-types.ts";
 import type { StyleSwitch } from "../rail/style-switch.ts";
 import { dropReadingPlace, lastReloadRestore, restoreViewportAfterReload } from "../review/reload/reading-place.ts";
 import type { RestoredRail } from "../review/reload/rail-marker.ts";
-import { steadyAfterReload } from "../review/reload/steady-page.ts";
+import { lastSteady, steadyAfterReload } from "../review/reload/steady-page.ts";
 import { SETTLE_MS } from "../review/settling.ts";
 import type { Loading } from "./loading.ts";
 
@@ -38,18 +38,29 @@ export function putReaderBack(
   win: Window & typeof globalThis,
   reviewId: string,
   styles: Pick<StyleSwitch, "restore">
-): void {
+): () => void {
   const { landed } = styles.restore();
   if (!landed) {
     restore(win, reviewId);
-    return;
+    return () => lastSteady()?.stop();
   }
   const readerActed = watchReader(win);
+  let isWaiting = true;
   const settled = (): void => {
+    if (!isWaiting) return;
+    isWaiting = false;
     if (readerActed()) dropReadingPlace(win);
     else restore(win, reviewId);
   };
   landed.then(settled, settled);
+  return () => {
+    if (isWaiting) {
+      isWaiting = false;
+      readerActed();
+      dropReadingPlace(win);
+    }
+    lastSteady()?.stop();
+  };
 }
 
 export function putRailBack(

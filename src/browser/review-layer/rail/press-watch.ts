@@ -32,15 +32,18 @@ export function createPressWatch(doc: Document, shadow: ShadowRoot, over: () => 
       over();
     }, 0);
   };
-  doc.addEventListener("pointerup", released, true);
-  doc.addEventListener("pointercancel", released, true);
-
-  return {
-    isDown: () => press !== null,
-    stop: () => {
-      doc.removeEventListener("pointerup", released, true);
-      doc.removeEventListener("pointercancel", released, true);
-      press = null;
-    }
+  const stop = (): void => {
+    doc.removeEventListener("pointerup", released, true);
+    doc.removeEventListener("pointercancel", released, true);
+    press = null;
   };
+  try {
+    doc.addEventListener("pointerup", released, true);
+    doc.addEventListener("pointercancel", released, true);
+  } catch (error) {
+    stop();
+    throw error;
+  }
+
+  return { isDown: () => press !== null, stop };
 }

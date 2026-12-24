@@ -69,13 +69,13 @@ export function createSurface(doc: Document | null, win: (Window & typeof global
     markChrome(host);
     host.setAttribute("style", HOST_INLINE_STYLE);
     const root = host.attachShadow({ mode: "closed" });
-    (page.querySelector("body") ?? page.documentElement).append(host);
     const style = page.createElement("style");
     style.textContent = HOST_STYLE_TEXT;
     root.append(style);
     fenceTypingKeys(root);
     if (hidden) stampHidden(host);
     stampScheme(host);
+    (page.querySelector("body") ?? page.documentElement).append(host);
     return { host, root, styles: new Map() };
   };
 

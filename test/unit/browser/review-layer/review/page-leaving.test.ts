@@ -63,3 +63,12 @@ test("the goodbye can be said by hand, once, and nothing is heard after stop", (
   r.fire("pageshow");
   assert.deepEqual(r.told, ["leaves"]);
 });
+
+test("after stop the page counts as gone, so an answer that is still to come starts nothing; a new start is here again", () => {
+  const r = rig();
+  r.leaving.stop();
+  assert.equal(r.leaving.isLeaving(), true);
+  r.leaving.start();
+  assert.equal(r.leaving.isLeaving(), false);
+  assert.deepEqual(r.told, []);
+});

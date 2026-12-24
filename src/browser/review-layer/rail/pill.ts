@@ -82,8 +82,14 @@ export function createPill(doc: Document, on: { open(): void; moved(spot: PillSp
     return view ? { width: view.innerWidth, height: view.innerHeight } : null;
   }
 
+  const replace = (): void => {
+    if (spot) place(spot);
+  };
+
   function place(next: PillSpot | null): void {
     spot = next;
+    doc.defaultView?.addEventListener("resize", replace);
+    doc.defaultView?.addEventListener("orientationchange", replace);
     const { style } = node;
     if (!next) {
       style.left = "";
@@ -160,12 +166,6 @@ export function createPill(doc: Document, on: { open(): void; moved(spot: PillSp
     land(event);
     drag = null;
   });
-
-  const replace = (): void => {
-    if (spot) place(spot);
-  };
-  doc.defaultView?.addEventListener("resize", replace);
-  doc.defaultView?.addEventListener("orientationchange", replace);
 
   return {
     node,

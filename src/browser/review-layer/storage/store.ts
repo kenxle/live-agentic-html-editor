@@ -6,7 +6,7 @@
 import { isValidItem } from "../../../contract/item-check.ts";
 import type { Item } from "../../../contract/record.ts";
 import { isDraft } from "../../../domain/item-status.ts";
-import { pageStorage } from "./browser-storage.ts";
+import { memoryStorage, pageStorage } from "./browser-storage.ts";
 import type { ListableStorage, StoragePort } from "./browser-storage.ts";
 import { createChipStore } from "./chips.ts";
 import type { ChipStore } from "./chips.ts";
@@ -130,4 +130,4 @@ export function createStore(options: StoreOptions = {}): Store {
   };
 }
 
-export const shared: Store = createStore();
+export const shared: Store = createStore({ sessionBacking: memoryStorage() });
