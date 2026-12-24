@@ -94,6 +94,11 @@ export async function findAnswering(dir: string, port: number): Promise<Health |
   throw new Error(whyUnusable(dir, port, found));
 }
 
+export function whyNoRecord(dir: string, health: Health): string | null {
+  if (typeof health.state_id !== "string" || readyOrNull(dir) !== null) return null;
+  return "service.json could not be read; the helper writes it again within 15 seconds, so run the same command again";
+}
+
 export function isOnRecord(dir: string, health: Health): boolean {
   const ready = readyOrNull(dir);
   return ready !== null && ready.started_at === health.started_at;
