@@ -11,7 +11,6 @@ import type { SafeId } from "../../contract/safe-id.ts";
 import { SERVICE_CONTRACT } from "../../contract/service-contract.ts";
 import { createEventLog } from "../../server/store/event-log.ts";
 import { visible } from "../../server/store/helper-log.ts";
-import { readyOrNull } from "../../server/store/ready-reading.ts";
 import type { ReviewMeta } from "../../server/store/review-files.ts";
 import { createReviews } from "../../server/store/reviews.ts";
 import { askOurs } from "../server/ask-ours.ts";
@@ -82,9 +81,6 @@ export async function reachServer(dir: string, port: number, session: string): P
     case "ours": {
       const ensured = await ensureServer(dir, port, { session });
       if (ensured.state === "running") return ensured;
-      if (ensured.because === "unanswered" && typeof found.health.state_id === "string" && readyOrNull(dir) === null) {
-        return failed("service.json could not be read; the helper writes it again within 15 seconds, so run the same command again", true);
-      }
       if (ensured.because === "newer-contract") {
         return failed(
           "the running helper uses service contract " + visible(found.health.service_contract) + ", but this clone supports " +
