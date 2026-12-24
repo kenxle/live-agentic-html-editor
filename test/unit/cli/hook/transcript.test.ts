@@ -33,8 +33,9 @@ test("the transcript scan reads the last 32 MB at most, from the end", (t) => {
 
 test("a match that straddles a chunk boundary is still found", (t) => {
   const line = printed("lahe monitor --session " + OURS);
-  const at = line.indexOf(OURS) + 5;
-  const file = transcript(t, line + "y".repeat(CHUNK_BYTES - at) + "\n");
+  const boundary = line.indexOf(OURS) + 5;
+  const file = transcript(t, line + "y".repeat(CHUNK_BYTES - (line.length - boundary)));
+  assert.equal(fs.statSync(file).size - CHUNK_BYTES, boundary, "the last piece begins inside the id");
   assert.deepEqual([...scanTranscript(file).keys()], [OURS]);
 });
 

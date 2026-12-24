@@ -5,12 +5,14 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
+import net from "node:net";
 import { describe, test } from "node:test";
 import type { TestContext } from "node:test";
 import { isJsonObject } from "../../../../src/contract/json-object.ts";
 import type { JsonObject } from "../../../../src/contract/json-object.ts";
 import { ensureServer } from "../../../../src/cli/server/ensure-server.ts";
 import { lookOnce } from "../../../../src/cli/server/find-server.ts";
+import { limits } from "../server/rig.ts";
 import { failure, mac } from "./rig.ts";
 import type { Mac } from "./rig.ts";
 
@@ -61,6 +63,18 @@ function refuseToWrite(t: TestContext, what: string): void {
     writeFileSync(file, data, options);
   });
 }
+
+test("a helper that gives no answer, with no login item that could end it: nothing is touched, and one line says why", async (t) => {
+  const its = await mac(t);
+  limits(t, { tryMs: 100, totalMs: 200 });
+  const silent = net.createServer();
+  await new Promise<void>((resolve) => silent.listen(its.port, "127.0.0.1", resolve));
+  t.after(() => silent.close());
+  const said = await its.install(["--port-80"]);
+  assert.equal(said.code, 1);
+  assert.match(said.err, /^lahe install: the helper on 127\.0\.0\.1:\d+ is there and did not answer .*so run the same command again\n$/);
+  assert.deepEqual([its.calls, recordOf(its), its.rootFiles()], [[], null, []]);
+});
 
 describe("a step that fails before the new login item runs leaves the old one", { concurrency: 2 }, () => {
   test("install.json cannot be written, or the item's own file: what this run set up as root comes out too", async (t) => {

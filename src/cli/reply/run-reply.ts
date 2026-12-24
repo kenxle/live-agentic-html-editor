@@ -47,14 +47,6 @@ function fromStdin(draft: ReplyDraft, options: ReplyOptions): ReplyDraft | strin
   return { ...draft, text, reason };
 }
 
-function stamp(dir: string, session: string): void {
-  try {
-    createStore({ dir }).touchActivity(session);
-  } catch {
-    return;
-  }
-}
-
 function finish(where: ReplyWhere, options: ReplyOptions, streams: Streams, isBatch: boolean, check: (dir: string) => Checked): CliExitCode {
   const say = (line: string): void => {
     streams.err("lahe reply: " + line + "\n");
@@ -84,7 +76,7 @@ function finish(where: ReplyWhere, options: ReplyOptions, streams: Streams, isBa
     if (warning === null) return;
     say("warning: " + (isBatch ? entryName(checked.drafts[index]?.item, index) + ": " : "") + warning);
   });
-  if (where.session !== null) stamp(dir, where.session);
+  if (where.session !== null) createStore({ dir }).touchActivity(where.session);
   streams.out(checked.drafts.map(({ item, status }) => JSON.stringify({ item, status }) + "\n").join(""));
   return CLI_EXIT.OK;
 }
