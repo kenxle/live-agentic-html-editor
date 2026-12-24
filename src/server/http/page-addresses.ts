@@ -29,7 +29,7 @@ export function createPageAddresses(options: {
   readonly reviews: Pick<Reviews, "get" | "isRetired" | "originHeld">;
   readonly sites: Pick<Sites, "get">;
   readonly pagesPort: number;
-  readonly addresses: Pick<Addresses, "laheNamesVerified">;
+  readonly addresses: Pick<Addresses, "laheNamesVerified" | "report">;
 }): PageAddresses {
   const { dir, reviews, sites, pagesPort, addresses } = options;
 
@@ -55,6 +55,12 @@ export function createPageAddresses(options: {
     return site !== null && review !== null && answersOn(site, { ...review, retired_at: undefined });
   }
 
+  function cannotTell(origin: string): boolean {
+    const names = addresses.report().lahe_names;
+    if (!names.on || names.verified) return false;
+    return siteNameFromOrigin(origin, pagesPort, true) !== null && siteNameFromOrigin(origin, pagesPort) === null;
+  }
+
   return {
     siteOriginAllowed(id, origin) {
       const site = siteAt(origin);
@@ -70,6 +76,6 @@ export function createPageAddresses(options: {
         return null;
       }
     },
-    about: (id, origin, known) => ({ known, retired: retiredAtItsAddress(id, origin, known) })
+    about: (id, origin, known) => ({ known: !known && cannotTell(origin) ? null : known, retired: retiredAtItsAddress(id, origin, known) })
   };
 }

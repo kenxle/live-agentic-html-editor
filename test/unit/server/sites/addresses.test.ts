@@ -204,14 +204,32 @@ test("a lookup that did not prove it turns .lahe off, and says which way it fail
   }
 });
 
-test("a proved .lahe goes off after one check that got no answer", async (t) => {
-  let answering = true;
-  const { made } = await names(t, (udp) => (name) => (answering ? ask(udp, name) : failing("EAI_AGAIN")(name)));
-  await made.start();
-  assert.equal(made.laheNamesVerified(), true);
-  answering = false;
-  await made.verifyNow();
-  assert.equal(made.laheNamesVerified(), false);
+test("a proved .lahe survives two checks with no answer, in a row, and is off after three", async (t) => {
+  let answer: "ours" | "none" | "refused" = "ours";
+  const changes: boolean[] = [];
+  const { made, lines } = await names(
+    t,
+    (udp) => (name) => (answer === "ours" ? ask(udp, name) : failing(answer === "none" ? "EAI_AGAIN" : "ENOTFOUND")(name)),
+    { onChange: (report) => changes.push(report.lahe_names.verified) }
+  );
+  const checks = async (...answers: (typeof answer)[]): Promise<boolean> => {
+    for (const next of answers) {
+      answer = next;
+      await made.verifyNow();
+    }
+    return made.laheNamesVerified();
+  };
+  await made.listen();
+  assert.equal(await checks("ours", "none", "none"), true);
+  assert.equal(await checks("ours", "none", "none"), true, "an answer in between starts the count again");
+  assert.deepEqual(lines, [".lahe names: verified"], "a silence that changes nothing says nothing");
+  assert.equal(await checks("none"), false);
+  assert.equal(made.report().lahe_names.reason, NO_ANSWER);
+  assert.equal(await checks("ours"), true);
+  assert.equal(await checks("refused"), false, "a check that is refuted turns it off at once");
+  assert.equal(made.report().lahe_names.reason, NOT_SENT);
+  assert.equal(await checks("ours", "refused", "ours", "none", "none"), true);
+  assert.deepEqual(changes, [true, false, true, false, true, false, true]);
 });
 
 test("a name server port another program holds turns .lahe off with that reason", async (t) => {

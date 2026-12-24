@@ -136,6 +136,7 @@ export function createRail(options: RailOptions = {}): BuiltRail {
     tab: () => view.currentTab(),
     filter: () => memory.read().filter,
     tally: () => cards.tally(),
+    coming: () => cards.coming(),
     held: () => refresh.held(),
     pillWait: () => messages.pillWait(),
     surface: () => highlights.surface()
@@ -270,6 +271,7 @@ export function createRail(options: RailOptions = {}): BuiltRail {
     collapse: (next) => view.setCollapsed(next ?? !view.isCollapsed(), true),
 
     batchCards: (run) => refresh.batch(run),
+    expectCards: batched(cards.expectCards),
     upsertCard: batched(cards.upsertCard),
     removeCard: batched(cards.removeCard),
     releaseCard: batched(cards.releaseCard),

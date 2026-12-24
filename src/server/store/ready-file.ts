@@ -5,7 +5,11 @@
 import fs from "node:fs";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { API_VERSION, SERVICE_CONTRACT } from "../../contract/service-contract.ts";
+import { processAlive } from "../system/process-alive.ts";
+import { readToken } from "../system/state-id.ts";
 import type { HelperLog } from "./helper-log.ts";
+import { findReady } from "./ready-reading.ts";
+import { realOrNull } from "./real-paths.ts";
 import type { Review } from "./review-record.ts";
 import { ensureDir, readyPath, writeAtomic } from "./state-dir.ts";
 
@@ -28,7 +32,37 @@ export interface ReadyFile {
   now(): void;
   soon(): void;
   superseded(): boolean;
+  mend(stateId: string | null): void;
   stop(): void;
+}
+
+function pidNamed(dir: string): number | null {
+  try {
+    const ready: unknown = JSON.parse(fs.readFileSync(readyPath(dir), "utf8"));
+    return isJsonObject(ready) && typeof ready["pid"] === "number" ? ready["pid"] : null;
+  } catch {
+    return null;
+  }
+}
+
+type Fault = "torn" | "missing" | "naming a process that is gone";
+
+function judged(dir: string): "ours" | "leave" | Fault {
+  const found = findReady(dir);
+  if (found.state === "unreadable") return "leave";
+  if (found.state === "none") return "missing";
+  const pid = found.state === "read" ? found.value.pid : pidNamed(dir);
+  if (pid !== null && pid !== process.pid) return processAlive(pid) ? "leave" : "naming a process that is gone";
+  return found.state === "read" ? "ours" : "torn";
+}
+
+function keyOf(file: string): string | null {
+  try {
+    const stat = fs.statSync(file);
+    return [stat.mtimeMs, stat.size, stat.ino].join(":");
+  } catch {
+    return null;
+  }
 }
 
 export function createReadyFile(options: {
@@ -41,21 +75,19 @@ export function createReadyFile(options: {
   let waiting: NodeJS.Timeout | null = null;
   let changed = false;
   let changeWrittenAt = Number.NEGATIVE_INFINITY;
+  let oursAt: string | null = null;
+  let mendFailed = false;
 
   function superseded(): boolean {
-    try {
-      const ready: unknown = JSON.parse(fs.readFileSync(readyPath(dir), "utf8"));
-      return isJsonObject(ready) && typeof ready["pid"] === "number" && ready["pid"] !== process.pid;
-    } catch {
-      return false;
-    }
+    const pid = pidNamed(dir);
+    return pid !== null && pid !== process.pid;
   }
 
-  function flush(): void {
+  function write(): string | null {
     if (waiting !== null) clearTimeout(waiting);
     waiting = null;
     changed = false;
-    if (details === null || !fs.existsSync(dir)) return;
+    if (details === null || !fs.existsSync(dir)) return null;
     const reviews = Object.fromEntries(
       Array.from(options.reviews(), (review) => {
         const session = review.agent_session_id;
@@ -78,14 +110,36 @@ export function createReadyFile(options: {
       reviews,
       ...(Boolean(details.pages) && { pages: details.pages }),
       always_on: details.always_on === true,
+      state_dir: realOrNull(dir) ?? dir,
       ...(Boolean(details.install) && { install: details.install })
     };
     try {
       ensureDir(dir);
       writeAtomic(readyPath(dir), JSON.stringify(payload, null, 2) + "\n");
+      return null;
     } catch (error) {
-      log.helperLog("could not write service.json: " + (error instanceof Error ? error.message : String(error)));
+      return "could not write service.json: " + (error instanceof Error ? error.message : String(error));
     }
+  }
+
+  function flush(): void {
+    const failed = write();
+    if (failed !== null) log.helperLog(failed);
+  }
+
+  function mend(stateId: string | null): void {
+    if (details === null || stateId === null) return;
+    const key = keyOf(readyPath(dir));
+    if (key !== null && key === oursAt) return;
+    const found = judged(dir);
+    oursAt = found === "ours" ? key : null;
+    if (found === "ours" || found === "leave") return;
+    const folder = readToken(dir);
+    if (folder.state !== "token" || folder.token !== stateId) return;
+    const failed = write();
+    if (failed === null) log.helperLog("service.json was " + found + ", so it was written again");
+    else if (!mendFailed) log.helperLog(failed);
+    mendFailed = failed !== null;
   }
 
   function flushChange(): void {
@@ -112,6 +166,7 @@ export function createReadyFile(options: {
     now: flush,
     soon,
     superseded,
+    mend,
     stop() {
       if (!changed) return;
       if (superseded()) {

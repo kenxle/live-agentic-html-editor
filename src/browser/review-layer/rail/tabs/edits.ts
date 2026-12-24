@@ -13,6 +13,7 @@ import { runSummary } from "../run-summary.ts";
 import type { RunSummary } from "../run-summary.ts";
 import type { MakeElement } from "../turn.ts";
 import { EDIT_CSS } from "./edit-css.ts";
+import { createDrawEach } from "./draw-each.ts";
 import { createEditRow } from "./edit-row.ts";
 import type { EditRow } from "./edit-row.ts";
 import { editView, wholePair } from "./edit-view.ts";
@@ -61,6 +62,7 @@ export interface EditsTab {
   mount: () => void;
   unmount: () => void;
   refresh: () => void;
+  drawNew: (items: readonly Item[]) => void;
   rowCount: () => number;
   rows: () => readonly EditRowReport[];
   exportList: () => Promise<ListExport>;
@@ -77,6 +79,7 @@ export function createEditsTab(options: EditsTabOptions): EditsTab {
   const page = options.document === undefined ? globalThis.document : options.document;
   const rows = new Map<string, EditRow>();
   const memory = createRecordMemory();
+  const drawEach = createDrawEach();
   let mounted = false;
   let unsubscribe: (() => void) | null = null;
   let lastExport: ListExport | null = null;
@@ -135,13 +138,13 @@ export function createEditsTab(options: EditsTabOptions): EditsTab {
     const day = today();
     const held = overlay.isHeld();
     const seen = new Set<string>();
-    for (const item of handEdits()) {
+    drawEach(handEdits(), (item) => {
       seen.add(item.id);
       const row = rows.get(item.id);
       const card = overlay.cardNode(item.id);
-      if (row?.node.parentNode && memory.isDrawn(item, card, day) && !mayBeHeld(held, card)) continue;
+      if (row?.node.parentNode && memory.isDrawn(item, card, day) && !mayBeHeld(held, card)) return;
       draw(page, item);
-    }
+    });
     for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
   }
 
@@ -196,6 +199,12 @@ export function createEditsTab(options: EditsTabOptions): EditsTab {
       mounted = false;
     },
     refresh,
+    drawNew: (items) => {
+      if (!mounted || !page || !host) return;
+      drawEach(items.filter(isHandEdit), (item) => {
+        draw(page, item);
+      });
+    },
     rowCount: () => rows.size,
     rows: () =>
       [...handEdits()].reverse().map((item) => ({

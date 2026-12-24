@@ -2,8 +2,11 @@
  * read-when: Changing how the Active tab's rows or the note box look.
  */
 
+import { CARDS_COMING_ATTR } from "../coming-order.ts";
+
 export const ACTIVE_CSS: string = [
   ".lahe-rail-foot{display:flex;flex-direction:column;gap:9px;padding:2px 0 0}",
+  "[" + CARDS_COMING_ATTR + "] > .lahe-rail-foot:not(:focus-within){opacity:0;pointer-events:none}",
   ".lahe-rail-footlabel{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}",
   "[data-lahe-active-row]{display:flex;flex-direction:column;gap:8px}",
   ".lahe-rail-note{white-space:pre-wrap;overflow-wrap:anywhere}",
