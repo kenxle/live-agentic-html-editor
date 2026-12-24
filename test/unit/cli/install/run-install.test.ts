@@ -76,7 +76,7 @@ test("a helper that gives no answer, with no login item that could end it: nothi
   assert.deepEqual([its.calls, recordOf(its), its.rootFiles()], [[], null, []]);
 });
 
-describe("a step that fails before the new login item runs leaves the old one", { concurrency: 2 }, () => {
+describe("a step that fails before the new login item runs leaves the old one", () => {
   test("install.json cannot be written, or the item's own file: what this run set up as root comes out too", async (t) => {
     const { its, stillAsBefore } = await installed(t, ["--port-80"]);
     for (const what of ["install.json", ".plist"]) {
@@ -248,7 +248,7 @@ describe("the admin steps", { concurrency: 2 }, () => {
   test("a file without Lahe's mark is never removed as root, nor taken for Lahe's", async (t) => {
     const its = await mac(t);
     fs.writeFileSync(its.paths.resolver, "nameserver 127.0.0.1\nport 7853\n");
-    fs.writeFileSync(its.paths.rule, "rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port 1483\n");
+    fs.writeFileSync(its.paths.rule, "rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port " + String(its.pagesPort) + "\n");
     assert.equal((await its.install()).code, 0);
     const { port_80, lahe_names } = recordOf(its) ?? {};
     assert.deepEqual([port_80, lahe_names], [false, false]);
@@ -263,12 +263,12 @@ describe("the admin steps", { concurrency: 2 }, () => {
   test("a forward to another pages port is not this one's", async (t) => {
     const { its } = await installed(t, ["--port-80"]);
     fs.unlinkSync(its.recordPath);
-    assert.equal((await its.install([], { pagesPort: 1484 })).code, 0);
+    assert.equal((await its.install([], { pagesPort: its.pagesPort + 1 })).code, 0);
     assert.equal(recordOf(its)?.["port_80"], false);
   });
 });
 
-describe("lahe uninstall", { concurrency: 2 }, () => {
+describe("lahe uninstall", () => {
   test("a file that cannot be removed is named, and the command fails; the same command again finishes", async (t) => {
     const { its } = await installed(t);
     const { unlinkSync } = fs;
@@ -287,6 +287,24 @@ describe("lahe uninstall", { concurrency: 2 }, () => {
     t.mock.restoreAll();
     assert.equal((await its.uninstall()).code, 0);
     assert.deepEqual([fs.existsSync(its.itemPath), recordOf(its)], [false, null]);
+  });
+
+  test("what root wrote is named when the password is refused, and the command fails; the same command again finishes", async (t) => {
+    const { its } = await installed(t, ["--port-80", "--lahe-names"]);
+    its.password = "refused";
+    const said = await its.uninstall();
+    assert.equal(said.code, 1);
+    assert.ok(
+      said.err.endsWith(
+        "lahe uninstall: still in place, because removing it failed: the .lahe setup, the port 80 forward. Run `lahe uninstall` to try again.\n"
+      ),
+      said.err
+    );
+    assert.doesNotMatch(said.out, /no longer starts at login/);
+    its.password = "given";
+    const again = await its.uninstall();
+    assert.equal(again.code, 0, again.err);
+    assert.deepEqual([its.rootFiles(), fs.existsSync(its.itemPath), recordOf(its)], [[], false, null]);
   });
 
   test("a label in install.json that Lahe does not write names nobody else's login item", async (t) => {

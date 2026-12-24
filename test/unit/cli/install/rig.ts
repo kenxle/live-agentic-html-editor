@@ -14,7 +14,6 @@ import { forwardDaemonText, forwardRuleText, resolverText, ROOT_SCRIPTS } from "
 import type { CommandResult } from "../../../../src/server/system/service-manager.ts";
 import { folder, sharedPort } from "../server/rig.ts";
 
-export const PAGES_PORT = 1483;
 export const NAMES_PORT = 7853;
 
 type Seams = Omit<InstallSeams, "runner" | "rootPaths" | "home" | "portHolder" | "platform">;
@@ -30,6 +29,7 @@ export interface Said {
 export interface Mac {
   readonly dir: string;
   readonly port: number;
+  readonly pagesPort: number;
   readonly paths: RootPaths;
   readonly itemPath: string;
   readonly recordPath: string;
@@ -72,6 +72,7 @@ export async function mac(t: TestContext): Promise<Mac> {
   const dir = path.join(root, "state");
   for (const made of [home, etc, dir]) fs.mkdirSync(made);
   const port = await sharedPort();
+  const pagesPort = await sharedPort();
   const paths = { resolver: path.join(etc, "resolver"), rule: path.join(etc, "rule"), daemon: path.join(etc, "daemon") };
   const label = "lahe-test-" + String(process.pid);
   const itemPath = path.join(home, "Library", "LaunchAgents", label + ".plist");
@@ -131,7 +132,7 @@ export async function mac(t: TestContext): Promise<Mac> {
       waitMs: 60000,
       wait: () => Promise.resolve(),
       nameServerPort: NAMES_PORT,
-      pagesPort: PAGES_PORT,
+      pagesPort,
       ...seams,
       platform: "darwin",
       home,
@@ -148,6 +149,7 @@ export async function mac(t: TestContext): Promise<Mac> {
   const its: Mac = {
     dir,
     port,
+    pagesPort,
     paths,
     itemPath,
     recordPath: path.join(dir, "install.json"),

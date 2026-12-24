@@ -162,9 +162,8 @@ export async function runUninstall(argv: readonly string[], streams: Streams, se
   const { parts } = prepared;
   const { dir, item, record, system } = parts;
   const { out, err } = streams;
-  const left: string[] = [];
+  const left = system === "macos" ? [...(await removeSetup(parts, { resolver: true, forward: true }))] : [];
 
-  if (system === "macos") await removeSetup(parts, { resolver: true, forward: true });
   sayUndoByHand(parts);
   const hadIcon = iconIsThere(parts);
   const icon = hadIcon ? await removeIcon(parts) : null;
@@ -186,7 +185,7 @@ export async function runUninstall(argv: readonly string[], streams: Streams, se
     if (halted.state === "failed") err("lahe uninstall: " + halted.why + "\n");
     const recordLeft = removeFile(installPath(dir));
     if (recordLeft !== null) left.push(recordLeft);
-  } else if (!hadIcon) out("lahe uninstall: nothing to uninstall for " + dir + ".\n");
+  } else if (!hadIcon && left.length === 0) out("lahe uninstall: nothing to uninstall for " + dir + ".\n");
 
   if (left.length > 0) {
     err("lahe uninstall: still in place, because removing it failed: " + left.join(", ") + ". Run `lahe uninstall` to try again.\n" + managerSaid);
