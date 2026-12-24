@@ -41,7 +41,7 @@ Orders that matter here, with the test that fails when two are swapped:
 - The rail's chords before the comment and edit keys, so that a chord finds the host back on the page before a box opens in it.
 - The claim before an answer is marked as read: a window that is refused marks nothing (`start_and_stop.spec.js`).
 - `sync.stop()` and then `loading.stop()` first in the teardown. A late answer or a piece of the load must not reach parts that are gone, and the first gives back the lock on the review.
-- The load before the tabs, which ask it which records are in, and `loading.start()` after the moments it tells of have their listeners (`whenPlaced`, `whenIn`). Its pieces are tasks of their own, so each finds every part made.
+- The load before the tabs, which ask it which records are in. Where `loading.start()` stands is free: every piece is a task of its own, so it finds every part made, and a listener that comes after its moment is told at once (`loading.test.ts`).
 - After a move, the open rows, then Done ("coming back", below).
 - The saved edits back on the page, then the keys for editing ("Loading in pieces", below).
 

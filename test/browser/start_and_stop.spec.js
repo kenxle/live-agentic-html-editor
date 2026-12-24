@@ -1279,8 +1279,9 @@ test.describe("a load in pieces", () => {
         [...rail.tabBody(tab).querySelectorAll("[data-card-id]")].map((card) => {
           const id = card.getAttribute("data-card-id");
           const item = window.__lahe.itemById(id);
-          // A record that the test made has another id at every run.
-          return [item && item.created_at > "2026-06" ? "new" : id, card.textContent.replace(/\s+/g, " ")];
+          const words = card.textContent.replace(/\s+/g, " ");
+          // A record that the test made has another id at every run, and another time once a minute has passed.
+          return item && item.created_at > "2026-06" ? ["new", words.replace(/([A-Z][a-z]{2} \d+, )?\d+:\d\d [AP]M/g, "now")] : [id, words];
         });
       const [active, done] = [cardsIn("active"), cardsIn("done")];
       const note = handle.tab().noteBox();
