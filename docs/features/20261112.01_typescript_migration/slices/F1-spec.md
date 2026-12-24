@@ -1065,3 +1065,61 @@ Made by a script from the syntax tree of the branch of the brief, so the lines a
 | `server/system/source-stamp.ts:8` | the helper was older than the code in this clone | the Lahe server was older than the code in this clone | 1 |
 | `server/system/state-id.ts:48` | the helper on | the Lahe server on | 16 |
 | `server/system/state-id.ts:54` | . Point this command at that helper's folder (--state-dir, or LAHE_STATE_DIR), or use another --port | . Point this command at that Lahe server's folder (--state-dir, or LAHE_STATE_DIR), or use another --port | 1 |
+
+## Hand-back
+
+**Size.** F1 is seven commits, W1 five, T0 one part, T1 five, T2 four, T3 one. 84 forwarders and bridges, 159 sentences, 10 files over 400 lines.
+
+**Tried, by running it**
+
+- F1 whole on a copy, but for the splits, the docs and the headers. The three slices that are not on main had stand-ins. The unit suite had no new failure after the paths, the root flag, the removal of the old files and the new names.
+- 12 of 161 browser specs, in Chromium, before the new names. None after them.
+- A server and a monitor from before F1 on F1's files, with a comment, the wake, a reply and the page. The next command replaces the server.
+- `require()` of TypeScript modules in seven cases; TypeScript specs and helpers under Playwright; a TypeScript preload; `bin/lahe.js` on Node 22.
+- Both scripts as they stand in the appendices.
+
+**Only read**
+
+- Everything on a Mac: the login item, the icon, the Stop hook in a real agent. Windows.
+- What a changed description would do to an installed login item (section 7).
+- The splits of section 13. Three of the ten files were not opened.
+- That `viewport_reload` and `flow_fix_g2` are covered. T1 proves it first.
+- W1's sentences: made by rule from the syntax tree. I read them as a list and changed no code. Appendix C can hold a row that reads stiffly.
+- `build.external` for `test/fixtures/`.
+
+**Unsure**
+
+- CLI-3, CLI-6 and B12c can add rows to every list here. The four commands of section 2 and the first run of `f1-paths.mjs` show it. The script followed one hand-made forwarder of CLI-6's kind, not the real ones.
+- The sizes of T1 and T2 are counts of lines. How hard a page test is to type was not tried on one.
+
+**Departures from the brief**
+
+- W1's table has every sentence of the program and of the skill, the README and the short docs. The long docs (about 700 lines with the word) have the rule and the exceptions.
+- T0 is a slice that the plan does not have.
+- The plan's check "`git grep -il helper -- src` is empty" cannot hold. Section 7 has another.
+
+**Questions for the owner**
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | One yes to the deletion list of section 10, once the builder has shown on a copy that nothing needs the files? | Yes. Without it F1 ends at commit 6, and lint cannot refuse old files |
+| 2 | "The Lahe program" for what you read, "the Lahe server" for what agents read? | Yes. `BRAND.md` says both; this only says where each goes |
+| 3 | Five one-off scripts that no doc or test names: four `measure_*` (`clean_block_cost`, `draft_write_cost`, `idle_requests`, `oversized_records`) and `spike_login_item`. Turn them into TypeScript, or let them go? | Let them go. Git keeps them. `measure_moved_lookup`, `compact_draft_history` and `scrub-log-fixtures` stay |
+| 4 | Linux and Windows show the login item as "Lahe helper: serves review pages ...". Leave it? | Yes. With another text, an item that is already installed would not be known as Lahe's own |
+
+The sentences of A9 and B9 in `SV7-CLI-spec.md` are asked elsewhere. W1 waits for those answers.
+
+**Questions for the orchestrator**
+
+1. **The deletion as the last commit of F1's pull request, or a pull request of its own?** Its own. Then the yes does not hold up the rest.
+2. **T0 as a slice?** Yes. Eight parts wait for the same helpers.
+3. **The splits for `max-lines` in F1?** As a commit that can be held out. Nothing rests on it.
+4. **W1 before T1a and T1b?** Yes. They pin most of the sentences.
+5. **Turn the plan's verification row on "helper" and its F1 row** to what stands here.
+
+**To delete at cleanup**
+
+- In the repository: nothing. Section 10 is F1's list, not this session's.
+- On the build machine, which is thrown away: about a dozen clones of the repository and the logs in the session's scratch folder; in the temp folder `lahe-live-*`, `lahe-loop-*` and `lahe-verify`.
+
+**Slips.** One command of mine held a `git reset --hard` in a throwaway clone. It was refused and never ran; I did that check in a fresh clone. In throwaway clones I also put files back with `git checkout -- .`. Nothing of the repository was touched by either. No process of mine is left running: `ps` shows no `lahe.js serve`.
