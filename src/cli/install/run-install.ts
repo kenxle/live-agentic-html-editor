@@ -10,6 +10,7 @@ import { runCommands } from "../../server/system/service-manager.ts";
 import { clearStopMarker } from "../../server/system/stop-hold.ts";
 import { BIN } from "../server/clone.ts";
 import type { Streams } from "../server/command.ts";
+import { visible } from "../../server/store/helper-log.ts";
 import { namesOf, removeSetup, setUpAddresses } from "./address-setup.ts";
 import type { AddressSetup } from "./address-setup.ts";
 import { addIcon, iconIsThere, iconStep, removeIcon, wantsIconOnly } from "./icon.ts";
@@ -19,6 +20,7 @@ import { watchForInterruption } from "./interruption.ts";
 import type { Interruption } from "./interruption.ts";
 import {
   hasLoginItem,
+  itemOfAnotherFolder,
   INSTALLING,
   loadAndWait,
   lookBefore,
@@ -140,7 +142,7 @@ export async function runInstall(argv: readonly string[], streams: Streams, seam
     err("lahe install: stopped half way. Putting back what was there before.\n");
   });
   try {
-    if (!(await replaceItem(parts, lookBefore(parts, server.port), interruption))) return FAILED;
+    if (!(await replaceItem(parts, await lookBefore(parts, server.port), interruption))) return FAILED;
   } finally {
     interruption.end();
   }
@@ -156,12 +158,36 @@ function sayUndoByHand(parts: InstallParts): void {
   if (undo.length > 0) streams.out("lahe uninstall: undo " + undo.join(" and ") + " by hand, as docs/INSTALL.md describes.\n");
 }
 
+async function leaveToOther(parts: InstallParts, other: string): Promise<number> {
+  const { dir, item, record, streams } = parts;
+  streams.out(
+    "lahe uninstall: the login item " + item.path + " starts the helper of another state folder; left alone.\n" +
+      "  `lahe uninstall --state-dir " + visible(other) + "` removes it.\n"
+  );
+  const hadIcon = iconIsThere(parts);
+  const icon = hadIcon ? await removeIcon(parts) : null;
+  const leftRecord = removeFile(installPath(dir));
+  const left = [...(icon === null ? [] : [icon]), ...(leftRecord === null ? [] : [leftRecord])];
+  if (left.length > 0) {
+    streams.err("lahe uninstall: still in place, because removing it failed: " + left.join(", ") + ". Run `lahe uninstall` to try again.\n");
+    return FAILED;
+  }
+  streams.out(
+    record === null && !hadIcon
+      ? "lahe uninstall: nothing to uninstall for " + dir + ".\n"
+      : "lahe uninstall: what " + dir + " still said of an install is removed.\n"
+  );
+  return CLI_EXIT.OK;
+}
+
 export async function runUninstall(argv: readonly string[], streams: Streams, seams: InstallSeams = {}): Promise<number> {
   const prepared = prepare("uninstall", argv, streams, seams);
   if (prepared.state === "done") return prepared.code;
   const { parts } = prepared;
   const { dir, item, record, system } = parts;
   const { out, err } = streams;
+  const other = itemOfAnotherFolder(parts);
+  if (other !== null) return leaveToOther(parts, other);
   const left = system === "macos" ? [...(await removeSetup(parts, { resolver: true, forward: true }))] : [];
 
   sayUndoByHand(parts);

@@ -6,11 +6,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_HOST } from "../../contract/helper-address.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
+import { realOrNull } from "../../server/store/real-paths.ts";
 import { installPath, writeInstall } from "../../server/system/install-record.ts";
-import { LOG_FILE, writeItem } from "../../server/system/login-item.ts";
+import { LOG_FILE, stateDirIn, writeItem } from "../../server/system/login-item.ts";
 import { loadItem, runCommands } from "../../server/system/service-manager.ts";
 import type { RunResult } from "../../server/system/service-manager.ts";
-import { clearStopMarker } from "../../server/system/stop-hold.ts";
+import { clearStopMarker, STOP_FILE } from "../../server/system/stop-hold.ts";
 import { caller, LIMITS, note, pause } from "../server/ask-server.ts";
 import { ensureServer, ourServerElsewhere } from "../server/ensure-server.ts";
 import { findServer, isOnRecord, lookOnce, whyUnusable } from "../server/find-server.ts";
@@ -37,6 +38,8 @@ export type ServerNow = { readonly state: "known"; readonly port: number | null 
 export interface Before {
   readonly serverPort: number | null;
   readonly itemFile: Buffer | null;
+  readonly isLoaded: boolean;
+  readonly stopFile: Buffer | null;
   readonly rootFiles: Which;
   readonly setup: AddressSetup;
 }
@@ -114,9 +117,31 @@ function bytesOf(file: string): Buffer | null {
   }
 }
 
-export function lookBefore(parts: InstallParts, serverPort: number | null): Before {
+async function isItemLoaded(parts: InstallParts): Promise<boolean> {
+  const { item, runner } = parts;
+  if (item.system !== "macos") return true;
+  const shownItem = await runCommands([["launchctl", "print", item.domain + "/" + item.label]], runner);
+  return shownItem.ok || !shownItem.notLoaded;
+}
+
+export async function lookBefore(parts: InstallParts, serverPort: number | null): Promise<Before> {
   const itemFile = bytesOf(parts.item.path);
-  return { serverPort, itemFile, rootFiles: rootFilesHere(parts), setup: setUpBefore(parts) };
+  return {
+    serverPort,
+    itemFile,
+    isLoaded: itemFile !== null && (await isItemLoaded(parts)),
+    stopFile: bytesOf(path.join(parts.dir, STOP_FILE)),
+    rootFiles: rootFilesHere(parts),
+    setup: setUpBefore(parts)
+  };
+}
+
+export function itemOfAnotherFolder(parts: InstallParts): string | null {
+  const text = bytesOf(parts.item.path)?.toString("utf8") ?? "";
+  const named = stateDirIn(parts.item, text);
+  if (named === null || named === parts.dir) return null;
+  const real = realOrNull(named);
+  return real !== null && real === realOrNull(parts.dir) ? null : named;
 }
 
 async function waitForServer(parts: InstallParts, failed: string | null, stopped: () => Promise<boolean>): Promise<Loaded> {
@@ -125,9 +150,9 @@ async function waitForServer(parts: InstallParts, failed: string | null, stopped
   let isTold = false;
   for (;;) {
     const seen = await lookOnce(dir, port);
-    const isUp = seen.state === "ours" && seen.health.always_on === true && isOnRecord(dir, seen.health);
-    if (failed === null && isUp) return { state: "up" };
+    const isUp = seen.state === "ours" && seen.health.always_on === true && isOnRecord(dir, port, seen.health);
     if (await stopped()) return { state: "stopped" };
+    if (failed === null && isUp) return { state: "up" };
     if (!isTold && Date.now() - began >= noticeMs) {
       streams.out("lahe install: still waiting for the helper to start. A busy computer can take a minute or two.\n");
       isTold = true;
@@ -165,16 +190,23 @@ async function takeOutNewSetup(parts: InstallParts, before: Before): Promise<rea
   });
 }
 
-async function restoreItem(parts: InstallParts, itemFile: Buffer): Promise<string | null> {
+function startsAgain(before: Before): boolean {
+  return before.isLoaded && before.stopFile === null;
+}
+
+async function restoreItem(parts: InstallParts, before: Before, itemFile: Buffer): Promise<string | null> {
   const { dir, item, record, runner, system, wait } = parts;
-  if (system !== "macos" && fs.existsSync(item.path)) await removeLoginItem(parts, ROLLING_BACK);
+  const starts = startsAgain(before);
+  if ((system !== "macos" || !starts) && fs.existsSync(item.path)) await removeLoginItem(parts, ROLLING_BACK);
   try {
     if (record !== null) writeInstall(dir, record);
     fs.mkdirSync(path.dirname(item.path), { recursive: true });
     fs.writeFileSync(item.path, itemFile, { mode: 0o644 });
+    if (before.stopFile !== null) fs.writeFileSync(path.join(dir, STOP_FILE), before.stopFile);
   } catch (error) {
     return messageOf(error);
   }
+  if (!starts) return null;
   const loaded = await loadItem(item, { runner, wait });
   return loaded.ok ? null : shown(loaded.failed);
 }
@@ -186,12 +218,13 @@ export async function putBack(parts: InstallParts, before: Before): Promise<void
   }
   const { err } = parts.streams;
   sayLeft(parts, await takeOutNewSetup(parts, before));
-  const failed = await restoreItem(parts, before.itemFile);
+  const failed = await restoreItem(parts, before, before.itemFile);
   const leftRecord = parts.record === null ? removeFile(installPath(parts.dir)) : null;
   if (leftRecord !== null) sayLeft(parts, [leftRecord]);
+  const idle = before.stopFile === null ? " It was not running, so it was not started.\n" : " Lahe was stopped from the menu bar, and it still is.\n";
   err(
     failed === null
-      ? "lahe install: the login item that was there before is back, and it starts the helper.\n"
+      ? "lahe install: the login item that was there before is back" + (startsAgain(before) ? ", and it starts the helper.\n" : "." + idle)
       : "lahe install: the login item that was there before could not be put back (" + failed +
         "). Run `lahe install` again, or `lahe uninstall` to start the helper on demand.\n"
   );

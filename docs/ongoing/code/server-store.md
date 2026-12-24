@@ -135,7 +135,7 @@ The file, and what a command reads from it. `readLiveHolders` and `live` measure
 
 ## `ready-file.ts`
 
-`lahe add` asks `service.json` whether the server holds a review before it dares to write that review's log, so a review the server has just learned is in the file before the request is answered. A change of origins or of session can be a little late: an old list only makes `add` ask again. The first change in a second is written as soon as the request's code has run, still before its answer, and later ones wait for the second to end. A plain one-second delay would have left the file stale the moment `lahe add` returned.
+The list of reviews in the file was how `lahe add` knew which logs were the server's to write, so a review the server has just learned is in it before the request is answered. No command reads it for that any more: a review that exists is changed through the server (see [cli.md](cli.md)). A change of origins or of session can be a little late. The first change in a second is written as soon as the request's code has run, still before its answer, and later ones wait for the second to end. A plain one-second delay would have left the file stale the moment `lahe add` returned.
 
 `stop` writes over no file that names another process.
 

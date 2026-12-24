@@ -20,6 +20,7 @@ import {
   parseLabel,
   plistText,
   startCommands,
+  stateDirIn,
   systemFor,
   windowsQuote,
   writeItem
@@ -268,4 +269,20 @@ test("write puts the file where the item says, and Windows XML as UTF-16 with a 
   assert.deepEqual([...bytes.subarray(0, 2)], [0xff, 0xfe]);
   assert.equal(bytes.subarray(2).toString("utf16le"), win.contents);
   assert.match(win.contents, /^<\?xml version="1\.0" encoding="UTF-16"\?>/);
+});
+
+test("the state folder is read back from an item's text as it was written", () => {
+  const program = { node: "/n", entry: "/e", port: 1 };
+  for (const stateDir of ["/Users/Jo Smith/state", '/a/50% "odd" $dir\\x', "/a/<b>&amp;'c'"]) {
+    for (const item of [
+      describe({ system: "macos", home: "/h", uid: 501, ...program, stateDir }),
+      describe({ system: "linux", home: "/h", ...program, stateDir })
+    ]) {
+      assert.equal(stateDirIn(item, item.contents), stateDir, item.system);
+    }
+  }
+  const windows = describe(WINDOWS);
+  assert.equal(stateDirIn(windows, windows.contents), null, "its file is in the state folder");
+  const mac = describe({ system: "macos", home: "/h", uid: 501, ...program, stateDir: "/s" });
+  for (const text of ["", "somebody's", mac.contents.slice(0, 200)]) assert.equal(stateDirIn(mac, text), null);
 });

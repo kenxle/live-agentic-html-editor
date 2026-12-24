@@ -412,7 +412,8 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
 - **`lahe add` with no server holding the review** read every `meta.json` to
   load them all, and `add` reads them all again to match a path. It now loads
   only the review it reuses (250 reviews: 250 reads to 1). The path match
-  still reads them all.
+  still reads them all, once. `lahe review` asked three questions of all of
+  them and read them three times (5,000 reviews: 15,019 reads to 5,027).
 - **Stamping a review** wrote its `meta.json` once for the stamp and once for
   each old page-server address. It is one write now.
 - **Window heartbeats** are no longer in this list: every beat of every page

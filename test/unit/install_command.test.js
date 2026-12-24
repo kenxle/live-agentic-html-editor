@@ -205,7 +205,8 @@ test("V72: installing again replaces the login item rather than adding a second"
   manager.calls.length = 0;
   const d = deps(w, { runner: manager.runner });
   assert.equal(await installCommand.run(["--state-dir", w.dir, "--port", String(port)], d), 0, d.err());
-  assert.deepEqual(manager.calls[0], ["launchctl", "bootout", "gui/501/" + loginItem.LABEL], "the old item is unloaded first");
+  const changes = manager.calls.filter((call) => call[1] !== "print");
+  assert.deepEqual(changes[0], ["launchctl", "bootout", "gui/501/" + loginItem.LABEL], "the old item is unloaded first");
   assert.notEqual(readyPid(w.dir), firstPid);
   assert.equal(fs.readdirSync(path.join(w.home, "Library", "LaunchAgents")).length, 1);
 });

@@ -213,3 +213,25 @@ On a Mac whose reviews are closed. `lahe status` after each step.
 
 - Nothing in the repository. `.tsbuild/` and `test-results/` in the checkout are ignored by git.
 - On the build machine, which is thrown away: `/etc/resolver/`, the clones `lahe-base` and `lahe-mut0` to `lahe-mut2`, the comparison scripts in the scratch folder, temp folders named `cmp5-*`, `oh-*` and `lahe-*`, and a stray log named `x1`.
+
+## After the review
+
+Read line by line against the old commands and joined with main and CLI-4. A security review ran its own programs against both sides.
+
+**Mended,** each case seen failing first:
+
+- **`lahe uninstall` said that it was done while files that root wrote were still there** (the password was refused). It names them now and fails.
+- **Ctrl-C started what was not running.** It loaded whatever file was in the login item's place: one that had never been loaded, or Lahe itself after a Stop from the menu bar, and the Stop was gone. Now the file comes back as it was, and it starts only when it ran before. The Stop is put back.
+- **Ctrl-C could be lost.** When the new helper already answered, install said "Putting back what was there before" and then finished. The person's Ctrl-C is asked about first now.
+- **`lahe uninstall` for one state folder took out the login item, port 80 and `.lahe` of another.** Older than this slice. It leaves them alone and names the folder.
+- **The scripts that run as root found `grep` and `rm` through the person's PATH.** Older. Their first line sets it.
+- **An odd port in `install.json` ended `lahe uninstall` with a stack trace.** The usual port is taken then.
+- Two test faults: the rig used the real pages port, which Lahe itself holds on a Mac where it is installed; and cases that stand in for one shared function ran at the same time.
+
+**The reviewer's rule for Ctrl-C was stricter:** load the old item only when its text is exactly what Lahe writes. An item of an earlier version has another text, and it would then stay off after a Ctrl-C. So the question is whether it was running.
+
+**Written down and not mended:** cutting back a torn reply can lose another agent's answer that lands in the same microseconds. `sudo` itself is still found through PATH; whoever can change that can also change the person's shell.
+
+**A question for the owner:** `lahe install` for a second state folder replaces the first one's login item without a word.
+
+**Held out:** `df2ad556`, the owner's words, by "Keep today's words about a terminal window until the owner has answered".

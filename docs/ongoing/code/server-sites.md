@@ -11,7 +11,7 @@ Source files carry no comments except their `read-when` header. The why, the tra
 
 ## `script-line.ts`: the script line in an HTML file
 
-The script line is the `<script>` tag that loads the review layer into a static page. Two programs write it: `lahe add` (`src/cli/commands/add.js`), and the server when it heals a page that a rebuild stripped the line out of (`heal.ts`). They must write the same line in the same place, so the placement logic lives in this one module and both call it. It used to live inside `add.js`, where nothing else could reach it. The tag's own text is `protocol.scriptTag`'s, and is not restated here.
+The script line is the `<script>` tag that loads the review layer into a static page. Two programs write it: `lahe add` (`src/cli/add/add-page.ts`), and the server when it heals a page that a rebuild stripped the line out of (`heal.ts`). They must write the same line in the same place, so the placement logic lives in this one module and both call it. It used to live inside `add.js`, where nothing else could reach it. The tag's own text is `protocol.scriptTag`'s, and is not restated here.
 
 Only Node runs it. It is not in the browser bundle, because only the server and the CLI edit files.
 

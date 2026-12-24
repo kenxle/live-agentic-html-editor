@@ -62,15 +62,6 @@ function world(doc) {
   return { dir, store, request };
 }
 
-test("parse: serve needs a request id and --session", () => {
-  assert.match(library.parse(["serve"]).error, /request id/);
-  assert.match(library.parse(["serve", "cq_x"]).error, /--session/);
-  const ok = library.parse(["serve", "cq_x", "--session", "s_agent"]);
-  assert.equal(ok.error, null);
-  assert.equal(ok.serve, true);
-  assert.equal(ok.id, "cq_x");
-});
-
 test("a legacy row whose file name holds a quote and $(...) reaches lahe review as one argument, and no shell ever runs it", async (t) => {
   const docs = tempDir("lahe-serve-doc-");
   const doc = path.join(docs, "a'$(touch pwned)'.html");

@@ -27,9 +27,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const add = require("../../src/cli/commands/add.js");
-const review = require("../../src/cli/commands/review.js");
-const routes = require("../../src/service/routes.js");
+const { folderEntryPage } = require("../../src/service/static_servers.js");
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -42,90 +40,25 @@ function write(dir, name, body) {
   return file;
 }
 
-test("a directory holding HTML is a static site; one with no HTML is still a dev server", () => {
-  const site = tempDir("lahe-classify-site-");
-  write(site, "index.html");
-  write(site, "plan.html");
-  assert.equal(add.classify(site), "static-folder");
-
-  const project = tempDir("lahe-classify-project-");
-  write(project, "package.json", "{}\n");
-  write(project, "README.md", "# a project\n");
-  assert.equal(add.classify(project), "dev-server", "a project checkout is the app-in-dev row, as it always was");
-
-  // HTML buried in a subfolder does not make the folder a static site. The rule
-  // is the folder's OWN pages, so the open link and the served root agree.
-  const nested = tempDir("lahe-classify-nested-");
-  write(nested, path.join("pages", "deep.html"));
-  assert.equal(add.classify(nested), "dev-server");
-
-  const page = path.join(site, "index.html");
-  assert.equal(add.classify(page), "static", "a single HTML file is unchanged");
-  assert.equal(add.classify(path.join(project, "package.json")), "dev-server");
-});
-
 test("the open link is index.html when there is one, else the first page in name order", () => {
   const withIndex = tempDir("lahe-entry-index-");
   write(withIndex, "zebra.html");
   write(withIndex, "index.html");
   write(withIndex, "about.html");
-  assert.equal(add.folderEntryPage(withIndex), "index.html");
+  assert.equal(folderEntryPage(withIndex), "index.html");
 
   const withoutIndex = tempDir("lahe-entry-first-");
   write(withoutIndex, "zebra.html");
   write(withoutIndex, "about.html");
   write(withoutIndex, "notes.txt", "not a page\n");
-  assert.equal(add.folderEntryPage(withoutIndex), "about.html");
+  assert.equal(folderEntryPage(withoutIndex), "about.html");
 
   const oldSchool = tempDir("lahe-entry-htm-");
   write(oldSchool, "zebra.html");
   write(oldSchool, "index.htm");
-  assert.equal(add.folderEntryPage(oldSchool), "index.htm");
+  assert.equal(folderEntryPage(oldSchool), "index.htm");
 
   const empty = tempDir("lahe-entry-empty-");
   write(empty, "notes.txt", "not a page\n");
-  assert.equal(add.folderEntryPage(empty), null);
-});
-
-// ---------------------------------------------------------------------------
-// --only: the review that keeps to the page it was given.
-//
-// The rail follows the reviewer by default, which is what a reviewer expects a
-// review to do. The case that needs an answer is the folder nobody chose:
-// `lahe review ~/Downloads/statement.html` roots a server at Downloads. The
-// answer is a flag, not a narrower default.
-
-test("--only parses on both commands and is off unless it is asked for", () => {
-  const plain = add.parseArgs(["page.html"]);
-  assert.equal(plain.ok, true);
-  assert.equal(plain.options.only, false, "the rail follows the reviewer unless told otherwise");
-
-  const isolated = add.parseArgs(["page.html", "--only"]);
-  assert.equal(isolated.ok, true);
-  assert.equal(isolated.options.only, true);
-
-  assert.match(add.USAGE, /--only/, "a flag nobody can discover is a flag nobody uses");
-});
-
-test("`lahe review` serves a folder of HTML itself, and hands a named origin back to its owner", () => {
-  const site = tempDir("lahe-served-site-");
-  write(site, "index.html");
-  const page = path.join(site, "index.html");
-  const project = tempDir("lahe-served-project-");
-  write(project, "package.json", "{}\n");
-
-  assert.equal(review.servedKind(site, { remove: false, origins: [] }), "folder");
-  assert.equal(review.servedKind(page, { remove: false, origins: [] }), "file");
-  assert.equal(
-    review.servedKind(project, { remove: false, origins: [] }),
-    null,
-    "a directory with no pages of its own is the app-in-dev row"
-  );
-  assert.equal(
-    review.servedKind(site, { remove: false, origins: ["http://localhost:3000"] }),
-    null,
-    "--origin means somebody else's server is serving these pages"
-  );
-  assert.equal(review.servedKind(site, { remove: true, origins: [] }), null);
-  assert.equal(review.servedKind(path.join(site, "gone.html"), { remove: false, origins: [] }), null);
+  assert.equal(folderEntryPage(empty), null);
 });

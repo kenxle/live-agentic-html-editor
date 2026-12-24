@@ -118,6 +118,8 @@ function rootWrite(printer: string, target: string, withPort: boolean): readonly
   ];
 }
 
+const ROOT_PATH = "PATH=/usr/bin:/bin:/usr/sbin:/sbin";
+
 const CHECK_PORT = 'lahe_port_ok "$1" || { echo "lahe: not a port number" >&2; exit 2; }';
 
 export const ROOT_SCRIPTS: {
@@ -127,6 +129,7 @@ export const ROOT_SCRIPTS: {
   readonly removeForward: string;
 } = {
   installResolver: [
+    ROOT_PATH,
     "set -e",
     ROOT_TEXT_FUNCTIONS,
     CHECK_PORT,
@@ -136,8 +139,9 @@ export const ROOT_SCRIPTS: {
     ...rootWrite("lahe_resolver_text", RESOLVER_PATH, true)
   ].join("\n"),
   removeResolver:
-    "if [ -f " + RESOLVER_PATH + " ]; then grep -qF '" + MARKER + "' " + RESOLVER_PATH + " && rm -f " + RESOLVER_PATH + " || true; fi",
+    ROOT_PATH + "\nif [ -f " + RESOLVER_PATH + " ]; then grep -qF '" + MARKER + "' " + RESOLVER_PATH + " && rm -f " + RESOLVER_PATH + " || true; fi",
   installForward: [
+    ROOT_PATH,
     "set -e",
     ROOT_TEXT_FUNCTIONS,
     CHECK_PORT,
@@ -150,6 +154,7 @@ export const ROOT_SCRIPTS: {
     "/bin/launchctl bootstrap system " + FORWARD_DAEMON_PATH
   ].join("\n"),
   removeForward: [
+    ROOT_PATH,
     "if [ -f " +
       FORWARD_DAEMON_PATH +
       " ] && grep -qF '" +

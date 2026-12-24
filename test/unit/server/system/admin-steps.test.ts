@@ -90,10 +90,11 @@ test("each install step is one sudo call of a constant script, and its only argu
   for (const [name, script] of Object.entries(ROOT_SCRIPTS)) {
     assert.ok(!/\$\{|`|\$\(/.test(script), name + " has no substitution beyond $1");
     assert.ok(!/\$1\//.test(script), name + " reads no file from a folder the user owns");
+    assert.ok(script.startsWith("PATH=/usr/bin:/bin:/usr/sbin:/sbin\n"), name + " runs no program that the user's PATH names");
   }
 });
 
-test("root runs the same scripts as before the move", () => {
+test("root runs the same scripts as before the move, after a line that names where programs are", () => {
   const scripts = {
     installResolver: ROOT_SCRIPTS.installResolver,
     removeResolver: ROOT_SCRIPTS.removeResolver,
@@ -101,7 +102,7 @@ test("root runs the same scripts as before the move", () => {
     removeForward: ROOT_SCRIPTS.removeForward
   };
   assert.equal(
-    sha(JSON.stringify(scripts) + ROOT_TEXT_FUNCTIONS),
+    sha(JSON.stringify(scripts).replaceAll("PATH=/usr/bin:/bin:/usr/sbin:/sbin\\n", "") + ROOT_TEXT_FUNCTIONS),
     "c13f50ce0bd91818ad33cf8adc4b32598c16edfcbf4f3ad971fb9c5f9ad04628"
   );
 });

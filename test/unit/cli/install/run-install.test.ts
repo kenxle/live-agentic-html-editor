@@ -6,13 +6,15 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
+import path from "node:path";
 import { describe, test } from "node:test";
 import type { TestContext } from "node:test";
 import { isJsonObject } from "../../../../src/contract/json-object.ts";
 import type { JsonObject } from "../../../../src/contract/json-object.ts";
 import { ensureServer } from "../../../../src/cli/server/ensure-server.ts";
 import { lookOnce } from "../../../../src/cli/server/find-server.ts";
-import { limits } from "../server/rig.ts";
+import { STOP_FILE } from "../../../../src/server/system/stop-hold.ts";
+import { folder, limits, until } from "../server/rig.ts";
 import { failure, mac } from "./rig.ts";
 import type { Mac } from "./rig.ts";
 
@@ -164,6 +166,70 @@ test("the person presses Ctrl-C at the password, or closes the window while the 
   assert.deepEqual([process.listenerCount("SIGINT"), process.listenerCount("SIGHUP")], [0, 0]);
 });
 
+describe("Ctrl-C puts back what was there, and starts only what ran before", () => {
+  const interrupt = (its: Mac): void => {
+    its.onRootRun = () => {
+      its.password = "refused";
+      process.emit("SIGINT");
+    };
+  };
+
+  test("the menu's Stop still holds, at the password and once the new item is loaded", async (t) => {
+    const { its } = await installed(t);
+    const item = fs.readFileSync(its.itemPath, "utf8");
+    const record = recordOf(its);
+    const marker = await its.stopFromMenu();
+    const stoppedAsBefore = async (said: { readonly code: number; readonly err: string }): Promise<void> => {
+      assert.equal(said.code, 1);
+      assert.ok(said.err.endsWith("lahe install: the login item that was there before is back. Lahe was stopped from the menu bar, and it still is.\n"), said.err);
+      assert.equal(its.launchd.loaded, null, "nothing is loaded");
+      assert.equal(fs.readFileSync(its.itemPath, "utf8"), item);
+      assert.equal(fs.readFileSync(path.join(its.dir, STOP_FILE), "utf8"), marker);
+      assert.deepEqual(recordOf(its), record);
+      assert.equal(await helper(its), "none");
+    };
+    interrupt(its);
+    await stoppedAsBefore(await its.install(["--port-80"]));
+    its.onLoad = () => {
+      process.emit("SIGINT");
+    };
+    await stoppedAsBefore(await its.install());
+  });
+
+  test("a file in the item's place that was not loaded is put back, and not loaded", async (t) => {
+    const its = await mac(t);
+    fs.mkdirSync(path.dirname(its.itemPath), { recursive: true });
+    fs.writeFileSync(its.itemPath, "somebody's");
+    interrupt(its);
+    const said = await its.install(["--port-80"]);
+    assert.equal(said.code, 1);
+    assert.ok(said.err.endsWith("lahe install: the login item that was there before is back. It was not running, so it was not started.\n"), said.err);
+    assert.equal(fs.readFileSync(its.itemPath, "utf8"), "somebody's");
+    assert.deepEqual(its.calls.filter((call) => call.startsWith("launchctl bootstrap")), []);
+    assert.equal(recordOf(its), null);
+  });
+
+  test("it is not lost when the new helper already answers", async (t) => {
+    const { its, stillAsBefore } = await installed(t);
+    its.onLoaded = async () => {
+      its.onLoaded = () => Promise.resolve();
+      let isUp = false;
+      const looking = setInterval(() => {
+        void helper(its).then((now) => {
+          isUp = now === "always on" && fs.existsSync(path.join(its.dir, "service.json"));
+        });
+      }, 50);
+      await until(() => isUp, "the new helper");
+      clearInterval(looking);
+      process.emit("SIGINT");
+    };
+    const said = await its.install(["--port-80", "--lahe-names"]);
+    assert.equal(said.code, 1, said.out);
+    assert.equal(said.err, "lahe install: stopped half way. Putting back what was there before.\n" + BACK);
+    stillAsBefore();
+  });
+});
+
 describe("the new login item does not start a helper", { concurrency: 2 }, () => {
   test("D31: port 80 of an earlier install stays, is named, and the next plain install uses it with no password", async (t) => {
     const { its } = await installed(t, ["--port-80", "--lahe-names"]);
@@ -305,6 +371,25 @@ describe("lahe uninstall", () => {
     const again = await its.uninstall();
     assert.equal(again.code, 0, again.err);
     assert.deepEqual([its.rootFiles(), fs.existsSync(its.itemPath), recordOf(its)], [[], false, null]);
+  });
+
+  test("for one state folder leaves the login item, port 80 and .lahe of another", async (t) => {
+    const { its, stillAsBefore } = await installed(t, ["--port-80", "--lahe-names"]);
+    const other = folder(t);
+    const leftAlone = "lahe uninstall: the login item " + its.itemPath + " starts the helper of another state folder; left alone.\n" +
+      "  `lahe uninstall --state-dir " + its.dir + "` removes it.\n";
+    const nothing = await its.uninstall(["--state-dir", other]);
+    assert.deepEqual([nothing.code, nothing.err], [0, ""]);
+    assert.equal(nothing.out, leftAlone + "lahe uninstall: nothing to uninstall for " + other + ".\n");
+    const record = path.join(other, "install.json");
+    fs.copyFileSync(its.recordPath, record);
+    const recorded = await its.uninstall(["--state-dir", other]);
+    assert.deepEqual([recorded.code, recorded.err], [0, ""]);
+    assert.equal(recorded.out, leftAlone + "lahe uninstall: what " + other + " still said of an install is removed.\n");
+    assert.equal(fs.existsSync(record), false);
+    assert.deepEqual([its.calls, its.rootRuns], [[], []]);
+    stillAsBefore();
+    assert.equal(await helper(its), "always on");
   });
 
   test("a label in install.json that Lahe does not write names nobody else's login item", async (t) => {

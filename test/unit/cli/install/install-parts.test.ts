@@ -55,6 +55,15 @@ test("uninstall uses the recorded port when none is given; install goes to the u
   assert.deepEqual([portOf([], "uninstall"), portOf([], "install"), portOf(["--port", "8000"], "uninstall")], [9123, 7817, 8000]);
 });
 
+test("a recorded port that is no port is passed over", (t) => {
+  const dir = tempFolder(t);
+  for (const port of [99999, 0, -1, 1.5, "80"]) {
+    fs.writeFileSync(path.join(dir, "install.json"), JSON.stringify({ system: "macos", label: "lahe-helper", port }));
+    const parts = prepared(["--state-dir", dir], MAC, "uninstall");
+    assert.equal(typeof parts === "string" ? parts : parts.port, 7817, String(port));
+  }
+});
+
 test("text of another program is shown with its lines, and without what a terminal acts on", () => {
   assert.equal(shown("one\ntwo\u001b[2J\u0007"), "one\ntwo\\x1b[2J\\x07");
 });

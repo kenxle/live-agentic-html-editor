@@ -29,6 +29,7 @@ const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { breakingProxy } = require("../helpers/breaking_proxy.js");
 
 const BIN = path.join(__dirname, "..", "..", "bin", "lahe.js");
+const REROUTE = path.join(__dirname, "..", "helpers", "reroute.js");
 const PAGE = "<!doctype html><html><head><title>R</title></head><body><p>One paragraph.</p></body></html>\n";
 const READ = protocol.route("review.read");
 const WRITE = protocol.route("review.write");
@@ -63,11 +64,19 @@ async function world(t, serveArgs) {
   };
 }
 
-/** `lahe <args>` as a real process, killed after the minute a background caller allows. */
+/**
+ * `lahe <args>` as a real process, killed after the minute a background caller
+ * allows. It always asks the helper's own port. A `port` that is a breaking
+ * proxy's is where its connections really go.
+ */
 function lahe(w, port, args) {
   const began = Date.now();
+  const env = port === w.port ? ENV : Object.assign({}, ENV, {
+    LAHE_TEST_REROUTE: w.port + ":" + port,
+    NODE_OPTIONS: ((process.env.NODE_OPTIONS || "") + " --require " + JSON.stringify(REROUTE)).trim()
+  });
   return new Promise((resolve) => {
-    execFile(process.execPath, [BIN].concat(args, ["--port", String(port), "--state-dir", w.dir]), { env: ENV, encoding: "utf8", timeout: 60000 },
+    execFile(process.execPath, [BIN].concat(args, ["--port", String(w.port), "--state-dir", w.dir]), { env, encoding: "utf8", timeout: 60000 },
       (err, stdout, stderr) => resolve({ code: err ? err.code : 0, stdout, stderr, all: stdout + stderr, ms: Date.now() - began }));
   });
 }
@@ -300,12 +309,7 @@ test("the last session close does not stop an always-on helper whose health chec
   const w = await world(t, ["--always-on"]);
   agentSessions.createStore({ dir: w.dir }).create({ id: "s_last" });
   const via = await breakingProxy(t, w.port, [Object.assign({}, HEALTH, { how: "drop", times: 1 })]);
-  // `session close` finds the helper through service.json, not --port.
-  const file = stateDirModule.readyPath(w.dir);
-  const ready = w.ready();
-  fs.writeFileSync(file, JSON.stringify(Object.assign({}, ready, { port: via.port })));
   const out = await lahe(w, via.port, ["session", "close", "s_last"]);
-  fs.writeFileSync(file, JSON.stringify(ready));
   assert.equal(out.code, 0, out.all);
   await w.assertSameHelper();
   assert.match(out.stdout, /left running: it is always on/);

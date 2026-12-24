@@ -782,7 +782,7 @@ Public API, because D1 makes this the one line a person or an agent types by han
 ```
 
 **A notes review's line carries `data-lahe-notes="true"`** (`protocol.SCRIPT_ATTR.NOTES`,
-`protocol.NOTES_ON`), just before `defer`. The helper's notes page and `add --notes` write it; the layer
+`protocol.NOTES_ON`), just before `defer`. The helper writes it into a notes page as it serves it; the layer
 reads it into its config as `notes: true` and hands it to editing as the `notes` option, so an
 empty page opens for typing only on a notes review. Any other value, or no attribute, is false.
 

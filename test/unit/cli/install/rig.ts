@@ -12,6 +12,7 @@ import { runInstall, runUninstall } from "../../../../src/cli/install/run-instal
 import { BIN } from "../../../../src/cli/server/clone.ts";
 import { forwardDaemonText, forwardRuleText, resolverText, ROOT_SCRIPTS } from "../../../../src/server/system/admin-steps.ts";
 import type { CommandResult } from "../../../../src/server/system/service-manager.ts";
+import { STOP_FILE } from "../../../../src/server/system/stop-hold.ts";
 import { folder, sharedPort } from "../server/rig.ts";
 
 export const NAMES_PORT = 7853;
@@ -39,6 +40,8 @@ export interface Mac {
   password: Password;
   onRootRun: () => void;
   onLoad: () => void;
+  onLoaded: () => Promise<void>;
+  stopFromMenu(): Promise<string>;
   install(more?: readonly string[], seams?: Seams): Promise<Said>;
   uninstall(more?: readonly string[], seams?: Seams): Promise<Said>;
   rootFiles(): readonly string[];
@@ -108,6 +111,7 @@ export async function mac(t: TestContext): Promise<Mac> {
     launchd.loaded = fs.readFileSync(last, "utf8");
     its.onLoad();
     if (launchd.startsHelpers) server = spawn(process.execPath, [BIN, ...args], { stdio: "ignore" });
+    await its.onLoaded();
     return { status: 0, output: "" };
   };
 
@@ -159,6 +163,13 @@ export async function mac(t: TestContext): Promise<Mac> {
     password: "given",
     onRootRun: () => undefined,
     onLoad: () => undefined,
+    onLoaded: () => Promise.resolve(),
+    stopFromMenu: async () => {
+      const marker = JSON.stringify({ by: "menu bar", at: "2026-12-01T10:00:00.000Z" });
+      fs.writeFileSync(path.join(dir, STOP_FILE), marker);
+      await launchctl("bootout", "");
+      return marker;
+    },
     install: (more = [], seams = {}) => run(runInstall, more, seams),
     uninstall: (more = [], seams = {}) => run(runUninstall, more, seams),
     rootFiles: () => Object.entries(paths).flatMap(([name, file]) => (present(file) ? [name] : []))

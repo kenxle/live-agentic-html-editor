@@ -43,6 +43,7 @@ export interface Question extends OneRequest {
   readonly session?: string | null | undefined;
   readonly totalMs?: number | undefined;
   readonly anyAnswer?: boolean | undefined;
+  readonly proof?: (() => Promise<Asked | null>) | undefined;
 }
 export type OneAnswer =
   | { readonly state: "answer"; readonly status: number; readonly body: unknown }
@@ -182,8 +183,11 @@ function refusedBy(answer: OneAnswer, anyAnswer: boolean): Asked | null {
 export async function ask(question: Question): Promise<Asked> {
   const { dir, anyAnswer = false } = question;
   const label = caller(question.session) + " asked the helper for " + question.about + ": ";
-  const deadline = Date.now() + (question.totalMs ?? LIMITS.totalMs);
+  let deadline: number | null = null;
   for (let tries = 1; ; tries += 1) {
+    const unproved = (await question.proof?.()) ?? null;
+    if (unproved !== null) return unproved;
+    deadline ??= Date.now() + (question.totalMs ?? LIMITS.totalMs);
     const began = Date.now();
     const answer = await askOnce(question, LIMITS.tryMs);
     if (answer.state === "nobody") return answer;

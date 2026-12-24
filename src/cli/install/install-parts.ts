@@ -121,7 +121,7 @@ function parse(argv: readonly string[]): ParsedInstall {
     if (option === "--port" && value !== undefined) {
       port = Number(value);
       i += 1;
-      if (!Number.isInteger(port) || port < 1 || port > 65535) return { error: "--port takes a port number" };
+      if (!isPort(port)) return { error: "--port takes a port number" };
     } else if (option === "--state-dir" && value !== undefined) {
       stateDir = value;
       i += 1;
@@ -179,6 +179,10 @@ function port80Holder(): Promise<string | null> {
       say(null);
     });
   });
+}
+
+function isPort(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65535;
 }
 
 function recordedLabel(record: JsonObject | null, system: System): string | undefined {
@@ -248,7 +252,7 @@ export function prepare(command: InstallCommand, argv: readonly string[], stream
     dir,
     home: seams.home ?? os.homedir(),
     node: seams.node ?? process.execPath,
-    port: args.port ?? recordedPort ?? DEFAULT_PORT
+    port: args.port ?? (isPort(recordedPort) ? recordedPort : DEFAULT_PORT)
   };
   let item: LoginItem;
   try {
