@@ -13,7 +13,6 @@ import { shared as listeners } from "../listeners.ts";
 import { shared as pageHighlights } from "../protection/highlight.ts";
 import { release } from "../protection/protect.ts";
 import { schedule } from "../review/replay.ts";
-import { shared as pageStore } from "../storage/store.ts";
 import { attempt, attemptEach } from "./attempt.ts";
 import { versionOf } from "./block-reading.ts";
 import { openCellEdit } from "./cell-edit.ts";
@@ -47,7 +46,7 @@ function platformOf(view: Window | null): Platform {
 }
 
 export function createEditing(options: EditingOptions): Editing {
-  const { reviewId, sync = null, railTextFocus, store = pageStore, highlights = pageHighlights } = options;
+  const { reviewId, sync = null, railTextFocus, store, highlights = pageHighlights } = options;
   const page = options.document === undefined ? ("document" in globalThis ? document : null) : options.document;
   const view = page?.defaultView ?? null;
   const onFailure = options.onFailure ?? null;

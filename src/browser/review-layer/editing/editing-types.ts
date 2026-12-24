@@ -17,7 +17,7 @@ import type { WriteHereLine } from "./write-here-line.ts";
 import type { WritingAids } from "./writing-aids.ts";
 
 export interface EditingOptions {
-  readonly store?: EditStore;
+  readonly store: EditStore;
   readonly reviewId: string;
   readonly page?: EditPage | null;
   readonly document?: Document | null;

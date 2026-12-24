@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createStore, shared } from "../../../../../src/browser/review-layer/storage/store.ts";
+import { createStore } from "../../../../../src/browser/review-layer/storage/store.ts";
 import type { Store } from "../../../../../src/browser/review-layer/storage/store.ts";
 import { fakeStorage } from "../support/fake-storage.ts";
 import { REVIEW, record } from "../support/store-fixtures.ts";
@@ -22,6 +22,7 @@ test("a store has exactly these members, all its own and writable", () => {
   assert.deepEqual(Object.keys(store).sort(), [...MEMBERS].sort());
   for (const name of MEMBERS) assert.equal(Object.getOwnPropertyDescriptor(store, name)?.writable, true, name);
   assert.equal(Object.getPrototypeOf(store), Object.prototype);
+  assert.match(store.windowId, /^win_/);
 });
 
 test("a member copied out works without this, and a caller may replace one", () => {
@@ -38,9 +39,4 @@ test("a member copied out works without this, and a caller may replace one", () 
   };
   copy.write(REVIEW, item);
   assert.equal(replaced, 1);
-});
-
-test("shared is one store", () => {
-  assert.deepEqual(Object.keys(shared).sort(), [...MEMBERS].sort());
-  assert.match(shared.windowId, /^win_/);
 });

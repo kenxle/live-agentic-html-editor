@@ -16,6 +16,7 @@ import * as pointing from "../../../src/browser/review-layer/anchoring/pointing.
 import * as readingSession from "../../../src/browser/review-layer/anchoring/reading-session.ts";
 import * as reference from "../../../src/browser/review-layer/anchoring/reference.ts";
 import * as selection from "../../../src/browser/review-layer/anchoring/selection.ts";
+import type { Editing, EditingOptions } from "../../../src/browser/review-layer/editing/editing-types.ts";
 import * as editing from "../../../src/browser/review-layer/editing/editing.ts";
 import * as highlightNames from "../../../src/browser/review-layer/protection/highlight-names.ts";
 import * as highlight from "../../../src/browser/review-layer/protection/highlight.ts";
@@ -88,6 +89,7 @@ import * as requests from "../../../src/browser/review-layer/review/sync/request
 import * as storageStatus from "../../../src/browser/review-layer/review/sync/storage-status.ts";
 import * as sync from "../../../src/browser/review-layer/review/sync/sync.ts";
 import * as windowHold from "../../../src/browser/review-layer/review/sync/window-hold.ts";
+import { memoryStorage } from "../../../src/browser/review-layer/storage/browser-storage.ts";
 import * as store from "../../../src/browser/review-layer/storage/store.ts";
 import * as agentCommands from "../../../src/contract/agent-commands.ts";
 import * as agentLiveness from "../../../src/contract/agent-liveness.ts";
@@ -145,12 +147,14 @@ import * as text from "../../../src/domain/text.ts";
 import * as thread from "../../../src/domain/thread.ts";
 import * as toolRound from "../../../src/domain/tool-round.ts";
 
+const shared = store.createStore({ sessionBacking: memoryStorage() });
+
 const comments = {
   ...commentTarget,
   ...selectionPill,
   ...pillOffer,
   createComments: (options: Omit<CommentsOptions, "store"> & Partial<Pick<CommentsOptions, "store">>): Comments =>
-    createComments({ store: store.shared, ...options })
+    createComments({ store: shared, ...options })
 };
 
 const STATELESS = {
@@ -178,7 +182,11 @@ const ALL = {
   ...STATELESS,
   blocks: { ...blocks, ...blockBuild },
   comments,
-  editing: { ...editing },
+  editing: {
+    ...editing,
+    createEditing: (options: Omit<EditingOptions, "store"> & Partial<Pick<EditingOptions, "store">>): Editing =>
+      editing.createEditing({ store: shared, ...options })
+  },
   failures: { ...failures },
   gestures: { ...gestures },
   highlight: {
@@ -199,7 +207,7 @@ const ALL = {
   },
   review_format: { ...reviewJson, ...reviewText, ...reviewBounds, ...reviewPages },
   selection: { ...selection },
-  store: { ...store },
+  store: { ...store, shared },
   sync: {
     ...sync, ...attention, ...requests, ...itemEvents, ...refusals, ...claimAnswer, ...connectionWords,
     ...postPlan, ...poster, ...connectionJudge, ...connection, ...storageStatus, ...replyPoll, ...heldRecords,
