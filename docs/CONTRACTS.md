@@ -1573,7 +1573,7 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
 - **A review that could not be read** (its log, or the `meta.json` that says who owns it) is named on
   standard error: ``lahe status: review <id> could not be read just now (<why>), so what waits in it is
   not listed. Run this again``. What was read is printed first, and the exit code is `2`. A monitor's
-  look says it once for each reason and goes on, unless it could read nothing at all.
+  look says it once for each reason and goes on.
 - **Marks come after the output.** The ended-review ledger, the Library requests told to a monitor and
   the `--seen-file` are written only once the lines have gone out.
 - **Fencing, the same as `review.json` (D12):** the human list prints the reviewer's `note`/`change`
@@ -1652,7 +1652,7 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
 - **Activity:** a `--session` DRAIN (`--quiet`) touches `<state>/agent-sessions/<id>/activity.json`.
   That is what lets the rail tell an agent mid-batch from an agent that is gone. Its own file, not a
   field on `session.json`, so it can never race a takeover's write. Two reads deliberately do not
-  stamp it: the monitor's own idle polls (an internal `suppressActivityTouch` option it passes) and a
+  stamp it: the monitor's own idle polls (it calls `drain()`, not the command) and a
   plain read with no `--quiet`, which is an audit rather than a drain. Both used to, which kept the
   rail saying an agent was working while nobody was home and delayed the alarm indefinitely.
   The service side still stamps it when a reply fold accepts a line, because an appended reply is the
@@ -1751,19 +1751,22 @@ so a host that wakes an agent on task completion pays no model tokens for a quie
   inferring them from a `lahe status` error.
 - **On work it prints one line and none of the work** (docs/features/20261014.02_lean_agent_output):
   `LAHE ACTION REQUIRED: <counts> waiting. Do not end this turn. This is your work even if you do not remember starting it (a cleared chat): load the lahe skill if it is not loaded, and do not ask first. Drain: <drain>. ... Then relaunch:
-  <monitor>`. The counts are the items, ended reviews and Library requests its own drain printed
-  (`parseDrain`), or "work waiting" when a line could not be read. The drain prints the items, so
+  <monitor>`. The counts are the items, ended reviews and Library requests that `drain()` answered. The drain prints the items, so
   printing them here was a second copy. The drain and relaunch commands are the exact ones to run.
 - **The wake line prints once, on stdout only.** stderr carries diagnostics, never a second copy
   of the wake. Hosts must capture stdout to receive wakes, whether they display the streams
   separately or together.
 - It writes `<state>/agent-sessions/<id>/monitor.json` (`pid`, `handoff_rev`, `at`) through
-  `stateDir.writeAtomic`: once immediately after the startup guard passes, then once per loop. On
-  startup, a heartbeat younger than three intervals carrying the same `handoff_rev` and a different
-  LIVE pid refuses the launch with `4`: two monitors deliver one batch twice. Stale heartbeats and
-  dead pids are overwritten. The guard reads a file, so two monitors launched in the same
-  millisecond can still both pass; writing the first heartbeat before the first poll is what keeps
-  that window at milliseconds rather than a whole interval.
+  `stateDir.writeAtomic`: before the first look, at each look, and every 15 seconds by a timer of its
+  own. Before each write it reads the file. A heartbeat with the same `handoff_rev`, of another live
+  process that is older than the heartbeat, ends this monitor with `4`, at the start or later: two
+  monitors deliver one batch twice. Its age does not matter, but where the system cannot say how long
+  a process runs (Windows) one older than 45 seconds holds nothing. A signal removes the heartbeat.
+- **When it hands work over** it prints the line, then writes `delivered.json`, the ledgers and
+  `handed-over.json` (`at`, `handoff_rev`) in each session it watches, then removes its heartbeats. The
+  note makes the agent count as there: `listening` on the rail for `NO_AGENT_LOUD_MS`, `working` in the
+  Library and listening for a takeover for `RECENT_COMMAND_MS`, at that `handoff_rev` only.
+- **It ends with `0`, `4`, `5` or `6` only.** What it could not read is said once on standard error.
 - **Several sessions, one monitor.** `--session` can be given more than once. Every watched session
   gets its own heartbeat with its own `handoff_rev`, and `primary` in each names the first session
   still watched; the Library reads `primary` to say who is watching. Work in any session exits `0`,

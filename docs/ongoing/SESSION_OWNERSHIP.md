@@ -30,6 +30,9 @@ The shape of ownership and takeover is drawn in
   handoff number. The old monitor checks that number on its next look, throws
   away what it had read, and exits with code 6 before it can wake the old agent.
   A `takeover` line lands in the wake feed at the same moment.
+- **The old agent was woken a moment ago.** Its monitor has ended and it has run
+  no command yet. For ten minutes it counts as listening, so its session does
+  not move without a question.
 - **Feedback arrives during the handoff.** Catch-up reads what is on disk right
   now, and reading an item does not mark it seen, so nothing that lands at the
   boundary is skipped.

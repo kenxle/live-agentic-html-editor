@@ -223,4 +223,4 @@ A draft moves the fold and changes nothing an agent reads, so the bytes are comp
 
 ## `review-owners.ts`
 
-A monitor asks every few seconds which reviews are its session's. It looks at its own, at those with no owner, at new ones, at those `service.json` says it owns, and at 256 others in turn. No command moves a review between two real sessions, so the turn is for a file changed by hand. A file is read again only when its size, times or inode moved.
+A monitor asks every few seconds which reviews are its session's. It looks at its own, at those with no owner, at new ones, at those `service.json` says it owns, and at 256 others in turn. No command moves a review between two real sessions, so the turn is for a file changed by hand. A file is read again only when its size, times or inode moved. `unread()` names the ones the last `ownedBy` could not read, so a monitor does not pass them over in silence.

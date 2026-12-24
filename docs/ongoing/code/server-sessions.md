@@ -66,12 +66,24 @@ Everything is read off the computer, not taken from what an agent says.
 
 **Except across a restart of the computer.** A heartbeat written before the computer last started is nobody's. Its process number may belong to any program now, and reading it as a live monitor would refuse a takeover for as long as that program runs. The hook, the takeover question and the rail share this one rule. A number reused without a restart still reads as alive until that process ends. The cost is a dead monitor's process number given to another program, which reads this way until that program ends.
 
-The Library's queue, its sweep of idle sessions and its presence on a session card use `monitorAlive` too, so a slow agent's card never says "not listening" and its session never moves with no question. The guard against a second monitor still uses 45 seconds.
+The Library's queue, its sweep of idle sessions and its presence on a session card use `monitorAlive` too, so a slow agent's card never says "not listening" and its session never moves with no question. The guard against a second monitor is stricter (`monitor-holder.ts`, below).
+
+**An agent that was just handed work is there** (`handed-over.ts`). A monitor ends when it hands work over, so for a while there is no heartbeat and no command. The rail then said that nobody was listening, and another agent could take the session with no question. The note counts for its handoff only. The rail believes it for two minutes, which is when it calls out that nobody is there, so an agent that died is reported nearly as early. The Library and the question before a takeover believe it for ten, like a command. The rail's poll reads the note only when there is no heartbeat file: the poll runs once a second and its file calls are counted.
 
 A killed monitor's heartbeat used to read as alive for 45 seconds, hence the look for its process.
 
 `isListening` never asks the probe: a command cannot wait for `lsof` there yet, so an agent that only tails the feed and ran no command for ten minutes reads as not listening.
 
+## `monitor-holder.ts`: is it still that monitor
+
+A command asks `ps` how long the process runs. One that began after the heartbeat was written did not write it. A process that has ended and was not collected yet (a zombie) holds nothing, though the system still answers for its number. Two seconds of slack, because `ps` counts whole seconds.
+
+`ps` that does not answer in time is a slow computer, so the session stays held: freeing it would start a second monitor by slowness alone. Only where `ps` cannot say at all, such as Windows, a heartbeat older than 45 seconds holds nothing.
+
+The rail and the Stop hook do not ask: about 11 ms is too much for the poll, and the hook would rather miss a block than make a false one.
+
 ## `command-block.ts`
+
+The path of the wake feed is quoted when the shell needs it.
 
 One spelling, printed by `lahe review`, `lahe library` and `lahe session`. Two spellings of the wake command is how an agent tails a path that does not exist. The commands carry `--state-dir` when needed: a copied command without it reads the usual folder and reports no work.

@@ -67,7 +67,8 @@ flowchart TD
   copy at the same path counts as the same file, so its review follows it
   (`docs/ongoing/STABLE_ADDRESSES.md`).
 - A takeover from the command line is refused while the session's agent is
-  listening (a live monitor, or a lahe command in the last few minutes). That
+  listening (a live monitor, a lahe command in the last few minutes, or work its
+  monitor handed it in the last ten). That
   handoff cuts someone off, so the human confirms it from the Library page,
   which names the agent that is listening. The confirmed request then lets the
   takeover through: Pick this up and Launch a new agent both end with
