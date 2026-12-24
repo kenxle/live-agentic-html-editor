@@ -133,6 +133,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | Today | Target | Slice |
 | --- | --- | --- |
 | `ask_helper.js`, the starts and stops in `commands/session.js`, `serve.js` and `add.js` | `cli/server/`: `ask-server.ts`, `find-server.ts`, `ensure-server.ts`, `stop-server.ts`, `last-close.ts`, `port-holder.ts`; `command.ts` and `clone.ts`, which move to `cli/` in CLI-6 | CLI-1 |
+| the rest of `commands/status.js` and `session.js` | `cli/status/` and `cli/session/`, with the two old files calling them until CLI-6 | CLI-2 |
 | `index.js` | `cli/main.ts` | CLI |
 | `codex_monitor.js` | `cli/codex-monitor.ts` | CLI |
 | `commands/*.js` (13 files) | `cli/commands/<name>.ts` | CLI |

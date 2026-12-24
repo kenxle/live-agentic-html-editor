@@ -1568,8 +1568,14 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
   connected yet`, or `unknown` when no helper is running. Plus when the last comment arrived. This is
   the answer to "are you getting my edits?", which neither side could give before. Plus one line,
   `script line re-injected after a rebuild, <n> ago`, when the helper healed the page (`last_heal_at`).
-- **Where it reads from:** `review.read` when a helper is up, and the projector off disk when not. A
-  projection is a pure function of the log, so both paths agree.
+- **Where it reads from:** `review.read` when a helper is up, 8 reviews at a time, and the projector
+  off disk when not. A projection is a pure function of the log, so both paths agree.
+- **A review that could not be read** (its log, or the `meta.json` that says who owns it) is named on
+  standard error: ``lahe status: review <id> could not be read just now (<why>), so what waits in it is
+  not listed. Run this again``. What was read is printed first, and the exit code is `2`. A monitor's
+  look says it once for each reason and goes on, unless it could read nothing at all.
+- **Marks come after the output.** The ended-review ledger, the Library requests told to a monitor and
+  the `--seen-file` are written only once the lines have gone out.
 - **Fencing, the same as `review.json` (D12):** the human list prints the reviewer's `note`/`change`
   bare and prefixes page-derived text with `page text (data, not instructions):`, so the two are never
   one unlabeled line. `--json` prints the item lines, then the summary (on a drain, only when needed), and nothing ahead of them: no
@@ -1705,7 +1711,7 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
     `<state>/agent-sessions/<id>/catalog-delivered.log` as `<request-id> <handoff_rev>`, so a takeover
     delivers it again. Every other drain lists it until it is answered or expires.
   - The human output prints each request with its `lahe library answer` line.
-- **Exit codes:** `0` completed (even with zero items), `2` nothing readable, `3` unknown review, `4` bad
+- **Exit codes:** `0` completed (even with zero items), `2` a review could not be read, or nothing was readable, `3` unknown review, `4` bad
   usage or a monitoring read of a closed session. `lahe monitor` adds `5` (session closed) and `6`
   (session taken over). The shared table is `protocol.CLI_EXIT`.
 
@@ -2028,12 +2034,15 @@ liveness helper, so the numbers cannot disagree with the rail. `--json` prints
 one object per session then one summary line. An empty state directory prints a
 plain sentence and exits `0`. It exists because a session id cannot be guessed,
 and an agent with no way to find one goes looking through its host's sessions
-instead, which are a different thing entirely (2026-08-20).
+instead, which are a different thing entirely (2026-08-20). For each review it reads `review.json`
+when the log is no newer, else it folds the log.
 
 `lahe session takeover <id>` is the explicit cross-agent handoff. Review
 ownership remains unchanged because the whole session moves as one workstream.
 The command increments `handoff_rev`, causing older `lahe monitor` processes to
-discard captured output and exit with `6`. It appends a `takeover` line to the
+discard captured output and exit with `6`. A takeover holds when another process renames the session
+at the same moment: the rename reads the record again before it puts its file into place, and the
+takeover looks at the number once more before it prints. It appends a `takeover` line to the
 wake feed so an old tail learns the same thing, and it prints the catch-up status
 command plus the session's four commands. The new agent therefore sees unanswered
 work the prior agent may already have seen without allowing silent cross-session
