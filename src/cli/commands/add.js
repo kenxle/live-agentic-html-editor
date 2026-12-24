@@ -1195,6 +1195,11 @@ async function run(argv, used) {
     if (applied.state !== "answered") return notDone("the changes to review " + review.id, applied);
     handedToHelper = true;
   } else {
+    var noRecord = alive ? finding.whyNoRecord(dir, alive) : null;
+    if (noRecord) {
+      process.stderr.write("lahe add: " + noRecord + "\n");
+      return EXIT.FAILED;
+    }
     if (alive && !readyReading.readyOrNull(dir)) {
       process.stderr.write(
         "lahe add: something is answering on " +
