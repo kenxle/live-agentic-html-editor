@@ -213,3 +213,22 @@ New: 70 cases under `test/unit/cli/server/`, 17 in `server_on_another_port`, 2 i
 - Nothing in the repository.
 - `test-results/` and `.tsbuild/` in the checkout, both ignored by git.
 - In the build machine's scratch folder: clones of the base and of this branch, three copies for the broken checks, the comparison scripts and their reports. In its temp folder: about 3,000 folders named `cmp-*` and four named `cnt-*`. The machine is thrown away.
+
+## After the review
+
+Read line by line and joined with main, which has B12b and the two replay repairs. A security review ran its own programs against both sides.
+
+**Mended,** each case seen failing first in `ensure-server.test.ts`:
+
+- **A server is proved again before a command trusts it.** The old `add` compared the start time with `service.json` after every start. The new code did so only for a server that it had started itself. A program that took the port after the command's first look got the CLI secret and a review's token. Now `ensureServer` asks for the proof whenever it made the look by itself, and when another server has replaced the old one meanwhile. It waits 20 seconds for it (`LIMITS.identifyMs`): the server writes a damaged `service.json` again within 15.
+- **An old `service.json` no longer makes a stranger "the helper for this state folder".** `ourServerElsewhere` now wants the start time to agree and the process to be there, as the server's own check does.
+
+**Held out:** `005c9a30`, the words for a `service.json` that cannot be read, by the commit "Keep today's words for a service.json that cannot be read until the owner has answered".
+
+**Left, and older than this slice:**
+
+- *For CLI-4 and CLI-6:* a program that is on the port from the start and answers `{"ok":true}` still gets the CLI secret from `review retire`, and with a copied contract number and a late start time a review's token from `lahe review`. Ask for `isOnRecord` before any request that carries a token or the secret. Signing the two routes is the real answer.
+- *For CLI-4 and CLI-5:* text of another program reaches the terminal as it is: `health.api` in `serve.js`, the `detail` of a refusal, and the address in `review.js`. Print them through the escape that `helper-log.ts` has.
+- A program that repeats the start time of a dead server, while its process number now belongs to another program of the same person, gets that program ended. It needs a number that was used again.
+
+**On a Mac:** the pages port behind a real port-80 forward is told right: a connection hangs there, and the bind after one second says taken. A free port says free at once.

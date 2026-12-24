@@ -13,7 +13,12 @@ import type { RouteName } from "../../contract/routes.ts";
 import { createHelperLog } from "../../server/store/helper-log.ts";
 import { RESCAN_INTERVAL_MS } from "../../server/store/review-shelf.ts";
 
-export const LIMITS: { tryMs: number; totalMs: number; startingMs: number } = { tryMs: 4000, totalMs: 12000, startingMs: 120000 };
+export const LIMITS: { tryMs: number; totalMs: number; startingMs: number; identifyMs: number } = {
+  tryMs: 4000,
+  totalMs: 12000,
+  startingMs: 120000,
+  identifyMs: 20000
+};
 
 const FIRST_PAUSE_MS = 250;
 const MAX_PAUSE_MS = 2000;

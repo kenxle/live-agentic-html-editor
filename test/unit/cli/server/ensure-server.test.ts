@@ -213,6 +213,10 @@ describe("the folder's server is on another port", () => {
     assert.equal(await ourServerElsewhere(dir, asked), null, "a copied folder");
     record(dir, first.port, process.pid);
     assert.equal(await ourServerElsewhere(dir, first.port), null, "the same port");
+    record(dir, first.port, 2 ** 22 + 1);
+    assert.equal(await ourServerElsewhere(dir, asked), null, "the process is gone and a program that claims to be it is on its port");
+    record(dir, first.port, process.pid, { started_at: "2026-12-22T00:00:00.000Z" });
+    assert.equal(await ourServerElsewhere(dir, asked), null, "the server there is not the one on record");
   });
 
   test("one that answers once and is gone keeps nobody from starting", async (t) => {
@@ -289,6 +293,47 @@ describe("a server that answers", () => {
     const dir = folder(t);
     const replaced = await replaceServer(dir, await sharedPort(), old, "x");
     assert.equal(replaced.state === "running" ? replaced.change : replaced.why, "started");
+  });
+});
+
+describe("a program that claims to be the server, and service.json says otherwise", () => {
+  const IDENTIFY = "did not identify itself as this state folder's helper";
+  const NEWER_THAN_THE_CODE = "2099-01-01T00:00:00.000Z";
+
+  test("one that took the port after the command had looked is not taken for the server", async (t) => {
+    limits(t, { identifyMs: 300 });
+    const dir = folder(t);
+    const claims = await listening(t, says(dir, { state_id: undefined, started_at: NEWER_THAN_THE_CODE }));
+    assert.match(why(await ensureServer(dir, claims.port)), new RegExp(IDENTIFY), "no server is on record");
+    record(dir, claims.port, anotherProcess(t).pid);
+    assert.match(why(await ensureServer(dir, claims.port)), new RegExp(IDENTIFY), "another one is on record");
+  });
+
+  test("one with another start time at each answer has not replaced the old server", async (t) => {
+    limits(t, { identifyMs: 300 });
+    const dir = folder(t);
+    const its = anotherProcess(t);
+    const shifting = await listening(t, (response, nth, request) => {
+      says(dir, { state_id: undefined, service_contract: undefined, started_at: new Date(nth * 1000).toISOString() })(response, nth, request);
+    });
+    record(dir, shifting.port, its.pid);
+    const ensured = await ensureServer(dir, shifting.port);
+    assert.equal(why(ensured), "refusing to stop an unverified pid from service.json");
+    assert.equal(its.signalCode, null);
+  });
+
+  test("the server itself is waited for while it writes a damaged service.json again", async (t) => {
+    limits(t, { identifyMs: 60000 });
+    const dir = folder(t);
+    const its = anotherProcess(t);
+    fs.writeFileSync(path.join(dir, "service.json"), "{");
+    const ours = await listening(t, (response, nth, request) => {
+      if (nth === 3) record(dir, ours.port, its.pid, { started_at: NEWER_THAN_THE_CODE });
+      says(dir, { started_at: NEWER_THAN_THE_CODE })(response, nth, request);
+    });
+    const ensured = await ensureServer(dir, ours.port);
+    assert.equal(ensured.state === "running" ? ensured.change : ensured.why, "none");
+    assert.ok(ours.asked() >= 3);
   });
 });
 

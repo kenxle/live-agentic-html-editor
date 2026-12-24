@@ -71,7 +71,8 @@ export async function ourServerElsewhere(dir: string, port: number): Promise<Els
   if (found.state === "starting" || (found.state === "silent" && runsAsUs(ready.pid))) {
     return { port: ready.port, answers: false, why: whyUnusable(dir, ready.port, found) };
   }
-  if (found.state !== "ours" || (await lookOnce(dir, ready.port)).state === "none") return null;
+  if (found.state !== "ours" || !isOnRecord(dir, found.health) || !runsAsUs(ready.pid)) return null;
+  if ((await lookOnce(dir, ready.port)).state === "none") return null;
   const at = String(ready.port);
   return {
     port: ready.port,
@@ -209,6 +210,25 @@ async function startItem(installed: JsonObject, dir: string, port: number, optio
   return seen.state === "none" ? failed("the helper stopped again right after it started") : unusable(dir, port, seen);
 }
 
+async function identified(dir: string, port: number): Promise<Running | Failed> {
+  const ends = Date.now() + LIMITS.identifyMs;
+  for (;;) {
+    const seen = await lookOnce(dir, port);
+    if (seen.state === "ours" && isOnRecord(dir, seen.health)) return { state: "running", health: seen.health };
+    if (Date.now() >= ends) {
+      return failed(
+        "the server on " +
+          DEFAULT_HOST +
+          ":" +
+          String(port) +
+          " did not identify itself as this state folder's helper. It may only be slow, so run the same command again",
+        "unanswered"
+      );
+    }
+    await pause(LOOK_EVERY_MS);
+  }
+}
+
 async function startServer(dir: string, port: number, options: EnsureOptions): Promise<Running | Failed> {
   const marker = readStopMarker(dir);
   if (marker !== null) return failed(stopMessage(marker));
@@ -233,7 +253,10 @@ export async function replaceServer(
   if (stopped.state === "failed") return failed(stopped.why);
   if (stopped.state !== "stopped") {
     const now = await findServer(dir, port);
-    if (now.state === "ours" && now.health.started_at !== old.started_at) return { state: "running", health: now.health, change: "none" };
+    if (now.state === "ours" && now.health.started_at !== old.started_at) {
+      const fresh = await identified(dir, port);
+      if (fresh.state === "running") return { ...fresh, change: "none" };
+    }
     if (now.state !== "none") {
       return stopped.state === "none"
         ? failed("refusing to replace an older helper whose process identity cannot be verified", "unidentified")
@@ -262,9 +285,13 @@ export async function ensureServer(dir: string, port: number, options: EnsureOpt
   const clone = older ? otherClone(installed) : null;
   if (clone !== null) return failed(clone, "other-clone");
   if (!older) {
-    if (!predatesItsCode(health, installed)) return { state: "running", health, change: "none" };
-    const sentence = await whyKept(dir, installed, options);
-    if (sentence !== null) return { state: "running", health, change: "kept", sentence };
+    const isCurrent = !predatesItsCode(health, installed);
+    const sentence = isCurrent ? null : await whyKept(dir, installed, options);
+    if (isCurrent || sentence !== null) {
+      const running: Running | Failed = options.found === undefined ? await identified(dir, port) : { state: "running", health };
+      if (running.state === "failed") return running;
+      return sentence === null ? { ...running, change: "none" } : { ...running, change: "kept", sentence };
+    }
   }
   const sentence = older
     ? "the verified helper uses older service contract " + theirs + "; this clone requires " + String(SERVICE_CONTRACT)
