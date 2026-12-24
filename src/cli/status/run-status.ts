@@ -23,7 +23,7 @@ import { serviceFile, servicePort } from "./service-list.ts";
 import type { StatusArgs } from "./status-args.ts";
 import { reviewLines } from "./status-text.ts";
 import { createReviewIndex, reviewsOnDisk, whichReviews } from "./which-reviews.ts";
-import type { OwnedReviews, Which } from "./which-reviews.ts";
+import type { OwnedReviews, ReviewIndex, Which } from "./which-reviews.ts";
 
 export interface StatusSeams extends MenuBarSeams {
   readonly fetch?: typeof fetch | undefined;
@@ -97,6 +97,7 @@ interface Run {
   readonly rev: number;
   readonly chosen: Extract<Which, { readonly state: "some" }>;
   readonly owned: OwnedReviews;
+  readonly index: ReviewIndex;
 }
 
 function nothingReadable(dir: string, streams: Streams): number {
@@ -128,6 +129,7 @@ async function printJson(run: Run): Promise<number> {
     reader: asMonitor ? "monitor" : args.quiet ? "drain" : null,
     nowMs: run.nowMs,
     owned: run.owned,
+    index: run.index,
     review: args.review,
     chosen,
     agentWords: !args.quiet,
@@ -175,8 +177,7 @@ async function printJson(run: Run): Promise<number> {
 }
 
 async function printText(run: Run): Promise<number> {
-  const { args, dir, streams, seams, chosen, nowMs } = run;
-  const index = createReviewIndex(dir);
+  const { args, dir, streams, seams, chosen, nowMs, index } = run;
   const file = serviceFile(dir);
   const port = servicePort(file);
   const requests = requestsFor(
@@ -283,15 +284,14 @@ export async function runStatus(
     }
   }
 
+  const index = createReviewIndex(dir);
   const owned =
-    seams.reviewOwners && args.session !== null && args.review === null
-      ? watchedOwners(dir, seams.reviewOwners)
-      : createReviewIndex(dir);
+    seams.reviewOwners && args.session !== null && args.review === null ? watchedOwners(dir, seams.reviewOwners) : index;
   const chosen = await whichReviews(args, { dir, owned });
   if (chosen.state === "refused") {
     streams.err("lahe status: " + chosen.why + "\n");
     return chosen.code;
   }
-  const run: Run = { args, dir, streams, nowMs, seams, rev, chosen, owned };
+  const run: Run = { args, dir, streams, nowMs, seams, rev, chosen, owned, index };
   return args.json ? printJson(run) : printText(run);
 }

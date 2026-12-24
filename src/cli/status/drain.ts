@@ -56,6 +56,7 @@ export interface DrainOptions {
   readonly reader: Reader | null;
   readonly nowMs: number;
   readonly owned: OwnedReviews;
+  readonly index?: ReviewIndex | undefined;
   readonly review?: string | null | undefined;
   readonly chosen?: Extract<Which, { readonly state: "some" }> | undefined;
   readonly agentWords?: boolean | undefined;
@@ -192,7 +193,7 @@ function appendSeen(file: string, keys: readonly string[]): void {
 
 export async function drain(options: DrainOptions): Promise<Drained> {
   const { dir, session, reader: mark } = options;
-  const index = createReviewIndex(dir);
+  const index = options.index ?? createReviewIndex(dir);
   const file = serviceFile(dir);
   const port = servicePort(file);
   const requests = requestsFor(options, index);
