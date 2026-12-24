@@ -152,11 +152,10 @@ async function printJson(run: Run): Promise<number> {
     if (seams.onSilent) seams.onSilent(drained.silent);
     else streams.err("lahe status: " + drained.silent + "\n");
   }
-  const nothingRead = drained.reviews > 0 && drained.read === 0 && drained.requests.length === 0;
-  if (nothingRead && drained.unread.length === 0) {
-    if (args.review !== null) return noSuchReview(dir, args.review, streams);
-    return nothingReadable(dir, streams);
-  }
+  const noneRead = drained.reviews > 0 && drained.read === 0;
+  if (noneRead && drained.unread.length === 0 && args.review !== null) return noSuchReview(dir, args.review, streams);
+  const nothingRead = noneRead && drained.requests.length === 0;
+  if (nothingRead && drained.unread.length === 0) return nothingReadable(dir, streams);
   const work = drained.items.length + drained.ended.length + drained.requests.length > 0;
   if (work || !args.quiet) {
     for (const item of drained.items) streams.out(JSON.stringify(item.line) + "\n");
@@ -238,10 +237,9 @@ async function printText(run: Run): Promise<number> {
     }));
   }
 
+  if (!seenAny && args.review !== null && unread.length === 0) return noSuchReview(dir, args.review, streams);
   if (!seenAny && requests.entries.length === 0) {
-    if (unread.length === 0) {
-      return args.review !== null ? noSuchReview(dir, args.review, streams) : nothingReadable(dir, streams);
-    }
+    if (unread.length === 0) return nothingReadable(dir, streams);
     sayUnread(unread, streams, false);
     return CLI_EXIT.HELPER_UNREACHABLE;
   }
