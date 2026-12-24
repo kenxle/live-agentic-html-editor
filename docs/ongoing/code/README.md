@@ -33,7 +33,7 @@ Each folder is its own TypeScript project, and a project can import only the pro
 | `src/cli` | es2024 | node | contract, domain, server |
 | `src/browser/review-layer` | es2024, dom | none | contract, domain |
 | `src/browser/library-page` | es2024, dom | none | contract, domain |
-| `test/support` | es2024 | none | contract, domain, review-layer |
+| `test/support` | es2024, dom | none | contract, domain, review-layer |
 | `test/unit` (without `browser/`) | es2024 | node | every `src` project, support |
 | `test/unit/browser` | es2024, dom | node | contract, domain, review-layer, library-page, support, `test/unit` |
 | `scripts` | es2024 | node | nothing (its `.mts` files and `eslint-rules/`) |

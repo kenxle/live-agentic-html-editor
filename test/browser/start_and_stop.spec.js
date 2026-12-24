@@ -923,7 +923,8 @@ test.describe("a start that fails", () => {
           breaker.at = 0;
           if (error !== null) {
             found.failed += 1;
-            for (const [, maker] of (breaker.stack || "").matchAll(/at (create\w+|install|start\w*|bind\w+|watchPage) /g)) makers.add(maker);
+            // Chromium writes "at maker (", Firefox and WebKit "maker@".
+            for (const [, maker] of (breaker.stack || "").matchAll(/(?:at |^)(create\w+|install|start\w*|bind\w+|watchPage)(?: \(|@)/gm)) makers.add(maker);
             if (!String(error.message).startsWith("broke ") || booted() !== null) found.wrong.push(at + ": " + error.message);
           } else {
             found.whole = breaker.stack === null;
