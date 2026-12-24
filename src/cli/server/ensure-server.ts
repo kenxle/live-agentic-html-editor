@@ -20,7 +20,7 @@ import { helperPredatesSource, REASON as OLDER_THAN_CODE, sourceRootsOf } from "
 import { readStopMarker, stopMessage } from "../../server/system/stop-hold.ts";
 import { LIMITS, pause } from "./ask-server.ts";
 import { BIN, CLONE } from "./clone.ts";
-import { findServer, isOnRecord, lookOnce, whyNoRecord, whyUnusable } from "./find-server.ts";
+import { findServer, isOnRecord, lookOnce, whyUnusable } from "./find-server.ts";
 import type { FoundServer, UnusableServer } from "./find-server.ts";
 import { stopServer } from "./stop-server.ts";
 
@@ -234,8 +234,6 @@ export async function replaceServer(
   if (stopped.state !== "stopped") {
     const now = await findServer(dir, port);
     if (now.state === "ours" && now.health.started_at !== old.started_at) return { state: "running", health: now.health, change: "none" };
-    const noRecord = now.state === "ours" ? whyNoRecord(dir, now.health) : null;
-    if (noRecord !== null) return failed(noRecord);
     if (now.state !== "none") {
       return stopped.state === "none"
         ? failed("refusing to replace an older helper whose process identity cannot be verified", "unidentified")
