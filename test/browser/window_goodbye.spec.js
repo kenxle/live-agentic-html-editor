@@ -205,16 +205,14 @@ test.describe("closing the window hands the review back", () => {
       // A person goes on working, and an 80 KB comment is over what a closing page may send.
       await first.page.mouse.move(40, 40);
       await first.page.keyboard.press("Shift");
-      const queued = await first.page.evaluate((made) => {
-        const { sync, allStore, review, page: where } = window.__lahe.handle;
-        const item = Object.assign(made, {
-          page_origin: where.origin || location.origin,
-          page_path: where.path || location.pathname
-        });
+      const at = new URL(first.page.url());
+      const long = newItem({ kind: "comment", state: "ready", note: "w".repeat(80000), page_origin: at.origin, page_path: at.pathname });
+      const queued = await first.page.evaluate((item) => {
+        const { sync, allStore, review } = window.__lahe.handle;
         allStore.write(review, item);
         sync.recordItem(item, { immediate: "ready" });
         return sync.status().queued;
-      }, newItem({ kind: "comment", state: "ready", note: "w".repeat(80000) }));
+      }, long);
       expect(queued).toBeGreaterThan(0);
       await pollPage(first.page, () => window.__lahe.handle.sync.status().queued === 0, undefined, {
         message: "the long comment to be stored"

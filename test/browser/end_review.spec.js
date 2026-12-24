@@ -339,21 +339,25 @@ test.describe("the reviewer ends the review from the rail", () => {
     // door their last keystrokes are ordinarily still in the outbox. Queueing
     // the event and pressing the door in ONE synchronous block is that moment,
     // with no timing left to luck: nothing can have flushed in between.
-    const pressed = await page.evaluate((made) => {
+    const at = new URL(page.url());
+    const keystroke = newItem({
+      kind: "comment",
+      state: "ready",
+      note: LAST_TYPED,
+      page_origin: at.origin,
+      page_path: at.pathname,
+      page_title: await page.title(),
+      page_seq: 1
+    });
+    const pressed = await page.evaluate((item) => {
       const handle = window.__lahe.handle;
-      const item = Object.assign(made, {
-        page_origin: window.location.origin,
-        page_path: window.location.pathname,
-        page_title: document.title,
-        page_seq: 1
-      });
       handle.sync.recordItem(item);
       const root = window.__lahe.rail.tabBody("active").getRootNode();
       root.querySelector(".endbtn").click();
       const queued = handle.sync.status().queued;
       root.querySelector(".endpanel__go").click();
       return { queued: queued, item: item.id };
-    }, newItem({ kind: "comment", state: "ready", note: LAST_TYPED }));
+    }, keystroke);
     expect(pressed.queued, "the keystroke really was unsent when End review was pressed").toBeGreaterThan(0);
 
     const ended = await pollUntil(

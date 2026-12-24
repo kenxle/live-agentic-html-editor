@@ -237,7 +237,6 @@ function build(ground: Ground, startsSync: boolean, down: TakeDown, teardown: ()
     loading,
     hasActed: () => activity.since() < Infinity
   });
-  if (rail.isPresenting()) access.present(true);
 
   loading.whenPlaced(access.placed);
   loading.whenIn(() => {

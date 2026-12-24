@@ -234,7 +234,7 @@ test.describe("the takeover walk, on the real boot", () => {
         };
         const takeover = sync.takeover;
         sync.takeover = () => takeover().then((answer) => (window.__answer = answer));
-      });
+      }, failures.failure("SECOND_WINDOW_REFUSED", "left over"));
       await winA.getByRole("button", { name: "Review here" }).first().click();
       await pollPage(winA, () => !!window.__answer, undefined, { message: "the takeover to end" });
       expect(await winA.evaluate(() => window.__answer.why)).toBe("no_answer");

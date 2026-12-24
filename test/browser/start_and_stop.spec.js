@@ -701,6 +701,24 @@ test.describe("what a load says", () => {
     expect(seen).toEqual({ open: true, read: {} });
   });
 
+  for (const refuse of [true, false]) {
+    test("holds: an edit that a dead page left open is " + (refuse ? "left alone by a window that is refused" : "committed by the window that holds the review"), async ({ page }) => {
+      await answerInPage(page, { refuse });
+      const doc = putDoc();
+      const item = createFixtures({ seed: "start-stop", page: { origin: site.origin, path: doc.where } }).edit({
+        state: "draft",
+        before: PARAGRAPHS[0],
+        after: "Honestly. " + PARAGRAPHS[0]
+      });
+      await keepRecord(page, doc, item);
+      await page.goto(doc.url);
+      await booted(page);
+      await pollPage(page, (no) => { const { sync } = window.__lahe.handle; return no ? sync.isReadOnly() : sync.lockState().helperGranted; }, refuse, { message: "the answer to the claim", timeoutMs: 20000 });
+      await settled(page);
+      expect(await page.evaluate((id) => window.__lahe.itemById(id).state, item.id)).toBe(refuse ? "draft" : "ready");
+    });
+  }
+
   test("a window that was refused runs the page check when it gets the review", async ({ page }) => {
     const errors = errorsOn(page);
     await answerInPage(page, { refuse: true });
@@ -1513,6 +1531,22 @@ test.describe("a load in pieces", () => {
     }
     expect(pieces).toBeGreaterThan(8);
     expect(errors).toEqual([]);
+  });
+
+  test("holds: a page whose settling ends in the middle of a load is settled when the load is in, not before", async ({ page, browser }) => {
+    const doc = await prepare(page, browser);
+    await openAt(page, doc, 3);
+    const seen = await page.evaluate(async () => {
+      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      window.__lahe.handle.replay.noteSettling(0);
+      await frames();
+      const before = { settling: window.__lahe.handle.replay.isSettling(), settled: window.__lahe.settled() };
+      window.__toEnd();
+      await frames();
+      window.__toEnd();
+      return { before, after: window.__lahe.settled() };
+    });
+    expect(seen).toEqual({ before: { settling: false, settled: false }, after: true });
   });
 
   test("holds: Lahe that goes away has stopped talking and loading before it takes its keys off", async ({ page, browser }) => {

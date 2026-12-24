@@ -1699,38 +1699,46 @@ test.describe("a large review stays responsive", () => {
     await openEdit(page, "s11p3");
     await page.keyboard.type(" Committed words.", { delay: 5 });
     await page.evaluate(() => {
-      // Count the textContent reads made inside the page scan, and nothing else.
-      const sync = window.LAHE.sync;
-      const scan = sync.blockTextsIn;
+      // The textContent reads of each task that a timer or a key begins. A task
+      // that reads most of the page is a scan of it.
       const property = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      const MOST_OF_THE_PAGE = 2500;
+      let read = [];
       window.__scans = [];
-      sync.blockTextsIn = function (doc) {
-        const read = [];
-        Object.defineProperty(Node.prototype, "textContent", {
-          configurable: true,
-          enumerable: true,
-          set: property.set,
-          get: function () {
-            read.push(this);
-            return property.get.call(this);
-          }
-        });
-        let texts;
-        try {
-          texts = scan(doc);
-        } finally {
-          Object.defineProperty(Node.prototype, "textContent", property);
+      Object.defineProperty(Node.prototype, "textContent", {
+        ...property,
+        get: function () {
+          read.push(this);
+          return property.get.call(this);
         }
-        window.__scans.push({
-          // Set while the Escape that commits is still being handled.
-          inCommitTask: !!window.event && window.event.type === "keydown",
-          blocks: texts.length,
-          reads: read.length,
-          different: new Set(read).size,
-          containers: read.filter((el) => el.querySelector("p, li, div, section, h1, h2, h3")).length
-        });
-        return texts;
+      });
+      const taskOver = (inCommitTask) => {
+        if (read.length > MOST_OF_THE_PAGE) {
+          window.__scans.push({
+            inCommitTask,
+            blocks: window.__lahe.handle.reload.stableBlocks().length,
+            reads: read.length,
+            different: new Set(read).size,
+            containers: read.filter((el) => el.querySelector("p, li, div, section, h1, h2, h3")).length
+          });
+        }
+        read = [];
       };
+      const later = window.setTimeout;
+      window.setTimeout = (run, ...rest) =>
+        later.call(
+          window,
+          (...args) => {
+            taskOver(false);
+            run(...args);
+            taskOver(false);
+          },
+          ...rest
+        );
+      window.addEventListener("keydown", () => {
+        taskOver(false);
+        later.call(window, () => taskOver(true), 0);
+      }, { capture: true });
     });
     await commitEdit(page);
 
