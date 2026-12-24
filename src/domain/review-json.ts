@@ -13,12 +13,11 @@ import type {
   Kind,
   Placement,
   RegionRef,
-  ReplyStatus,
   RunBlock,
   SlideContext,
   SourceHint
 } from "../contract/record.ts";
-import type { Suggestion } from "../contract/replies.ts";
+import type { ReplyStatus, Suggestion } from "../contract/replies.ts";
 import { NEW_BLOCKS_MAX_BYTES } from "../contract/run-limits.ts";
 import { blockText } from "./block-text.ts";
 import { decodeEntities } from "./html-syntax.ts";

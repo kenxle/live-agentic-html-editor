@@ -1,7 +1,7 @@
 // read-when: Editing the skill, contract, CLI doc, serving docs or diagrams where they describe stable addresses or the login-item helper, or when this scripted grep fails.
 
 // V38 (R12, agents are told): the skill, the contract and its copies, the CLI
-// doc, the serving docs, the diagrams and the manifest describe stable
+// doc, the serving docs, and the diagrams describe stable
 // addresses and the always-on helper, and none of them still describes
 // per-session page servers or random ports. A scripted grep, so a sentence
 // that drifts back in fails the gate.
@@ -38,8 +38,7 @@ const FILES = [
   "docs/ongoing/LIBRARY.md",
   "docs/ongoing/STYLES.md",
   "docs/INSTALL.md",
-  "README.md",
-  "src/shared/manifest.js"
+  "README.md"
 ];
 
 // Wording that describes the retired serving model.

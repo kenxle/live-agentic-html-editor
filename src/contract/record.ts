@@ -4,11 +4,7 @@
 
 import type { ChoicePress } from "./choice.ts";
 import { isJsonObject } from "./json-object.ts";
-import { REPLY_STATUS, REPLY_STATUSES } from "./replies.ts";
 import type { ReplyStatus, Suggestion } from "./replies.ts";
-
-export { REPLY_STATUS, REPLY_STATUSES };
-export type { ReplyStatus };
 
 export const FIELD = {
   ID: "id",

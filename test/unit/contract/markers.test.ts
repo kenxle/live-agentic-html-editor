@@ -3,7 +3,6 @@
  */
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import {
   AUTHOR_REGION_ATTR,
@@ -172,16 +171,4 @@ test("the file-name title is recognized by its marker and value together", () =>
   assert.equal(isFileTitle(element()), false);
   assert.equal(isFileTitle(textIn(null)), false);
   assert.equal(isFileTitle(null), false);
-});
-
-test("the old path loads the same functions, in an ordinary object old code can write to", () => {
-  const load = createRequire(import.meta.url);
-  const old: unknown = load("../../../src/shared/markers.js");
-  assert.ok(typeof old === "object" && old !== null && "roleOf" in old);
-  assert.equal(old.roleOf, roleOf);
-  assert.equal(Reflect.get(old, "OVERLAY_ROOT_ID"), OVERLAY_ROOT_ID);
-  const replacement = (): null => null;
-  Reflect.set(old, "roleOf", replacement);
-  assert.equal(Reflect.get(old, "roleOf"), replacement);
-  Reflect.set(old, "roleOf", roleOf);
 });

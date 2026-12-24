@@ -13,7 +13,8 @@ import type { TickClock } from "../../../../../src/browser/review-layer/rail/rai
 import { createStore } from "../../../../../src/browser/review-layer/storage/store.ts";
 import type { Store } from "../../../../../src/browser/review-layer/storage/store.ts";
 import { failure } from "../../../../../src/contract/failures.ts";
-import { KIND, REPLY_STATUS, STATE } from "../../../../../src/contract/record.ts";
+import { KIND, STATE } from "../../../../../src/contract/record.ts";
+import { REPLY_STATUS } from "../../../../../src/contract/replies.ts";
 import type { Item } from "../../../../../src/contract/record.ts";
 import { deniedStorage, fakeStorage } from "../support/fake-storage.ts";
 import { REVIEW, record } from "../support/store-fixtures.ts";

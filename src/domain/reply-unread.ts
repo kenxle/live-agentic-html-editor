@@ -3,7 +3,7 @@
  */
 
 import { isJsonObject } from "../contract/json-object.ts";
-import { REPLY_STATUS } from "../contract/record.ts";
+import { REPLY_STATUS } from "../contract/replies.ts";
 import type { FoldedReply, Item } from "../contract/record.ts";
 import { isClosedByReviewer } from "./item-status.ts";
 import { toolRoundOf } from "./tool-round.ts";

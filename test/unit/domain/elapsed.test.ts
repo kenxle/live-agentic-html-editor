@@ -3,7 +3,6 @@
  */
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import { elapsedPhrase } from "../../../src/domain/elapsed.ts";
 
@@ -64,15 +63,4 @@ test("a start that is not a time is echoed rather than guessed at", () => {
 
 test("without a clock it measures from now", () => {
   assert.equal(elapsedPhrase(new Date(Date.now() - 4 * MINUTE).toISOString()), "for the last 4 minutes");
-});
-
-test("the old path loads the same function, in an ordinary object old code can write to", () => {
-  const load = createRequire(import.meta.url);
-  const old: unknown = load("../../../src/shared/elapsed.js");
-  assert.ok(typeof old === "object" && old !== null && "elapsedPhrase" in old);
-  assert.equal(old.elapsedPhrase, elapsedPhrase);
-  const replacement = (): string => "replaced";
-  Reflect.set(old, "elapsedPhrase", replacement);
-  assert.equal(Reflect.get(old, "elapsedPhrase"), replacement);
-  Reflect.set(old, "elapsedPhrase", elapsedPhrase);
 });

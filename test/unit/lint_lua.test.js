@@ -41,10 +41,3 @@ test("a good Lua file passes, and is never run", { skip: noChecker }, () => {
 test("the shipped pandoc filter passes", { skip: noChecker }, () => {
   assert.equal(luaSyntaxError(path.join(__dirname, "..", "..", "src", "server", "rendering", "lahe_render.lua"), checker), null);
 });
-
-test("the manifest gives the Lua filter an owner, as it does every file under src/", () => {
-  const manifest = require("../../src/shared/manifest.js");
-  const all = [].concat(manifest.LAYER_FILES, manifest.NON_BUNDLE_FILES, manifest.CATALOG_PAGE)
-    .map((e) => (typeof e === "string" ? e : e.path));
-  assert.ok(all.includes("src/server/rendering/lahe_render.lua"));
-});

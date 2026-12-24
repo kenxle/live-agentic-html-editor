@@ -20,7 +20,6 @@ const assert = require("node:assert/strict");
 
 const exporter = require("../../src/browser/review-layer/review/export.ts");
 const failures = require("../../src/contract/failures.ts");
-const manifest = require("../../src/shared/manifest.js");
 const fixtures = require("../support/data/record-fixtures.ts").createFixtures({ seed: "3c-export" });
 
 const REVIEW = "rev_export";
@@ -191,14 +190,6 @@ test("the copy and export failure codes are in the one code list", () => {
   assert.ok(failures.CODE_NAMES.includes("COPY_FAILED"));
   assert.ok(failures.CODE_NAMES.includes("EXPORT_FAILED"));
   assert.equal(failures.describe("COPY_FAILED").surface, failures.SURFACE.FAILURES_LIST);
-});
-
-test("export.js is 3C's, and it is no longer a planned file", () => {
-  assert.equal(manifest.ownerOf("src/layer/export.js"), "3C");
-  assert.equal(
-    manifest.plannedFiles().some((entry) => entry.path === "src/layer/export.js"),
-    false
-  );
 });
 
 // ---------------------------------------------------------------------------

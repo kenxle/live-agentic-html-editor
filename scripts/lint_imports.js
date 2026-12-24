@@ -1,9 +1,9 @@
 /*
- * read-when: Lint reports a package import in an old .js file under src/ or bin/, or you are changing that check.
+ * read-when: Lint reports a package import in a .js file in bin/, or you are changing that check.
  */
 
-// Lint check 5: an old .js file under src/ or in bin/ loads only a relative path
-// or one of Node's own modules. Lahe has no runtime dependencies, and ESLint's
+// Lint check 5: a .js file in bin/ loads only a relative path or one of Node's
+// own modules. Lahe has no runtime dependencies, and ESLint's
 // no-restricted-imports only covers the .ts files, so without this a
 // require("esbuild") in a .js file would pass the gate and break every clone
 // that never ran npm install.
@@ -95,26 +95,13 @@ function packageImports(files, root) {
   return problems;
 }
 
-function walk(dir, out) {
-  if (!fs.existsSync(dir)) return out;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "node_modules") continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(full, out);
-    else if (entry.isFile() && entry.name.endsWith(".js")) out.push(full);
-  }
-  return out;
-}
-
-/** Every .js file under src/ and directly in bin/. */
+/** Every .js file directly in bin/. */
 function filesToCheck(root) {
   const bin = path.join(root, "bin");
-  const binFiles = fs.existsSync(bin)
-    ? fs.readdirSync(bin, { withFileTypes: true })
-        .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
-        .map((entry) => path.join(bin, entry.name))
-    : [];
-  return walk(path.join(root, "src"), []).concat(binFiles).sort();
+  return fs.readdirSync(bin, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
+    .map((entry) => path.join(bin, entry.name))
+    .sort();
 }
 
 module.exports = { packageImports, filesToCheck };

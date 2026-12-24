@@ -10,7 +10,6 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const build = require("../../scripts/build-layer.js");
-const manifest = require("../../src/shared/manifest.js");
 const pkg = require("../../package.json");
 
 const VERSION = new RegExp("^" + pkg.version.replace(/\./g, "\\.") + "\\+[0-9a-f]{12}$");
@@ -72,7 +71,7 @@ test("the repo builds two files: the review layer and the Library page, the same
   const outputs = await build.buildAll();
   assert.deepEqual(
     outputs.map((output) => output.output),
-    [manifest.BUNDLE_OUTPUT, manifest.LIBRARY_OUTPUT]
+    [build.BUNDLE_OUTPUT, build.LIBRARY_OUTPUT]
   );
   assert.deepEqual(await build.buildAll(), outputs);
 });
@@ -92,7 +91,7 @@ test("the layer says one version on window.LAHE, in its first lines and as its o
 
 test("each file is built from one entry, which imports the rest", () => {
   assert.deepEqual(
-    [manifest.builtFiles(), manifest.libraryFiles()].map((entries) => entries.map((entry) => entry.path)),
-    [["src/browser/review-layer/main.ts"], ["src/browser/library-page/main.ts"]]
+    build.BUNDLES.map((file) => [file.output, file.entry]),
+    [["dist/lahe-layer.js", "src/browser/review-layer/main.ts"], ["dist/lahe-library.js", "src/browser/library-page/main.ts"]]
   );
 });

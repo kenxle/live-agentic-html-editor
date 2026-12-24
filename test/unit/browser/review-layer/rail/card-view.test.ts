@@ -7,7 +7,8 @@ import { test } from "node:test";
 import { cardView, drawnState, sameTurns } from "../../../../../src/browser/review-layer/rail/card-view.ts";
 import type { CardInputs, CardView, TurnView } from "../../../../../src/browser/review-layer/rail/card-view.ts";
 import { failure } from "../../../../../src/contract/failures.ts";
-import { KIND, PLACEMENT, REPLY_STATUS, STATE } from "../../../../../src/contract/record.ts";
+import { KIND, PLACEMENT, STATE } from "../../../../../src/contract/record.ts";
+import { REPLY_STATUS } from "../../../../../src/contract/replies.ts";
 import type { ArchivedReply, FoldedReply, Item } from "../../../../../src/contract/record.ts";
 import { newItem } from "../../../../../src/domain/item-revisions.ts";
 

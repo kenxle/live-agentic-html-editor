@@ -4,7 +4,8 @@
 
 import { validateChoice } from "./choice.ts";
 import { isJsonObject } from "./json-object.ts";
-import { FIELD, KIND, KINDS, REPLY_STATUSES, STATE, STATES, isItemState, isKind } from "./record.ts";
+import { FIELD, KIND, KINDS, STATE, STATES, isItemState, isKind } from "./record.ts";
+import { REPLY_STATUSES } from "./replies.ts";
 import type { Item } from "./record.ts";
 
 function isReplyStatus(value: unknown): boolean {

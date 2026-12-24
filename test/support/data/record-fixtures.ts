@@ -3,7 +3,8 @@
  */
 
 import type { JsonObject } from "../../../src/contract/json-object.ts";
-import { KIND, PLACEMENT, REPLY_STATUS, STATE, emptyContext, emptyRegion } from "../../../src/contract/record.ts";
+import { KIND, PLACEMENT, STATE, emptyContext, emptyRegion } from "../../../src/contract/record.ts";
+import { REPLY_STATUS } from "../../../src/contract/replies.ts";
 import type { Item, Kind, LostAnchor, Region, RegionRef, RunBlock, SourceHint } from "../../../src/contract/record.ts";
 import { NEW_BLOCKS_MAX } from "../../../src/contract/run-limits.ts";
 import { bumpRev, newItem } from "../../../src/domain/item-revisions.ts";

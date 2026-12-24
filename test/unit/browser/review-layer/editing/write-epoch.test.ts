@@ -3,7 +3,6 @@
  */
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import {
   createEpoch,
@@ -260,17 +259,4 @@ test("the module's functions are one epoch, shared by everyone who imports them"
   assert.equal(takePendingExternal(), true);
   assert.equal(takePendingExternal(), false);
   remove();
-});
-
-test("the old path hands out the same functions, so old code and the module share the one page epoch", async () => {
-  const load = createRequire(import.meta.url);
-  const old: unknown = load("../../../../../src/shared/epoch.js");
-  assert.ok(typeof old === "object" && old !== null && "write" in old);
-  assert.equal(old.write, write);
-  assert.equal(Reflect.get(old, "isWriting"), isWriting);
-  assert.equal(Reflect.get(old, "onIdle"), onIdle);
-  assert.equal(Reflect.get(old, "noteExternalMutation"), noteExternalMutation);
-  assert.equal(Reflect.get(old, "takePendingExternal"), takePendingExternal);
-  assert.equal(Reflect.has(old, "shared"), false, "the old second surface is gone");
-  await nextTask();
 });

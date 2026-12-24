@@ -2,7 +2,8 @@
  * read-when: Changing a sentence of the Done tab or of an answer's toast.
  */
 
-import { REPLY_STATUS, isChoice, isHandEdit } from "../../../../contract/record.ts";
+import { isChoice, isHandEdit } from "../../../../contract/record.ts";
+import { REPLY_STATUS } from "../../../../contract/replies.ts";
 import type { FoldedReply, Item } from "../../../../contract/record.ts";
 import { isClosedByReviewer } from "../../../../domain/item-status.ts";
 import { reviewerNote } from "../../../../domain/page-check.ts";

@@ -12,7 +12,8 @@ import { REFUSAL, chipDetail, createChoices, judge } from "../../../../../src/br
 import type { ChoiceEvent, ChoiceGate, Choices } from "../../../../../src/browser/review-layer/review/choices.ts";
 import { CHOICE_TOKEN_RULE } from "../../../../../src/contract/choice.ts";
 import type { Failure } from "../../../../../src/contract/failures.ts";
-import { REPLY_STATUS, STATE } from "../../../../../src/contract/record.ts";
+import { STATE } from "../../../../../src/contract/record.ts";
+import { REPLY_STATUS } from "../../../../../src/contract/replies.ts";
 import type { Item } from "../../../../../src/contract/record.ts";
 import { folded } from "../../../domain/support/items.ts";
 import { FakeDocument, FakeElement } from "../support/fake-page.ts";

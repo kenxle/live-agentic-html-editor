@@ -4,10 +4,12 @@
  */
 
 import assert from "node:assert/strict";
+import childProcess from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 import type { TestContext } from "node:test";
+import { CLONE } from "../../../../src/cli/server/clone.ts";
 import { runStatus } from "../../../../src/cli/status/run-status.ts";
 import type { Queued } from "../../../../src/cli/watch/codex-queue.ts";
 import { codexRegistry } from "../../../../src/cli/watch/codex-registry.ts";
@@ -227,4 +229,14 @@ describe("handing a wake to Codex", () => {
     assert.equal(h.asked(), 0);
     assert.equal(fs.existsSync(deliveredPath(h.dir, "s_codex")), false);
   });
+});
+
+test("the watcher starts when its file is run", () => {
+  const env = { ...process.env };
+  delete env["CODEX_THREAD_ID"];
+  delete env["CODEX_SESSION_ID"];
+  const entry = path.join(CLONE, "src", "cli", "watch", "codex-worker.ts");
+  const ran = childProcess.spawnSync(process.execPath, [entry], { encoding: "utf8", env, timeout: 60000 });
+  assert.equal(ran.status, 4, ran.stderr);
+  assert.notEqual(ran.stderr, "");
 });

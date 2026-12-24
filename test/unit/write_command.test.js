@@ -264,11 +264,6 @@ test("an ordinary lahe review is not a notes review", async (t) => {
   assert.equal(projected(r.state, reviewIdOf(out.stdout)).review.notes, false);
 });
 
-test("write.js exists, so the manifest no longer lists it as planned", () => {
-  const manifest = require("../../src/shared/manifest.js");
-  assert.equal(manifest.plannedFiles().some((entry) => entry.path === "src/cli/commands/write.js"), false);
-});
-
 // --- Fix round F3 -----------------------------------------------------------
 
 // Adversary review 5 / design call 7.

@@ -15,8 +15,6 @@ import {
   PLACEMENT,
   PLACEMENTS,
   REPLY_STAMP_MAX,
-  REPLY_STATUS,
-  REPLY_STATUSES,
   RUN_FIELDS,
   STATE,
   STATES,
@@ -36,7 +34,6 @@ import {
   isToolRoundName
 } from "../../../src/contract/record.ts";
 import type { FieldName, Item } from "../../../src/contract/record.ts";
-import * as replies from "../../../src/contract/replies.ts";
 import { newItem } from "../../../src/domain/item-revisions.ts";
 import { PAGE } from "../domain/support/items.ts";
 import { label } from "./support/untyped.ts";
@@ -126,13 +123,6 @@ test("there are exactly four states, and question and reopened are not among the
   assert.equal(isItemState("question"), false, "a question is a reply status");
   assert.equal(isItemState("reopened"), false, "reopening is a transition");
   assert.equal(isItemState(undefined), false);
-});
-
-test("the reply statuses read through the record are the objects replies.ts exports", () => {
-  assert.ok(REPLY_STATUS === replies.REPLY_STATUS);
-  assert.ok(REPLY_STATUSES === replies.REPLY_STATUSES);
-  assert.deepEqual([...REPLY_STATUSES].sort(), ["handled", "not_handled", "question"]);
-  assert.equal(REPLY_STATUS.QUESTION, "question");
 });
 
 test("the pinned constants keep their spelling", () => {

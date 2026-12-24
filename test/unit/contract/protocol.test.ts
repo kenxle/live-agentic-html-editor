@@ -1,9 +1,8 @@
 /*
- * read-when: Changing src/contract/protocol.ts, the forwarder at src/shared/protocol.js, or when one of these tests fails.
+ * read-when: Adding a name to a module of the wire contract, moving one or removing one, or when one of these tests fails.
  */
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import * as agentCommands from "../../../src/contract/agent-commands.ts";
 import * as agentLiveness from "../../../src/contract/agent-liveness.ts";
@@ -75,26 +74,10 @@ const GONE = [
   "overdue"
 ];
 
-const load = createRequire(import.meta.url);
+const ALL: Readonly<Record<string, unknown>> = Object.fromEntries(MODULES.flatMap((module) => Object.entries(module)));
 
-function forwarded(): Readonly<Record<string, unknown>> {
-  const old: unknown = load("../../../src/shared/protocol.js");
-  assert.ok(isJsonObject(old));
-  return old;
-}
-
-function sorted(object: Readonly<Record<string, unknown>>): string[] {
-  return Object.keys(object).sort();
-}
-
-test("the old path hands back every export of the seventeen modules under its own name, and the same values", () => {
-  const old = forwarded();
-  const union = new Set(MODULES.flatMap((module) => Object.keys(module)));
-  assert.deepEqual(sorted(old), [...union].sort());
-  assert.deepEqual(sorted(old), NAMES);
-  for (const module of MODULES) {
-    for (const [name, value] of Object.entries(module)) assert.equal(old[name], value, name);
-  }
+test("the seventeen modules of the wire contract export these names", () => {
+  assert.deepEqual(Object.keys(ALL).sort(), NAMES);
 });
 
 test("no module exports a name another one already exports", () => {
@@ -108,23 +91,12 @@ test("no module exports a name another one already exports", () => {
 });
 
 test("the names removed or moved off the protocol are gone, including the two functions that hung on AGENT_LIVENESS", () => {
-  const old = forwarded();
-  for (const name of GONE) assert.equal(Object.hasOwn(old, name), false, name);
-  const liveness = old["AGENT_LIVENESS"];
+  for (const name of GONE) assert.equal(Object.hasOwn(ALL, name), false, name);
+  const liveness = ALL["AGENT_LIVENESS"];
   assert.ok(isJsonObject(liveness));
   assert.equal(Object.hasOwn(liveness, "handoffMessage"), false);
   assert.equal(Object.hasOwn(liveness, "overdue"), false);
-  assert.equal(typeof old["handoffMessage"], "function");
-  assert.equal(typeof old["livenessOverdue"], "function");
-  assert.equal(typeof old["legacyPickupNote"], "function");
-});
-
-test("the old path is an ordinary object old code and tests may write to", () => {
-  const old = forwarded();
-  const original = old["isSafeId"];
-  const replacement = (): boolean => true;
-  Reflect.set(old, "isSafeId", replacement);
-  assert.equal(Reflect.get(old, "isSafeId"), replacement);
-  Reflect.set(old, "isSafeId", original);
-  assert.equal(Reflect.get(old, "isSafeId"), original);
+  assert.equal(typeof ALL["handoffMessage"], "function");
+  assert.equal(typeof ALL["livenessOverdue"], "function");
+  assert.equal(typeof ALL["legacyPickupNote"], "function");
 });

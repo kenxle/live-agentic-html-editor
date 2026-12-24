@@ -1,4 +1,4 @@
-// read-when: Changing the forwarder at src/shared/record.js, adding or removing an export of a record module, or when one of these tests fails.
+// read-when: Adding or removing an export of a record module, or when one of these tests fails.
 
 "use strict";
 
@@ -23,7 +23,7 @@ const NAMES = [
   "CHOICE_STATE", "CHOICE_TOKEN", "CHOICE_TOKEN_RULE", "CLASS_DATA", "CLASS_INSTRUCTION", "CLOSED_BY_REVIEWER",
   "FIELD", "FIELD_CLASS", "FILE_ORIGIN", "INSTRUCTION_PATHS", "INTENT_FIELDS", "KIND", "KINDS",
   "LEGACY_PAGE_CHECK_NOTE", "NEW_BLOCKS_MAX", "NEW_BLOCKS_MAX_BYTES", "PAGE_CHECK_NOTES", "PAGE_CHECK_STAMP_NOTE",
-  "PLACEMENT", "PLACEMENTS", "REPLY_STAMP_MAX", "REPLY_STATUS", "REPLY_STATUSES", "REVERT_DELETE", "REVERT_EDIT",
+  "PLACEMENT", "PLACEMENTS", "REPLY_STAMP_MAX", "REVERT_DELETE", "REVERT_EDIT",
   "REVERT_FORMAT", "RUN_FIELDS", "RUN_HISTORY_KEEP", "RUN_RECORD_MAX_BYTES", "RUN_TAKEBACK_LINE",
   "RUN_TAKEBACK_TAG_LINE", "STAMP_SOURCE_EXTENSIONS", "STATE", "STATES", "SUBJECT_SRC_REF", "TOOL_ROUND",
   "USE_FIXES_CHANGE", "acceptPageText", "acceptedPageTexts", "anchorTagOf", "anchorTypeName", "anchorTypeOfTag",
@@ -42,11 +42,11 @@ const NAMES = [
   "toolRoundOf", "unseenReplyIds", "validateChoice", "validateItem", "validateRun"
 ];
 
-test("the old record path carries exactly the record's names", () => {
+test("the record's modules export exactly the record's names", () => {
   assert.deepEqual(Object.keys(record).sort(), [...NAMES].sort());
 });
 
-test("no two record modules export one name, and each name is the module's own export", () => {
+test("no two record modules export one name, and together they export every name", () => {
   const owners = new Map();
   for (const file of MODULES) {
     for (const [name, value] of Object.entries(require(path.join(SRC, file)))) {
@@ -56,17 +56,6 @@ test("no two record modules export one name, and each name is the module's own e
     }
   }
   assert.equal(owners.size, NAMES.length);
-});
-
-test("the forwarder is a plain object old code and tests can replace a function on", () => {
-  const kept = record.newItem;
-  const stub = () => null;
-  record.newItem = stub;
-  try {
-    assert.equal(record.newItem, stub);
-  } finally {
-    record.newItem = kept;
-  }
 });
 
 test("no record module holds a literal NUL byte, so grep reads it as text", () => {

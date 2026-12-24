@@ -247,7 +247,7 @@
      * folded reply would land: the record's state moves to `not_handled` and
      * it carries the reply, with no other field touched (same rev, same
      * before/after). A refused edit is not replayed, and typing in its
-     * passage opens a new card (src/layer/editing.js, releasedBlock).
+     * passage opens a new card (src/browser/review-layer/editing/).
      */
     markNotHandled: function (selector, reason) {
       var item = itemForRegion(selector);
@@ -255,7 +255,7 @@
       var next = Object.assign({}, item);
       next[record.FIELD.STATE] = record.STATE.NOT_HANDLED;
       next[record.FIELD.REPLY] = {
-        status: record.REPLY_STATUS.NOT_HANDLED,
+        status: LAHE.protocol.REPLY_STATUS.NOT_HANDLED,
         reason: reason || "left for the reviewer"
       };
       store.write(reviewId, next);

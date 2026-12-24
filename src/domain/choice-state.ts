@@ -4,7 +4,8 @@
 
 import { CHOICE_STATE, isChoiceToken } from "../contract/choice.ts";
 import type { ChoiceState, ChoiceToken } from "../contract/choice.ts";
-import { REPLY_STATUS, STATE, isChoice } from "../contract/record.ts";
+import { STATE, isChoice } from "../contract/record.ts";
+import { REPLY_STATUS } from "../contract/replies.ts";
 import type { Item } from "../contract/record.ts";
 
 export function choiceStateOf(item: Item | null | undefined, kept: boolean): ChoiceState {

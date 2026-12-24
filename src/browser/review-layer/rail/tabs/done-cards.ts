@@ -3,7 +3,8 @@
  */
 
 import { markChrome } from "../../../../contract/markers.ts";
-import { REPLY_STATUS, STATE, isChoice } from "../../../../contract/record.ts";
+import { STATE, isChoice } from "../../../../contract/record.ts";
+import { REPLY_STATUS } from "../../../../contract/replies.ts";
 import type { Item } from "../../../../contract/record.ts";
 import { displayState, toolRoundOf } from "../../../../domain/tool-round.ts";
 import { choiceAnswerText } from "../choice-answer.ts";

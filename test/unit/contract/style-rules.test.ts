@@ -3,7 +3,6 @@
  */
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import {
   DESCRIPTION_MAX,
@@ -88,16 +87,4 @@ test("the id pattern the server re-exports matches exactly what the id check acc
   for (const sample of samples) {
     assert.equal(ID_PATTERN.test(sample), isStyleId(sample), JSON.stringify(sample));
   }
-});
-
-test("the old path loads the same functions, in an ordinary object old code can write to", () => {
-  const load = createRequire(import.meta.url);
-  const old: unknown = load("../../../src/shared/style_rules.js");
-  assert.ok(typeof old === "object" && old !== null && "isStyleId" in old);
-  assert.equal(old.isStyleId, isStyleId);
-  assert.equal(Reflect.get(old, "ID_PATTERN"), ID_PATTERN);
-  const replacement = (): boolean => true;
-  Reflect.set(old, "isStyleId", replacement);
-  assert.equal(Reflect.get(old, "isStyleId"), replacement);
-  Reflect.set(old, "isStyleId", isStyleId);
 });

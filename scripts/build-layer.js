@@ -51,7 +51,6 @@ var path = require("node:path");
 var crypto = require("node:crypto");
 var esbuild = require("esbuild");
 
-var manifest = require("../src/shared/manifest.js");
 var pkg = require("../package.json");
 
 var ROOT = path.join(__dirname, "..");
@@ -63,16 +62,19 @@ var TARGET = "es2022";
 
 var VERSION_PLACEHOLDER = "@@LAHE_BUILD_HASH@@";
 
+var BUNDLE_OUTPUT = "dist/lahe-layer.js";
+var LIBRARY_OUTPUT = "dist/lahe-library.js";
+
 var BUNDLES = [
   {
-    output: manifest.BUNDLE_OUTPUT,
+    output: BUNDLE_OUTPUT,
     title: "live-agentic-html-editor review layer",
-    entry: manifest.builtFiles()[0].path
+    entry: "src/browser/review-layer/main.ts"
   },
   {
-    output: manifest.LIBRARY_OUTPUT,
+    output: LIBRARY_OUTPUT,
     title: "live-agentic-html-editor Library page",
-    entry: manifest.libraryFiles()[0].path
+    entry: "src/browser/library-page/main.ts"
   }
 ];
 
@@ -154,7 +156,6 @@ function stop() {
 async function main() {
   var check = process.argv.indexOf("--check") !== -1;
   var built = await buildAll();
-  var planned = manifest.plannedFiles().length;
 
   if (check) {
     var stale = built.filter(function (file) {
@@ -180,7 +181,6 @@ async function main() {
     built.forEach(function (file) {
       process.stdout.write(file.output + " is current\n");
     });
-    process.stdout.write(planned + " files still planned\n");
     return;
   }
 
@@ -190,10 +190,12 @@ async function main() {
     fs.writeFileSync(full, file.contents, "utf8");
     process.stdout.write("wrote " + file.output + " (" + Buffer.byteLength(file.contents, "utf8") + " bytes)\n");
   });
-  process.stdout.write(planned + " files still planned\n");
 }
 
 module.exports = {
+  BUNDLE_OUTPUT: BUNDLE_OUTPUT,
+  LIBRARY_OUTPUT: LIBRARY_OUTPUT,
+  BUNDLES: BUNDLES,
   TARGET: TARGET,
   bundle: bundle,
   buildAll: buildAll,

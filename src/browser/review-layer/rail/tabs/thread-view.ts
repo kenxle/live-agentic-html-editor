@@ -2,8 +2,9 @@
  * read-when: Changing which earlier messages of a thread are folded away.
  */
 
-import { REPLY_STATUS } from "../../../../contract/record.ts";
-import type { ArchivedReply, Item, ReplyStatus, ThreadRound } from "../../../../contract/record.ts";
+import type { ArchivedReply, Item, ThreadRound } from "../../../../contract/record.ts";
+import { REPLY_STATUS } from "../../../../contract/replies.ts";
+import type { ReplyStatus } from "../../../../contract/replies.ts";
 import { REPLY_TEXT_MAX, boundData } from "../../../../domain/review-bounds.ts";
 import { chronologicalThread, threadOf } from "../../../../domain/thread.ts";
 import { isToolRound } from "../../../../domain/tool-round.ts";

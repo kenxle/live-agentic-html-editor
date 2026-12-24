@@ -25,7 +25,6 @@ read-when: Writing or debugging a spec that loads the review layer or the Librar
 "use strict";
 
 const build = require("../../../scripts/build-layer.js");
-const manifest = require("../../../src/shared/manifest.js");
 const path = require("node:path");
 
 // One build at a time, because the end of each stops the process they share.
@@ -58,12 +57,12 @@ async function contentsOf(output) {
 
 /** dist/lahe-layer.js as this worktree's source builds it. */
 function layerBundle() {
-  return contentsOf(manifest.BUNDLE_OUTPUT);
+  return contentsOf(build.BUNDLE_OUTPUT);
 }
 
 /** dist/lahe-library.js as this worktree's source builds it. */
 function libraryBundle() {
-  return contentsOf(manifest.LIBRARY_OUTPUT);
+  return contentsOf(build.LIBRARY_OUTPUT);
 }
 
 /** The layer with the inner names the specs read on window.LAHE. */

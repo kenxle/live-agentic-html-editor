@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { END_REVIEW, endReviewCounts, unfinishedSentence } from "../../../../../src/browser/review-layer/rail/end-review-words.ts";
-import { REPLY_STATUS, STATE, KIND } from "../../../../../src/contract/record.ts";
+import { STATE, KIND } from "../../../../../src/contract/record.ts";
+import { REPLY_STATUS } from "../../../../../src/contract/replies.ts";
 import type { Item } from "../../../../../src/contract/record.ts";
 import { newItem } from "../../../../../src/domain/item-revisions.ts";
 import type { NewItemInput } from "../../../../../src/domain/item-revisions.ts";

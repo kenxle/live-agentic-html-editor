@@ -11,6 +11,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const format = Object.assign({}, require("../../src/domain/review-json.ts"), require("../../src/domain/review-text.ts"), require("../../src/domain/review-bounds.ts"));
+const { REPLY_STATUS } = require("../../src/contract/replies.ts");
 const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/proofread.ts"));
 const gestures = require("../../src/domain/gestures.ts");
 const { createFixtures } = require("../support/data/record-fixtures.ts");
@@ -33,7 +34,7 @@ function longRun() {
 function asked(item, suggestions) {
   const q = Object.assign({}, item);
   q.reply = {
-    status: record.REPLY_STATUS.QUESTION,
+    status: REPLY_STATUS.QUESTION,
     agent: "agent",
     reason: null,
     text: "I placed your words as written. One fix you may want.",

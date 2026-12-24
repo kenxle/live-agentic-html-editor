@@ -2,7 +2,7 @@
  * read-when: An answer is told twice, too late, or not at all.
  */
 
-import { REPLY_STATUS } from "../../../../contract/record.ts";
+import { REPLY_STATUS } from "../../../../contract/replies.ts";
 import type { Item } from "../../../../contract/record.ts";
 import { needsToSeeReply, replyStamp } from "../../../../domain/reply-unread.ts";
 import { toolRoundOf } from "../../../../domain/tool-round.ts";

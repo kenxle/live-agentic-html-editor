@@ -1,0 +1,99 @@
+// read-when: Changing a name the browser specs read on window.LAHE, or when this test fails.
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const build = require("../../scripts/build-layer.js");
+
+const REPO_ROOT = path.join(__dirname, "..", "..");
+
+// The names a spec reads on window.LAHE come from test/support/layer/layer-tools.ts,
+// which is built as the page's file is. A name there is what its modules export,
+// but for createComments, which makes do without a store as the old one did.
+const EXPORTS = {
+  tabActive: ["createActiveTab"],
+  tabEdits: ["createEditsTab"],
+  anchor: [
+    "NEAR_MAX", "NOT_UNIQUE", "PROBE", "SKIP_TAGS", "STAMP_REASON", "authorNameOf", "descriptorFor", "eachElement",
+    "elementReadingOf", "findByStamp", "fingerprintOf", "foundContextFor", "headingOf", "isContainerOfBlocks",
+    "isDrawing", "isSkipped", "mint", "pageReadingOf", "pathOf", "readReference", "resolve", "scopeFor", "scopeOf",
+    "signatureOf", "subjectFor", "withPageReading", "wordsOf"
+  ],
+  pointing: ["bestGuess"],
+  protect: [
+    "BEFORE_MORPH_EVENTS", "FRAMEWORKS", "LAYER", "MINTED_REGION_ATTRIBUTE", "MORPH_EVENTS", "PROTECTED_ATTRIBUTE",
+    "SKIP_ATTRIBUTES", "counters", "displacedChange", "findRegion", "install", "isProtected", "mark", "noteCaret",
+    "onRelease", "openEditTest", "protectedBlocks", "protectedElement", "protectedItemId", "rebindTo", "regionKeyFor",
+    "release", "repairOpenEdit", "resetCounters", "snapshot", "snapshotAfterTyping", "touches", "uninstall", "useLayers",
+    "veto"
+  ],
+  replay: [
+    "BRANCH", "CONFLICT_TITLE", "CHECK_REOPEN_COOLDOWN_MS", "EARLIER_REVISION_MESSAGE", "KEEP_MINE_PARTIAL_MESSAGE", "PAGE_CHECK_REASON",
+    "QUIET_MAX_WAIT_MS", "QUIET_MS", "REASON", "SETTLE_AFTER_CHANGE_MS", "SETTLE_MAX_MS", "SETTLE_MS", "STAMP_LOST_NOTE",
+    "applyItem", "applyRecord", "beginReading", "bindElement", "boundIds", "cancelQuietPass", "clearConflict", "compare", "configure",
+    "conflictFor", "conflictIds", "context", "counters", "createMutationGate", "createSettling", "dropConflict",
+    "elementOf", "endDisplaced", "flagConflict", "followingTexts", "formattingLost", "isInertBatch", "isSettling", "lastPass",
+    "letGoOfConflicts", "locate", "markupSaysAfter", "missingEmphasis", "noteMutations", "noteSettling", "onSettled",
+    "pageCheckIds", "pageCheckOptions", "pageCheckReasonFor", "pageTextOf", "paintChoices", "quietPassPending", "replaying",
+    "resetCounters", "resolveConflict", "resultOf", "runPass", "schedule", "splitRegion", "splitWritePlan", "whenChosen"
+  ],
+  highlight: [
+    "CHANGED_MS", "NAME", "RAIL_ALLOWANCE_PROP", "SCHEME_ATTR", "SEND_TIP_CSS", "SURFACE_ID", "createHighlights",
+    "createPassingMarks", "fenceTypingKeys", "isLocked", "isTypingKey", "paintSendButton", "paintSendButtons",
+    "paintSendForField", "refusesWholeElement", "refusesWholePaint", "setLocked", "setSendTip", "shared"
+  ],
+  selection: [
+    "BLOCK_TAGS", "blockFor", "caretContainer", "caretNode", "containsCaret", "currentRange", "hasSelection",
+    "placeCaretAtStart", "selectedRange"
+  ],
+  blocks: [
+    "CONTAINER_TAGS", "canHoldRun", "hostFor", "insertPointAfter", "isContainerAnchor", "leafWalk", "leavesAbove", "leavesAfter", "runClashFor",
+    "runElementsFor", "startPointIn", "swapTag", "writeBlock"
+  ],
+  comments: [
+    "POPOVER_DELAY_MS", "POPOVER_KEYS", "createComments", "createPillOffer", "createSelectionPill", "elementForPick",
+    "headingTextFor", "offeredSelection", "placeOfElement", "spotFor", "targetOfElement", "targetOfSelection"
+  ],
+  editing: ["createEditing"],
+  overlay: [
+    "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
+    "CHEVRON_ICON", "COLLAPSED_LINE_MAX", "END_REVIEW", "EXIT_ICON", "EXIT_ICON_PATH", "FILTER", "FILTER_ICON",
+    "HAND_EDIT_ATTR", "LIMIT_SEPARATE_STORAGE_NO_HELPER", "MARK_DONE", "PDF", "PDF_ICON", "PDF_ICON_PATH",
+    "PILL_TITLE", "PRESENT", "RAIL_DEFAULT_CSS_WIDTH", "RAIL_EDGE_GAP", "RAIL_MIN_WIDTH", "SEARCH_MISS_ATTR",
+    "SEND_TIP_CSS", "STATUS", "STATUS_SHORT", "STATUS_TEXT", "STYLE_ICON", "STYLE_ICON_PATH", "TAB", "TABS",
+    "TOAST_FLING_MIN_PX", "TOAST_FLING_SPEED", "TOAST_GONE", "TOAST_MAX", "TOAST_SWIPE_MAX_PX", "TOAST_SWIPE_SLOP",
+    "activityAt", "ageLabel", "agentLine", "agesByItself", "bannerView", "captionTimeLabel", "choiceAnswerText",
+    "clampRailWidth", "clipAtWord", "collapsedLineText", "createPaneSearch", "createRail", "createSwipe",
+    "defaultRailWidth", "emptyPageLines", "endReviewCounts", "fillTurn", "fullTime", "isLocked", "isQuietDraft",
+    "isTabName", "isTypingKey", "isUnchangedDraft", "paintSendButton", "paintSendButtons", "paintSendForField",
+    "paneForItem", "placeIn", "runSummary", "sampleSwipeVelocity", "searchEmptyText", "searchMatches", "setLocked",
+    "setSendTip", "setTurnTime", "shouldDismissSwipe", "standingMessage", "standsBefore", "statusView",
+    "timestampLabel", "toastSwipeThreshold", "unfinishedSentence"
+  ],
+  store: ["createStore", "shared"],
+  zoom: [
+    "BUTTON_SIZE", "KEY_ZOOM", "MARGIN", "MAX_SCALE", "MIN_SCALE", "PAN_STEP", "buttonSpot", "createZoom", "fitView",
+    "imgQualifies", "percentLabel", "svgQualifies", "wheelFactor", "zoomAbout"
+  ]
+};
+
+test.after(() => build.stop());
+
+test("in a page each name for the tests holds what its modules export, each one a plain object a spec may write to", async () => {
+  const code = await build.bundle({ root: REPO_ROOT, entry: "test/support/layer/layer-tools.ts", title: "the names for the tests" });
+  const page = { document: { readyState: "loading", currentScript: null, addEventListener() {} }, crypto: globalThis.crypto };
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(code, page);
+  for (const name of Object.keys(EXPORTS)) {
+    const held = page.LAHE[name];
+    assert.deepEqual(Object.keys(held).sort(), [...EXPORTS[name]].sort(), name);
+    held.probe = name;
+    assert.equal(held.probe, name);
+  }
+  assert.equal(typeof page.LAHE.layer.boot, "function", "and the layer itself is there");
+});

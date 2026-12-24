@@ -1,4 +1,4 @@
-// read-when: Changing the lint check that old .js files under src/ and bin/ import no package (lint_imports.js), or when its tests fail.
+// read-when: Changing the lint check that a .js file in bin/ imports no package (lint_imports.js), or when its tests fail.
 
 "use strict";
 
@@ -39,7 +39,7 @@ test("relative paths and Node's own modules pass, with or without node:", (t) =>
       'var path = require("path");',
       'const fs = require("node:fs");',
       'const sibling = require("./sibling.js");',
-      'const up = require("../src/shared/manifest.js");',
+      'const up = require("../src/cli/main.ts");',
       'module.exports = { path, fs, sibling, up };'
     ].join("\n")
   });
@@ -68,13 +68,9 @@ test("a package named in a comment or a string is not an import", (t) => {
   assert.deepEqual(packageImports([path.join(dir, "src/c.js")], dir), []);
 });
 
-test("the files checked are every .js under src/ and in bin/", () => {
+test("the files checked are every .js in bin/", () => {
   const files = filesToCheck(REPO).map((file) => path.relative(REPO, file).split(path.sep).join("/"));
-  assert.ok(files.includes("bin/lahe.js"));
-  assert.ok(files.includes("bin/node_floor.js"));
-  assert.ok(files.includes("src/service/index.js"));
-  assert.ok(files.includes("src/layer/overlay.js"));
-  assert.ok(files.every((file) => /^(src\/.+|bin\/[^/]+)\.js$/.test(file)), "only .js under src/ and directly in bin/");
+  assert.deepEqual(files, ["bin/lahe.js", "bin/node_floor.js"]);
 });
 
 test("the real tree passes", () => {

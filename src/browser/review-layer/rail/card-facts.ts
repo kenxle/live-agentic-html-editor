@@ -3,7 +3,8 @@
  */
 
 import type { Failure } from "../../../contract/failures.ts";
-import { REPLY_STATUS, STATE } from "../../../contract/record.ts";
+import { STATE } from "../../../contract/record.ts";
+import { REPLY_STATUS } from "../../../contract/replies.ts";
 import type { Item, ItemState } from "../../../contract/record.ts";
 import { displayState } from "../../../domain/tool-round.ts";
 import type { StoredReply } from "../../../domain/values.ts";

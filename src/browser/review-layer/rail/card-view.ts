@@ -3,7 +3,8 @@
  */
 
 import type { Failure } from "../../../contract/failures.ts";
-import { KIND, REPLY_STATUS, STATE, isHandEdit } from "../../../contract/record.ts";
+import { KIND, STATE, isHandEdit } from "../../../contract/record.ts";
+import { REPLY_STATUS } from "../../../contract/replies.ts";
 import type { Item, ItemState, Kind } from "../../../contract/record.ts";
 import { isClosedByReviewer, isOutstanding } from "../../../domain/item-status.ts";
 import { displayState, toolRoundOf } from "../../../domain/tool-round.ts";

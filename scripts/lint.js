@@ -20,42 +20,22 @@
 //      plan: jsdom has no layout, no caret rectangles, no policy enforcement and
 //      no real key events, so every assertion that would catch the three
 //      symptoms is impossible in it. The rule stops being a slogan here.
-//   3. MANIFEST COMPLETENESS. Every file under src/, of any kind, appears exactly once across
-//      the lists src/shared/manifest.js exposes. A file with two owners is a
-//      merge conflict every time both touch it; a file with none is a thing
-//      nobody built. During the TypeScript migration three kinds of file are
-//      left out: .ts files (their folder is their owner, and the compiler's
-//      project references say what they may import), and the package.json and
-//      tsconfig.json files that make a folder an ES module TypeScript project.
-//      The one-line forwarders left at old paths are listed in FORWARDERS.
-//      The two browser entries are listed too, by their .ts paths, because
-//      the build reads them from there; a listed .ts path must exist.
+//   3. SOURCE KINDS. Under src/ stand .ts files, each folder's tsconfig.json and
+//      the pandoc filter, and nothing else. The folder is a file's owner, and
+//      the compiler's project references say what it may import. See
+//      lint_source_kinds.js.
 //   4. KEBAB-CASE .ts NAMES. Every .ts file under src/ is named in kebab-case,
 //      the standard the migration renames everything to.
-//   5. NO PACKAGE IMPORTS IN OLD .js. Every require(), import, export from and
-//      import() in a .js file under src/ or in bin/ names a relative path or a
-//      Node built-in. ESLint's no-restricted-imports covers the .ts files only;
-//      this covers the rest. See lint_imports.js.
+//   5. NO PACKAGE IMPORTS IN bin/. Every require(), import, export from and
+//      import() in a .js file in bin/ names a relative path or a Node built-in.
+//      ESLint's no-restricted-imports covers the .ts files only; this covers the
+//      rest. See lint_imports.js.
+//   6. NO IMPORT CYCLE among the .ts files under src/. See lint_cycles.js.
 //
 // tsc -b and ESLint run after this script in `npm run lint`; see
 // docs/ongoing/code/README.md. The walk skips docs/ and .claude/worktrees/:
 // the first holds one-off measurement scripts, the second holds whole copies of
 // the repo that each worktree lints for itself.
-//
-// THE THREE MANIFEST RULES, per the orchestrator's ruling on the seam:
-//
-//   a. Every file ON DISK under src/ appears exactly once across the lists.
-//   b. An entry carrying `planned: true` may be absent from disk. Those name a
-//      file a later task creates, and they are in the manifest early precisely
-//      so the ownership question has an answer before the file exists.
-//   c. Any other entry must exist on disk. That includes `cut: true` entries,
-//      which are on disk until the Phase 4B batch removes them and so need no
-//      special case.
-//
-// On the check being read GENERICALLY: it does not bind to today's entry names.
-// It takes every array the manifest exports, pulls a path out of each entry
-// (a bare string, or an object with a path-ish field), and compares that set
-// against the real tree.
 
 const { execFileSync } = require("node:child_process");
 const path = require("node:path");
@@ -230,151 +210,28 @@ if (jsdomHits.length > 0) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Manifest completeness
+// 3. Source kinds
 // ---------------------------------------------------------------------------
 
-const MANIFEST_PATH = "src/shared/manifest.js";
-const TS_PROJECT_FILES = new Set(["package.json", "tsconfig.json"]);
-const PATH_FIELDS = ["path", "file", "src", "source"];
+const { strayFiles } = require("./lint_source_kinds.js");
+const strays = strayFiles(root);
 
-function pathOf(entry) {
-  if (typeof entry === "string") return entry;
-  if (entry && typeof entry === "object") {
-    for (const field of PATH_FIELDS) {
-      if (typeof entry[field] === "string") return entry[field];
-    }
-  }
-  return null;
+if (strays.length > 0) {
+  fail("source-kinds", [
+    "Under src/ stand only .ts files, a folder's tsconfig.json and the pandoc filter.",
+    ""
+  ].concat(strays.map(function (file) {
+    return "  " + file;
+  })));
 }
-
-// Every array the manifest exports, flattened to the paths inside it. Read
-// generically on purpose: 0A-kernel is rewriting this file, and a check that
-// names LAYER_FILES and NON_BUNDLE_FILES would have to be rewritten with it.
-function manifestPaths(manifest) {
-  const counts = new Map();
-  const planned = new Set();
-  const lists = [];
-  Object.keys(manifest).forEach(function (key) {
-    const value = manifest[key];
-    if (!Array.isArray(value)) return;
-    const entries = value.filter(function (entry) {
-      const file = pathOf(entry);
-      return typeof file === "string" && file.indexOf("src/") === 0;
-    });
-    if (entries.length === 0) return;
-    lists.push(key);
-    entries.forEach(function (entry) {
-      const file = pathOf(entry);
-      counts.set(file, (counts.get(file) || 0) + 1);
-      if (entry && typeof entry === "object" && entry.planned === true) planned.add(file);
-    });
-  });
-  return { counts: counts, planned: planned, lists: lists };
-}
-
-function checkManifest() {
-  const manifestFile = path.join(root, MANIFEST_PATH);
-  if (!fs.existsSync(manifestFile)) {
-    fail("manifest", ["there is no " + MANIFEST_PATH + ", so no file in src/ has a stated owner."]);
-    return;
-  }
-
-  let manifest;
-  try {
-    manifest = require(manifestFile);
-  } catch (err) {
-    fail("manifest", [MANIFEST_PATH + " could not be loaded: " + err.message]);
-    return;
-  }
-
-  const { counts, planned, lists } = manifestPaths(manifest);
-  if (lists.length === 0) {
-    fail("manifest", [
-      MANIFEST_PATH + " exports no array holding src/ paths, so completeness cannot be checked.",
-      "The check reads every exported array and pulls a path out of each entry (a bare",
-      "string, or an object with a path field). Export the file list in one of those shapes."
-    ]);
-    return;
-  }
-
-  // Every file, not only .js: the pandoc filter is Lua, and a file of any kind
-  // under src/ ships and needs an owner. Not what a machine or an editor
-  // leaves beside them: dotfiles (.DS_Store, swap files) and backups. Not the
-  // migration's .ts files and project files either (see the header).
-  const onDisk = collectFiles(path.join(root, "src"), [], function (name) {
-    return (
-      name.charAt(0) !== "." &&
-      !/(~|\.orig|\.bak|\.swp|\.rej)$/.test(name) &&
-      !isTs(name) &&
-      !TS_PROJECT_FILES.has(name)
-    );
-  }).map(relative).sort();
-  const missing = onDisk.filter(function (file) {
-    return !counts.has(file);
-  });
-  const duplicated = Array.from(counts.entries())
-    .filter(function (entry) {
-      return entry[1] > 1;
-    })
-    .map(function (entry) {
-      return entry[0] + " (listed " + entry[1] + " times)";
-    });
-  // An entry with no file. `planned: true` says a later task creates it, which
-  // is the whole reason those entries are written before the file exists.
-  // Anything else with no file on disk is a manifest that has drifted from the
-  // tree, and the gate should say so. A .ts path is not in onDisk (see the
-  // header), but the manifest names the two browser entries by their .ts
-  // paths, so such a path only has to exist.
-  const phantom = Array.from(counts.keys())
-    .filter(function (file) {
-      if (planned.has(file)) return false;
-      if (isTs(file)) return !fs.existsSync(path.join(root, file));
-      return onDisk.indexOf(file) === -1;
-    })
-    .sort();
-
-  if (missing.length === 0 && duplicated.length === 0 && phantom.length === 0) return;
-
-  const lines = [
-    "Every file under src/ must appear exactly once across the manifest's lists (" +
-      lists.join(", ") +
-      ")."
-  ];
-  if (missing.length > 0) {
-    lines.push("");
-    lines.push("  NO OWNER (on disk, not in the manifest):");
-    missing.forEach(function (file) {
-      lines.push("    " + file);
-    });
-  }
-  if (duplicated.length > 0) {
-    lines.push("");
-    lines.push("  TWO OWNERS (listed more than once):");
-    duplicated.forEach(function (file) {
-      lines.push("    " + file);
-    });
-  }
-  if (phantom.length > 0) {
-    lines.push("");
-    lines.push("  IN THE MANIFEST, NOT ON DISK, AND NOT MARKED planned:");
-    phantom.forEach(function (file) {
-      lines.push("    " + file);
-    });
-    lines.push("");
-    lines.push("  A file a later task still has to create carries `planned: true`, and is");
-    lines.push("  allowed to be absent. Anything else here is drift between the two.");
-  }
-  fail("manifest", lines);
-}
-
-checkManifest();
 
 // ---------------------------------------------------------------------------
 // 4. Kebab-case .ts names
 // ---------------------------------------------------------------------------
 
 const KEBAB_TS = /^[a-z0-9]+(?:-[a-z0-9]+)*\.ts$/;
-const badNames = collectFiles(path.join(root, "src"), [], isTs)
+const sourceFiles = collectFiles(path.join(root, "src"), [], isTs);
+const badNames = sourceFiles
   .filter(function (file) {
     return !KEBAB_TS.test(path.basename(file));
   })
@@ -391,7 +248,7 @@ if (badNames.length > 0) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. No package imports in old .js
+// 5. No package imports in bin/
 // ---------------------------------------------------------------------------
 
 const { packageImports, filesToCheck } = require("./lint_imports.js");
@@ -399,11 +256,27 @@ const packageHits = packageImports(filesToCheck(root), root);
 
 if (packageHits.length > 0) {
   fail("no-package-imports", [
-    "A .js file under src/ or in bin/ may load only a relative path or a Node built-in.",
+    "A .js file in bin/ may load only a relative path or a Node built-in.",
     "Lahe has no runtime dependencies: a clone runs with no npm install.",
     ""
   ].concat(packageHits.map(function (hit) {
     return "  " + hit;
+  })));
+}
+
+// ---------------------------------------------------------------------------
+// 6. No import cycle
+// ---------------------------------------------------------------------------
+
+const { importCycles } = require("./lint_cycles.js");
+const cycles = importCycles(sourceFiles);
+
+if (cycles.length > 0) {
+  fail("import-cycle", [
+    "A module may not import itself through others. Move what both need into a file of its own.",
+    ""
+  ].concat(cycles.map(function (cycle) {
+    return "  " + cycle.map(relative).join(" -> ");
   })));
 }
 
@@ -437,5 +310,5 @@ console.log(
     luaSummary +
     ", no " +
     JSDOM_NAME +
-    ", manifest complete, kebab-case .ts names, no package imports in .js)"
+    ", only known kinds of file under src/, no import cycle, kebab-case .ts names, no package imports in bin/)"
 );

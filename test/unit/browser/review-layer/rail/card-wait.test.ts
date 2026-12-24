@@ -8,7 +8,8 @@ import { readAgentAnswer } from "../../../../../src/browser/review-layer/rail/ag
 import { cardWait, waitsOnAgent } from "../../../../../src/browser/review-layer/rail/card-wait.ts";
 import type { WaitFacts } from "../../../../../src/browser/review-layer/rail/card-wait.ts";
 import { STATUS } from "../../../../../src/browser/review-layer/rail/rail-names.ts";
-import { KIND, REPLY_STATUS, STATE } from "../../../../../src/contract/record.ts";
+import { KIND, STATE } from "../../../../../src/contract/record.ts";
+import { REPLY_STATUS } from "../../../../../src/contract/replies.ts";
 import type { Item } from "../../../../../src/contract/record.ts";
 import { newItem } from "../../../../../src/domain/item-revisions.ts";
 

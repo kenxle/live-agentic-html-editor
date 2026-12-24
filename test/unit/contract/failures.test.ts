@@ -3,7 +3,6 @@
  */
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import {
   ALIASES,
@@ -836,18 +835,6 @@ test("a report that fails for any other reason is still loud", () => {
       ),
     (thrown: unknown) => thrown === broken
   );
-});
-
-test("the old path loads the same functions, in an ordinary object old code can write to", () => {
-  const load = createRequire(import.meta.url);
-  const old: unknown = load("../../../src/shared/failures.js");
-  assert.ok(typeof old === "object" && old !== null && "failure" in old);
-  assert.equal(old.failure, failure);
-  assert.equal(Reflect.get(old, "CODES"), CODES);
-  const replacement = (): null => null;
-  Reflect.set(old, "failure", replacement);
-  assert.equal(Reflect.get(old, "failure"), replacement);
-  Reflect.set(old, "failure", failure);
 });
 
 test("the run refusal codes and card codes are failure codes, with the card's two sentences", () => {

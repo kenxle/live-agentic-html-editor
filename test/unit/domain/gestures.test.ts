@@ -4,7 +4,6 @@
  */
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import {
   BLOCK_TYPES,
@@ -810,16 +809,4 @@ test("a measure of zero is no measure at all, so it never reads as a gutter", ()
 test("a box with no gutter is an overlay scrollbar, which takes no space and receives no press", () => {
   const overlay = { contentWidth: 200, contentHeight: 100, boxWidth: 200, boxHeight: 100 };
   assert.equal(isScrollbarPress({ x: 199, y: 99, ...overlay }), false);
-});
-
-test("the old path loads the same functions, in an ordinary object old code can write to", () => {
-  const load = createRequire(import.meta.url);
-  const old: unknown = load("../../../src/shared/gestures.js");
-  assert.ok(typeof old === "object" && old !== null && "gestureFor" in old);
-  assert.equal(old.gestureFor, gestureFor);
-  assert.equal(Reflect.get(old, "TABLE"), TABLE);
-  const replacement = (): null => null;
-  Reflect.set(old, "hintFor", replacement);
-  assert.equal(Reflect.get(old, "hintFor"), replacement);
-  Reflect.set(old, "hintFor", hintFor);
 });

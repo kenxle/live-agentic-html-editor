@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import { parseEventLine } from "../../contract/events.ts";
 import type { LoggedEvent } from "../../contract/events.ts";
-import { REPLY_STATUS } from "../../contract/record.ts";
+import { REPLY_STATUS } from "../../contract/replies.ts";
 import { isUnreadReply } from "../../domain/reply-unread.ts";
 import type { Unread } from "../library/listed-parts.ts";
 import { continuesFold, createFold, foldEvents, itemsOf } from "../store/review-fold.ts";
