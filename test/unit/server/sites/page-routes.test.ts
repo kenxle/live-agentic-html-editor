@@ -53,7 +53,7 @@ function review(state: string, id: string, meta: Readonly<Record<string, unknown
 }
 
 async function serving(t: TestContext, state: string, sites: Sites, name: string, lines: string[]): Promise<World["ask"]> {
-  const routes = createPageRoutes({ dir: state, sites, log: { helperLog: (line) => lines.push(line) }, printedPort: () => 1483 });
+  const routes = createPageRoutes({ dir: state, sites, log: { serverLog: (line) => lines.push(line) }, printedPort: () => 1483 });
   const server = http.createServer((req, res) => {
     const host = req.headers["x-site"];
     try {

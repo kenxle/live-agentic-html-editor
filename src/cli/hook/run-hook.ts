@@ -5,8 +5,8 @@
 import fs from "node:fs";
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import type { CliExitCode } from "../../contract/agent-commands.ts";
-import { streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 import { decideStop } from "./stop-decision.ts";
 import type { StopFacts } from "./stop-decision.ts";
 

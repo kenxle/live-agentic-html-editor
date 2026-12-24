@@ -42,7 +42,7 @@ const SAID = "Say which week this is about.";
 
 const PARAGRAPH = "Runners come back too fast after a layoff, and the third week is where it shows.";
 
-function docHtml(helperOrigin, token, edition) {
+function docHtml(serverOrigin, token, edition) {
   const attrs = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>Steady Pace</title></head>\n' +
@@ -56,7 +56,7 @@ function docHtml(helperOrigin, token, edition) {
     '<div id="scroll-space" style="height: 3200px; width: 2400px"></div>\n' +
     "</main>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -68,14 +68,14 @@ function docHtml(helperOrigin, token, edition) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }
 
 /** What the agent does: rebuild the file the review was added at. */
-function rebuild(filePath, helperOrigin, token, edition) {
-  fs.writeFileSync(filePath, docHtml(helperOrigin, token, edition));
+function rebuild(filePath, serverOrigin, token, edition) {
+  fs.writeFileSync(filePath, docHtml(serverOrigin, token, edition));
   // The mtime is the signal, and a filesystem whose timestamps are coarse can
   // give two quick writes the same one. Stamping it forward makes the change
   // unambiguous rather than probable.

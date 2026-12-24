@@ -10,8 +10,8 @@ import { FILE_LIMIT } from "../rendering/markdown-links.ts";
 import { isMarkdown } from "../rendering/markdown-source.ts";
 import { within } from "../rendering/pandoc.ts";
 import { withTabIcon } from "../rendering/tab-icon.ts";
-import { createNoteOnce } from "../store/helper-log.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import { createNoteOnce } from "../store/server-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import { realOrNull } from "../store/real-paths.ts";
 import { pickReview } from "./file-review.ts";
 import type { PageReview } from "./file-review.ts";
@@ -28,7 +28,7 @@ import { candidateOf, decodePath, locate, mountPrefixOf, urlDirOf } from "./page
 import { spellingsFor } from "./page-records.ts";
 import { datedPage } from "./page-render.ts";
 import type { PageRender } from "./page-render.ts";
-import { currentHelperOrigin, placeNote, withoutReviewTag, withReviewTag } from "./served-tag.ts";
+import { currentServerOrigin, placeNote, withoutReviewTag, withReviewTag } from "./served-tag.ts";
 import type { SiteEntry } from "./site-entry.ts";
 import { registryFor } from "./site-registry.ts";
 import { drawSitePage } from "./site-render.ts";
@@ -37,7 +37,7 @@ import type { Sites } from "./sites.ts";
 export interface PageRoutesOptions {
   readonly dir: string;
   readonly sites: Sites;
-  readonly log?: HelperLog | null | undefined;
+  readonly log?: ServerLog | null | undefined;
   readonly printedPort?: (() => number | null) | undefined;
 }
 
@@ -89,7 +89,7 @@ export function createPageRoutes(options: PageRoutesOptions): PageRoutes {
 
   function libraryHref(): string {
     const port = printedPort();
-    return port === null ? currentHelperOrigin(dir) + route("catalog.page").path : libraryAddress(port);
+    return port === null ? currentServerOrigin(dir) + route("catalog.page").path : libraryAddress(port);
   }
 
   function sayOnce(key: string, line: string): void {
@@ -171,7 +171,7 @@ export function createPageRoutes(options: PageRoutesOptions): PageRoutes {
         if (!res.destroyed) answer(req, res, name, shown !== null);
       })
       .catch((error: unknown) => {
-        log?.helperLog("unhandled error serving a page of " + name + ": " + (error instanceof Error ? error.message : String(error)));
+        log?.serverLog("unhandled error serving a page of " + name + ": " + (error instanceof Error ? error.message : String(error)));
         if (res.headersSent) res.end();
         else ctx.answers.text(500, "could not serve this page\n");
       });

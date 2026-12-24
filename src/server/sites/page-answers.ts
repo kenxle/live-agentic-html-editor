@@ -19,8 +19,8 @@ import {
 import { clean } from "../rendering/style-check.ts";
 import { answer as styleAnswer, reservedRest, SEGMENT } from "../rendering/styles.ts";
 import type { StyleAnswer } from "../rendering/styles.ts";
-import { createNoteOnce } from "../store/helper-log.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import { createNoteOnce } from "../store/server-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import { LIBRARY_PATH } from "./served-tag.ts";
 
 export type Request = Pick<http.IncomingMessage, "method" | "url" | "headers">;
@@ -133,7 +133,7 @@ export function isPageLoad(req: Request): boolean {
 
 export function createPackagedFiles(options: {
   readonly dir: string;
-  readonly log: HelperLog | null;
+  readonly log: ServerLog | null;
 }): (answers: PageAnswers, decoded: string) => boolean {
   const { dir, log } = options;
   const notes = createNoteOnce(log, "pages: further notes of this kind are not logged until the helper restarts");

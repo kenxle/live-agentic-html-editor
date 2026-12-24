@@ -40,7 +40,7 @@ const { newItem } = require("../../src/domain/item-revisions.ts");
 const REVIEW = "window-goodbye";
 const PAGE_FILE = "page.html";
 
-function docHtml(helperOrigin, token) {
+function docHtml(serverOrigin, token) {
   const attrs = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>Steady Pace</title></head>\n' +
@@ -48,7 +48,7 @@ function docHtml(helperOrigin, token) {
     '<p id="body">Runners come back too fast after a layoff, and the third week is where it shows.</p>\n' +
     "</main>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -60,7 +60,7 @@ function docHtml(helperOrigin, token) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }
@@ -73,7 +73,7 @@ async function openHoldingWindow(browser, url) {
   await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {
     message: "the layer to boot from its script tag"
   });
-  await pollPage(page, () => window.__lahe.handle.sync.lockState().helperGranted === true, undefined, {
+  await pollPage(page, () => window.__lahe.handle.sync.lockState().serverGranted === true, undefined, {
     message: "the helper to grant this window the review"
   });
   return { context: context, page: page };
@@ -92,13 +92,13 @@ async function helperAnswered(page) {
     page,
     () => {
       const lock = window.__lahe.handle.sync.lockState();
-      return typeof lock.helperGranted === "boolean" || lock.refusedBy === "helper";
+      return typeof lock.serverGranted === "boolean" || lock.refusedBy === "helper";
     },
     undefined,
     { message: "the helper's own answer to this window's claim" }
   );
   return page.evaluate(() => ({
-    granted: window.__lahe.handle.sync.lockState().helperGranted === true,
+    granted: window.__lahe.handle.sync.lockState().serverGranted === true,
     readOnly: window.__lahe.handle.sync.status().readOnly,
     chips: window.__lahe.failures().map((f) => f.code)
   }));

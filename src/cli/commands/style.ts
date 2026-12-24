@@ -4,8 +4,8 @@
 
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import { FOLDER_HELP } from "../../server/rendering/style-install.ts";
-import { stateDirFrom, streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { stateDirFrom, streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 import { addStyles, listStyles } from "../style/run-style.ts";
 import type { StyleAsk } from "../style/run-style.ts";
 

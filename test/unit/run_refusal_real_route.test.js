@@ -24,7 +24,7 @@ const logModule = require("../../src/server/store/event-log.ts");
 const reviewsModule = require("../../src/server/store/reviews.ts");
 const routes = require("../../src/server/http/routes.ts");
 const { routeDeps } = require("../helpers/route_deps.js");
-const protocol = Object.assign({}, require("../../src/contract/json-object.ts"), require("../../src/contract/safe-id.ts"), require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/review-write.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+const protocol = Object.assign({}, require("../../src/contract/json-object.ts"), require("../../src/contract/safe-id.ts"), require("../../src/contract/service-contract.ts"), require("../../src/contract/server-address.ts"), require("../../src/contract/review-write.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
 const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/run-limits.ts"), require("../../src/domain/run-record.ts"));
 const storeModule = require("../../src/browser/review-layer/storage/store.ts");
 const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts");
@@ -92,7 +92,7 @@ test("sync feeds the real route's answer through its refusal path: the item carr
   const sync = syncModule.createSync({
     review: REVIEW,
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: doc,
     window: win,

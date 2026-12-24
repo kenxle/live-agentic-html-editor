@@ -4,8 +4,8 @@
 
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import { parseAdd, USAGE } from "../add/add-options.ts";
-import { streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 
 export { USAGE };
 

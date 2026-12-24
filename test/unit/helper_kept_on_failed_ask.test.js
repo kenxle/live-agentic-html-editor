@@ -53,7 +53,7 @@ async function world(t, serveArgs) {
     port: started.port,
     page: writeFile(root, "docs/report.html", PAGE),
     ready,
-    log: () => fs.readFileSync(stateDirModule.helperLogPath(dir), "utf8"),
+    log: () => fs.readFileSync(stateDirModule.serverLogPath(dir), "utf8"),
     /** The same process, still serving, and nobody started another. */
     assertSameHelper: async () => {
       assert.equal(ready().pid, first.pid, "service.json names the same helper");

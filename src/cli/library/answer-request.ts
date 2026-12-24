@@ -7,8 +7,8 @@ import { CATALOG } from "../../contract/library.ts";
 import { ANSWER_STATUSES, createQueue } from "../../server/library/requests.ts";
 import type { Answered } from "../../server/library/requests.ts";
 import { createStore } from "../../server/sessions/agent-sessions.ts";
-import { visible } from "../../server/store/helper-log.ts";
-import type { Streams } from "../server/command.ts";
+import { visible } from "../../server/store/server-log.ts";
+import type { Streams } from "../command.ts";
 import type { AnswerArgs } from "./library-args.ts";
 
 function whyRefused({ request: id, session }: AnswerArgs, refused: Extract<Answered, { readonly ok: false }>): string {

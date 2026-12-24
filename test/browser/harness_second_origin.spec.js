@@ -157,9 +157,9 @@ test.describe("the helper cannot be driven from outside", () => {
       // review registered. So a hostile PAGE dies at one of those two, and the
       // origin check proper is what refuses a non-browser client, which is the
       // test below.
-      const helperLog = readHelperLog(stateDir);
-      expect(helperLog).toContain("check " + protocol.CHECK.CUSTOM_HEADER + " failed");
-      expect(helperLog).toContain("refused preflight: origin " + attackerServer.origin);
+      const serverLog = readHelperLog(stateDir);
+      expect(serverLog).toContain("check " + protocol.CHECK.CUSTOM_HEADER + " failed");
+      expect(serverLog).toContain("refused preflight: origin " + attackerServer.origin);
     } finally {
       await service.kill9();
     }
@@ -398,9 +398,9 @@ test.describe("the helper cannot be driven from outside", () => {
       expect(rebound.status).toBe(protocol.statusFor("PROTO_BAD_HOST"));
 
       expect(itemEvents(readEventLog(stateDir, REVIEW))).toHaveLength(0);
-      const helperLog = readHelperLog(stateDir);
-      expect(helperLog).toContain("check " + protocol.CHECK.HOST + " failed");
-      expect(helperLog).toContain("check " + protocol.CHECK.ORIGIN + " failed");
+      const serverLog = readHelperLog(stateDir);
+      expect(serverLog).toContain("check " + protocol.CHECK.HOST + " failed");
+      expect(serverLog).toContain("check " + protocol.CHECK.ORIGIN + " failed");
     } finally {
       await service.kill9();
     }

@@ -202,7 +202,7 @@ async function main() {
 /** Install, kill, restart, uninstall, through the real commands. */
 async function commandsSpike(system) {
   var installing = require("../src/cli/install/run-install.ts");
-  var streams = require("../src/cli/server/command.ts").streamsOf();
+  var streams = require("../src/cli/command.ts").streamsOf();
   var root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-spike-")));
   var dir = path.join(root, "state dir");
   var port = await freePort();

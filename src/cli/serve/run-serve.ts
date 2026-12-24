@@ -4,11 +4,11 @@
 
 import { startedByLoginItem, readStopMarker, stopMessage } from "../../server/system/stop-hold.ts";
 import { installedFor, installedView } from "../../server/system/install-record.ts";
-import { DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_PORT } from "../../contract/server-address.ts";
 import type { CommandRunner } from "../../server/system/service-manager.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
-import { stateDirFrom } from "../server/command.ts";
-import type { Streams } from "../server/command.ts";
+import { stateDirFrom } from "../command.ts";
+import type { Streams } from "../command.ts";
 import { serveHere } from "./foreground.ts";
 import { restart } from "./restart.ts";
 

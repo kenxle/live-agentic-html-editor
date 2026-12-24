@@ -5,8 +5,8 @@
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import type { Mode } from "../review/open-review.ts";
 import { parseReview, REVIEW_HELP, REVIEW_USAGE } from "../review/review-options.ts";
-import { streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 
 export const USAGE: string = REVIEW_USAGE;
 

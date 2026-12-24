@@ -191,7 +191,7 @@ function rig(t, options) {
   const sync = syncModule.createSync({
     review: REVIEW,
     token: "t",
-    helperOrigin: HELPER,
+    serverOrigin: HELPER,
     store,
     document: doc,
     window: win,
@@ -1106,7 +1106,7 @@ test("a page's own listeners that throw break no post, no poll and no beat", asy
   const sync = syncModule.createSync({
     review: REVIEW,
     token: "t",
-    helperOrigin: HELPER,
+    serverOrigin: HELPER,
     store,
     document: null,
     window: null,

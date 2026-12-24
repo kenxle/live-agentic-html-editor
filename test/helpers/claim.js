@@ -20,7 +20,7 @@ async function claimDecided(page) {
     page,
     () => {
       const sync = window.__lahe.handle.sync;
-      return sync.status().readOnly === true || typeof sync.lockState().helperGranted === "boolean";
+      return sync.status().readOnly === true || typeof sync.lockState().serverGranted === "boolean";
     },
     undefined,
     { message: "the helper to say who holds the review", timeoutMs: 20000 }

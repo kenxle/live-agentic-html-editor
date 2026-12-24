@@ -30,7 +30,7 @@ function rig(t: TestContext): Rig {
   });
   const reviews: ReadyReview[] = [{ id: "r1", token: "t1", origins: ["null"] }];
   const lines: string[] = [];
-  const ready = createReadyFile({ dir, log: { helperLog: (line) => lines.push(line) }, reviews: () => reviews });
+  const ready = createReadyFile({ dir, log: { serverLog: (line) => lines.push(line) }, reviews: () => reviews });
   const spy = t.mock.method(fs, "writeFileSync");
   const file = path.join(dir, "service.json");
   return {
@@ -233,7 +233,7 @@ test("mend writes nothing into a folder that is not this server's any more, or b
   fs.rmSync(path.join(r.dir, "state-id"));
   r.ready.mend(ID);
   assert.equal(fs.existsSync(r.file), false);
-  const early = createReadyFile({ dir: r.dir, log: { helperLog: (line) => r.lines.push(line) }, reviews: () => [] });
+  const early = createReadyFile({ dir: r.dir, log: { serverLog: (line) => r.lines.push(line) }, reviews: () => [] });
   fs.writeFileSync(path.join(r.dir, "state-id"), ID);
   early.mend(ID);
   assert.equal(fs.existsSync(r.file), false);

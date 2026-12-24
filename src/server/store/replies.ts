@@ -181,7 +181,7 @@ export function createReplyFolder(options: ReplyFolderOptions): ReplyFolder {
       event_id: id,
       payload: { file: line.file, line: line.number, reason, code: "REPLY_LINE_MALFORMED" }
     });
-    log.helperLog(
+    log.serverLog(
       "review " + line.review + ": skipped a malformed reply line, " + line.file + " line " + String(line.number) + ": " + reason
     );
     summary.rejected.push({ file: line.file, line: line.number, reason });
@@ -211,7 +211,7 @@ export function createReplyFolder(options: ReplyFolderOptions): ReplyFolder {
     } catch (error) {
       if (pendingOf(error) !== null) throw error;
       const why = error instanceof Error ? error.message : String(error);
-      log.helperLog("review " + reviewId + ": the handled check threw and was ignored for item " + item.id + ": " + why);
+      log.serverLog("review " + reviewId + ": the handled check threw and was ignored for item " + item.id + ": " + why);
       return null;
     }
   }
@@ -247,7 +247,7 @@ export function createReplyFolder(options: ReplyFolderOptions): ReplyFolder {
             not_on_page: false
           };
     if (notOnPage) {
-      log.helperLog(
+      log.serverLog(
         "review " + line.review + ": item " + reply.item +
           " was answered handled, but the built page does not show its text, so it stays open"
       );
@@ -329,7 +329,7 @@ export function createReplyFolder(options: ReplyFolderOptions): ReplyFolder {
       for (const entry of found.ignored) {
         if (state.toldIgnored.has(entry.file)) continue;
         state.toldIgnored.add(entry.file);
-        log.helperLog("review " + review + ": ignoring reply file " + JSON.stringify(entry.file) + " (" + entry.reason + ")");
+        log.serverLog("review " + review + ": ignoring reply file " + JSON.stringify(entry.file) + " (" + entry.reason + ")");
       }
       const summary: Summary = { accepted: [], refused: [], rejected: [] };
       let refolded = false;

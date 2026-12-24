@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
-import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/server-address.ts";
 import { route } from "../../contract/routes.ts";
 import { scriptTag } from "../../contract/script-tag.ts";
 import { createStore, LEGACY_ID } from "../../server/sessions/agent-sessions.ts";
@@ -13,8 +13,8 @@ import { placeScriptLine, replaceScriptLine, reviewAlreadyInFile } from "../../s
 import { reviewDir } from "../../server/store/state-dir.ts";
 import { createReviewIndex } from "../reviews/review-index.ts";
 import type { ReviewIndex } from "../reviews/review-index.ts";
-import { stateDirFrom } from "../server/command.ts";
-import type { Streams } from "../server/command.ts";
+import { stateDirFrom } from "../command.ts";
+import type { Streams } from "../command.ts";
 import type { AddOptions } from "./add-options.ts";
 import { addText } from "./add-text.ts";
 import { copyLayerBeside, LAYER, LAYER_NAME } from "./layer-copy.ts";
@@ -130,13 +130,13 @@ export async function addPage(options: AddOptions, served: ServedBy, streams: St
   );
   if (recorded.state === "failed") return stop(recorded.why, recorded.unanswered);
 
-  const helper = "http://" + DEFAULT_HOST + ":" + String(port);
+  const running = "http://" + DEFAULT_HOST + ":" + String(port);
   const writesPage = kind === "static" && !isServed;
   const tag = {
-    src: helper + route("library.get").path,
+    src: running + route("library.get").path,
     review: recorded.id,
     token: recorded.token,
-    helper,
+    helper: running,
     fallback: (writesPage ? "" : "/") + LAYER_NAME
   };
   const placed = writesPage ? writeLine(target, carried, scriptTag(tag)) : null;

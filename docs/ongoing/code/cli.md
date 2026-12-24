@@ -112,7 +112,7 @@ A server that is slow to say it is waited for: 20 seconds, because it writes a d
 
 This is no wall against a program of the same person, which can read the file. Signing the two routes that take the secret would be the real answer.
 
-**What another program says is escaped** (`visible` in `helper-log.ts`) before a command prints it: the reason of a refusal, and the address of a page. A terminal obeys what is in between the words.
+**What another program says is escaped** (`visible` in `server-log.ts`) before a command prints it: the reason of a refusal, and the address of a page. A terminal obeys what is in between the words.
 
 ## `reviews/review-index.ts`
 

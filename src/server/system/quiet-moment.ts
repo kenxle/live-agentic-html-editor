@@ -1,5 +1,5 @@
 /*
- * read-when: Changing how long a helper restart waits for the reviews to stop being written to.
+ * read-when: Changing how long a server restart waits for the reviews to stop being written to.
  */
 
 import fs from "node:fs";

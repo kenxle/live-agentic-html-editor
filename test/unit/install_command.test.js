@@ -20,7 +20,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/agent-commands.ts"));
+const protocol = Object.assign({}, require("../../src/contract/server-address.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/agent-commands.ts"));
 const service = require("../../src/server/main.ts");
 const stateDir = require("../../src/server/store/state-dir.ts");
 const loginItem = Object.assign({}, require("../../src/server/system/login-item.ts"), require("../../src/server/system/install-record.ts"), require("../../src/server/system/stop-hold.ts"), require("../../src/server/system/admin-steps.ts"));
@@ -823,7 +823,7 @@ test("a rolled-back install starts the helper on demand again when one was runni
   assert.notEqual(readyPid(w.dir), before);
   assert.equal(fs.existsSync(loginItem.installPath(w.dir)), false);
   assert.match(
-    fs.readFileSync(stateDir.helperLogPath(w.dir), "utf8"),
+    fs.readFileSync(stateDir.serverLogPath(w.dir), "utf8"),
     /asked, because the login item did not start the helper, so the install was undone/
   );
 });

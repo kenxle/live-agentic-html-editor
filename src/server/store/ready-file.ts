@@ -7,7 +7,7 @@ import { isJsonObject } from "../../contract/json-object.ts";
 import { API_VERSION, SERVICE_CONTRACT } from "../../contract/service-contract.ts";
 import { processAlive } from "../system/process-alive.ts";
 import { readToken } from "../system/state-id.ts";
-import type { HelperLog } from "./helper-log.ts";
+import type { ServerLog } from "./server-log.ts";
 import { findReady } from "./ready-reading.ts";
 import { realOrNull } from "./real-paths.ts";
 import type { Review } from "./review-record.ts";
@@ -67,7 +67,7 @@ function keyOf(file: string): string | null {
 
 export function createReadyFile(options: {
   readonly dir: string;
-  readonly log: HelperLog;
+  readonly log: ServerLog;
   readonly reviews: () => Iterable<ReadyReview>;
 }): ReadyFile {
   const { dir, log } = options;
@@ -124,7 +124,7 @@ export function createReadyFile(options: {
 
   function flush(): void {
     const failed = write();
-    if (failed !== null) log.helperLog(failed);
+    if (failed !== null) log.serverLog(failed);
   }
 
   function mend(stateId: string | null): void {
@@ -137,8 +137,8 @@ export function createReadyFile(options: {
     const folder = readToken(dir);
     if (folder.state !== "token" || folder.token !== stateId) return;
     const failed = write();
-    if (failed === null) log.helperLog("service.json was " + found + ", so it was written again");
-    else if (!mendFailed) log.helperLog(failed);
+    if (failed === null) log.serverLog("service.json was " + found + ", so it was written again");
+    else if (!mendFailed) log.serverLog(failed);
     mendFailed = failed !== null;
   }
 

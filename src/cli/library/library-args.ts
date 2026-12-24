@@ -3,7 +3,7 @@
  */
 
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
-import { DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_PORT } from "../../contract/server-address.ts";
 import { CATALOG } from "../../contract/library.ts";
 import { isSafeId, SAFE_ID } from "../../contract/safe-id.ts";
 import type { SafeId } from "../../contract/safe-id.ts";

@@ -257,12 +257,12 @@ test("V29: a linked document rides the linking review's rail, and review.json na
  * the review's script line in each response. Stopped by the caller.
  */
 async function oldAddress(folder, review) {
-  const helperOrigin = "http://127.0.0.1:" + world.helper.port;
+  const serverOrigin = "http://127.0.0.1:" + world.helper.port;
   const tag = protocol.scriptTag({
-    src: helperOrigin + protocol.route("library.get").path,
+    src: serverOrigin + protocol.route("library.get").path,
     review: review.id,
     token: review.token,
-    helper: helperOrigin
+    helper: serverOrigin
   });
   const server = http.createServer((req, res) => {
     const file = path.join(folder, decodeURIComponent(String(req.url).split("?")[0]));

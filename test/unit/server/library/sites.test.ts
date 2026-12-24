@@ -70,7 +70,7 @@ test("stamp and recordMoved reach a review that is held, and only a moved plan i
   const reviews: StampedReviews = {
     ensureKnown: (id) => said.push(["known", id]),
     get: (id) => (id === "r1" ? {} : null),
-    stampServedByHelper: (id, at) => said.push(["stamp", id, at]),
+    stampServedByServer: (id, at) => said.push(["stamp", id, at]),
     recordPaths: (id, paths) => said.push(["paths", id, paths])
   };
   const tools = createCatalogSites({ dir: w.state, sites: createSites({ dir: w.state }), reviews, port: () => null });

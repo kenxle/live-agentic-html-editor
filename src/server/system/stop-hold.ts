@@ -1,5 +1,5 @@
 /*
- * read-when: Changing what holds the helper stopped after the menu bar's Stop, the message a lahe command prints then, or which process start ends the hold.
+ * read-when: Changing what holds the server stopped after the menu bar's Stop, the message a lahe command prints then, or which process start ends the hold.
  */
 
 import fs from "node:fs";

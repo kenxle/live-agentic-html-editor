@@ -7,18 +7,18 @@ import net from "node:net";
 import os from "node:os";
 import readline from "node:readline";
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
-import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/server-address.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { PAGES } from "../../contract/site-addresses.ts";
-import { visible } from "../../server/store/helper-log.ts";
+import { visible } from "../../server/store/server-log.ts";
 import { FORWARD_DAEMON_PATH, FORWARD_RULE_PATH, NAME_SERVER_PORT, RESOLVER_PATH } from "../../server/system/admin-steps.ts";
 import { installedView, readInstall } from "../../server/system/install-record.ts";
 import { describe, knownLabel, systemFor } from "../../server/system/login-item.ts";
 import type { LoginItem, System } from "../../server/system/login-item.ts";
 import type { CommandRunner } from "../../server/system/service-manager.ts";
-import { BIN, CLONE } from "../server/clone.ts";
-import { stateDirFrom } from "../server/command.ts";
-import type { Streams } from "../server/command.ts";
+import { BIN, CLONE } from "../clone.ts";
+import { stateDirFrom } from "../command.ts";
+import type { Streams } from "../command.ts";
 import { accountsHere } from "./accounts.ts";
 
 export interface InstallArgs {

@@ -1,5 +1,5 @@
 /*
- * read-when: Changing where the helper keeps its files, the path-safety rules on that folder, or how it writes into it.
+ * read-when: Changing where the server keeps its files, the path-safety rules on that folder, or how it writes into it.
  */
 
 import fs from "node:fs";
@@ -19,7 +19,7 @@ const NEWLINE = 0x0a;
 
 export const FILES = {
   ready: "service.json",
-  helperLog: "helper.log",
+  serverLog: "helper.log",
   events: "events.jsonl",
   compactedIds: "events.jsonl.compacted-ids",
   review: "review.json",
@@ -152,8 +152,8 @@ export function stopWhenQuietPath(dir: string): string {
   return path.join(dir, FILES.stopWhenQuiet);
 }
 
-export function helperLogPath(dir: string): string {
-  return path.join(dir, FILES.helperLog);
+export function serverLogPath(dir: string): string {
+  return path.join(dir, FILES.serverLog);
 }
 
 export function windowsPath(dir: string): string {

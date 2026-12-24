@@ -2,12 +2,12 @@
  * read-when: Changing lahe serve --restart: who it says is interrupted, or how it replaces the running server.
  */
 
-import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/server-address.ts";
 import { liveReviewerSentence, LIVE_WINDOW_MS, readLiveHolders } from "../../server/store/window-table.ts";
 import type { CommandRunner } from "../../server/system/service-manager.ts";
 import { LIMITS } from "../server/ask-server.ts";
-import { stateDirFrom } from "../server/command.ts";
-import type { Streams } from "../server/command.ts";
+import { stateDirFrom } from "../command.ts";
+import type { Streams } from "../command.ts";
 import { ensureServer, replaceServer } from "../server/ensure-server.ts";
 import { findServer, whyUnusable } from "../server/find-server.ts";
 import type { FoundServer } from "../server/find-server.ts";

@@ -1,5 +1,5 @@
 /*
- * read-when: Changing how the browser remembers what the helper confirmed or refused.
+ * read-when: Changing how the browser remembers what the server confirmed or refused.
  */
 
 import type { Failure } from "../../../contract/failures.ts";

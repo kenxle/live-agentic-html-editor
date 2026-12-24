@@ -68,9 +68,9 @@ function start(t, dir) {
 test("a helper whose log cannot be written still answers, a refused second window included", async (t) => {
   const service = await startService({ args: ["--port", "0"], reviews: [REVIEW], allowedOrigins: [ORIGIN] });
   t.after(() => service.stop());
-  const helperLog = path.join(service.stateDir, "helper.log");
-  fs.renameSync(helperLog, helperLog + ".before");
-  fs.mkdirSync(helperLog);
+  const serverLog = path.join(service.stateDir, "helper.log");
+  fs.renameSync(serverLog, serverLog + ".before");
+  fs.mkdirSync(serverLog);
 
   const claim = (windowId) => fetch(service.url + protocol.route("window.claim").path, {
     method: "POST",

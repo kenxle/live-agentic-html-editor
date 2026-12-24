@@ -10,7 +10,7 @@ import type { RouteName } from "../../../../src/contract/routes.ts";
 import { createAuth } from "../../../../src/server/http/auth.ts";
 import type { AuthAnswer, AuthOptions, AuthRequest } from "../../../../src/server/http/auth.ts";
 import { hmacHex, proofSignedString, sha256Hex } from "../../../../src/server/http/proof.ts";
-import { LOG_NOTE_CAP, REFUSAL_REPEATS } from "../../../../src/server/store/helper-log.ts";
+import { LOG_NOTE_CAP, REFUSAL_REPEATS } from "../../../../src/server/store/server-log.ts";
 
 const REVIEW_TOKEN = "review-token-".padEnd(43, "r");
 const LIBRARY_TOKEN = "library-token-".padEnd(64, "l");
@@ -31,7 +31,7 @@ function world(extra: Partial<AuthOptions> = {}): World {
   const lines: string[] = [];
   const asked: (string | null | undefined)[] = [];
   const auth = createAuth({
-    log: { helperLog: (line) => lines.push(line) },
+    log: { serverLog: (line) => lines.push(line) },
     reviews: {
       ensureKnown: (review) => asked.push(review),
       configOf: () => CONFIG
@@ -61,7 +61,7 @@ function lineOf(answer: AuthAnswer): string | null {
 
 test("a log and reviews are both required", () => {
   const reviews = { ensureKnown: () => undefined, configOf: () => null };
-  const log = { helperLog: () => undefined };
+  const log = { serverLog: () => undefined };
   assert.throws(() => Reflect.apply(createAuth, undefined, [{ reviews }]), /createAuth: log is required/);
   assert.throws(() => Reflect.apply(createAuth, undefined, [{ log }]), /createAuth: reviews is required/);
 });

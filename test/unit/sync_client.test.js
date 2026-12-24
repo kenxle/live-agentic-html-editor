@@ -39,7 +39,7 @@ function harness() {
   const sync = syncModule.createSync({
     review: "review-1",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: null,
@@ -115,7 +115,7 @@ test("a successful poll is enough to read stored, with no post and no typing", a
   const sync = syncModule.createSync({
     review: "review-1",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: null,
@@ -151,7 +151,7 @@ test("a post the navigation aborted is not a failure, and raises no chip", async
   const sync = syncModule.createSync({
     review: "review-1",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: fakeWindow,
@@ -176,7 +176,7 @@ test("a post the navigation aborted is not a failure, and raises no chip", async
 });
 
 test("the flush policy is imported, not restated", () => {
-  assert.equal(protocol.FLUSH.HELPER_DEBOUNCE_MS, 750);
+  assert.equal(protocol.FLUSH.SERVER_DEBOUNCE_MS, 750);
   // The library's own poll is a different number from the helper's file poll,
   // deliberately, and both are named rather than typed twice.
   assert.notEqual(syncModule.POLL_INTERVAL_MS, protocol.REPLY_POLL.INTERVAL_MS);
@@ -205,7 +205,7 @@ test("finding 10: a flush the helper acknowledges stamps the item acknowledged, 
   const sync = syncModule.createSync({
     review: "review-1",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: null,
@@ -247,7 +247,7 @@ test("finding 1: a window refused the claim goes read-only and writes nothing to
   const sync = syncModule.createSync({
     review: "review-1",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: refusingStore,
     document: null,
     window: null,
@@ -302,7 +302,7 @@ test("finding 12/NEW-2: the refused window's takeover makes it the holder and li
   const sync = syncModule.createSync({
     review: "review-1",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: refusingStore,
     document: null,
     window: null,
@@ -360,7 +360,7 @@ test("after a reload, deleting an item the helper acknowledged still queues item
     syncModule.createSync({
       review: "review-1",
       token: "t",
-      helperOrigin: "http://127.0.0.1:7817",
+      serverOrigin: "http://127.0.0.1:7817",
       store: store,
       document: null,
       window: null,
@@ -397,7 +397,7 @@ test("after a reload, deleting an item whose post is still queued also queues it
     syncModule.createSync({
       review: "review-1",
       token: "t",
-      helperOrigin: "http://127.0.0.1:7817",
+      serverOrigin: "http://127.0.0.1:7817",
       store: store,
       document: null,
       window: null,
@@ -445,7 +445,7 @@ test("commitOnUnload waits for the goodbye to be answered, not only sent", async
   const sync = syncModule.createSync({
     review: "review-1",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: fakeWindow,
@@ -473,7 +473,7 @@ test("commitOnUnload waits for the goodbye to be answered, not only sent", async
   // The claim has to have been granted, or there is no secret and therefore no
   // goodbye to wait for.
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sync.lockState().helperGranted, true, "the helper granted this window the review");
+  assert.equal(sync.lockState().serverGranted, true, "the helper granted this window the review");
 
   let settled = false;
   const unloading = sync.commitOnUnload().then(() => {

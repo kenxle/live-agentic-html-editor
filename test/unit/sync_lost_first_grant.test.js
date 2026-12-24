@@ -40,7 +40,7 @@ function pageOn(reviews, claims, opts) {
   return syncModule.createSync({
     review: options.review || REVIEW,
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: storeModule.createStore(),
     document: null,
     window: null,
@@ -73,13 +73,13 @@ test("a page whose first grant was lost holds the review on its next claim, not 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(claims.length, 1);
   assert.equal(reviews.holderOf(REVIEW) !== null, true, "the helper granted the lost claim");
-  assert.equal(sync.lockState().helperGranted, false, "and the page never heard");
+  assert.equal(sync.lockState().serverGranted, false, "and the page never heard");
 
   // Three refused beats in a row is what used to put the page in read-only.
   for (let i = 0; i < 3; i += 1) await sync.heartbeat();
 
   assert.equal(sync.isReadOnly(), false, "the page is not refused by its own grant");
-  assert.equal(sync.lockState().helperGranted, true, "it holds the review");
+  assert.equal(sync.lockState().serverGranted, true, "it holds the review");
 });
 
 test("every claim a page sends carries one nonce, and another page's is different", async (t) => {

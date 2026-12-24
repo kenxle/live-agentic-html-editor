@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import { CLIENT_LAYER } from "../../contract/headers.ts";
-import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/server-address.ts";
 import type { ReviewAuthConfig } from "../../contract/request-checks.ts";
 import { createPageTimes } from "../sites/page-times.ts";
 import type { EventLog } from "./event-log.ts";
@@ -73,7 +73,7 @@ export function createReviews(options: {
     log,
     bundle: BUNDLE,
     now,
-    helperOrigin: () => "http://" + DEFAULT_HOST + ":" + String(ready.port() || DEFAULT_PORT)
+    serverOrigin: () => "http://" + DEFAULT_HOST + ":" + String(ready.port() || DEFAULT_PORT)
   });
   const lastSeen = new Map<string, string>();
   const { end, ...change } = changes;

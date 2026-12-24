@@ -16,7 +16,7 @@ import { isJsonObject } from "../../../src/contract/json-object.ts";
 import { isSafeId } from "../../../src/contract/safe-id.ts";
 import { SCRIPT_ATTR, scriptTag } from "../../../src/contract/script-tag.ts";
 import { LAUNCHER_FOR } from "../../../src/server/library/requests.ts";
-import { createHelperLog } from "../../../src/server/store/helper-log.ts";
+import { createServerLog } from "../../../src/server/store/server-log.ts";
 import { readyPath } from "../../../src/server/store/state-dir.ts";
 import { describe, isInstalledText } from "../../../src/server/system/login-item.ts";
 import { world } from "./status/rig.ts";
@@ -68,7 +68,7 @@ test("lahe library --json says helper_started", async (t) => {
 
 test("the log is the file helper.log", (t) => {
   const w = world(t);
-  createHelperLog({ dir: w.dir })("a line");
+  createServerLog({ dir: w.dir })("a line");
   assert.match(fs.readFileSync(path.join(w.dir, "helper.log"), "utf8"), / a line\n$/);
 });
 

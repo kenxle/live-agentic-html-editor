@@ -99,7 +99,7 @@ test("V27: lahe review's start path refuses while stopped, so the command exits 
 // ---------------------------------------------------------------------------
 
 const childProcess = require("node:child_process");
-const protocol = require("../../src/contract/helper-address.ts");
+const protocol = require("../../src/contract/server-address.ts");
 const service = require("../../src/server/main.ts");
 const { freePort } = require("../helpers/free_port.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");

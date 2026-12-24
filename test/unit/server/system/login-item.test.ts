@@ -11,7 +11,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import {
   describe,
-  helperArgs,
+  serverArgs,
   isInstalledText,
   knownLabel,
   LABEL,
@@ -62,7 +62,7 @@ test("each system has one name, and any other platform has no login item", () =>
 });
 
 test("the helper is started with --always-on, the port, and the state folder", () => {
-  assert.deepEqual(helperArgs(SPACED), [
+  assert.deepEqual(serverArgs(SPACED), [
     SPACED.node,
     SPACED.entry,
     "serve",
@@ -161,7 +161,7 @@ test("macOS: the item's file, domain, commands and contents", () => {
   assert.deepEqual(item.load, [["launchctl", "bootstrap", "gui/501", file]]);
   assert.deepEqual(item.start, [["launchctl", "kickstart", "gui/501/lahe-helper"]]);
   assert.deepEqual(item.unload, [["launchctl", "bootout", "gui/501/lahe-helper"]]);
-  assert.equal(item.contents, plistText(item.label, helperArgs(SPACED), path.join(SPACED.stateDir, "login-item.log")));
+  assert.equal(item.contents, plistText(item.label, serverArgs(SPACED), path.join(SPACED.stateDir, "login-item.log")));
 });
 
 test("Linux: the whole unit, each argument quoted for systemd", () => {

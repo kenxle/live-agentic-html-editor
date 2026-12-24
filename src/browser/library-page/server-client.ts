@@ -1,5 +1,5 @@
 /*
- * read-when: Changing a request the Library page sends to the helper, or how it reads a refusal or a lost connection.
+ * read-when: Changing a request the Library page sends to the server, or how it reads a refusal or a lost connection.
  */
 
 import { CLIENT_CATALOG, HEADER, JSON_CONTENT_TYPE } from "../../contract/headers.ts";
@@ -13,7 +13,7 @@ export type LibraryPost = "catalog.open" | "catalog.star" | "catalog.rename" | "
 export type ListAnswer = { readonly ok: true; readonly text: string } | Failed;
 export type Fetch = (path: string, init: RequestInit) => Promise<Pick<Response, "ok" | "status" | "text">>;
 
-export interface HelperClient {
+export interface ServerClient {
   readonly list: (since: string | null) => Promise<ListAnswer>;
   readonly post: (name: LibraryPost, body: object) => Promise<Answer>;
 }
@@ -45,7 +45,7 @@ function refused(received: Received): Refused {
   return { ok: false, reason: "refused", status: received.status, code: field("code"), message: field("message"), remedy: field("remedy") };
 }
 
-export function createHelperClient(token: string, fetch: Fetch): HelperClient {
+export function createServerClient(token: string, fetch: Fetch): ServerClient {
   const headers = { [HEADER.CLIENT]: CLIENT_CATALOG, [HEADER.TOKEN]: token };
 
   async function send(path: string, method: string, body: object | null): Promise<Received | null> {

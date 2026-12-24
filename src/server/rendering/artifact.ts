@@ -4,7 +4,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { createHelperLog } from "../store/helper-log.ts";
+import { createServerLog } from "../store/server-log.ts";
 import { assertNotSymlink, ensureReviewArtifactsRoot, writeAtomic } from "../store/state-dir.ts";
 import { FONT_ASSET_DIR, FONT_ASSETS, FONT_SOURCE_DIR, MERMAID_ASSET, MERMAID_SOURCE } from "./doc-style.ts";
 import { createRegistry } from "./markdown-links.ts";
@@ -36,7 +36,7 @@ function sayOnce(dir: string, line: string): void {
   if (said.has(key)) return;
   said.add(key);
   try {
-    createHelperLog({ dir })(line);
+    createServerLog({ dir })(line);
   } catch {
     return;
   }

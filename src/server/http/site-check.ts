@@ -3,7 +3,7 @@
  */
 
 import { CLIENT_CLI, HEADER } from "../../contract/headers.ts";
-import { hostAllowed } from "../../contract/helper-address.ts";
+import { hostAllowed } from "../../contract/server-address.ts";
 import { CHECK, headerValue, refusal, textOf } from "../../contract/request-checks.ts";
 import type { CheckName, CheckRefusal, RequestHeaders } from "../../contract/request-checks.ts";
 import { route } from "../../contract/routes.ts";

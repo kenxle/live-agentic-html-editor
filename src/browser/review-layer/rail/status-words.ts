@@ -69,7 +69,7 @@ export const STATUS_SHORT: Readonly<Record<StorageStatus, string>> = {
   page_reloading: "Page updated. Reloading..."
 };
 
-export const LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate browser profile cannot be detected." as const;
+export const LIMIT_SEPARATE_STORAGE_NO_SERVER = "A second window in a separate browser profile cannot be detected." as const;
 
 const COPY_HINT = "Click to copy a message you can send to an agent.";
 
@@ -85,7 +85,7 @@ const DOT_WORDS: Readonly<Record<AgentLineState | "helper_down", string>> = {
   helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + COPY_HINT
 };
 
-const HELPER_RESTART_MESSAGE: string =
+const SERVER_RESTART_MESSAGE: string =
   "The Lahe helper on my computer is down, so my review page cannot save my comments. " +
   "Please restart it by running: lahe serve";
 
@@ -161,7 +161,7 @@ function known(standing: Standing | null): Standing | null {
 }
 
 export function standingMessage(standing: Standing | null): string {
-  return known(standing)?.copy ?? HELPER_RESTART_MESSAGE;
+  return known(standing)?.copy ?? SERVER_RESTART_MESSAGE;
 }
 
 function hoverLine(facts: StatusFacts, line: AgentLine | null): string {

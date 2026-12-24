@@ -1,11 +1,11 @@
 /*
- * read-when: Changing when the helper stops itself, or when helpers are left running.
+ * read-when: Changing when the server stops itself, or when servers are left running.
  */
 
 import fs from "node:fs";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { CATALOG } from "../../contract/library.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import { readyPath, stopWhenQuietPath } from "../store/state-dir.ts";
 import { readToken, stateToken } from "./state-id.ts";
 
@@ -35,7 +35,7 @@ export interface SelfStopOptions {
   readonly now?: (() => number) | undefined;
   readonly graceMs?: number | undefined;
   readonly sweepMs?: number | undefined;
-  readonly log?: HelperLog | undefined;
+  readonly log?: ServerLog | undefined;
 }
 
 export interface SelfStop {
@@ -106,7 +106,7 @@ export function createSelfStop(options: SelfStopOptions): SelfStop {
 
   function say(line: string): void {
     try {
-      options.log?.helperLog(line);
+      options.log?.serverLog(line);
     } catch {
       return;
     }

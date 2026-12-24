@@ -4,7 +4,7 @@
 
 import crypto from "node:crypto";
 import { elapsedPhrase } from "../../domain/elapsed.ts";
-import type { HelperLog } from "./helper-log.ts";
+import type { ServerLog } from "./server-log.ts";
 import { LIVE_WINDOW_MS, QUIET_STALE_AFTER_MS, readTable, STALE_AFTER_MS, windowOf, writeTable } from "./window-table.ts";
 import type { Holder } from "./window-table.ts";
 
@@ -75,7 +75,7 @@ export interface WindowHolders {
 
 export interface WindowHoldersOptions {
   readonly dir: string;
-  readonly log: HelperLog;
+  readonly log: ServerLog;
   readonly now?: (() => number) | undefined;
 }
 
@@ -154,7 +154,7 @@ export function createWindowHolders(options: WindowHoldersOptions): WindowHolder
       unwritten = false;
     } catch (error) {
       unwritten = true;
-      log.helperLog("could not write the window session table: " + (error instanceof Error ? error.message : String(error)));
+      log.serverLog("could not write the window session table: " + (error instanceof Error ? error.message : String(error)));
     }
   }
 
@@ -190,7 +190,7 @@ export function createWindowHolders(options: WindowHoldersOptions): WindowHolder
         ". Close that window, or wait " +
         waitPhrase(windowOf(holder)) +
         " after it stops responding and this one takes over.";
-    log.helperLog(
+    log.serverLog(
       "review " +
         reviewId +
         ": refused window " +
@@ -253,7 +253,7 @@ export function createWindowHolders(options: WindowHoldersOptions): WindowHolder
     if (one !== undefined && !stale && !takeover) return refused(reviewId, one, request);
 
     if (one !== undefined) {
-      log.helperLog(
+      log.serverLog(
         "review " +
           reviewId +
           ": window " +
@@ -286,7 +286,7 @@ export function createWindowHolders(options: WindowHoldersOptions): WindowHolder
     held.delete(reviewId);
     released.set(reviewId, { secret: one.holder.session_secret, at: now() });
     write();
-    log.helperLog("review " + reviewId + ": window " + one.holder.window_id + " released it on the way out");
+    log.serverLog("review " + reviewId + ": window " + one.holder.window_id + " released it on the way out");
     return { released: true };
   }
 
@@ -318,7 +318,7 @@ export function createWindowHolders(options: WindowHoldersOptions): WindowHolder
     stalledMs += gap;
     forgivenUntil = at + STALE_AFTER_MS;
     if (kept > 0 || dropped > 0) {
-      log.helperLog("window sessions restored: " + String(kept) + " still live, " + String(dropped) + " already past their staleness window");
+      log.serverLog("window sessions restored: " + String(kept) + " still live, " + String(dropped) + " already past their staleness window");
     }
   }
 

@@ -9,7 +9,7 @@ import { handoffRev } from "../../server/sessions/liveness.ts";
 import { reviewsRoot } from "../../server/store/state-dir.ts";
 import type { Health } from "../../server/system/health-probe.ts";
 import { createPatience } from "../server/ask-server.ts";
-import type { Streams } from "../server/command.ts";
+import type { Streams } from "../command.ts";
 import { findServer } from "../server/find-server.ts";
 import { addresses, drain, lookAtReview, requestsFor, silentLine, summaryNeeded, unreadLine } from "./drain.ts";
 import type { Drained, DrainOptions, SeenFile, Unread } from "./drain.ts";
@@ -185,7 +185,7 @@ async function printText(run: Run): Promise<number> {
     if (read.state !== "read") continue;
     seenAny = true;
     lines.push(...reviewLines(lookAtReview(read, index, addressed, "always"), {
-      helperSilent: reader.silentWhy() !== null,
+      serverSilent: reader.silentWhy() !== null,
       nowMs
     }));
   }

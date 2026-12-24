@@ -3,7 +3,7 @@
  */
 
 import type { FailureCode } from "./failures.ts";
-import { hostAllowed } from "./helper-address.ts";
+import { hostAllowed } from "./server-address.ts";
 import { CLIENT_CLI, CLIENT_LAYER, HEADER, JSON_CONTENT_TYPE } from "./headers.ts";
 import type { ReviewClient } from "./headers.ts";
 import { isJsonObject } from "./json-object.ts";

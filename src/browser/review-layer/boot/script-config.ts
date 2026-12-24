@@ -2,7 +2,7 @@
  * read-when: Changing what the script tag may say, or what a missing or wrong value does.
  */
 
-import { DEFAULT_HELPER_ORIGIN } from "../../../contract/helper-address.ts";
+import { DEFAULT_SERVER_ORIGIN } from "../../../contract/server-address.ts";
 import {
   ALIAS_MAX,
   DOCUMENT_ON,
@@ -99,7 +99,7 @@ export function resolveConfig(page: TagFinder | null, options: BootOptions, scri
   return {
     review: options.review || tag.review,
     token: options.token === undefined ? tag.token : options.token,
-    helper: options.helper || tag.helper || DEFAULT_HELPER_ORIGIN,
+    helper: options.helper || tag.helper || DEFAULT_SERVER_ORIGIN,
     frames: tag.frames,
     startsHidden: tag.start?.toLowerCase() === START_HIDDEN,
     notes: tag.notes === NOTES_ON,

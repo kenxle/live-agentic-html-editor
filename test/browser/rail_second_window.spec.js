@@ -150,7 +150,7 @@ test.describe("a second window is refused with a reason", () => {
     try {
       const first = await startAndClaim(contexts.first.page);
       expect(first.acquired).toBe(true);
-      expect(first.helperGranted, "the helper's session is held by the first window").toBe(true);
+      expect(first.serverGranted, "the helper's session is held by the first window").toBe(true);
 
       const second = await startAndClaim(contexts.second.page);
       expect(second.acquired, "a window the lock cannot see is still refused, by the helper").toBe(false);

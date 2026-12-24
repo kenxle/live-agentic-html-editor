@@ -54,12 +54,12 @@ export const siteBind: Handler = (request, deps) => {
   }
   if (asked.linked !== null) deps.sites.addLinked(bound.name, review.id, asked.linked);
   if (asked.stamp) {
-    deps.reviews.stampServedByHelper(review.id, new Date(deps.now()).toISOString());
+    deps.reviews.stampServedByServer(review.id, new Date(deps.now()).toISOString());
     deps.reviews.settleFirstSource(review.id);
   }
   const port = deps.printedPort();
   const origin = port === null ? null : siteOrigin(bound.name, port);
-  deps.log.helperLog("site " + bound.name + (bound.created ? " granted" : " bound") + " for review " + review.id + ": " + root);
+  deps.log.serverLog("site " + bound.name + (bound.created ? " granted" : " bound") + " for review " + review.id + ": " + root);
   return {
     status: 200,
     body: {

@@ -7,7 +7,7 @@ import { clean } from "../../server/rendering/style-check.ts";
 import { FOLDER_HELP, install } from "../../server/rendering/style-install.ts";
 import { list } from "../../server/rendering/styles.ts";
 import { stylesRoot } from "../../server/store/state-dir.ts";
-import type { Streams } from "../server/command.ts";
+import type { Streams } from "../command.ts";
 
 const EXIT_REFUSED = 1;
 

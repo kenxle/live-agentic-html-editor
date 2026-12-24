@@ -6,7 +6,7 @@ import { CLIENT_LAYER, HEADER, JSON_CONTENT_TYPE } from "../../../../contract/he
 import { isJsonObject } from "../../../../contract/json-object.ts";
 import { HEALTH_FIELD, route } from "../../../../contract/routes.ts";
 import type { ReviewRouteName } from "../../../../contract/routes.ts";
-import { CONTRACT_VERDICT, helperContractVerdict } from "../../../../contract/service-contract.ts";
+import { CONTRACT_VERDICT, serverContractVerdict } from "../../../../contract/service-contract.ts";
 import { utf8ByteLength } from "../../../../contract/utf8.ts";
 
 export const REQUEST_TIMEOUT_MS = 30000;
@@ -65,7 +65,7 @@ function healthFrom(answer: Answer): HealthAnswer {
   const known = body[HEALTH_FIELD.ADDRESS_KNOWN];
   const contract = body["service_contract"];
   const older =
-    typeof contract === "number" && Number.isInteger(contract) && helperContractVerdict(body) === CONTRACT_VERDICT.OLDER;
+    typeof contract === "number" && Number.isInteger(contract) && serverContractVerdict(body) === CONTRACT_VERDICT.OLDER;
   return {
     answered: true,
     addressKnown: typeof known === "boolean" ? known : null,
@@ -106,11 +106,11 @@ export function saidBy(answer: Answer): string | null {
 export function createRequests(options: {
   readonly review: string;
   readonly token: string;
-  readonly helperOrigin: string;
+  readonly serverOrigin: string;
   readonly fetch: FetchPort | null;
   readonly isLeaving: () => boolean;
 }): Requests {
-  const { review, token, helperOrigin, fetch: fetchPort, isLeaving } = options;
+  const { review, token, serverOrigin, fetch: fetchPort, isLeaving } = options;
   const waiting = new Set<Waiting>();
   const limits = new Map<string, number>();
   let timedOutCount = 0;
@@ -120,7 +120,7 @@ export function createRequests(options: {
     const parts = Object.entries(query ?? {}).map(
       ([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)
     );
-    return helperOrigin + path + (parts.length ? "?" + parts.join("&") : "");
+    return serverOrigin + path + (parts.length ? "?" + parts.join("&") : "");
   }
 
   function withoutToken(text: string): string {

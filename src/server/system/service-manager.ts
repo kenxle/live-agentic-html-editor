@@ -1,5 +1,5 @@
 /*
- * read-when: Changing how Lahe runs launchctl, systemctl or schtasks, how a login item is loaded, or how long a start waits for the helper.
+ * read-when: Changing how Lahe runs launchctl, systemctl or schtasks, how a login item is loaded, or how long a start waits for the server.
  */
 
 import childProcess from "node:child_process";

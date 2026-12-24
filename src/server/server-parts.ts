@@ -63,7 +63,7 @@ export function createServerParts(loaded: Loaded, seams: PartSeams): ServerParts
   const now = seams.now ?? ((): number => Date.now());
   const printedPort = (): number => addresses.printedPort();
   const say = (line: string, atMs?: number): void => {
-    log.helperLog(line, atMs);
+    log.serverLog(line, atMs);
   };
 
   const pages = createPageRoutes({ dir, sites, log, printedPort });

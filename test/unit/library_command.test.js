@@ -14,7 +14,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/library.ts"));
+const protocol = Object.assign({}, require("../../src/contract/server-address.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/library.ts"));
 const stateDir = require("../../src/server/store/state-dir.ts");
 const agentSessions = Object.assign({}, require("../../src/server/sessions/agent-sessions.ts"), require("../../src/server/sessions/command-block.ts"));
 const catalogRequests = Object.assign({}, require("../../src/server/library/requests.ts"), require("../../src/server/library/attach.ts"));

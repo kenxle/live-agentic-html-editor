@@ -27,7 +27,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const protocol = require("../../../src/contract/helper-address.ts");
+const protocol = require("../../../src/contract/server-address.ts");
 const { freePort, portInUse } = require("../../helpers/free_port.js");
 const { stopTempHelpers } = require("../../helpers/temp_helpers.js");
 
@@ -83,7 +83,7 @@ async function buildWorld(spec) {
   delete w.env.XDG_STATE_HOME;
   w.port = await freePort();
   if (w.port === protocol.DEFAULT_PORT) throw new Error("the free port came back as the product's own port");
-  w.helperOrigin = "http://127.0.0.1:" + w.port;
+  w.serverOrigin = "http://127.0.0.1:" + w.port;
   let portArgs = ["--port", String(w.port)];
 
   w.lahe = function (args) {
@@ -113,7 +113,7 @@ async function buildWorld(spec) {
   }
   w.catalogFileText = () => readOrAbsent(path.join(w.stateDir, "catalog.json"));
   w.requestsFileText = () => readOrAbsent(path.join(w.stateDir, "catalog-requests.jsonl"));
-  w.helperLog = () => readOrAbsent(path.join(w.stateDir, "helper.log"));
+  w.serverLog = () => readOrAbsent(path.join(w.stateDir, "helper.log"));
   w.eventsText = (review) => readOrAbsent(path.join(w.stateDir, "reviews", review, "events.jsonl"));
 
   /** Is this agent session closed, read from the real `lahe session list`. */
@@ -145,7 +145,7 @@ async function buildWorld(spec) {
       // port first, retry once on a new one (test/helpers/free_port.js).
       if (d !== all[0] || !(await portInUse(w.port))) throw err;
       w.port = await freePort();
-      w.helperOrigin = "http://127.0.0.1:" + w.port;
+      w.serverOrigin = "http://127.0.0.1:" + w.port;
       portArgs = ["--port", String(w.port)];
       output = w.lahe(["review", file].concat(portArgs, extra));
     }

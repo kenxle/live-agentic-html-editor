@@ -3,7 +3,7 @@
  */
 
 import { CLI_EXIT, stateDirFlag } from "../../contract/agent-commands.ts";
-import { DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_PORT } from "../../contract/server-address.ts";
 import { CATALOG } from "../../contract/library.ts";
 import { writeAttach } from "../../server/library/attach.ts";
 import { createQueue } from "../../server/library/requests.ts";
@@ -13,7 +13,7 @@ import type { SessionStore } from "../../server/sessions/agent-sessions.ts";
 import { commandBlock } from "../../server/sessions/command-block.ts";
 import { readyOrNull } from "../../server/store/ready-reading.ts";
 import { flagFor, readyPath } from "../../server/store/state-dir.ts";
-import type { Streams } from "../server/command.ts";
+import type { Streams } from "../command.ts";
 import type { Ensured } from "../server/ensure-server.ts";
 import { libraryUrl } from "./library-address.ts";
 import type { PrintArgs } from "./library-args.ts";

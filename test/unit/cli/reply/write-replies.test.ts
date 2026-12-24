@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { runReply } from "../../../../src/cli/reply/run-reply.ts";
-import { BIN } from "../../../../src/cli/server/clone.ts";
+import { BIN } from "../../../../src/cli/clone.ts";
 import { addReviews, fileCalls, tempFolder } from "../file-calls.ts";
 
 const REVIEW = "rev_a";

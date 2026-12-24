@@ -9,7 +9,7 @@ import type { TestContext } from "node:test";
 import { addPage } from "../../../../src/cli/add/add-page.ts";
 import type { Added } from "../../../../src/cli/add/add-page.ts";
 import { parseAdd } from "../../../../src/cli/add/add-options.ts";
-import type { Streams } from "../../../../src/cli/server/command.ts";
+import type { Streams } from "../../../../src/cli/command.ts";
 import { ensureServer } from "../../../../src/cli/server/ensure-server.ts";
 import { HEADER } from "../../../../src/contract/headers.ts";
 import { route } from "../../../../src/contract/routes.ts";

@@ -22,7 +22,7 @@ interface World {
   readonly target: string;
   readonly review: RebuiltReview;
   readonly lines: string[];
-  readonly log: { helperLog(line: string): void };
+  readonly log: { serverLog(line: string): void };
 }
 
 function folder(name: string): string {
@@ -54,7 +54,7 @@ function world(t: TestContext, state = path.join(folder("lahe-rebuild-state-"), 
   const { target } = writeArtifact(state, SESSION, source);
   const lines: string[] = [];
   const review = { id: "rev_rebuild", source_path: source, target_path: target, agent_session_id: SESSION };
-  return { state, source, target, review, lines, log: { helperLog: (line) => lines.push(line) } };
+  return { state, source, target, review, lines, log: { serverLog: (line) => lines.push(line) } };
 }
 
 function page(w: World): string {

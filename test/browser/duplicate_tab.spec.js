@@ -31,7 +31,7 @@ const REVIEW = "duplicate-tab";
 const PAGE_FILE = "page.html";
 const WINDOW_ID_KEY = "lahe.window.id.v1";
 
-function docHtml(helperOrigin, token) {
+function docHtml(serverOrigin, token) {
   const attrs = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>Steady Pace</title></head>\n' +
@@ -39,7 +39,7 @@ function docHtml(helperOrigin, token) {
     '<p id="body">Runners come back too fast after a layoff, and the third week is where it shows.</p>\n' +
     "</main>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -51,7 +51,7 @@ function docHtml(helperOrigin, token) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }

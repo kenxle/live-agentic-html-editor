@@ -103,7 +103,7 @@ export function rig(t: TestContext, options: { readonly actions?: Partial<Librar
   const clock = { at: NOW };
   const lines: string[] = [];
   t.mock.method(console, "error", () => undefined);
-  const log = createEventLog({ dir, onHelperLog: (line) => lines.push(line) });
+  const log = createEventLog({ dir, onServerLog: (line) => lines.push(line) });
   const reviews = createReviews({ dir, log, now: () => clock.at });
   const agentSessions = createStore({
     dir,

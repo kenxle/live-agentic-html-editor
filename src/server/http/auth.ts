@@ -1,5 +1,5 @@
 /*
- * read-when: Changing the per-request checks the helper runs, or when a request is refused and you need to know which check refused it.
+ * read-when: Changing the per-request checks the server runs, or when a request is refused and you need to know which check refused it.
  */
 
 import crypto from "node:crypto";
@@ -10,8 +10,8 @@ import type { CheckName, CheckRefusal, CheckResult, RequestHeaders, ReviewAuthCo
 import { AUTH, route } from "../../contract/routes.ts";
 import type { ReviewRouteName, RouteName } from "../../contract/routes.ts";
 import { isSafeId } from "../../contract/safe-id.ts";
-import { createNoteOnce, REFUSAL_REPEATS } from "../store/helper-log.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import { createNoteOnce, REFUSAL_REPEATS } from "../store/server-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import { checkCatalogRequest } from "./catalog-check.ts";
 import type { CatalogCredentials } from "./catalog-check.ts";
 import { checkProofRequest, createNonceCache } from "./proof.ts";
@@ -48,7 +48,7 @@ export interface KnownReviews {
 }
 
 export interface AuthOptions {
-  readonly log: HelperLog;
+  readonly log: ServerLog;
   readonly reviews: KnownReviews;
   readonly catalog?: CatalogCredentials | null | undefined;
   readonly cliSecret?: (() => string | null) | undefined;
@@ -150,7 +150,7 @@ export function createAuth(options: AuthOptions): Auth {
     refuse(request, code, detail) {
       const who = field(request.routeName || request.path || "-");
       const why = detail === undefined || detail === "" ? "" : " (" + field(detail) + ")";
-      log.helperLog("refused " + who + ": " + code + why + " [request " + field(request.requestId) + "]");
+      log.serverLog("refused " + who + ": " + code + why + " [request " + field(request.requestId) + "]");
       return { ok: false, check: null, code, status: statusFor(code), log: null };
     }
   };

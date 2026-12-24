@@ -39,7 +39,7 @@ function rig(t: TestContext): Rig {
   t.mock.method(console, "error", () => undefined);
 
   function start(): Process {
-    const log = createEventLog({ dir, onHelperLog: (line) => lines.push(line) });
+    const log = createEventLog({ dir, onServerLog: (line) => lines.push(line) });
     let shelf: ReviewShelf | null = null;
     const ready = createReadyFile({ dir, log, reviews: (): Iterable<ReadyReview> => shelf?.all() ?? [] });
     shelf = createReviewShelf({ dir, log, ready, now: () => clock.at });

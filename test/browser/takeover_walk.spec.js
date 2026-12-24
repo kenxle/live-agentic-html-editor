@@ -85,7 +85,7 @@ test.describe("the takeover walk, on the real boot", () => {
     const winB = await ctxB.newPage();
     try {
       await bootAndWait(winA, appServer.urlFor("/"));
-      await pollPage(winA, () => window.__lahe.handle.sync.lockState().helperGranted, undefined, {
+      await pollPage(winA, () => window.__lahe.handle.sync.lockState().serverGranted, undefined, {
         message: "the first window to hold the helper session"
       });
 
@@ -143,7 +143,7 @@ test.describe("the takeover walk, on the real boot", () => {
     const winB = await ctxB.newPage();
     try {
       await bootAndWait(winA, appServer.urlFor("/"));
-      await pollPage(winA, () => window.__lahe.handle.sync.lockState().helperGranted, undefined, {
+      await pollPage(winA, () => window.__lahe.handle.sync.lockState().serverGranted, undefined, {
         message: "the first window to hold the helper session"
       });
       await bootAndWait(winB, appServer.urlFor("/"));
@@ -191,7 +191,7 @@ test.describe("the takeover walk, on the real boot", () => {
         };
       });
       await bootAndWait(winA, appServer.urlFor("/"));
-      await pollPage(winA, () => window.__lahe.handle.sync.lockState().helperGranted, undefined, {
+      await pollPage(winA, () => window.__lahe.handle.sync.lockState().serverGranted, undefined, {
         message: "the first window to hold the helper session"
       });
       await bootAndWait(winB, appServer.urlFor("/"));
@@ -254,7 +254,7 @@ test.describe("the takeover walk, on the real boot", () => {
     const winB = await ctxB.newPage();
     try {
       await bootAndWait(winA, appServer.urlFor("/"));
-      await pollPage(winA, () => window.__lahe.handle.sync.lockState().helperGranted, undefined, {
+      await pollPage(winA, () => window.__lahe.handle.sync.lockState().serverGranted, undefined, {
         message: "the first window to hold the helper session"
       });
 

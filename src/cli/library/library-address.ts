@@ -2,7 +2,7 @@
  * read-when: Changing the Library's address as lahe library prints it, or when the address it prints does not open.
  */
 
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import { route } from "../../contract/routes.ts";
 import { PAGES, siteOrigin } from "../../contract/site-addresses.ts";
 import type { Ready } from "../../server/store/ready-reading.ts";

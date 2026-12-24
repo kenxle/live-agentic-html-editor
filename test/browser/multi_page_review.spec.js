@@ -41,7 +41,7 @@ const PAGE_B = "one-pager.html";
 const SAID_ON_A = "Say which week this is about.";
 const SAID_ON_B = "This headline is doing two jobs.";
 
-function docHtml(helperOrigin, token, title, paragraph) {
+function docHtml(serverOrigin, token, title, paragraph) {
   const attrs = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>' +
@@ -54,7 +54,7 @@ function docHtml(helperOrigin, token, title, paragraph) {
     paragraph +
     "</p>\n</main>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -66,7 +66,7 @@ function docHtml(helperOrigin, token, title, paragraph) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }

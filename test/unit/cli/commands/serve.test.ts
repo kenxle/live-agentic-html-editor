@@ -11,7 +11,7 @@ import { describe, test } from "node:test";
 import type { TestContext } from "node:test";
 import { parseArgs, run, USAGE } from "../../../../src/cli/commands/serve.ts";
 import { STOP_FILE } from "../../../../src/server/system/stop-hold.ts";
-import { BIN } from "../../../../src/cli/server/clone.ts";
+import { BIN } from "../../../../src/cli/clone.ts";
 import { lookOnce, serverPort } from "../../../../src/cli/server/find-server.ts";
 import { folder, listening, until } from "../server/rig.ts";
 

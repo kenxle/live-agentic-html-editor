@@ -20,7 +20,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const protocol = Object.assign({}, require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
+const protocol = Object.assign({}, require("../../src/contract/service-contract.ts"), require("../../src/contract/server-address.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"));
 const stateDirModule = require("../../src/server/store/state-dir.ts");
 const logModule = require("../../src/server/store/event-log.ts");
 const reviewsModule = require("../../src/server/store/reviews.ts");

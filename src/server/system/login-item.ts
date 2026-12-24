@@ -1,5 +1,5 @@
 /*
- * read-when: Changing how the login item is written on macOS, Linux or Windows, which labels are accepted, or when the helper does not restart after it stops.
+ * read-when: Changing how the login item is written on macOS, Linux or Windows, which labels are accepted, or when the server does not restart after it stops.
  */
 
 import fs from "node:fs";
@@ -24,14 +24,14 @@ const PROCESS_TYPE: readonly string[] = ["  <key>ProcessType</key>", "  <string>
 export type Command = readonly [program: string, ...args: string[]];
 export type LaunchdDomain = `gui/${string}`;
 
-export interface HelperProgram {
+export interface ServerProgram {
   readonly node: string;
   readonly entry: string;
   readonly port: number;
   readonly stateDir: string;
 }
 
-interface SpecBase extends HelperProgram {
+interface SpecBase extends ServerProgram {
   readonly home: string;
   readonly label?: string | undefined;
 }
@@ -88,7 +88,7 @@ export function knownLabel(value: unknown): Label {
   return label;
 }
 
-export function helperArgs(program: HelperProgram): string[] {
+export function serverArgs(program: ServerProgram): string[] {
   return [
     program.node,
     program.entry,
@@ -275,7 +275,7 @@ function localStamp(at: Date): string {
 
 export function describe(spec: ItemSpec): LoginItem {
   const label = parseLabel(spec.label === undefined || spec.label === "" ? LABEL : spec.label);
-  const args = helperArgs(spec);
+  const args = serverArgs(spec);
   if (spec.system === "macos") {
     const domain: LaunchdDomain = `gui/${String(spec.uid)}`;
     const file = path.join(spec.home, "Library", "LaunchAgents", label + ".plist");

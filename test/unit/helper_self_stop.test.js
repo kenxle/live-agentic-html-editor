@@ -26,7 +26,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/agent-commands.ts"));
+const protocol = Object.assign({}, require("../../src/contract/server-address.ts"), require("../../src/contract/agent-commands.ts"));
 const service = require("../../src/server/main.ts");
 const stateDir = require("../../src/server/store/state-dir.ts");
 const selfStop = require("../../src/server/system/self-stop.ts");

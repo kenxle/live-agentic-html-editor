@@ -31,7 +31,7 @@ const reviewsModule = Object.assign({}, require("../../src/server/store/reviews.
 const stateDirModule = require("../../src/server/store/state-dir.ts");
 const { startOwnServer } = require("../helpers/own_server.js");
 const serviceModule = require("../../src/server/main.ts");
-const protocol = require("../../src/contract/helper-address.ts");
+const protocol = require("../../src/contract/server-address.ts");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(REPO_ROOT, "bin", "lahe.js");

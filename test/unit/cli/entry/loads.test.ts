@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { BIN, CLONE } from "../../../../src/cli/server/clone.ts";
+import { BIN, CLONE } from "../../../../src/cli/clone.ts";
 import { createStore } from "../../../../src/server/sessions/agent-sessions.ts";
 
 const BEFORE = { help: 25, hook: 40, drain: 144 };

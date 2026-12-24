@@ -57,7 +57,7 @@ function paragraph(prefix, n) {
  * @param {number} above  paragraphs before the anchor; a rebuild adds more
  * @param {boolean} duplicate  repeat the anchor's text, so it matches twice
  */
-function docHtml(helperOrigin, token, edition, above, duplicate) {
+function docHtml(serverOrigin, token, edition, above, duplicate) {
   const attrs = protocol.SCRIPT_ATTR;
   const lines = [];
   for (let i = 0; i < above; i += 1) lines.push(paragraph("Before", i));
@@ -73,7 +73,7 @@ function docHtml(helperOrigin, token, edition, above, duplicate) {
     lines.join("\n") +
     "\n</main>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -85,13 +85,13 @@ function docHtml(helperOrigin, token, edition, above, duplicate) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }
 
-function rebuild(filePath, helperOrigin, token, edition, above, duplicate) {
-  fs.writeFileSync(filePath, docHtml(helperOrigin, token, edition, above, duplicate));
+function rebuild(filePath, serverOrigin, token, edition, above, duplicate) {
+  fs.writeFileSync(filePath, docHtml(serverOrigin, token, edition, above, duplicate));
   // A coarse filesystem clock can give two quick writes the same mtime, and the
   // mtime is the signal. Stamping it forward makes the change unambiguous.
   const later = new Date(Date.now() + 10000);

@@ -1,6 +1,6 @@
 /*
- * read-when: Adding a member to the browser store, or changing which of the helper's records a page takes in.
- * not-for: How the helper stores records on disk; see src/server/store/.
+ * read-when: Adding a member to the browser store, or changing which of the server's records a page takes in.
+ * not-for: How the server stores records on disk; see src/server/store/.
  */
 
 import { isValidItem } from "../../../contract/item-check.ts";

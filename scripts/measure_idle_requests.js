@@ -239,7 +239,7 @@ async function runState(name, script) {
   var sync = syncModule.createSync({
     review: review,
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: doc,
     window: win,
@@ -249,7 +249,7 @@ async function runState(name, script) {
   await sync.start();
   await advance(3000);
   var lock = sync.lockState();
-  if (!lock.acquired || lock.helperGranted !== true) {
+  if (!lock.acquired || lock.serverGranted !== true) {
     throw new Error(name + ": the page never came to hold its review");
   }
 
@@ -298,7 +298,7 @@ async function runState(name, script) {
       var holder = reviews.holderOf(review);
       return !!holder && holder.stale === false;
     })(),
-    page_still_holds: lockAfter.acquired === true && lockAfter.helperGranted === true
+    page_still_holds: lockAfter.acquired === true && lockAfter.serverGranted === true
   };
 }
 

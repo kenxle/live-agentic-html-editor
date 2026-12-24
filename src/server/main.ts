@@ -4,7 +4,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_HOST, DEFAULT_PORT } from "../contract/helper-address.ts";
+import { DEFAULT_HOST, DEFAULT_PORT } from "../contract/server-address.ts";
 import { isJsonObject } from "../contract/json-object.ts";
 import type { JsonObject } from "../contract/json-object.ts";
 import { CATALOG } from "../contract/library.ts";
@@ -169,7 +169,7 @@ async function started(options: ServeOptions, took: Took): Promise<RunningServer
   let boundPagesPort: number | null = null;
   const log = createEventLog({ dir, onAppend: (id) => parts?.touched(id) });
   const say = (line: string): void => {
-    log.helperLog(line);
+    log.serverLog(line);
   };
   const reviews = createReviews({ dir, log });
   const sites = createSites({ dir, home: options.sitesHome, log: say });

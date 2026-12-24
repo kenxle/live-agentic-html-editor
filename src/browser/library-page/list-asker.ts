@@ -2,7 +2,7 @@
  * read-when: Changing how often the Library asks for its list, or what happens when a request fails or overlaps an action.
  */
 
-import type { ListAnswer } from "./helper-client.ts";
+import type { ListAnswer } from "./server-client.ts";
 
 export type Verdict = "go-on" | "stop" | "again";
 

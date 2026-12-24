@@ -60,7 +60,7 @@ function rig(t: TestContext, name = "page.html"): Rig {
   const lines: string[] = [];
   const healer = createHealer({
     log: {
-      helperLog: (line) => {
+      serverLog: (line) => {
         lines.push(line);
       }
     },
@@ -71,7 +71,7 @@ function rig(t: TestContext, name = "page.html"): Rig {
     path: file,
     review: safe("r1"),
     token: "tok",
-    helperOrigin: HELPER,
+    serverOrigin: HELPER,
     servedBy: () => false,
     ...extra
   });
@@ -320,7 +320,7 @@ test("two healers never share what they have seen", (t) => {
   r.write(PAGE);
   r.settle();
   const other = createHealer({
-    log: { helperLog: () => undefined },
+    log: { serverLog: () => undefined },
     bundle: r.bundle
   });
   assert.equal(other.lastHealAt("r1"), null);

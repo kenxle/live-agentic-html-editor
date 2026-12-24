@@ -43,7 +43,7 @@ export interface Injector {
   start: () => void;
   remount: (reason?: RemountReason) => Remount;
   teardown: () => void;
-  watchForCspRefusal: (options: { readonly helperOrigin?: string | null }) => void;
+  watchForCspRefusal: (options: { readonly serverOrigin?: string | null }) => void;
   log: () => readonly Remount[];
   last: () => Remount | null;
 }
@@ -187,7 +187,7 @@ export function install(options: InjectOptions): Injector {
     registry.offGroup(GROUP.NETWORK);
   }
 
-  function watchForCspRefusal({ helperOrigin }: { readonly helperOrigin?: string | null }): void {
+  function watchForCspRefusal({ serverOrigin }: { readonly serverOrigin?: string | null }): void {
     registry.on(
       doc,
       "securitypolicyviolation",
@@ -195,7 +195,7 @@ export function install(options: InjectOptions): Injector {
         const directive = event.effectiveDirective ?? event.violatedDirective ?? "";
         if (!directive.startsWith("connect-src")) return;
         const blocked = event.blockedURI ?? "";
-        if (blocked !== "" && helperOrigin && !blocked.startsWith(helperOrigin)) return;
+        if (blocked !== "" && serverOrigin && !blocked.startsWith(serverOrigin)) return;
         counters.cspRefusals += 1;
       },
       false,

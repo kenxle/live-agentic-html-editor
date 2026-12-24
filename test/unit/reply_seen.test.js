@@ -331,7 +331,7 @@ test("Hold holds agent work, not read marks: a held review posts its reply.seen 
   const sync = syncModule.createSync({
     review: REVIEW,
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: null,
@@ -355,7 +355,7 @@ test("Hold holds agent work, not read marks: a held review posts its reply.seen 
 
 test("reply.seen carries only its item and stamp: no page fields, no rev", () => {
   const store = storeModule.createStore();
-  const sync = syncModule.createSync({ review: REVIEW, token: "t", helperOrigin: "http://127.0.0.1:7817", store: store, document: null, window: null, fetch: async () => ({ ok: false, status: 500, json: async () => ({}) }) });
+  const sync = syncModule.createSync({ review: REVIEW, token: "t", serverOrigin: "http://127.0.0.1:7817", store: store, document: null, window: null, fetch: async () => ({ ok: false, status: 500, json: async () => ({}) }) });
   const answered = Object.assign(comment(), { reply: Object.assign({ at: "2026-10-20T15:40:00.000Z" }, QUESTION) });
   const event = sync.markReplySeen(answered);
   sync.stop();

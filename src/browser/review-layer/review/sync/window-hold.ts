@@ -6,7 +6,7 @@ import { describe, failure } from "../../../../contract/failures.ts";
 import type { Failure } from "../../../../contract/failures.ts";
 import { SERVICE_CONTRACT } from "../../../../contract/service-contract.ts";
 import { randomId } from "../../../../domain/mint.ts";
-import { LIMIT_SEPARATE_STORAGE_NO_HELPER } from "../../rail/status-words.ts";
+import { LIMIT_SEPARATE_STORAGE_NO_SERVER } from "../../rail/status-words.ts";
 import type { Store } from "../../storage/store.ts";
 import type { WindowHolder } from "../../storage/window-claim.ts";
 import { ATTENTION } from "./attention.ts";
@@ -37,7 +37,7 @@ export interface LockState {
   readonly refusedBy: RefusedBy | null;
   readonly reason: string | null;
   readonly unchecked: boolean;
-  readonly helperGranted?: boolean;
+  readonly serverGranted?: boolean;
 }
 
 export type BeatAnswer = ClaimAnswer & { readonly granted: boolean; readonly refused: boolean; readonly body: unknown };
@@ -178,7 +178,7 @@ export function createWindowHold(options: {
       mayBeatEarly = true;
       options.onRecovered("SECOND_WINDOW_REFUSED");
     }
-    options.onLimit(confirmed ? null : LIMIT_SEPARATE_STORAGE_NO_HELPER);
+    options.onLimit(confirmed ? null : LIMIT_SEPARATE_STORAGE_NO_SERVER);
     scheduleBeat();
     if (wasReadOnly) options.onHeld();
   }
@@ -328,7 +328,7 @@ export function createWindowHold(options: {
       case "asking":
         return { checked: false, acquired: null, holder: null, refusedBy: null, reason: null, unchecked: false };
       case "holding":
-        return { checked: true, acquired: true, holder, refusedBy: null, reason: null, unchecked, helperGranted: state.confirmed };
+        return { checked: true, acquired: true, holder, refusedBy: null, reason: null, unchecked, serverGranted: state.confirmed };
       case "read_only":
         return { checked: true, acquired: false, holder, refusedBy: state.by, reason: state.reason, unchecked: false };
     }

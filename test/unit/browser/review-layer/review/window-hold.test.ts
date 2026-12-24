@@ -156,7 +156,7 @@ test("a start asks the version, the lock and the server, in that order, and hold
   assert.ok(typeof nonce === "string" && nonce.length >= 16);
   assert.deepEqual(r.hold.state(), { kind: "holding", confirmed: true });
   assert.deepEqual(r.hold.lockState(), {
-    checked: true, acquired: true, holder: HOLDER, refusedBy: null, reason: null, unchecked: false, helperGranted: true
+    checked: true, acquired: true, holder: HOLDER, refusedBy: null, reason: null, unchecked: false, serverGranted: true
   });
   assert.equal(r.tab.secret, "secret-1");
   await r.tick(10000);
@@ -172,7 +172,7 @@ test("one refusal at a start, then a grant: the page was never read-only", async
   assert.equal(r.hold.lockState().checked, false);
   r.world.say = "grant";
   await r.tick(1200);
-  assert.equal(r.hold.lockState().helperGranted, true);
+  assert.equal(r.hold.lockState().serverGranted, true);
   assert.ok(!r.told.some((line) => line.startsWith("refused") || line.startsWith("+")));
 });
 
@@ -220,7 +220,7 @@ test("no answer at a start: it holds, with the note up, and claims properly when
   await r.begin();
   assert.deepEqual(r.hold.state(), { kind: "holding", confirmed: false });
   assert.equal(r.told.at(-1), "note on");
-  assert.equal(r.hold.lockState().helperGranted, false);
+  assert.equal(r.hold.lockState().serverGranted, false);
   r.world.say = "grant";
   r.hold.serverIsBack();
   await r.settle();

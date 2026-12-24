@@ -3,7 +3,7 @@
  */
 
 import path from "node:path";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import { ALIAS_MAX, isLoopbackPortOrigin, isPathAlias } from "../../contract/script-tag.ts";
 import type { LoopbackPortOrigin, PathAlias } from "../../contract/script-tag.ts";
 import { siteOrigin } from "../../contract/site-addresses.ts";

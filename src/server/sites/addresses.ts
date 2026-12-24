@@ -1,5 +1,5 @@
 /*
- * read-when: Changing how the helper decides which address options work, or when a printed address is wrong or does not load.
+ * read-when: Changing how the server decides which address options work, or when a printed address is wrong or does not load.
  */
 
 import crypto from "node:crypto";

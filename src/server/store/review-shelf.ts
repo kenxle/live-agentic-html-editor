@@ -73,7 +73,7 @@ export function createReviewShelf(options: {
   const looked = new Map<string, number>();
 
   function loud(message: string): void {
-    log.helperLog("STARTUP ERROR: " + message);
+    log.serverLog("STARTUP ERROR: " + message);
     console.error("[lahe] STARTUP ERROR: " + message);
   }
 
@@ -129,7 +129,7 @@ export function createReviewShelf(options: {
     } catch (error) {
       loud("review " + id + " was recovered from its log but its " + FILES.meta + " could not be rewritten (" + messageOf(error) + ")");
     }
-    log.helperLog(
+    log.serverLog(
       "review " + id + " recovered from its log after " + why +
         ". Its pages, its source, --only and any retirement are not in the log. Run lahe review on its file to record them again"
     );
@@ -156,7 +156,7 @@ export function createReviewShelf(options: {
 
   function learn(id: SafeId): Review | null {
     const refused = (why: string): null => {
-      log.helperLog("not learning review " + JSON.stringify(id) + ": " + why);
+      log.serverLog("not learning review " + JSON.stringify(id) + ": " + why);
       return null;
     };
     let folder: string;
@@ -174,7 +174,7 @@ export function createReviewShelf(options: {
     const found = readReview(dir, id, now());
     if (found.state === "none") return null;
     if (found.state !== "read") return refused(found.why);
-    log.helperLog("review " + id + " learned from disk without a restart");
+    log.serverLog("review " + id + " learned from disk without a restart");
     return keep(found.review);
   }
 
@@ -197,7 +197,7 @@ export function createReviewShelf(options: {
     if (known !== null || !isSafeId(id)) return known;
     const other = misnamed(id);
     if (other === null) return take(id, Number.POSITIVE_INFINITY);
-    log.helperLog("not loading review " + JSON.stringify(id) + ": " + other);
+    log.serverLog("not loading review " + JSON.stringify(id) + ": " + other);
     return null;
   }
 
@@ -222,7 +222,7 @@ export function createReviewShelf(options: {
     if (!entry.isDirectory()) return;
     const id = entry.name;
     if (!isSafeId(id)) {
-      log.helperLog("ignoring a review directory whose name is not a safe id: " + JSON.stringify(id));
+      log.serverLog("ignoring a review directory whose name is not a safe id: " + JSON.stringify(id));
       return;
     }
     const meta = files.held(id);
@@ -247,7 +247,7 @@ export function createReviewShelf(options: {
     const next = Object.freeze(review);
     if (held.get(review.id) !== next) writeMeta(next.id, next);
     keep(next);
-    for (const line of said) log.helperLog(line);
+    for (const line of said) log.serverLog(line);
     return next;
   }
 

@@ -594,7 +594,7 @@ test("the token changes across a helper restart and is written nowhere: no state
   }
 
   assert.notEqual(firstToken, secondToken, "a new helper mints a new token");
-  const logPath = stateDirModule.helperLogPath(dir);
+  const logPath = stateDirModule.serverLogPath(dir);
   assert.ok(fs.existsSync(logPath), "the helper log was written");
   for (const file of everyFile(dir)) {
     const text = fs.readFileSync(file, "latin1");

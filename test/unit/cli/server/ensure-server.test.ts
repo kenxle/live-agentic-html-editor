@@ -13,7 +13,7 @@ import type { Ensured } from "../../../../src/cli/server/ensure-server.ts";
 import { lookOnce } from "../../../../src/cli/server/find-server.ts";
 import { SERVICE_CONTRACT } from "../../../../src/contract/service-contract.ts";
 import type { Health } from "../../../../src/server/system/health-probe.ts";
-import { anotherProcess, folder, sharedPort, helperLog, limits, listening, record, says, serversOn, STARTED, until } from "./rig.ts";
+import { anotherProcess, folder, sharedPort, serverLog, limits, listening, record, says, serversOn, STARTED, until } from "./rig.ts";
 
 const NOBODY = { found: { state: "none" } } as const;
 const AGAIN = "It may still be starting: run the same command again";
@@ -162,7 +162,7 @@ describe("a start", () => {
     record(dir, old.port, its.pid);
     assert.match(why(await ensureServer(dir, old.port)), /^Lahe is stopped: /);
     assert.equal(its.signalCode, null);
-    assert.equal(helperLog(dir), "");
+    assert.equal(serverLog(dir), "");
     assert.equal(serversOn(dir).length, 0);
   });
 });
@@ -251,7 +251,7 @@ describe("a server that answers", () => {
     const ensured = await ensureServer(dir, old.port, { session: "s_1" });
     assert.ok(ensured.state === "running" && ensured.change === "replaced", JSON.stringify(ensured));
     assert.equal(ensured.why, "older-contract");
-    assert.ok(helperLog(dir).includes("agent session s_1) asked, because " + ensured.sentence));
+    assert.ok(serverLog(dir).includes("agent session s_1) asked, because " + ensured.sentence));
     assert.notEqual(ensured.health.started_at, STARTED);
   });
 

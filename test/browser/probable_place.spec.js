@@ -53,7 +53,7 @@ const TAIL_REWRITTEN = "Nothing in this paragraph resembles what either of us wr
 
 test.describe.configure({ mode: "serial" });
 
-function docHtml(helperOrigin, token, edition, target, tail, stamp) {
+function docHtml(serverOrigin, token, edition, target, tail, stamp) {
   const attrs = protocol.SCRIPT_ATTR;
   return [
     "<!doctype html>",
@@ -71,7 +71,7 @@ function docHtml(helperOrigin, token, edition, target, tail, stamp) {
     '<div id="scroll-space" style="height: 2600px"></div>',
     "</main>",
     '<script src="' +
-      helperOrigin +
+      serverOrigin +
       '/lahe-layer.js" ' +
       attrs.REVIEW +
       '="' +
@@ -83,7 +83,7 @@ function docHtml(helperOrigin, token, edition, target, tail, stamp) {
       '" ' +
       attrs.HELPER +
       '="' +
-      helperOrigin +
+      serverOrigin +
       '"></script>',
     "</body>",
     "</html>",

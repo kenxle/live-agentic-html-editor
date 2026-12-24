@@ -1,10 +1,10 @@
 /*
- * read-when: Changing how lahe session opens and closes an agent's workstream, or when the helper stays up or stops at the wrong time.
+ * read-when: Changing how lahe session opens and closes an agent's workstream, or when the server stays up or stops at the wrong time.
  */
 
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
-import { streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 import { runSession } from "../session/run-session.ts";
 import { parseSession, USAGE } from "../session/session-args.ts";
 

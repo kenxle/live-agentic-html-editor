@@ -514,7 +514,7 @@ test.describe("a large review stays responsive", () => {
       const sync = window.LAHE.sync.createSync({
         review,
         token: "t",
-        helperOrigin: "http://127.0.0.1:9",
+        serverOrigin: "http://127.0.0.1:9",
         store: Object.assign({}, store, {
           pendingEvents: (id) => {
             copies.count += 1;

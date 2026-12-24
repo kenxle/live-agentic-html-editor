@@ -98,7 +98,7 @@ import * as failures from "../../../src/contract/failures.ts";
 import * as fieldClass from "../../../src/contract/field-class.ts";
 import * as flush from "../../../src/contract/flush.ts";
 import * as headers from "../../../src/contract/headers.ts";
-import * as helperAddress from "../../../src/contract/helper-address.ts";
+import * as helperAddress from "../../../src/contract/server-address.ts";
 import * as itemCheck from "../../../src/contract/item-check.ts";
 import * as jsonObject from "../../../src/contract/json-object.ts";
 import * as library from "../../../src/contract/library.ts";

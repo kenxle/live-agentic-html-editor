@@ -17,7 +17,7 @@ import { createStore } from "../sessions/agent-sessions.ts";
 import type { SessionRead } from "../sessions/agent-sessions.ts";
 import { isListening, pidAlive } from "../sessions/liveness.ts";
 import { cleanName } from "../sessions/session-names.ts";
-import { createHelperLog } from "../store/helper-log.ts";
+import { createServerLog } from "../store/server-log.ts";
 import { readAttach } from "./attach.ts";
 import type { Attach } from "./attach.ts";
 import { createRequestFile, isAnswerStatus, isHandOver } from "./request-file.ts";
@@ -112,7 +112,7 @@ export function createQueue(options: QueueOptions): RequestQueue {
     options.log ??
     ((line: string) => {
       try {
-        createHelperLog({ dir })(line);
+        createServerLog({ dir })(line);
       } catch {
         return;
       }

@@ -8,11 +8,11 @@ import { isJsonObject } from "../../contract/json-object.ts";
 import { isSafeId } from "../../contract/safe-id.ts";
 import type { SafeId } from "../../contract/safe-id.ts";
 import { readCliSecret } from "../../server/sites/cli-secret.ts";
-import { visible } from "../../server/store/helper-log.ts";
+import { visible } from "../../server/store/server-log.ts";
 import { askOurs } from "../server/ask-ours.ts";
 import type { Asked } from "../server/ask-server.ts";
-import { stateDirFrom } from "../server/command.ts";
-import type { Streams } from "../server/command.ts";
+import { stateDirFrom } from "../command.ts";
+import type { Streams } from "../command.ts";
 import { findAnswering, serverPort, whyUnusable } from "../server/find-server.ts";
 
 interface Retiring {

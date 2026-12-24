@@ -25,7 +25,7 @@ const protocol = require("../../../src/contract/routes.ts");
 //
 // `contract` (optional) is the service_contract the stand-in's health answer
 // reports, for the layer's version check.
-function install(page, helperOrigin, options) {
+function install(page, serverOrigin, options) {
   const contract = options && typeof options.contract === "number" ? options.contract : null;
   return page.addInitScript(
     ({ origin, base, contract }) => {
@@ -76,7 +76,7 @@ function install(page, helperOrigin, options) {
         return Promise.resolve(json({ ok: true }));
       };
     },
-    { origin: helperOrigin, base: protocol.route("events.append").path.replace(/\/events$/, ""), contract: contract }
+    { origin: serverOrigin, base: protocol.route("events.append").path.replace(/\/events$/, ""), contract: contract }
   );
 }
 

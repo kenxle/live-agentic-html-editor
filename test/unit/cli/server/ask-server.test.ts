@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ask, askOnce, caller, createPatience } from "../../../../src/cli/server/ask-server.ts";
 import type { Question } from "../../../../src/cli/server/ask-server.ts";
-import { folder, sharedPort, helperLog, limits, listening, speaking, until } from "./rig.ts";
+import { folder, sharedPort, serverLog, limits, listening, speaking, until } from "./rig.ts";
 
 function health(dir: string, port: number, more: Partial<Question> = {}): Question {
   return { dir, port, route: "health", about: "health", ...more };
@@ -27,7 +27,7 @@ test("a try that starts before the time is up gets its full time to be answered"
   const dir = folder(t);
   assert.deepEqual(await ask(health(dir, server.port, { totalMs })), { state: "answered", body: { ok: true } });
   assert.equal(server.asked(), 2);
-  assert.match(helperLog(dir), /asked the helper for health: try 1 failed after \d+ ms: ECONNRESET\n.*answered on try 2/);
+  assert.match(serverLog(dir), /asked the helper for health: try 1 failed after \d+ ms: ECONNRESET\n.*answered on try 2/);
 });
 
 test("a server that takes the connection and says nothing is silent, after more than one try and not for ever", async (t) => {
@@ -90,7 +90,7 @@ test("a server's own failure is asked again, unless any answer will do", async (
 test("nobody on the port is known at once, and leaves no line in the log", async (t) => {
   const dir = folder(t);
   assert.deepEqual(await ask(health(dir, await sharedPort())), { state: "nobody" });
-  assert.equal(helperLog(dir), "");
+  assert.equal(serverLog(dir), "");
 });
 
 test("a program that does not speak HTTP is not asked again", async (t) => {

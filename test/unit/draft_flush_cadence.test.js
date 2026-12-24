@@ -101,7 +101,7 @@ function rig(t, options) {
   const sync = syncModule.createSync({
     review: REVIEW,
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: doc,
     window: win,
@@ -455,7 +455,7 @@ test("reopening a ready run and typing posts the withdrawal at once; later draft
   item = Object.assign({}, ready, { state: record.STATE.DRAFT, new_blocks: blocks, after_html: built.after_html, after: built.after });
   r.store.write(REVIEW, item);
   r.sync.recordItem(item, { withdrawnFromReady: true });
-  await r.advance(protocol.FLUSH.HELPER_DEBOUNCE_MS + 100);
+  await r.advance(protocol.FLUSH.SERVER_DEBOUNCE_MS + 100);
   assert.equal(r.posts.length, before + 1, "the withdrawal went on the debounce");
   const withdrawnAt = r.posts[before].at;
 

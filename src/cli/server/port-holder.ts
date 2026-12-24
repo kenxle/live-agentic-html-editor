@@ -3,7 +3,7 @@
  */
 
 import net from "node:net";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 
 const LOOK_MS = 1000;
 

@@ -228,7 +228,7 @@ test("Ken's state: a newer empty review on the main copy, the old one re-attache
   world.helper.reviews.stampServed(newer.id);
   // Then the old review re-attached with --review: it records the main path.
   world.helper.reviews.recordPaths(w.review.id, { source_path: w.mainFile });
-  world.helper.reviews.stampServedByHelper(newer.id, new Date(Date.now() + 60000).toISOString());
+  world.helper.reviews.stampServedByServer(newer.id, new Date(Date.now() + 60000).toISOString());
   await page.goto(origin(mainSite.name) + "/progress.md");
   await booted(page);
   expect(await page.evaluate(() => window.__lahe.review)).toBe(w.review.id);

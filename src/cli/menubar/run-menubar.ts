@@ -7,8 +7,8 @@ import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import { appendMenuBarLog, LOG_FILE, rebuildNow, showApp } from "../../server/menu-bar/app.ts";
 import type { AppOptions, Restart } from "../../server/menu-bar/app.ts";
 import { FAILED } from "../../server/menu-bar/build.ts";
-import { stateDirFrom } from "../server/command.ts";
-import type { Streams } from "../server/command.ts";
+import { stateDirFrom } from "../command.ts";
+import type { Streams } from "../command.ts";
 
 export interface MenuBarAsk {
   readonly action: "show" | "rebuild";

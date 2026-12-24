@@ -73,7 +73,7 @@ async function relay(t, toPort) {
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const protocol = Object.assign({}, require("../../src/contract/json-object.ts"), require("../../src/contract/safe-id.ts"), require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/review-write.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
+const protocol = Object.assign({}, require("../../src/contract/json-object.ts"), require("../../src/contract/safe-id.ts"), require("../../src/contract/service-contract.ts"), require("../../src/contract/server-address.ts"), require("../../src/contract/review-write.ts"), require("../../src/contract/site-addresses.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/request-checks.ts"), require("../../src/contract/error-body.ts"), require("../../src/contract/events.ts"), require("../../src/contract/flush.ts"), require("../../src/contract/replies.ts"), require("../../src/contract/script-tag.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/agent-liveness.ts"), require("../../src/contract/library.ts"));
 const service = require("../../src/server/main.ts");
 const stateDir = require("../../src/server/store/state-dir.ts");
 const loginItem = require("../../src/server/system/install-record.ts");
@@ -105,7 +105,7 @@ test("V55, V57 in the helper: the name server starts from install.json, and serv
   // it lands.
   await pollUntil(() => pagesBlock(dir).lahe_names.verified === true, { timeoutMs: 5000, message: ".lahe to be proved" });
   assert.deepEqual(pagesBlock(dir).lahe_names, { on: true, verified: true, reason: null });
-  assert.match(fs.readFileSync(stateDir.helperLogPath(dir), "utf8"), /\.lahe names: verified/);
+  assert.match(fs.readFileSync(stateDir.serverLogPath(dir), "utf8"), /\.lahe names: verified/);
 });
 
 test("V76 in the helper: service.json prints port 80 once the forward is proved, and the pages port once it is gone", async (t) => {

@@ -5,7 +5,7 @@
 import { failure } from "../../../contract/failures.ts";
 import type { Failure, FailureCode } from "../../../contract/failures.ts";
 import { CLIENT_LAYER, HEADER } from "../../../contract/headers.ts";
-import { DEFAULT_HELPER_ORIGIN } from "../../../contract/helper-address.ts";
+import { DEFAULT_SERVER_ORIGIN } from "../../../contract/server-address.ts";
 import { isValidItem } from "../../../contract/item-check.ts";
 import type { Item } from "../../../contract/record.ts";
 import { route } from "../../../contract/routes.ts";
@@ -76,7 +76,7 @@ export interface ExportDocument<A extends DownloadAnchor<A>> {
 export interface ExportOptions<A extends DownloadAnchor<A>> {
   readonly review: string;
   readonly token?: string;
-  readonly helperOrigin?: string;
+  readonly serverOrigin?: string;
   readonly store?: { read(reviewId: string): readonly Item[] } | null;
   readonly sync?: { status(): { readonly cspRefused?: boolean } | null } | null;
   readonly rail?: { readonly failures: { add(failure: Failure): unknown } } | null;
@@ -287,7 +287,7 @@ function saveFile<A extends DownloadAnchor<A>>(
 }
 
 export function createExport<A extends DownloadAnchor<A>>(options: ExportOptions<A>): Exporter {
-  const helperOrigin = options.helperOrigin || DEFAULT_HELPER_ORIGIN;
+  const serverOrigin = options.serverOrigin || DEFAULT_SERVER_ORIGIN;
   const win = options.window ?? ambientWindow();
   const fetching = options.fetch ?? ambientFetch();
   const given = options.document ?? null;
@@ -322,7 +322,7 @@ export function createExport<A extends DownloadAnchor<A>>(options: ExportOptions
   async function probe(): Promise<ProbeAnswer> {
     if (cspRefused()) return { reachable: false, via: "sync", reason: "csp_refused", status: null, body: null };
     if (fetching === null) return { reachable: false, via: "no_fetch", reason: "no fetch here", status: null, body: null };
-    const url = helperOrigin + route("review.read").path + "?review=" + encodeURIComponent(requireReview());
+    const url = serverOrigin + route("review.read").path + "?review=" + encodeURIComponent(requireReview());
     const controller = new AbortController();
     const timer = win?.setTimeout(() => {
       controller.abort();

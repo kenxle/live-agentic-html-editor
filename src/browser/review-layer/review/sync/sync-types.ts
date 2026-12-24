@@ -42,7 +42,7 @@ export type SyncStore = Pick<
 export interface SyncOptions {
   readonly review: string;
   readonly token?: string | undefined;
-  readonly helperOrigin?: string | undefined;
+  readonly serverOrigin?: string | undefined;
   readonly store: SyncStore;
   readonly document?: Document | null | undefined;
   readonly window?: Window | null | undefined;

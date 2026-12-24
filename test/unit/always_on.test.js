@@ -27,7 +27,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = Object.assign({}, require("../../src/contract/service-contract.ts"), require("../../src/contract/helper-address.ts"), require("../../src/contract/routes.ts"));
+const protocol = Object.assign({}, require("../../src/contract/service-contract.ts"), require("../../src/contract/server-address.ts"), require("../../src/contract/routes.ts"));
 const service = require("../../src/server/main.ts");
 const stateDir = require("../../src/server/store/state-dir.ts");
 const selfStop = require("../../src/server/system/state-id.ts");
@@ -296,13 +296,13 @@ test("the helper log says once per start whether a login item runs it", async (t
   install(w.dir, port);
   const helper = await service.serve({ port, stateDir: w.dir, quiet: true, alwaysOn: true });
   t.after(() => helper.close());
-  const logged = fs.readFileSync(stateDir.helperLogPath(w.dir), "utf8");
+  const logged = fs.readFileSync(stateDir.serverLogPath(w.dir), "utf8");
   assert.match(logged, /login item lahe-test-\d+ \(\w+\) runs this helper; it does not stop when quiet/);
 
   const plain = tempState();
   const other = await onFreePort((p) => service.serve({ port: p, stateDir: plain.dir, quiet: true }));
   t.after(() => other.result.close());
-  assert.match(fs.readFileSync(stateDir.helperLogPath(plain.dir), "utf8"), /no login item: started on demand/);
+  assert.match(fs.readFileSync(stateDir.serverLogPath(plain.dir), "utf8"), /no login item: started on demand/);
 });
 
 // --- lahe serve by hand, when installed --------------------------------------

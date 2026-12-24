@@ -10,8 +10,8 @@ import type { ReviewKind } from "../../contract/library-list.ts";
 import { createReader } from "../../server/library/reader.ts";
 import { ACTION, createQueue } from "../../server/library/requests.ts";
 import { createStore } from "../../server/sessions/agent-sessions.ts";
-import { BIN } from "../server/clone.ts";
-import type { Streams } from "../server/command.ts";
+import { BIN } from "../clone.ts";
+import type { Streams } from "../command.ts";
 import type { ServeArgs } from "./library-args.ts";
 
 export type ServeTarget =

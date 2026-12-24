@@ -167,7 +167,7 @@ function rig(t, options) {
   const sync = syncModule.createSync({
     review: REVIEW,
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: doc,
     window: win,
@@ -415,7 +415,7 @@ test("a visible holder without focus keeps its review for an hour, and exactly o
   const r = rig(t, { realHelper: true });
   await started(r);
   await r.advance(3500);
-  assert.equal(r.sync.lockState().helperGranted, true, "precondition: this page holds the review");
+  assert.equal(r.sync.lockState().serverGranted, true, "precondition: this page holds the review");
   r.blur();
   const other = { review: REVIEW, window_id: "second-window" };
   // A second window asks every five seconds for the whole hour. Any moment
@@ -427,7 +427,7 @@ test("a visible holder without focus keeps its review for an hour, and exactly o
     const asked = r.real.reviews.claimWindow(REVIEW, Object.assign({}, other));
     assert.equal(asked.granted, false, second + "s: a second window is refused");
   }
-  assert.equal(r.sync.lockState().helperGranted, true, "the page still holds it");
+  assert.equal(r.sync.lockState().serverGranted, true, "the page still holds it");
   assert.equal(r.sync.isReadOnly(), false);
 });
 

@@ -59,7 +59,7 @@ const MOVING_PARTS = [
 const MINE_APPENDED = " And they added this themselves.";
 const MINE_AFTER = MINE_BEFORE + MINE_APPENDED;
 
-function docHtml(helperOrigin, token, edition, body) {
+function docHtml(serverOrigin, token, edition, body) {
   const attrs = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>Steady Pace</title></head>\n' +
@@ -80,7 +80,7 @@ function docHtml(helperOrigin, token, edition, body) {
     TICKER +
     "\n</script>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -92,14 +92,14 @@ function docHtml(helperOrigin, token, edition, body) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }
 
-function firstEdition(helperOrigin, token) {
+function firstEdition(serverOrigin, token) {
   return docHtml(
-    helperOrigin,
+    serverOrigin,
     token,
     "First edition",
     ['<p id="untouched">' + UNTOUCHED + "</p>", '<p id="reworded">' + ORIGINAL + "</p>", '<p id="mine">' + MINE_BEFORE + "</p>"].join(
@@ -109,9 +109,9 @@ function firstEdition(helperOrigin, token) {
 }
 
 /** The agent's rebuild: one paragraph reworded, one paragraph added. */
-function secondEdition(helperOrigin, token) {
+function secondEdition(serverOrigin, token) {
   return docHtml(
-    helperOrigin,
+    serverOrigin,
     token,
     "Second edition",
     [

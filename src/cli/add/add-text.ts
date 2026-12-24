@@ -38,7 +38,7 @@ function tokenWarning(where: string): readonly string[] {
   ];
 }
 
-function helperNote({ server, did, unconfirmed }: Recorded): string {
+function serverNote({ server, did, unconfirmed }: Recorded): string {
   if (server.change === "started") return "  (started just now)";
   if (unconfirmed !== null) {
     return "  (already running, and left alone: it did not confirm this review (" + unconfirmed + "), and finds it on disk when next asked)";
@@ -178,7 +178,7 @@ export function addText(report: AddReport): string {
     "  folder    " + report.reviewDir,
     "  library   " + (served ? LIBRARY_PATH : tag.src),
     "  fallback  " + (served ? tag.src + "  (the helper; the page's own server serves the library first)" : tag.fallback + beside),
-    "  helper    " + tag.helper + helperNote(recorded),
+    "  helper    " + tag.helper + serverNote(recorded),
     "  origin    " + report.originNote,
     ...(report.onlyThisPage ? ["  scope     only this page; other pages in its folder are served without the rail (--only)"] : []),
     ...(options.source === null ? [] : ["  source    " + options.source]),

@@ -123,7 +123,7 @@ async function world(t) {
     lahe: (args) => start(args).ended,
     hold: () => process.kill(pid, "SIGSTOP"),
     letGo: () => process.kill(pid, "SIGCONT"),
-    log: () => fs.readFileSync(stateDirModule.helperLogPath(dir), "utf8"),
+    log: () => fs.readFileSync(stateDirModule.serverLogPath(dir), "utf8"),
     ids: () => fs.readdirSync(stateDirModule.reviewsRoot(dir)).sort(),
     meta: (id) => JSON.parse(fs.readFileSync(stateDirModule.metaPath(dir, id), "utf8")),
     /** The same process, let go and answering, and no second one on record. */

@@ -31,7 +31,7 @@ function world(schedule?: Schedule): World {
       return fails.get(name)?.();
     }
   }));
-  const beat = createBeat({ steps, everyMs: EVERY_MS, schedule, log: { helperLog: (line) => lines.push(line) } });
+  const beat = createBeat({ steps, everyMs: EVERY_MS, schedule, log: { serverLog: (line) => lines.push(line) } });
   return { beat, ran, lines, fails };
 }
 

@@ -84,12 +84,12 @@ function fetchLibraryHtml(secFetchSite) {
 }
 
 async function seenAt() {
-  const res = await fetch(world.helperOrigin + protocol.route("health").path);
+  const res = await fetch(world.serverOrigin + protocol.route("health").path);
   return (await res.json()).catalog_seen_at;
 }
 
 function urlOf(name) {
-  return world.helperOrigin + protocol.route(name).path;
+  return world.serverOrigin + protocol.route(name).path;
 }
 
 /** The named refusals in the helper log, per route, in order: [check, what the browser sent]. */
@@ -97,7 +97,7 @@ function refusalLines(routeName, from) {
   const re = new RegExp("refused " + routeName.replace(".", "\\.") + ": check (\\w+) failed(?: \\(([^)]*)\\))?", "g");
   const out = [];
   let m;
-  const text = world.helperLog().slice(from || 0);
+  const text = world.serverLog().slice(from || 0);
   while ((m = re.exec(text))) out.push([m[1], m[2] || ""]);
   return out;
 }
@@ -118,7 +118,7 @@ function noteSentValues(from) {
 /** How many preflights for a catalog path the helper refused from `origin`. */
 function catalogPreflightRefusals(origin) {
   const needle = "refused preflight: catalog path, origin " + JSON.stringify(origin);
-  return world.helperLog().split(needle).length - 1;
+  return world.serverLog().split(needle).length - 1;
 }
 
 /** Run one attempt, then wait for the helper to log its refusal. */
@@ -130,7 +130,7 @@ async function refusedOnce(routeName, attempt) {
       const now = refusals(routeName);
       return now.length > before ? now : null;
     },
-    { message: "the helper to log a refusal of " + routeName, describe: () => ({ result: result, log: world.helperLog().slice(-2000) }) }
+    { message: "the helper to log a refusal of " + routeName, describe: () => ({ result: result, log: world.serverLog().slice(-2000) }) }
   );
   expect(after.slice(before), routeName + " was refused at the Sec-Fetch-Site check").toEqual([protocol.CHECK.SEC_FETCH_SITE]);
   return result;
@@ -275,7 +275,7 @@ async function attackFrom(page, attackerUrl) {
 
   const before = snapshot();
   const seenBefore = await seenAt();
-  const logFrom = world.helperLog().length;
+  const logFrom = world.serverLog().length;
 
   for (const name of POST_ROUTES) {
     const body = forgedBody(name);
@@ -287,7 +287,7 @@ async function attackFrom(page, attackerUrl) {
     expect(await corsFetch(page, url, "POST", body), name + " cors").toBe("threw:TypeError");
     await pollUntil(() => catalogPreflightRefusals(attackerOrigin) > preflightsBefore, {
       message: "the helper to log `refused preflight: catalog path` for " + name,
-      describe: () => ({ log: world.helperLog().slice(-2000) })
+      describe: () => ({ log: world.serverLog().slice(-2000) })
     });
     const opaque = await refusedOnce(name, () => noCorsFetch(page, url, "POST", body));
     expect(opaque, name + " no-cors is opaque").toBe("type:opaque body:");
@@ -395,7 +395,7 @@ test.describe("the Library's actions from another origin", () => {
     context,
     attackerServer
   }) => {
-    expect(attackerServer.origin).not.toBe(world.helperOrigin);
+    expect(attackerServer.origin).not.toBe(world.serverOrigin);
     // SEC3: the attacker's origin is one a review registered, the way a
     // document on its own static server is. The catalog routes still refuse
     // its preflight, by the catalog-path rule.
@@ -406,7 +406,7 @@ test.describe("the Library's actions from another origin", () => {
       "--port", String(world.port)
     ]);
     // Proof it is registered: a review route's preflight from it is approved.
-    const reviewPreflight = await fetch(world.helperOrigin + protocol.route("events.append").path, {
+    const reviewPreflight = await fetch(world.serverOrigin + protocol.route("events.append").path, {
       method: "OPTIONS",
       headers: { origin: attackerServer.origin, "access-control-request-method": "POST" }
     });

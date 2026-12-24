@@ -1,16 +1,16 @@
 /*
- * read-when: Changing src/contract/helper-address.ts, or when one of these tests fails.
+ * read-when: Changing src/contract/server-address.ts, or when one of these tests fails.
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_HELPER_ORIGIN, DEFAULT_HOST, DEFAULT_PORT, hostAllowed } from "../../../src/contract/helper-address.ts";
+import { DEFAULT_SERVER_ORIGIN, DEFAULT_HOST, DEFAULT_PORT, hostAllowed } from "../../../src/contract/server-address.ts";
 import { label } from "./support/untyped.ts";
 
 test("the helper listens on 127.0.0.1 port 7817 unless told otherwise", () => {
   assert.equal(DEFAULT_PORT, 7817);
   assert.equal(DEFAULT_HOST, "127.0.0.1");
-  assert.equal(DEFAULT_HELPER_ORIGIN, "http://127.0.0.1:7817");
+  assert.equal(DEFAULT_SERVER_ORIGIN, "http://127.0.0.1:7817");
 });
 
 test("a Host naming the helper passes, at any port", () => {

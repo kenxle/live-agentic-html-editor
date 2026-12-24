@@ -40,8 +40,8 @@ test("two folder reviews holding one file with the same stamp: the higher id hol
   const a = w.helper.reviews.create({ target_path: folder, agent_session_id: "s_tie_a", origins: ["null"] });
   const b = w.helper.reviews.create({ target_path: folder, agent_session_id: "s_tie_b", origins: ["null"] });
   const same = new Date(Date.now() + 60000).toISOString();
-  w.helper.reviews.stampServedByHelper(a.id, same);
-  w.helper.reviews.stampServedByHelper(b.id, same);
+  w.helper.reviews.stampServedByServer(a.id, same);
+  w.helper.reviews.stampServedByServer(b.id, same);
   postItem(w.state, a.id, { page_origin: origin, page_path: "/notes.md" });
   postItem(w.state, b.id, { page_origin: origin, page_path: "/notes.md" });
   const expected = a.id > b.id ? a.id : b.id;

@@ -5,8 +5,8 @@
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import { runMenubar } from "../menubar/run-menubar.ts";
 import type { MenuBarAsk, MenuBarSeams } from "../menubar/run-menubar.ts";
-import { streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 
 export type MenuBarOptions = RunOptions & MenuBarSeams;
 

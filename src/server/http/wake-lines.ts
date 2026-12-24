@@ -36,7 +36,7 @@ function owe(deps: Pick<RouteDeps, "agentSessions" | "log">, work: ReadyWork, wh
   sessions.set(work.session, owed);
   if (owed.has(keyOf(work))) return;
   owed.set(keyOf(work), work);
-  deps.log.helperLog("review " + work.review + ": could not append to the wake feed: " + messageOf(why));
+  deps.log.serverLog("review " + work.review + ": could not append to the wake feed: " + messageOf(why));
 }
 
 export function payOwed(deps: Pick<RouteDeps, "agentSessions">, owner: string | null): void {
@@ -59,7 +59,7 @@ function waitingIn(review: string, deps: RouteDeps): (item: string, rev: number 
   try {
     return awaitsAnswer(deps, review);
   } catch (error) {
-    deps.log.helperLog("review " + review + ": could not tell whether a comment posted again still waits: " + messageOf(error));
+    deps.log.serverLog("review " + review + ": could not tell whether a comment posted again still waits: " + messageOf(error));
     return () => true;
   }
 }
@@ -103,7 +103,7 @@ export function wakeOnReviewEnd(deps: RouteDeps, reviewId: string, owner: string
   try {
     return deps.agentSessions.wake.appendReviewEnded(owner, reviewId) !== null;
   } catch (error) {
-    deps.log.helperLog("review " + reviewId + ": could not append the end line to the wake feed: " + messageOf(error));
+    deps.log.serverLog("review " + reviewId + ": could not append the end line to the wake feed: " + messageOf(error));
     return false;
   }
 }

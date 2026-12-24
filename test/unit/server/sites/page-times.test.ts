@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { DEFAULT_HELPER_ORIGIN } from "../../../../src/contract/helper-address.ts";
+import { DEFAULT_SERVER_ORIGIN } from "../../../../src/contract/server-address.ts";
 import { route } from "../../../../src/contract/routes.ts";
 import { isSafeId } from "../../../../src/contract/safe-id.ts";
 import type { SafeId } from "../../../../src/contract/safe-id.ts";
@@ -45,10 +45,10 @@ function rig(t: TestContext): Rig {
   const clock = { at: 10000 };
   const times = createPageTimes({
     dir,
-    log: { helperLog: (line) => lines.push(line) },
+    log: { serverLog: (line) => lines.push(line) },
     bundle: BUNDLE,
     now: () => clock.at,
-    helperOrigin: () => DEFAULT_HELPER_ORIGIN
+    serverOrigin: () => DEFAULT_SERVER_ORIGIN
   });
   return {
     dir,
@@ -182,10 +182,10 @@ test("a rebuild that dropped the line gets it back, and the heal is reported", (
   const healed = fs.readFileSync(page, "utf8");
   assert.equal(reviewAlreadyInFile(healed), "r1");
   const expected = scriptTag({
-    src: DEFAULT_HELPER_ORIGIN + route("library.get").path,
+    src: DEFAULT_SERVER_ORIGIN + route("library.get").path,
     review: safe("r1"),
     token: "tok-r1",
-    helper: DEFAULT_HELPER_ORIGIN,
+    helper: DEFAULT_SERVER_ORIGIN,
     fallback: "lahe-layer.js"
   });
   assert.ok(healed.includes(expected.split("\n")[0] ?? ""));

@@ -727,7 +727,7 @@ test.describe("what a load says", () => {
       await keepRecord(page, doc, item);
       await page.goto(doc.url);
       await booted(page);
-      await pollPage(page, (no) => { const { sync } = window.__lahe.handle; return no ? sync.isReadOnly() : sync.lockState().helperGranted; }, refuse, { message: "the answer to the claim", timeoutMs: 20000 });
+      await pollPage(page, (no) => { const { sync } = window.__lahe.handle; return no ? sync.isReadOnly() : sync.lockState().serverGranted; }, refuse, { message: "the answer to the claim", timeoutMs: 20000 });
       await settled(page);
       expect(await page.evaluate((id) => window.__lahe.itemById(id).state, item.id)).toBe(refuse ? "draft" : "ready");
     });

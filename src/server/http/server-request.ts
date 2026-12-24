@@ -7,9 +7,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { errorBody } from "../../contract/error-body.ts";
 import { canonical, isFailureName } from "../../contract/failures.ts";
 import { HEADER } from "../../contract/headers.ts";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import type { CheckName } from "../../contract/request-checks.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import type { Auth } from "./auth.ts";
 import type { Bodies } from "./bodies.ts";
 import type { PageAddresses } from "./page-addresses.ts";
@@ -29,7 +29,7 @@ export interface RequestParts {
   readonly bodies: Bodies;
   readonly addresses: PageAddresses;
   readonly deps: RouteDeps;
-  readonly log: HelperLog;
+  readonly log: ServerLog;
   readonly cliSecret: () => string | null;
   readonly alwaysOn: boolean;
   readonly stateId: string | null;
@@ -69,7 +69,7 @@ export function whyOf(error: unknown): string {
 }
 
 export function logFault(parts: RequestParts, routeName: string, requestId: string, error: unknown): void {
-  parts.log.helperLog("route " + routeName + " failed: " + whyOf(error) + " [request " + requestId + "]");
+  parts.log.serverLog("route " + routeName + " failed: " + whyOf(error) + " [request " + requestId + "]");
 }
 
 export function refusalBody(

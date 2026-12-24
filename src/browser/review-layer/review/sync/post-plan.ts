@@ -159,7 +159,7 @@ export function createPostPlanner(review: string): PostPlanner {
       presses = { first: presses?.first ?? now, last: now };
     },
     dueInMs: (item, now) =>
-      isDraft(item) ? Math.max(FLUSH.HELPER_DEBOUNCE_MS, draftDueAt(item.id) - now) : FLUSH.HELPER_DEBOUNCE_MS,
+      isDraft(item) ? Math.max(FLUSH.SERVER_DEBOUNCE_MS, draftDueAt(item.id) - now) : FLUSH.SERVER_DEBOUNCE_MS,
     plan: (queue, facts) => {
       const free = queue.filter((event) => !facts.inFlight.has(event.event_id));
       if (free.length === 0) return { kind: "nothing" };

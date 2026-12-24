@@ -37,7 +37,7 @@ const protocol = require("../../src/contract/script-tag.ts");
 const REVIEW = "reload-claim";
 const PAGE_FILE = "page.html";
 
-function docHtml(helperOrigin, token) {
+function docHtml(serverOrigin, token) {
   const attrs = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>Steady Pace</title></head>\n' +
@@ -45,7 +45,7 @@ function docHtml(helperOrigin, token) {
     '<p id="body">Runners come back too fast after a layoff, and the third week is where it shows.</p>\n' +
     "</main>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -57,7 +57,7 @@ function docHtml(helperOrigin, token) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }
@@ -144,7 +144,7 @@ test.describe("a reload is the same window, not a second one", () => {
         page,
         () => {
           const lock = window.__lahe.handle.sync.lockState();
-          return typeof lock.helperGranted === "boolean" || lock.refusedBy === "helper";
+          return typeof lock.serverGranted === "boolean" || lock.refusedBy === "helper";
         },
         undefined,
         { message: "the helper's own answer to the claim after the reload" }

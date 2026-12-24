@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { STOP_WAIT_MS, stopServer } from "../../../../src/cli/server/stop-server.ts";
-import { anotherProcess, folder, sharedPort, helperLog, limits, listening, record, says } from "./rig.ts";
+import { anotherProcess, folder, sharedPort, serverLog, limits, listening, record, says } from "./rig.ts";
 
 interface World {
   readonly dir: string;
@@ -32,7 +32,7 @@ test("the server on record is asked to end, and the log says first who asked and
   const w = await world(t);
   assert.deepEqual(await stopServer(w.dir, "the test is over", "s_1"), { state: "stopped" });
   assert.match(
-    helperLog(w.dir),
+    serverLog(w.dir),
     new RegExp("stopping the helper \\(pid " + String(w.process.pid) + "\\): `lahe` \\(pid \\d+, agent session s_1\\) asked, because the test is over\n$")
   );
 });
@@ -41,7 +41,7 @@ test("a number that another program has now is not signalled: the start time in 
   const w = await world(t, { started_at: "2026-12-23T11:11:11.000Z" });
   assert.deepEqual(await stopServer(w.dir, "x"), { state: "not-ours" });
   assert.ok(runs(w.process));
-  assert.equal(helperLog(w.dir), "");
+  assert.equal(serverLog(w.dir), "");
 });
 
 test("a server of another folder is not signalled, whatever the file says", async (t) => {
@@ -105,7 +105,7 @@ test("a server that is slow to exit gets a minute, and the command says when tha
   const now = Date.now.bind(Date);
   let looks = 0;
   t.mock.method(Date, "now", () => {
-    if (helperLog(w.dir).includes("stopping")) looks += 1;
+    if (serverLog(w.dir).includes("stopping")) looks += 1;
     return now() + (looks > 1 ? STOP_WAIT_MS : 0);
   });
   assert.deepEqual(await stopServer(w.dir, "x"), { state: "failed", why: "the helper did not stop within 60 seconds" });

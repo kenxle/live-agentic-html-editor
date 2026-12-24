@@ -3,8 +3,8 @@
  */
 
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
-import { stateDirFrom, streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { stateDirFrom, streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 import { runStatus } from "../status/run-status.ts";
 import type { StatusSeams } from "../status/run-status.ts";
 import { parseStatus, USAGE } from "../status/status-args.ts";

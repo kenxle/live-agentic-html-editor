@@ -3,7 +3,7 @@
  */
 
 import crypto from "node:crypto";
-import { hostAllowed } from "../../contract/helper-address.ts";
+import { hostAllowed } from "../../contract/server-address.ts";
 import { HEADER, PROOF } from "../../contract/headers.ts";
 import { CHECK, headerValue, refusal, textOf } from "../../contract/request-checks.ts";
 import type { CheckName, CheckRefusal, RequestHeaders } from "../../contract/request-checks.ts";

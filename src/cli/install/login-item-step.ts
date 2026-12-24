@@ -4,7 +4,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { realOrNull } from "../../server/store/real-paths.ts";
 import { installPath, writeInstall } from "../../server/system/install-record.ts";

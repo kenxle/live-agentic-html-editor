@@ -2,7 +2,7 @@
  * read-when: Adding a command, or changing what every command is given to print with.
  */
 
-import { stateDir } from "../../server/store/state-dir.ts";
+import { stateDir } from "../server/store/state-dir.ts";
 
 export interface RunOptions {
   readonly stdout?: ((text: string) => void) | undefined;

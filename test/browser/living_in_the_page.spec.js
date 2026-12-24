@@ -53,13 +53,13 @@ const test = base.extend({
   },
   // A loopback origin with nothing on it: the helper is down, which is the
   // ordinary dev case and is NOT what any assertion here is about.
-  helperOrigin: async function ({}, use) {
+  serverOrigin: async function ({}, use) {
     await use("http://127.0.0.1:1");
   }
 });
 
-async function bootedOn(page, appServer, helperOrigin, pathname) {
-  await withLayer(page, { review: REVIEW, token: TOKEN, helper: helperOrigin });
+async function bootedOn(page, appServer, serverOrigin, pathname) {
+  await withLayer(page, { review: REVIEW, token: TOKEN, helper: serverOrigin });
   await page.goto(appServer.urlFor(pathname));
   await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {
     message: "the layer to boot from its script tag"
@@ -99,9 +99,9 @@ test.describe("ranked test 4: the page's own controls keep working", () => {
   test("a link navigates, a button fires the page's handler, and a form submits", async ({
     page,
     appServer,
-    helperOrigin
+    serverOrigin
   }) => {
-    await bootedOn(page, appServer, helperOrigin, "/?morph=raw&poll=60");
+    await bootedOn(page, appServer, serverOrigin, "/?morph=raw&poll=60");
 
     // Both kinds of outstanding work, before a single control is touched.
     await commentOnSelection(page, ".lede", "This lede promises nine and shows four.");
@@ -147,9 +147,9 @@ test.describe("ranked test 4: the page's own controls keep working", () => {
   test("one hundred morphs: registry flat, one overlay root, one gesture one item", async ({
     page,
     appServer,
-    helperOrigin
+    serverOrigin
   }) => {
-    await bootedOn(page, appServer, helperOrigin, "/?morph=raw&poll=60");
+    await bootedOn(page, appServer, serverOrigin, "/?morph=raw&poll=60");
 
     // The comment that has to survive all of it, made before the morphs start.
     await commentOnSelection(page, ".lede", "Nine clients, four cards.");
@@ -228,9 +228,9 @@ test.describe("ranked test 4: the page's own controls keep working", () => {
   test("the mutation fallback re-creates the root with no framework event at all", async ({
     page,
     appServer,
-    helperOrigin
+    serverOrigin
   }) => {
-    await bootedOn(page, appServer, helperOrigin, "/clients?morph=raw&poll=60");
+    await bootedOn(page, appServer, serverOrigin, "/clients?morph=raw&poll=60");
 
     const before = await page.evaluate(() => ({
       remounts: window.__lahe.counters.remounts,
@@ -260,9 +260,9 @@ test.describe("ranked test 4: the page's own controls keep working", () => {
   test("browse mode is the page untouched: nothing is contentEditable and keys pass through", async ({
     page,
     appServer,
-    helperOrigin
+    serverOrigin
   }) => {
-    await bootedOn(page, appServer, helperOrigin, "/clients?morph=raw&poll=60");
+    await bootedOn(page, appServer, serverOrigin, "/clients?morph=raw&poll=60");
 
     // R13. No contentEditable anywhere in the reviewed document.
     const editable = await page.evaluate(function () {

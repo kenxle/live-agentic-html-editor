@@ -52,7 +52,7 @@ export interface ReviewChanges {
   settleFirstSource(id: string): boolean;
   isolate(id: string): boolean;
   stampServed(id: string, at?: string): Review;
-  stampServedByHelper(id: string, at?: string): Review;
+  stampServedByServer(id: string, at?: string): Review;
   retire(id: string, at?: string): Review;
   readonly end: (id: string) => { readonly ended_at: string };
 }
@@ -309,7 +309,7 @@ export function createReviewChanges(options: {
       return true;
     },
     stampServed: (id, at) => apply(heldOr(id, "stampServed: no review named " + JSON.stringify(id)), [serving(at ?? timeNow())]),
-    stampServedByHelper(id, at) {
+    stampServedByServer(id, at) {
       const review = heldOr(id, "stampServed: no review named " + JSON.stringify(id));
       return apply(review, [serving(at ?? timeNow()), ...review.origins.filter(isLoopbackPortOrigin).map(removing)]);
     },

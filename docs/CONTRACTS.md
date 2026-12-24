@@ -454,7 +454,7 @@ and how much of a sentence a `kill -9` mid-draft can cost (`protocol.FLUSH`):
 
 - **To browser storage: every keystroke, synchronously.** No debounce. One key per item
   (`lahe.item.v2:<review>:<item>`), so a keystroke writes that item and the review's stamp only.
-- **To the helper: within 750ms of being queued** (`FLUSH.HELPER_DEBOUNCE_MS`). The flush timer keeps
+- **To the helper: within 750ms of being queued** (`FLUSH.SERVER_DEBOUNCE_MS`). The flush timer keeps
   the earliest deadline it is given, so typing never pushes a post back.
 - **A run record's drafts at most once per 30 seconds** (`FLUSH.RUN_DRAFT_FLOOR_MS`), because each
   one carries the whole run. A commit is never held.

@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { isLinkedPage } from "../../domain/review-pages.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import { targetPathsOf } from "../store/review-record.ts";
 import type { Review } from "../store/review-record.ts";
 import { createHealer, fileMtimeIso } from "./heal.ts";
@@ -67,12 +67,12 @@ export function pageUnderFolder(folder: string, pagePath: string | null): string
 
 export function createPageTimes(options: {
   readonly dir: string;
-  readonly log: HelperLog;
+  readonly log: ServerLog;
   readonly bundle: string;
   readonly now: () => number;
-  readonly helperOrigin: () => string;
+  readonly serverOrigin: () => string;
 }): PageTimes {
-  const { dir, log, now, helperOrigin } = options;
+  const { dir, log, now, serverOrigin } = options;
   const healer = createHealer({ log, bundle: options.bundle, now });
   const rebuilder = createRebuilder({ dir, log });
   const kept = new Map<string, Kept>();
@@ -82,7 +82,7 @@ export function createPageTimes(options: {
       rebuilder.refresh(review);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      log.helperLog("review " + review.id + ": the re-render trigger threw and was ignored: " + why);
+      log.serverLog("review " + review.id + ": the re-render trigger threw and was ignored: " + why);
     }
   }
 
@@ -109,7 +109,7 @@ export function createPageTimes(options: {
       path: target,
       review: review.id,
       token: review.token,
-      helperOrigin: helperOrigin(),
+      serverOrigin: serverOrigin(),
       servedBy: () => served(target)
     });
   }

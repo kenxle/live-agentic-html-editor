@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { CLONE } from "../server/clone.ts";
+import { CLONE } from "../clone.ts";
 
 export const LAYER_NAME = "lahe-layer.js";
 export const LAYER: string = path.join(CLONE, "dist", LAYER_NAME);

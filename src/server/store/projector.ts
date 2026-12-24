@@ -114,7 +114,7 @@ export function createProjector(options: ProjectorOptions): Projector {
     if (key && droppedSeen.has(key)) return;
     if (key) droppedSeen.add(key);
     counters.dropped += 1;
-    log.helperLog("review " + reviewId + ": dropped a malformed item event " + JSON.stringify(key || "(no event_id)") + ": " + reason);
+    log.serverLog("review " + reviewId + ": dropped a malformed item event " + JSON.stringify(key || "(no event_id)") + ": " + reason);
   }
 
   function movedPathOf(reviewId: string, file: string): string | null {
@@ -205,7 +205,7 @@ export function createProjector(options: ProjectorOptions): Projector {
 
   function sayLookFailed(reviewId: string, message: string): void {
     if (lookFailed.get(reviewId) === message) return;
-    const said = log.helperLog("review " + reviewId + ": could not be read or written, and will be tried again: " + message);
+    const said = log.serverLog("review " + reviewId + ": could not be read or written, and will be tried again: " + message);
     if (said !== "") lookFailed.set(reviewId, message);
   }
 

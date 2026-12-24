@@ -34,7 +34,7 @@ function rig(t: TestContext) {
   const raised: Failure[] = [];
   const counts = { health: 0, back: 0, askedAgain: 0 };
   const connection = createConnection({
-    page: () => ({ review: "review-1", href: "http://page/plan", origin: "http://page", helperOrigin: HELPER }),
+    page: () => ({ review: "review-1", href: "http://page/plan", origin: "http://page", serverOrigin: HELPER }),
     requests: {
       askHealth: () => {
         counts.health += 1;

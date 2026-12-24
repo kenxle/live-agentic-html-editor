@@ -122,7 +122,7 @@ This is not the source-stamp check (`source_stamp.js`), which restarts a helper 
 | 16 | Serving pages itself: no pages port, no site registry and no `site.bind`, so `lahe review` could not give a page its stable address. |
 | 17 | `review.retire`; it also takes events for a retired review, answers `records.read` for one review only, and binds a file into its own folder site even inside a reviewed folder, so one file could get two addresses. |
 
-## `helper-address.ts`: where the helper listens
+## `server-address.ts`: where the helper listens
 
 Port 7817 is fixed by default and changed only with `--port`. A page has the port baked into its script tag and no way to learn a new one, so an ephemeral port would break reconnecting the first time the helper restarted.
 

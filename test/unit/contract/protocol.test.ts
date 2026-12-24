@@ -10,7 +10,7 @@ import * as errorBody from "../../../src/contract/error-body.ts";
 import * as events from "../../../src/contract/events.ts";
 import * as flush from "../../../src/contract/flush.ts";
 import * as headers from "../../../src/contract/headers.ts";
-import * as helperAddress from "../../../src/contract/helper-address.ts";
+import * as helperAddress from "../../../src/contract/server-address.ts";
 import * as jsonObject from "../../../src/contract/json-object.ts";
 import * as library from "../../../src/contract/library.ts";
 import * as replies from "../../../src/contract/replies.ts";
@@ -46,18 +46,19 @@ const MODULES: readonly Readonly<Record<string, unknown>>[] = [
 const NAMES = [
   "AGENT_LIVENESS", "ALIAS_MAX", "API_VERSION", "AUTH", "BASE", "CATALOG", "CATALOG_LOG", "CATALOG_PAGE_PATH",
   "CATALOG_ROUTES", "CATALOG_TOKEN_META", "CHECK", "CHECKS", "CLIENT_CATALOG", "CLIENT_CLI", "CLIENT_LAYER",
-  "CLI_EXIT", "CONTRACT_VERDICT", "DEFAULT_HELPER_ORIGIN", "DEFAULT_HOST", "DEFAULT_PORT", "DOCUMENT_ON", "EVENT",
-  "EVENT_FIELD", "EVENT_TYPES", "FLUSH", "FRAMES_ALLOW", "HEADER", "HEALTH_FIELD", "HOST_FAMILY", "IDEMPOTENCE_KEY",
-  "JSON_CONTENT_TYPE", "LOOPBACK_ORIGIN_HOSTS", "MONITOR", "NOTES_ON", "ORIGIN_LIMIT", "PAGES", "PROOF",
-  "REPLY_FIELD", "REPLY_FILE", "REPLY_POLL", "REPLY_STATUS", "REPLY_STATUSES", "ROUTES",
+  "CLI_EXIT", "CONTRACT_VERDICT", "DEFAULT_HOST", "DEFAULT_PORT", "DEFAULT_SERVER_ORIGIN", "DOCUMENT_ON",
+  "EVENT", "EVENT_FIELD", "EVENT_TYPES", "FLUSH", "FRAMES_ALLOW", "HEADER", "HEALTH_FIELD", "HOST_FAMILY",
+  "IDEMPOTENCE_KEY", "JSON_CONTENT_TYPE", "LOOPBACK_ORIGIN_HOSTS", "MONITOR", "NOTES_ON", "ORIGIN_LIMIT",
+  "PAGES", "PROOF", "REPLY_FIELD", "REPLY_FILE", "REPLY_POLL", "REPLY_STATUS", "REPLY_STATUSES", "ROUTES",
   "SAFE_ID", "SCRIPT_ATTR", "SCRIPT_FALLBACK_ONERROR", "SCRIPT_SELECTOR", "SERVICE_CONTRACT", "SITE_ROUTES",
   "START_HIDDEN", "SUGGESTIONS_MAX", "SUGGESTION_TEXT_MAX", "SUMMARY_ROUTES", "SUMMARY_VERSION", "WAKE",
   "acceptsNotesFlag", "agentFromFilename", "catalogLogLine", "checkRequest", "classifyHost", "drainCommand",
-  "encodeEventLine", "errorBody", "handoffMessage", "headerValue", "helperContractVerdict", "hostAllowed",
-  "isJsonObject", "isLoopbackPortOrigin", "isPathAlias", "isRegisterableOrigin", "isSafeId", "isSiteLabel",
-  "isSiteName", "isSpelling", "isSpellingOrigin", "legacyPickupNote", "livenessOverdue", "monitorCommand",
-  "newEvent", "nextReadOffset", "originRegistered", "parseEventLine", "parseReplyLine", "refusal", "route", "scriptTag", "shellWord", "siteNameFromOrigin",
-  "siteOrigin", "splitCompleteLines", "stateDirFlag", "statusFor", "takeoverCommand", "textOf"
+  "encodeEventLine", "errorBody", "handoffMessage", "headerValue", "hostAllowed", "isJsonObject",
+  "isLoopbackPortOrigin", "isPathAlias", "isRegisterableOrigin", "isSafeId", "isSiteLabel", "isSiteName",
+  "isSpelling", "isSpellingOrigin", "legacyPickupNote", "livenessOverdue", "monitorCommand", "newEvent",
+  "nextReadOffset", "originRegistered", "parseEventLine", "parseReplyLine", "refusal", "route", "scriptTag",
+  "serverContractVerdict", "shellWord", "siteNameFromOrigin", "siteOrigin", "splitCompleteLines",
+  "stateDirFlag", "statusFor", "takeoverCommand", "textOf"
 ];
 
 const GONE = [

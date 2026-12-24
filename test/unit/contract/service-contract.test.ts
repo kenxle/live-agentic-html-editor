@@ -9,7 +9,7 @@ import {
   API_VERSION,
   CONTRACT_VERDICT,
   SERVICE_CONTRACT,
-  helperContractVerdict
+  serverContractVerdict
 } from "../../../src/contract/service-contract.ts";
 
 test("the API version is v1 and the service contract is 17", () => {
@@ -23,22 +23,22 @@ test("the three verdicts are current, older and newer", () => {
 
 test("a helper below the contract is older, on it is current, above it is newer", () => {
   for (const number of [13, 14, 15, 16]) {
-    assert.equal(helperContractVerdict({ service_contract: number }), "older", String(number));
+    assert.equal(serverContractVerdict({ service_contract: number }), "older", String(number));
   }
-  assert.equal(helperContractVerdict({ service_contract: 17 }), "current");
-  assert.equal(helperContractVerdict({ service_contract: 18 }), "newer");
-  assert.equal(helperContractVerdict({ service_contract: 400 }), "newer");
-  assert.equal(helperContractVerdict({ service_contract: 0 }), "older");
+  assert.equal(serverContractVerdict({ service_contract: 17 }), "current");
+  assert.equal(serverContractVerdict({ service_contract: 18 }), "newer");
+  assert.equal(serverContractVerdict({ service_contract: 400 }), "newer");
+  assert.equal(serverContractVerdict({ service_contract: 0 }), "older");
 });
 
 test("a helper that names no contract, or names one that is not an integer, is older", () => {
   const bad: readonly unknown[] = [{}, { service_contract: "17" }, { service_contract: 16.5 }, { service_contract: 17.5 }, { service_contract: null }, { service_contract: NaN }, { service_contract: undefined }];
-  for (const health of bad) assert.equal(helperContractVerdict(health), "older", JSON.stringify(health));
+  for (const health of bad) assert.equal(serverContractVerdict(health), "older", JSON.stringify(health));
 });
 
 test("an answer that is not an object at all is older", () => {
   for (const health of [null, undefined, "x", 17, true, [17]]) {
-    assert.equal(helperContractVerdict(health), "older", String(health));
+    assert.equal(serverContractVerdict(health), "older", String(health));
   }
 });
 

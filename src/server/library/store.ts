@@ -1,5 +1,5 @@
 /*
- * read-when: Changing what the Library remembers, such as stars and names, across helper restarts.
+ * read-when: Changing what the Library remembers, such as stars and names, across server restarts.
  */
 
 import fs from "node:fs";

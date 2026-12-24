@@ -2,7 +2,7 @@
  * read-when: Changing what happens when a second server is started on a state folder that has one.
  */
 
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import { readyOrNull } from "../store/ready-reading.ts";
 import { realOrNull } from "../store/real-paths.ts";
 import { askHealth } from "./health-probe.ts";

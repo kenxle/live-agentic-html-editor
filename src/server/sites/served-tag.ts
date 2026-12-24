@@ -4,13 +4,13 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/server-address.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { route } from "../../contract/routes.ts";
 import { DOCUMENT_ON, SCRIPT_ATTR, scriptTag } from "../../contract/script-tag.ts";
 import type { Spelling } from "../../contract/script-tag.ts";
-import { createHelperLog, createNoteOnce } from "../store/helper-log.ts";
-import type { NoteOnce } from "../store/helper-log.ts";
+import { createServerLog, createNoteOnce } from "../store/server-log.ts";
+import type { NoteOnce } from "../store/server-log.ts";
 import { realOrNull } from "../store/real-paths.ts";
 import { readyPath } from "../store/state-dir.ts";
 import type { PageReview } from "./file-review.ts";
@@ -21,7 +21,7 @@ export const LIBRARY_PATH: string = "/.lahe-library/lahe-layer.js";
 
 const notInjecting = new Map<string, NoteOnce>();
 
-export function currentHelperOrigin(dir: string): string {
+export function currentServerOrigin(dir: string): string {
   let ready: unknown;
   try {
     ready = JSON.parse(fs.readFileSync(readyPath(dir), "utf8"));
@@ -37,7 +37,7 @@ function notInjectingNotes(dir: string): NoteOnce {
   let notes = notInjecting.get(key);
   if (notes === undefined) {
     notes = createNoteOnce(
-      { helperLog: createHelperLog({ dir }) },
+      { serverLog: createServerLog({ dir }) },
       "pages: further not-injecting notes are not logged until the helper restarts"
     );
     notInjecting.set(key, notes);
@@ -77,14 +77,14 @@ export function withReviewTag(
     );
     return html;
   }
-  const helper = currentHelperOrigin(dir);
+  const server = currentServerOrigin(dir);
   const hasOld = old.origins.length > 0;
   const tag = scriptTag({
     src: LIBRARY_PATH,
     review: match.review,
     token: match.token,
-    helper,
-    fallback: helper + route("library.get").path,
+    helper: server,
+    fallback: server + route("library.get").path,
     notes: match.notes,
     document: true,
     ...(hasOld ? { aliases: old.origins } : {}),

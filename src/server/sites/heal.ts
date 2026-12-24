@@ -1,5 +1,5 @@
 /*
- * read-when: Changing how the helper puts the script line back after a rebuild strips it, or when a rebuilt page comes back with no rail.
+ * read-when: Changing how the server puts the script line back after a rebuild strips it, or when a rebuilt page comes back with no rail.
  */
 
 import crypto from "node:crypto";
@@ -8,7 +8,7 @@ import path from "node:path";
 import { route } from "../../contract/routes.ts";
 import type { SafeId } from "../../contract/safe-id.ts";
 import { scriptTag } from "../../contract/script-tag.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import { placeScriptLine, reviewAlreadyInFile } from "./script-line.ts";
 
 export const STABLE_MS = 500;
@@ -16,7 +16,7 @@ export const STABLE_MS = 500;
 const STATIC_EXTENSIONS: readonly string[] = [".html", ".htm"];
 
 export interface HealerOptions {
-  readonly log: HelperLog;
+  readonly log: ServerLog;
   readonly bundle: string;
   readonly now?: () => number;
 }
@@ -25,7 +25,7 @@ export interface HealablePage {
   readonly path: string;
   readonly review: SafeId;
   readonly token: string;
-  readonly helperOrigin: string;
+  readonly serverOrigin: string;
   readonly servedBy: () => boolean;
 }
 
@@ -106,7 +106,7 @@ export function createHealer({ log, bundle, now = Date.now }: HealerOptions): He
     try {
       fs.copyFileSync(bundle, path.join(path.dirname(page.path), fallback));
     } catch (error) {
-      log.helperLog(
+      log.serverLog(
         "review " +
           page.review +
           ": the script line is back in " +
@@ -122,10 +122,10 @@ export function createHealer({ log, bundle, now = Date.now }: HealerOptions): He
     const placed = placeScriptLine(
       html,
       scriptTag({
-        src: page.helperOrigin + route("library.get").path,
+        src: page.serverOrigin + route("library.get").path,
         review: page.review,
         token: page.token,
-        helper: page.helperOrigin,
+        helper: page.serverOrigin,
         fallback
       })
     );
@@ -136,7 +136,7 @@ export function createHealer({ log, bundle, now = Date.now }: HealerOptions): He
     try {
       replaceFile(page.path, placed.html);
     } catch (error) {
-      log.helperLog(
+      log.serverLog(
         "review " + page.review + ": could not put the script line back into " + page.path + " (" + messageOf(error) + ")"
       );
       settle(page.path, seen.mtimeMs);
@@ -147,7 +147,7 @@ export function createHealer({ log, bundle, now = Date.now }: HealerOptions): He
     const after = regularFile(page.path) ?? seen;
     settle(page.path, after.mtimeMs);
     healedAt.set(page.review, new Date(now()).toISOString());
-    log.helperLog(
+    log.serverLog(
       "review " +
         page.review +
         ": a rebuild stripped the script line out of " +
@@ -183,7 +183,7 @@ export function createHealer({ log, bundle, now = Date.now }: HealerOptions): He
     const carried = reviewAlreadyInFile(html);
     if (carried === null || carried === "") return heal(page, html, stat);
     if (carried !== page.review) {
-      log.helperLog(
+      log.serverLog(
         "review " +
           page.review +
           ": not healing " +

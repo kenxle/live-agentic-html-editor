@@ -34,7 +34,7 @@ test("a real helper's beat runs its four steps, and one that throws or rejects c
   reviewFiles.read(dir);
   const readyFile = stateDirModule.readyPath(dir);
   const whole = fs.readFileSync(readyFile, "utf8");
-  const said = (text) => fs.readFileSync(stateDirModule.helperLogPath(dir), "utf8").split("\n").filter((line) => line.includes(text)).length;
+  const said = (text) => fs.readFileSync(stateDirModule.serverLogPath(dir), "utf8").split("\n").filter((line) => line.includes(text)).length;
 
   /** One beat, and which steps it reached: what each of them does to the disk. */
   async function steps() {

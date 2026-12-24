@@ -2,8 +2,8 @@
  * read-when: Adding work to the server's 15-second timer, or when one of its jobs stopped running.
  */
 
-import { createNoteOnce } from "../store/helper-log.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import { createNoteOnce } from "../store/server-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 
 const FURTHER = "further failures on the 15-second beat are not logged until the helper restarts";
 
@@ -22,7 +22,7 @@ export type Schedule = (run: () => Promise<void>, everyMs: number) => unknown;
 
 export interface BeatOptions {
   readonly steps: readonly BeatStep[];
-  readonly log: HelperLog;
+  readonly log: ServerLog;
   readonly everyMs: number;
   readonly schedule?: Schedule | undefined;
 }

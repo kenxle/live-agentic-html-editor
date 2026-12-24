@@ -4,7 +4,7 @@
 
 import { STATE } from "../../contract/record.ts";
 import { FILE_ORIGIN } from "../../contract/record.ts";
-import { visible } from "../../server/store/helper-log.ts";
+import { visible } from "../../server/store/server-log.ts";
 import type { ReviewLook } from "./drain.ts";
 import { countsOf } from "./open-items.ts";
 import type { PlacedItem } from "./open-items.ts";
@@ -26,9 +26,9 @@ export function ago(iso: string | null | undefined, nowMs?: number): string | nu
 export function livenessLine(
   liveness: { readonly helper_up: boolean; readonly page_last_seen_at?: string | null },
   nowMs: number,
-  helperSilent: boolean
+  serverSilent: boolean
 ): string {
-  if (!liveness.helper_up && helperSilent) return "page last seen unknown (the helper did not answer just now)";
+  if (!liveness.helper_up && serverSilent) return "page last seen unknown (the helper did not answer just now)";
   if (!liveness.helper_up) return "page last seen unknown (no helper is running, so nothing is tracking it)";
   if (!liveness.page_last_seen_at) {
     return "no page has connected yet (check the link you opened, and that this page's origin is registered)";
@@ -96,7 +96,7 @@ function itemLine(item: PlacedItem, nowMs: number): string {
 
 export function reviewLines(
   look: ReviewLook,
-  facts: { readonly helperSilent: boolean; readonly nowMs: number }
+  facts: { readonly serverSilent: boolean; readonly nowMs: number }
 ): readonly string[] {
   const { nowMs } = facts;
   const { read, items, open, endedAt, liveness } = look;
@@ -119,7 +119,7 @@ export function reviewLines(
   if (read.drafts > 0) {
     lines.push("  drafts    " + String(read.drafts) + " (the reviewer is still writing these; they are not yours yet)");
   }
-  lines.push("  live      " + livenessLine(liveness, nowMs, facts.helperSilent));
+  lines.push("  live      " + livenessLine(liveness, nowMs, facts.serverSilent));
   const last = ago(liveness.last_item_at, nowMs);
   lines.push("            " + (last === null ? "no comments yet" : "last comment " + last));
   const healed = healLine(liveness.last_heal_at, nowMs);

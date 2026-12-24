@@ -220,7 +220,7 @@ test("V16: a page naming 260 files under mounts: 256 work, 4 render as plain tex
   assert.equal((await getPage(w, bound.name, prefix + "file-256.md")).status, 404);
   assert.equal(w.helper.sites.get(bound.name).mount_files.length, 256);
   assert.equal(Object.keys(w.helper.sites.get(bound.name).mounts).length, 1);
-  const log = fs.readFileSync(stateDir.helperLogPath(w.state), "utf8");
+  const log = fs.readFileSync(stateDir.serverLogPath(w.state), "utf8");
   assert.equal(log.split("names more than 256 files").length - 1, 1, log);
 });
 

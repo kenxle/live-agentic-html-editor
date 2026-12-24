@@ -2,7 +2,7 @@
  * read-when: Changing what helper.log holds, how a logged value is escaped, or how often one note is repeated.
  */
 
-import { appendLine, ensureDir, helperLogPath } from "./state-dir.ts";
+import { appendLine, ensureDir, serverLogPath } from "./state-dir.ts";
 
 export const LOG_NOTE_CAP = 256;
 export const REFUSAL_REPEATS = 8;
@@ -10,16 +10,16 @@ export const REFUSAL_REPEATS = 8;
 const LINE_MAX = 4000;
 const CONTROL = /\p{Cc}/gu;
 
-export interface HelperLog {
-  helperLog(line: string): void;
+export interface ServerLog {
+  serverLog(line: string): void;
 }
 
-export interface HelperLogOptions {
+export interface ServerLogOptions {
   readonly dir: string;
   readonly onLine?: ((line: string) => void) | undefined;
 }
 
-export type WriteHelperLine = (line: unknown, at?: number) => string;
+export type WriteServerLine = (line: unknown, at?: number) => string;
 
 export interface NoteOnce {
   say(key: string, line: string): void;
@@ -30,19 +30,19 @@ export function visible(line: unknown): string {
   return text.length > LINE_MAX ? text.slice(0, LINE_MAX) + " [log line truncated]" : text;
 }
 
-export function createHelperLog(options: HelperLogOptions): WriteHelperLine {
+export function createServerLog(options: ServerLogOptions): WriteServerLine {
   return (line, at) => {
     const when = at !== undefined && Number.isFinite(at) ? new Date(at) : new Date();
     const stamped = when.toISOString() + " " + visible(line) + "\n";
     ensureDir(options.dir);
-    appendLine(helperLogPath(options.dir), stamped);
+    appendLine(serverLogPath(options.dir), stamped);
     options.onLine?.(stamped);
     return stamped;
   };
 }
 
 export function createNoteOnce(
-  log: HelperLog | null,
+  log: ServerLog | null,
   fullLine: string,
   options: { readonly repeats?: number | undefined } = {}
 ): NoteOnce {
@@ -53,7 +53,7 @@ export function createNoteOnce(
 
   function write(line: string): void {
     try {
-      log?.helperLog(line);
+      log?.serverLog(line);
     } catch {
       return;
     }

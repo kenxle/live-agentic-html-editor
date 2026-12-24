@@ -3,7 +3,7 @@
  */
 
 import fs from "node:fs";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { createReader } from "../../server/library/reader.ts";

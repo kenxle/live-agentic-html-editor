@@ -1,5 +1,5 @@
 /*
- * read-when: Changing how the helper re-renders a Markdown review after its source changes, or when the page does not reload.
+ * read-when: Changing how the server re-renders a Markdown review after its source changes, or when the page does not reload.
  */
 
 import fs from "node:fs";
@@ -8,7 +8,7 @@ import { writeArtifact } from "../rendering/artifact.ts";
 import type { WrittenArtifact } from "../rendering/artifact.ts";
 import { artifactPath, isMarkdown } from "../rendering/markdown-source.ts";
 import { PandocPendingError } from "../rendering/pandoc-process.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import { realOrNull } from "../store/real-paths.ts";
 import { isWithin } from "./home-boundary.ts";
 import type { RecordedPaths } from "./recorded-files.ts";
@@ -133,7 +133,7 @@ function couldNotWrite(error: unknown, target: string): boolean {
   return "code" in error && typeof error.code === "string" && WRITE_CODES.includes(error.code);
 }
 
-export function createRebuilder(options: { readonly dir: string; readonly log?: HelperLog | null | undefined }): Rebuilder {
+export function createRebuilder(options: { readonly dir: string; readonly log?: ServerLog | null | undefined }): Rebuilder {
   if (!options.dir) throw new Error("createRebuilder: dir is required");
   const dir = options.dir;
   const log = options.log ?? null;
@@ -141,7 +141,7 @@ export function createRebuilder(options: { readonly dir: string; readonly log?: 
   const causes = ["source-missing", "render-failed", "write-failed", "render-slow"];
 
   function note(message: string): void {
-    log?.helperLog(message);
+    log?.serverLog(message);
   }
 
   function noteOnce(id: string, cause: string, message: string): void {

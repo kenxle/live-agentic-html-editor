@@ -11,7 +11,7 @@ const PAGE = {
   review: "review-1",
   href: "http://app.test/plan?tab=2",
   origin: "http://app.test",
-  helperOrigin: "http://127.0.0.1:7817"
+  serverOrigin: "http://127.0.0.1:7817"
 };
 
 const CODES: readonly ConnectionCode[] = [
@@ -43,7 +43,7 @@ test("the token and policy messages name the page, the server and the fix", () =
   for (const code of ["SYNC_UNAUTHORIZED", "CSP_REFUSED"] as const) {
     const detail = connectionDetail(code, PAGE, null);
     assert.ok(detail.includes(PAGE.href), code);
-    assert.ok(detail.includes(PAGE.helperOrigin), code);
+    assert.ok(detail.includes(PAGE.serverOrigin), code);
     assert.match(detail, /then tell me to reload/, code);
   }
 });

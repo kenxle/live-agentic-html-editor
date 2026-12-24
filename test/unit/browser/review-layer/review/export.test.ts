@@ -25,7 +25,7 @@ import type {
   ProbeFetch,
   ProbeRequest
 } from "../../../../../src/browser/review-layer/review/export.ts";
-import { DEFAULT_HELPER_ORIGIN } from "../../../../../src/contract/helper-address.ts";
+import { DEFAULT_SERVER_ORIGIN } from "../../../../../src/contract/server-address.ts";
 import type { Failure } from "../../../../../src/contract/failures.ts";
 import type { Item } from "../../../../../src/contract/record.ts";
 import { renderText } from "../../../../../src/domain/review-text.ts";
@@ -247,7 +247,7 @@ test("the probe asks review.read with the client and token headers", async () =>
   const { exporter } = make({ review: "a b", token: "secret", fetch: answering(200, {}, seen), window: page.window });
   await exporter.scopeNow();
   const [url, request] = seen[0] ?? ["", null];
-  assert.equal(url, DEFAULT_HELPER_ORIGIN + "/lahe/v1/review?review=a%20b");
+  assert.equal(url, DEFAULT_SERVER_ORIGIN + "/lahe/v1/review?review=a%20b");
   assert.equal(request?.method, "GET");
   assert.deepEqual(request.headers, { "x-lahe-client": "layer", "x-lahe-token": "secret" });
   assert.deepEqual(page.timers.map((timer) => [timer.ms, timer.cleared]), [[4000, true]]);

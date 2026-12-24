@@ -22,7 +22,7 @@ import type { Document, MovedPlan, SitePlan } from "./site-plan.ts";
 export interface StampedReviews {
   ensureKnown(id: string): unknown;
   get(id: string): unknown;
-  stampServedByHelper(id: string, at: string): unknown;
+  stampServedByServer(id: string, at: string): unknown;
   recordPaths(id: string, paths: RecordedPath): unknown;
 }
 
@@ -131,7 +131,7 @@ export function createCatalogSites(options: LibrarySitesOptions): LibrarySites {
       return { name: bound.name, site: bound.site, created: bound.created, urlPath: urlPathOf(plan, bound) };
     },
     stamp(reviewId, nowMs) {
-      held(reviewId)?.stampServedByHelper(reviewId, new Date(nowMs).toISOString());
+      held(reviewId)?.stampServedByServer(reviewId, new Date(nowMs).toISOString());
     },
     recordMoved(reviewId, plan) {
       if (plan?.moved !== true) return;

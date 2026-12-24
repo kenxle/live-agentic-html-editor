@@ -327,7 +327,7 @@ test("a newer empty review on the new path loses to the carried review with comm
   const site = w.helper.sites.bind({ root: w.newFolder, mode: "folder", entry: "brief.html" });
   const newer = w.helper.reviews.create({ target_path: w.newFile, agent_session_id: w.s1, origins: ["null"] });
   w.helper.reviews.recordPaths(w.review.id, { target_path: w.newFile });
-  w.helper.reviews.stampServedByHelper(newer.id, new Date(Date.now() + 60000).toISOString());
+  w.helper.reviews.stampServedByServer(newer.id, new Date(Date.now() + 60000).toISOString());
   assert.equal(pageRoutes.holderOfFile(w.state, w.newFile).review, w.review.id);
   const page = await getPage(w, site.name, "/brief.html");
   assert.equal(tagReview(page.text), w.review.id);
@@ -419,7 +419,7 @@ test("no redirect when the new file's page carries another review", async (t) =>
   const w = await briefWorld(t);
   const site = w.move();
   const newer = w.helper.reviews.create({ target_path: w.newFile, agent_session_id: w.s1, origins: ["null"] });
-  w.helper.reviews.stampServedByHelper(newer.id, new Date(Date.now() + 60000).toISOString());
+  w.helper.reviews.stampServedByServer(newer.id, new Date(Date.now() + 60000).toISOString());
   postItem(w.state, newer.id, { page_origin: site.origin, page_path: "/brief.html", note: "said at the new address" });
   const res = await getPage(w, w.oldSite.name, OLD_PATH, NAVIGATE);
   assert.notEqual(res.status, 302);

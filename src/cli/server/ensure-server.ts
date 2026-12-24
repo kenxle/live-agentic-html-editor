@@ -4,9 +4,9 @@
 
 import childProcess from "node:child_process";
 import path from "node:path";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
-import { CONTRACT_VERDICT, helperContractVerdict, SERVICE_CONTRACT } from "../../contract/service-contract.ts";
+import { CONTRACT_VERDICT, serverContractVerdict, SERVICE_CONTRACT } from "../../contract/service-contract.ts";
 import { readyOrNull } from "../../server/store/ready-reading.ts";
 import { realOrNull } from "../../server/store/real-paths.ts";
 import { liveReviewerSentence, LIVE_WINDOW_MS, readLiveHolders } from "../../server/store/window-table.ts";
@@ -16,10 +16,10 @@ import { runsAsUs } from "../../server/system/one-server.ts";
 import { waitForQuiet } from "../../server/system/quiet-moment.ts";
 import { startThroughItem } from "../../server/system/service-manager.ts";
 import type { CommandRunner } from "../../server/system/service-manager.ts";
-import { helperPredatesSource, REASON as OLDER_THAN_CODE, sourceRootsOf } from "../../server/system/source-stamp.ts";
+import { serverPredatesSource, REASON as OLDER_THAN_CODE, sourceRootsOf } from "../../server/system/source-stamp.ts";
 import { readStopMarker, stopMessage } from "../../server/system/stop-hold.ts";
 import { LIMITS, pause } from "./ask-server.ts";
-import { BIN, CLONE } from "./clone.ts";
+import { BIN, CLONE } from "../clone.ts";
 import { findServer, isOnRecord, lookOnce, whyUnusable } from "./find-server.ts";
 import type { FoundServer, UnusableServer } from "./find-server.ts";
 import { stopServer } from "./stop-server.ts";
@@ -102,7 +102,7 @@ function otherClone(installed: JsonObject | null): string | null {
 
 function predatesItsCode(health: Health, installed: JsonObject | null): boolean {
   const clone = installed === null ? null : installedView(installed).clone;
-  return helperPredatesSource(health.started_at, clone === null || clone === "" ? {} : { roots: sourceRootsOf(clone) }).stale;
+  return serverPredatesSource(health.started_at, clone === null || clone === "" ? {} : { roots: sourceRootsOf(clone) }).stale;
 }
 
 async function whyKept(dir: string, installed: JsonObject | null, options: EnsureOptions): Promise<string | null> {
@@ -276,7 +276,7 @@ export async function ensureServer(dir: string, port: number, options: EnsureOpt
   if (found.state !== "ours") return unusable(dir, port, found);
   const { health } = found;
   const installed = installedFor(dir, port);
-  const verdict = helperContractVerdict(health);
+  const verdict = serverContractVerdict(health);
   const theirs = typeof health.service_contract === "number" ? String(health.service_contract) : "0";
   if (verdict === CONTRACT_VERDICT.NEWER) {
     return failed("the running helper uses newer service contract " + theirs + "; update this clone before changing the session", "newer-contract");

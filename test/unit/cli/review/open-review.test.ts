@@ -12,7 +12,7 @@ import { nameAction, openReview } from "../../../../src/cli/review/open-review.t
 import { retireReview } from "../../../../src/cli/review/retire.ts";
 import { parseReview } from "../../../../src/cli/review/review-options.ts";
 import { fileSite } from "../../../../src/cli/review/site-plan.ts";
-import type { Streams } from "../../../../src/cli/server/command.ts";
+import type { Streams } from "../../../../src/cli/command.ts";
 import { createStore } from "../../../../src/server/sessions/agent-sessions.ts";
 import { ensureCliSecret } from "../../../../src/server/sites/cli-secret.ts";
 import { add, onDisk, PAGE, realServer, reviewsIn, said, secretKeeper, world } from "../add/rig.ts";

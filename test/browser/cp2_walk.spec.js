@@ -297,7 +297,7 @@ test.describe("CP2: the walk, on a real application, across a reload", () => {
             // helper refused it and said why" are different bugs and the page
             // cannot tell them apart: a refusal answers without the CORS header,
             // so the browser reports it as a bare failure to fetch.
-            helperLog: fs.readFileSync(path.join(helper.stateDir, "helper.log"), "utf8").slice(-1200)
+            serverLog: fs.readFileSync(path.join(helper.stateDir, "helper.log"), "utf8").slice(-1200)
           })
         }
       );

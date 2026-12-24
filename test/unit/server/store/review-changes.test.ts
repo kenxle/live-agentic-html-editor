@@ -46,7 +46,7 @@ function rig(t: TestContext): Rig {
   t.mock.method(console, "error", () => undefined);
 
   function start(load = false): Process {
-    const log = createEventLog({ dir, onHelperLog: (line) => lines.push(line) });
+    const log = createEventLog({ dir, onServerLog: (line) => lines.push(line) });
     let held: ReviewShelf | null = null;
     const ready = createReadyFile({ dir, log, reviews: (): Iterable<ReadyReview> => held?.all() ?? [] });
     const shelf = createReviewShelf({ dir, log, ready, now: () => Date.parse(AT) });
@@ -222,7 +222,7 @@ test("served by the server: stamped, and only its old page-server origins droppe
   const { changes } = r.start();
   changes.create({ id: "served", origins: [PORT_ORIGIN, "http://localhost:40002", "null", "https://localhost:4443", "http://localhost:3000"] });
   const writes = writesTo(t);
-  const review = changes.stampServedByHelper("served", "2026-10-11T12:00:00.000Z");
+  const review = changes.stampServedByServer("served", "2026-10-11T12:00:00.000Z");
   assert.equal(review.served_at, "2026-10-11T12:00:00.000Z");
   assert.deepEqual(review.origins, ["null", "https://localhost:4443"]);
   assert.equal(writes("meta.json"), 1);
@@ -323,7 +323,7 @@ const ACTS: readonly Act[] = [
   { name: "recordPaths", events: false, meta: true, run: (c) => c.recordPaths("r1", { target_path: "/x/b.html" }) },
   { name: "isolate", events: false, meta: true, run: (c) => c.isolate("r1") },
   { name: "stampServed", events: false, meta: true, run: (c) => c.stampServed("r1") },
-  { name: "stampServedByHelper", events: true, meta: true, run: (c) => c.stampServedByHelper("r1") },
+  { name: "stampServedByServer", events: true, meta: true, run: (c) => c.stampServedByServer("r1") },
   { name: "retire", events: true, meta: true, run: (c) => c.retire("r1") },
   { name: "end", events: true, meta: false, run: (c) => c.end("r1") },
   { name: "write", events: true, meta: true, run: (c) => c.write("r1", { ...NOTHING, origins: ["http://127.0.0.1:2"] }) },
@@ -418,7 +418,7 @@ test("no log line and no error holds a token", (t) => {
   changes.adopt("r1", "s1");
   changes.removeOrigin("r1", PORT_ORIGIN);
   changes.isolate("r1");
-  changes.stampServedByHelper("r1");
+  changes.stampServedByServer("r1");
   changes.end("r1");
   changes.retire("r1");
   try {

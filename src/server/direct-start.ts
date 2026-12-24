@@ -2,7 +2,7 @@
  * read-when: Changing the environment a test uses to start a server without the lahe command.
  */
 
-import { DEFAULT_PORT } from "../contract/helper-address.ts";
+import { DEFAULT_PORT } from "../contract/server-address.ts";
 import { isJsonObject } from "../contract/json-object.ts";
 import { serve } from "./main.ts";
 import type { ServeOptions } from "./main.ts";

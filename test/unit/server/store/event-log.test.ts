@@ -51,7 +51,7 @@ function onDisk(file: string): string {
   return fs.readFileSync(file, "utf8");
 }
 
-function helperLog(dir: string): string[] {
+function serverLog(dir: string): string[] {
   const file = path.join(dir, "helper.log");
   if (!fs.existsSync(file)) return [];
   return onDisk(file)
@@ -190,13 +190,13 @@ test("a half line stays in the file, is passed over, and the next line starts on
   const reopened = open();
   assert.deepEqual(ids(reopened.read(REVIEW)), ["ev_1", "ev_2"]);
   assert.equal(onDisk(file), torn);
-  assert.deepEqual(helperLog(dir), []);
+  assert.deepEqual(serverLog(dir), []);
 
   reopened.append(REVIEW, event("ev_4"));
   assert.ok(onDisk(file).startsWith(torn + "\n"));
   assert.deepEqual(ids(reopened.read(REVIEW)), ["ev_1", "ev_2", "ev_4"]);
   assert.deepEqual(seqs(reopened.read(REVIEW)), [1, 2, 3]);
-  assert.deepEqual(helperLog(dir), ["review review-1: the last line of its log had no newline; ended it there and kept its bytes"]);
+  assert.deepEqual(serverLog(dir), ["review review-1: the last line of its log had no newline; ended it there and kept its bytes"]);
 });
 
 test("a whole event that lost only its newline counts again", (t) => {
@@ -261,7 +261,7 @@ test("a helper log that cannot be written never fails an append", (t) => {
 test("a line the helper log could not take is dropped, and its writer goes on", (t) => {
   const { dir, log } = setup(t);
   fs.mkdirSync(path.join(dir, "helper.log"));
-  assert.equal(log.helperLog("a window was refused"), "");
+  assert.equal(log.serverLog("a window was refused"), "");
 });
 
 test("unreadable lines are reported once, by the first append, and never by a reader", (t) => {
@@ -272,12 +272,12 @@ test("unreadable lines are reported once, by the first append, and never by a re
   const reader = open();
   assert.deepEqual(ids(reader.read(REVIEW)), ["ev_1"]);
   reader.since(REVIEW, 0);
-  assert.deepEqual(helperLog(dir), []);
+  assert.deepEqual(serverLog(dir), []);
 
   reader.append(REVIEW, event("ev_2"));
   reader.append(REVIEW, event("ev_3"));
-  assert.equal(helperLog(dir).length, 1);
-  assert.match(String(helperLog(dir)[0]), /^review review-1 has an unreadable log line: not JSON: .*\(and 2 more\)$/);
+  assert.equal(serverLog(dir).length, 1);
+  assert.match(String(serverLog(dir)[0]), /^review review-1 has an unreadable log line: not JSON: .*\(and 2 more\)$/);
 });
 
 test("ids a compaction took out count as stored, when the log is opened and after a rewrite", (t) => {
@@ -299,7 +299,7 @@ test("a compacted-ids file that cannot be read is said, and the log still opens"
   log.append(REVIEW, event("ev_1"));
   fs.mkdirSync(file + ".compacted-ids");
   assert.deepEqual(open().append(REVIEW, event("ev_2")).accepted, ["ev_2"]);
-  assert.match(String(helperLog(dir)[0]), /^review review-1: could not read its compacted-ids file: /);
+  assert.match(String(serverLog(dir)[0]), /^review review-1: could not read its compacted-ids file: /);
 });
 
 test("a symlinked events.jsonl is refused on first use", (t) => {

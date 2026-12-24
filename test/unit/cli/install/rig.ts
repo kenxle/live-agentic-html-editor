@@ -9,7 +9,7 @@ import path from "node:path";
 import type { TestContext } from "node:test";
 import type { InstallSeams, RootPaths } from "../../../../src/cli/install/install-parts.ts";
 import { runInstall, runUninstall } from "../../../../src/cli/install/run-install.ts";
-import { BIN } from "../../../../src/cli/server/clone.ts";
+import { BIN } from "../../../../src/cli/clone.ts";
 import { forwardDaemonText, forwardRuleText, resolverText, ROOT_SCRIPTS } from "../../../../src/server/system/admin-steps.ts";
 import type { CommandResult } from "../../../../src/server/system/service-manager.ts";
 import { STOP_FILE } from "../../../../src/server/system/stop-hold.ts";

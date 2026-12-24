@@ -3,8 +3,8 @@
  */
 
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
-import { stateDirFrom, streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { stateDirFrom, streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 import { startCodexWatcher } from "../watch/codex-start.ts";
 import type { CodexSeams } from "../watch/codex-start.ts";
 import { runWatch, writeNow } from "../watch/run-watch.ts";

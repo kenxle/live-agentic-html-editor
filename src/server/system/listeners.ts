@@ -4,9 +4,9 @@
 
 import http from "node:http";
 import type { RequestListener, Server } from "node:http";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
-import { createNoteOnce } from "../store/helper-log.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
+import { createNoteOnce } from "../store/server-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 
 const IPV6_LOOPBACK = "::1";
 const NO_IPV6: readonly unknown[] = ["EADDRNOTAVAIL", "EAFNOSUPPORT"];
@@ -41,7 +41,7 @@ export interface ListenersOptions {
   readonly pagesPort: number;
   readonly ipv6Loopback?: string | undefined;
   readonly answer: (kind: ListenerKind) => RequestListener;
-  readonly log: HelperLog;
+  readonly log: ServerLog;
 }
 
 export interface Listeners {
@@ -103,7 +103,7 @@ export function createListeners(options: ListenersOptions): Listeners {
   }
 
   function refused(message: string, code: string | null, pagesPort: number | null): PortTaken {
-    log.helperLog(message);
+    log.serverLog(message);
     return new PortTaken(message, code, pagesPort);
   }
 
@@ -113,7 +113,7 @@ export function createListeners(options: ListenersOptions): Listeners {
     } catch (error) {
       const code = error instanceof Error ? codeOf(error) : null;
       if (NO_IPV6.includes(code)) {
-        log.helperLog(
+        log.serverLog(
           "could not listen on " + named(ipv6, port) + " for the " + kind + " port (" + String(code) + "); still serving on 127.0.0.1"
         );
         return;

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 import type { TestContext } from "node:test";
-import { CLONE } from "../../../../src/cli/server/clone.ts";
+import { CLONE } from "../../../../src/cli/clone.ts";
 import { runStatus } from "../../../../src/cli/status/run-status.ts";
 import type { Queued } from "../../../../src/cli/watch/codex-queue.ts";
 import { codexRegistry } from "../../../../src/cli/watch/codex-registry.ts";

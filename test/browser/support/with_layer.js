@@ -92,10 +92,10 @@ function scriptTagFor(config) {
 async function withLayer(page, config) {
   const bundle = await layerBundle();
   const tag = scriptTagFor(config);
-  const helperOrigin = config.helper ? String(config.helper).replace(/\/+$/, "") : null;
+  const serverOrigin = config.helper ? String(config.helper).replace(/\/+$/, "") : null;
 
   const notTheHelper = function (url) {
-    return !helperOrigin || String(url).indexOf(helperOrigin) !== 0;
+    return !serverOrigin || String(url).indexOf(serverOrigin) !== 0;
   };
 
   await page.route(notTheHelper, async function (route, request) {

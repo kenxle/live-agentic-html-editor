@@ -77,7 +77,7 @@ test("a comment keystroke whose write was refused does not post", (t) => {
   const sync = syncModule.createSync({
     review: "review-ahead",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: null,
@@ -132,7 +132,7 @@ test("a helper answer that cannot be written down is a chip, not an unhandled re
   const sync = syncModule.createSync({
     review: "review-flush",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: null,

@@ -60,7 +60,7 @@ function rig(t: TestContext) {
   const requests = createRequests({
     review: REVIEW,
     token: "t",
-    helperOrigin: "http://127.0.0.1:4999",
+    serverOrigin: "http://127.0.0.1:4999",
     isLeaving: () => page.leaving,
     fetch: (...[, init]) =>
       new Promise((resolve, reject) => {

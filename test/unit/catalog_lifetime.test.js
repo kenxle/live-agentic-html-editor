@@ -22,7 +22,7 @@ const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 
-const protocol = Object.assign({}, require("../../src/contract/helper-address.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/library.ts"));
+const protocol = Object.assign({}, require("../../src/contract/server-address.ts"), require("../../src/contract/headers.ts"), require("../../src/contract/routes.ts"), require("../../src/contract/events.ts"), require("../../src/contract/agent-commands.ts"), require("../../src/contract/library.ts"));
 const service = require("../../src/server/main.ts");
 const stateDir = require("../../src/server/store/state-dir.ts");
 const logModule = require("../../src/server/store/event-log.ts");

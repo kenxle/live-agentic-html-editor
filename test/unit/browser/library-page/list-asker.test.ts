@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createListAsker } from "../../../../src/browser/library-page/list-asker.ts";
 import type { ListAsker } from "../../../../src/browser/library-page/list-asker.ts";
-import type { ListAnswer } from "../../../../src/browser/library-page/helper-client.ts";
+import type { ListAnswer } from "../../../../src/browser/library-page/server-client.ts";
 
 const GOOD: ListAnswer = { ok: true, text: "{}" };
 const DOWN: ListAnswer = { ok: false, reason: "no-answer" };

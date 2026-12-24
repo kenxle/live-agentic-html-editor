@@ -102,7 +102,7 @@ async function stageDeckTree(label) {
 }
 
 /** The deck, with a real LAHE script tag on it, the way `lahe review` injects one. */
-function deckWithScriptTag(html, helperOrigin, token) {
+function deckWithScriptTag(html, serverOrigin, token) {
   const attrs = protocol.SCRIPT_ATTR;
   const tag =
     '<script src="/lahe-layer.js" ' +
@@ -116,7 +116,7 @@ function deckWithScriptTag(html, helperOrigin, token) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"><' +
     "/script>";
   return html.replace("</body>", tag + "\n</body>");

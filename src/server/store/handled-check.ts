@@ -18,7 +18,7 @@ import { createRebuilder, waitsFor } from "../sites/rebuild.ts";
 import type { Rebuilder, Refreshed } from "../sites/rebuild.ts";
 import { targetsOf } from "../sites/recorded-files.ts";
 import { renderForFile } from "../sites/site-render.ts";
-import type { HelperLog } from "./helper-log.ts";
+import type { ServerLog } from "./server-log.ts";
 import { readPage } from "./page-reading.ts";
 import type { PageReading } from "./page-reading.ts";
 import { checkable, verdictFor } from "./page-verdict.ts";
@@ -31,7 +31,7 @@ export interface HandledCheck {
 
 export interface HandledCheckOptions {
   readonly dir: string;
-  readonly log?: HelperLog | null | undefined;
+  readonly log?: ServerLog | null | undefined;
   readonly rebuild?: Rebuilder | undefined;
 }
 
@@ -162,7 +162,7 @@ export function createHandledCheck(options: HandledCheckOptions): HandledCheck {
       return rebuild.refresh(review);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      log?.helperLog("review " + reviewId + ": the page could not be refreshed before a handled check: " + why);
+      log?.serverLog("review " + reviewId + ": the page could not be refreshed before a handled check: " + why);
       return null;
     }
   }

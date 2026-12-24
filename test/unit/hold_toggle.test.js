@@ -68,7 +68,7 @@ function harnessWithFetch(fetchImpl, storeOverride) {
   const sync = syncModule.createSync({
     review: "review-1",
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: null,
     window: null,

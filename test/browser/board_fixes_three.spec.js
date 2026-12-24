@@ -308,7 +308,7 @@ test.describe("a read-only window answers a click in a locked box", () => {
     const winB = await ctxA.newPage();
     if (dark) await winB.emulateMedia({ colorScheme: "dark" });
     await bootedPage(winA, app);
-    await pollPage(winA, () => window.__lahe.handle.sync.lockState().helperGranted, undefined, {
+    await pollPage(winA, () => window.__lahe.handle.sync.lockState().serverGranted, undefined, {
       message: "the first window to hold the review"
     });
     // One sent comment and one answered one, so the second window draws an

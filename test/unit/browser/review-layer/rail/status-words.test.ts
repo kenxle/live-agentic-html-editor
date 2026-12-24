@@ -9,7 +9,7 @@ import type { AgentAnswer } from "../../../../../src/browser/review-layer/rail/a
 import { STATUS } from "../../../../../src/browser/review-layer/rail/rail-names.ts";
 import type { StorageStatus } from "../../../../../src/browser/review-layer/rail/rail-names.ts";
 import {
-  LIMIT_SEPARATE_STORAGE_NO_HELPER,
+  LIMIT_SEPARATE_STORAGE_NO_SERVER,
   STATUS_SHORT,
   STATUS_TEXT,
   ageLabel,
@@ -60,7 +60,7 @@ test("each storage status has its short line and its long one, in today's words"
     stored: "Stored.",
     page_reloading: "Page updated. Reloading, your comments and edits come with it."
   });
-  assert.equal(LIMIT_SEPARATE_STORAGE_NO_HELPER, "A second window in a separate browser profile cannot be detected.");
+  assert.equal(LIMIT_SEPARATE_STORAGE_NO_SERVER, "A second window in a separate browser profile cannot be detected.");
   assert.equal(view(null, null).text, "Kept in this browser");
 });
 

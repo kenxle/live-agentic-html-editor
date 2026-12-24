@@ -31,5 +31,5 @@ test("the data directory and its files are owner-only", () => {
   assert.equal(modeOf(path.join(dir, "reviews", "review-1")), 0o700);
   assert.equal(modeOf(stateDir.eventsPath(dir, "review-1")), 0o600);
   assert.equal(modeOf(stateDir.metaPath(dir, "review-1")), 0o600);
-  assert.equal(modeOf(stateDir.helperLogPath(dir)), 0o600);
+  assert.equal(modeOf(stateDir.serverLogPath(dir)), 0o600);
 });

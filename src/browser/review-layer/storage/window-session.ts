@@ -1,5 +1,5 @@
 /*
- * read-when: A reload is taken for a second window by the helper.
+ * read-when: A reload is taken for a second window by the server.
  */
 
 import { randomId } from "../../../domain/mint.ts";

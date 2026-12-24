@@ -408,7 +408,7 @@ test.describe("AC1: the built-document case", () => {
             pending: await page.evaluate(() =>
               window.__lahe.store().pendingEvents(window.__lahe.review).length
             ),
-            helperLog: fs
+            serverLog: fs
               .readFileSync(path.join(stateDir, "helper.log"), "utf8")
               .slice(-1200)
           })

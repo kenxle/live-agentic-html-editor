@@ -92,7 +92,7 @@ function world(t) {
     disarm: () => fs.rmSync(arm, { force: true }),
     token: () => logged().find((event) => event.event === "review.created").token,
     meta: () => JSON.parse(read("meta.json")),
-    helperLog: () => fs.readFileSync(path.join(state, "helper.log"), "utf8"),
+    serverLog: () => fs.readFileSync(path.join(state, "helper.log"), "utf8"),
     /** As though the server came back more than a minute later. */
     later: () => {
       const then = new Date(Date.now() - 120000);
@@ -149,7 +149,7 @@ for (const write of ["append events.jsonl", "rename meta.json", "rename service.
     const second = await w.start(false);
     await assertHeld(second, token);
     assert.equal(w.meta().token, token);
-    assert.equal(w.helperLog().includes("recovered from its log after its meta.json is missing"), write === "append events.jsonl");
+    assert.equal(w.serverLog().includes("recovered from its log after its meta.json is missing"), write === "append events.jsonl");
     await second.stop();
   });
 }
@@ -162,7 +162,7 @@ test("started again at once, a half-made review is left alone, and the command t
   const token = w.token();
   const second = await w.start(false);
   assert.equal((await send(second, token, "review.read")).status, 404);
-  assert.equal(w.helperLog().includes("STARTUP ERROR"), false);
+  assert.equal(w.serverLog().includes("STARTUP ERROR"), false);
   await second.stop();
   const third = await w.start(true);
   await assertHeld(third, token);

@@ -13,7 +13,7 @@ const protocol = require("../../src/contract/script-tag.ts");
 
 const REVIEW = "image-pick";
 
-function doc(helperOrigin, token, src) {
+function doc(serverOrigin, token, src) {
   const a = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Deck</title></head><body>\n' +
@@ -22,9 +22,9 @@ function doc(helperOrigin, token, src) {
     imgs(src) +
     '<p id="after">A paragraph after the picture.</p>\n' +
     "</main>\n" +
-    '<script src="' + helperOrigin + '/lahe-layer.js" ' +
+    '<script src="' + serverOrigin + '/lahe-layer.js" ' +
     a.REVIEW + '="' + REVIEW + '" ' + a.TOKEN + '="' + token + '" ' +
-    a.HELPER + '="' + helperOrigin + '"></script>\n</body></html>\n'
+    a.HELPER + '="' + serverOrigin + '"></script>\n</body></html>\n'
   );
 }
 

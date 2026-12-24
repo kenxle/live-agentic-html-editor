@@ -2,7 +2,7 @@
  * read-when: Changing how a command tells a running server from a busy one, a starting one, another program or none.
  */
 
-import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/server-address.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { readyOrNull } from "../../server/store/ready-reading.ts";
 import type { Health } from "../../server/system/health-probe.ts";

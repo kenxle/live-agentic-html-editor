@@ -158,7 +158,7 @@ test("the layout's names are the ones on disk", (t) => {
   const dir = tempDir(t);
   assert.deepEqual(stateDir.FILES, {
     ready: "service.json",
-    helperLog: "helper.log",
+    serverLog: "helper.log",
     events: "events.jsonl",
     compactedIds: "events.jsonl.compacted-ids",
     review: "review.json",
@@ -179,7 +179,7 @@ test("the layout's names are the ones on disk", (t) => {
     [stateDir.readyPath(dir), path.join(dir, "service.json")],
     [stateDir.stateIdPath(dir), path.join(dir, "state-id")],
     [stateDir.stopWhenQuietPath(dir), path.join(dir, "stop-when-quiet.json")],
-    [stateDir.helperLogPath(dir), path.join(dir, "helper.log")],
+    [stateDir.serverLogPath(dir), path.join(dir, "helper.log")],
     [stateDir.windowsPath(dir), path.join(dir, "windows.json")],
     [stateDir.reviewsRoot(dir), path.join(dir, "reviews")],
     [stateDir.agentSessionsRoot(dir), path.join(dir, "agent-sessions")],

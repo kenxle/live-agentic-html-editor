@@ -8,7 +8,7 @@ import { once } from "node:events";
 import fs from "node:fs";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { BIN } from "../../../../src/cli/server/clone.ts";
+import { BIN } from "../../../../src/cli/clone.ts";
 import { deliveredPath, monitorPath } from "../../../../src/server/store/state-dir.ts";
 import { world } from "../status/rig.ts";
 

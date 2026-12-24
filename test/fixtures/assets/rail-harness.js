@@ -30,7 +30,7 @@
   var sync = LAHE.sync.createSync({
     review: reviewId,
     token: token,
-    helperOrigin: helper || undefined,
+    serverOrigin: helper || undefined,
     store: store,
     onStatus: function (state) {
       statusLog.push(state);

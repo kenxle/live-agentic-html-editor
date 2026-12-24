@@ -272,7 +272,7 @@ test("starting twice hooks and binds once", () => {
 test("teardown takes the observer, the history hooks and the listeners away", () => {
   const fake = page();
   const injector = fake.start();
-  injector.watchForCspRefusal({ helperOrigin: "http://127.0.0.1:7817" });
+  injector.watchForCspRefusal({ serverOrigin: "http://127.0.0.1:7817" });
   injector.teardown();
 
   assert.equal(fake.isObserving(), false);
@@ -300,7 +300,7 @@ test("teardown keeps a history hook the page added later, and ours does nothing 
 test("only a refusal to connect to the helper is counted", () => {
   const fake = page();
   const injector = fake.start();
-  injector.watchForCspRefusal({ helperOrigin: "http://127.0.0.1:7817" });
+  injector.watchForCspRefusal({ serverOrigin: "http://127.0.0.1:7817" });
   fake.docTarget.fire("securitypolicyviolation", { effectiveDirective: "img-src", blockedURI: "http://127.0.0.1:7817/a" });
   fake.docTarget.fire("securitypolicyviolation", { effectiveDirective: "connect-src", blockedURI: "http://elsewhere.test/" });
   fake.docTarget.fire("securitypolicyviolation", { violatedDirective: "connect-src", blockedURI: "http://127.0.0.1:7817/e" });

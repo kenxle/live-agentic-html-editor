@@ -82,7 +82,7 @@ const test = base.extend({
     await use(server);
     await server.close();
   },
-  helperOrigin: async function ({}, use) {
+  serverOrigin: async function ({}, use) {
     await use("http://127.0.0.1:1");
   }
 });
@@ -107,11 +107,11 @@ test.describe("the reviewer's decision on a collision, on a page that keeps repa
   test("Keep mine survives every later morph pass, and the conflict does not come back", async ({
     page,
     appServer,
-    helperOrigin
+    serverOrigin
   }) => {
     // The agent's rewrite is one variable: the source the application serves.
     let served = ORIGINAL;
-    await withLayer(page, { review: REVIEW, token: TOKEN, helper: helperOrigin });
+    await withLayer(page, { review: REVIEW, token: TOKEN, helper: serverOrigin });
     // Registered AFTER withLayer, because Playwright matches route handlers in
     // reverse registration order and withLayer's catch-all would otherwise
     // swallow the feed poll.

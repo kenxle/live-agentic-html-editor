@@ -56,11 +56,11 @@ interface Patience {
 const LATE_TIMERS_FORGIVEN = 2;
 const NO_ANSWER: HealthAnswer = { answered: false, addressKnown: null, olderThanPage: null, reviewRetired: false };
 
-export function blocksLahe(event: PolicyEvent, helperOrigin: string): boolean {
+export function blocksLahe(event: PolicyEvent, serverOrigin: string): boolean {
   if (event.disposition === "report") return false;
   const directive = event.effectiveDirective || event.violatedDirective || "";
   const blocked = event.blockedURI ?? "";
-  return directive.startsWith("connect-src") && (blocked === helperOrigin || blocked.startsWith(helperOrigin + "/"));
+  return directive.startsWith("connect-src") && (blocked === serverOrigin || blocked.startsWith(serverOrigin + "/"));
 }
 
 function waitedSince(sentAt: number): Silence {

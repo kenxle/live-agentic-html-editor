@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { LOG_NOTE_CAP } = require("../../src/server/store/helper-log.ts");
+const { LOG_NOTE_CAP } = require("../../src/server/store/server-log.ts");
 const { sitesWorld, raw } = require("../helpers/sites_world.js");
 
 function logLines(w, pattern) {

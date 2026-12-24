@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { readScriptConfig, resolveConfig } from "../../../../../src/browser/review-layer/boot/script-config.ts";
 import type { TagReader } from "../../../../../src/browser/review-layer/boot/script-config.ts";
-import { DEFAULT_HELPER_ORIGIN } from "../../../../../src/contract/helper-address.ts";
+import { DEFAULT_SERVER_ORIGIN } from "../../../../../src/contract/server-address.ts";
 import { ALIAS_MAX, FRAMES_ALLOW, NOTES_ON, SCRIPT_ATTR, SCRIPT_SELECTOR } from "../../../../../src/contract/script-tag.ts";
 
 type Attributes = Readonly<Record<string, string>>;
@@ -68,7 +68,7 @@ test("no tag and no option is no configuration, and the server's address has a d
     from: null
   });
   assert.equal(readScriptConfig(null).review, null);
-  assert.equal(resolveConfig(NO_PAGE, {}, null).helper, DEFAULT_HELPER_ORIGIN);
+  assert.equal(resolveConfig(NO_PAGE, {}, null).helper, DEFAULT_SERVER_ORIGIN);
 });
 
 test("the notes mark and the document mark are on for their one value only", () => {

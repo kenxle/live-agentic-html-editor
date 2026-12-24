@@ -70,10 +70,10 @@ const FENCED = [
   "::::"
 ].join("\n");
 
-function scriptTag(helperOrigin, token) {
+function scriptTag(serverOrigin, token) {
   const attrs = protocol.SCRIPT_ATTR;
-  return '<script src="' + helperOrigin + '/lahe-layer.js" ' + attrs.REVIEW + '="' + REVIEW + '" ' +
-    attrs.TOKEN + '="' + token + '" ' + attrs.HELPER + '="' + helperOrigin + '"></script>\n';
+  return '<script src="' + serverOrigin + '/lahe-layer.js" ' + attrs.REVIEW + '="' + REVIEW + '" ' +
+    attrs.TOKEN + '="' + token + '" ' + attrs.HELPER + '="' + serverOrigin + '"></script>\n';
 }
 
 // A rendered artifact, renamed into the served folder, with the layer's

@@ -481,7 +481,7 @@ test.describe("the pill in a refused window", () => {
 
     try {
       await bootAndWait(winA);
-      await pollPage(winA, () => window.__lahe.handle.sync.lockState().helperGranted, undefined, {
+      await pollPage(winA, () => window.__lahe.handle.sync.lockState().serverGranted, undefined, {
         message: "the first window to hold the helper session"
       });
 

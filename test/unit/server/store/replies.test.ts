@@ -23,7 +23,7 @@ import type { EventLog } from "../../../../src/server/store/event-log.ts";
 import { createReplyFolder, foldEventId } from "../../../../src/server/store/replies.ts";
 import type { PageShows, ReplyFolder } from "../../../../src/server/store/replies.ts";
 import { itemsFrom } from "../../../../src/server/store/review-fold.ts";
-import { ensureReviewDir, helperLogPath, replyFilePath, reviewDir } from "../../../../src/server/store/state-dir.ts";
+import { ensureReviewDir, serverLogPath, replyFilePath, reviewDir } from "../../../../src/server/store/state-dir.ts";
 
 const REVIEW = "reply-fold-review";
 const REASON = "The source keeps ten minutes on purpose; see the coach's note.";
@@ -99,7 +99,7 @@ function rig(t: TestContext, options: { readonly pageShows?: PageShows } = {}): 
       return found;
     },
     logged: (type) => log.read(REVIEW).flatMap((event) => (event.event === type ? [{ ...event }] : [])),
-    said: () => (fs.existsSync(helperLogPath(dir)) ? fs.readFileSync(helperLogPath(dir), "utf8") : "")
+    said: () => (fs.existsSync(serverLogPath(dir)) ? fs.readFileSync(serverLogPath(dir), "utf8") : "")
   };
 }
 

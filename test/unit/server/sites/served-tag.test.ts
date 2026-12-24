@@ -13,7 +13,7 @@ import { scriptTag } from "../../../../src/contract/script-tag.ts";
 import type { PageReview } from "../../../../src/server/sites/file-review.ts";
 import { placeScriptLine } from "../../../../src/server/sites/script-line.ts";
 import {
-  currentHelperOrigin,
+  currentServerOrigin,
   LIBRARY_PATH,
   markServedAsDocument,
   placeNote,
@@ -96,7 +96,7 @@ test("a note goes just inside the body, or at the top", () => {
 
 test("the server's own address comes from service.json, and is the default without it", () => {
   const dir = stateDir();
-  assert.equal(currentHelperOrigin(dir), "http://127.0.0.1:7817");
+  assert.equal(currentServerOrigin(dir), "http://127.0.0.1:7817");
   fs.writeFileSync(path.join(dir, "service.json"), "not json");
-  assert.equal(currentHelperOrigin(dir), "http://127.0.0.1:7817");
+  assert.equal(currentServerOrigin(dir), "http://127.0.0.1:7817");
 });

@@ -1,5 +1,5 @@
 /*
- * read-when: The helper refuses a free-writing event, or changing what a run record may hold.
+ * read-when: The server refuses a free-writing event, or changing what a run record may hold.
  */
 
 import type { FailureCode } from "../contract/failures.ts";

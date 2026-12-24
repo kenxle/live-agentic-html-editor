@@ -4,8 +4,8 @@
 
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import { parseWrite, WRITE_USAGE } from "../review/review-options.ts";
-import { streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 
 export const USAGE: string = WRITE_USAGE;
 

@@ -177,7 +177,7 @@ function build(ground: Ground, startsSync: boolean, down: TakeDown, teardown: ()
   const exporter = createExport<HTMLAnchorElement>({
     review: reviewId,
     token: config.token ?? "",
-    helperOrigin: config.helper,
+    serverOrigin: config.helper,
     store,
     sync,
     rail,
@@ -325,7 +325,7 @@ function build(ground: Ground, startsSync: boolean, down: TakeDown, teardown: ()
   const injector = keepOnPage(remountPorts(parts));
   down.add(injector.teardown);
   injector.start();
-  injector.watchForCspRefusal({ helperOrigin: config.helper });
+  injector.watchForCspRefusal({ serverOrigin: config.helper });
 
   const settledPage = createSettledPage(parts);
   if (startsSync) startSync(parts);

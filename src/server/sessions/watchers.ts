@@ -1,5 +1,5 @@
 /*
- * read-when: Changing how the helper asks whether anything holds a session's wake feed open.
+ * read-when: Changing how the server asks whether anything holds a session's wake feed open.
  */
 
 import childProcess from "node:child_process";

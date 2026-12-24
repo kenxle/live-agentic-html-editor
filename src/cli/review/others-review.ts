@@ -4,7 +4,7 @@
 
 import fs from "node:fs";
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
-import { DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_PORT } from "../../contract/server-address.ts";
 import { PAGES, siteOrigin } from "../../contract/site-addresses.ts";
 import { LEGACY_ID } from "../../server/sessions/agent-sessions.ts";
 import type { AgentSession, SessionStore } from "../../server/sessions/agent-sessions.ts";
@@ -12,7 +12,7 @@ import { agentIsThere } from "../../server/sessions/monitor-holder.ts";
 import type { Holder } from "../../server/sites/file-review.ts";
 import { linkAddressFor } from "../../server/sites/page-files.ts";
 import { readyOrNull } from "../../server/store/ready-reading.ts";
-import type { Streams } from "../server/command.ts";
+import type { Streams } from "../command.ts";
 import { ensureServer } from "../server/ensure-server.ts";
 import { bindSite } from "./bind-site.ts";
 import type { Bound } from "./bind-site.ts";

@@ -9,7 +9,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { blockReason, decideStop, DEFAULT_MAX_TIMEOUT_MS } from "../../../../src/cli/hook/stop-decision.ts";
 import type { StopBlock } from "../../../../src/cli/hook/stop-decision.ts";
-import { CLONE } from "../../../../src/cli/server/clone.ts";
+import { CLONE } from "../../../../src/cli/clone.ts";
 import { monitorCommand } from "../../../../src/contract/agent-commands.ts";
 import { createStore } from "../../../../src/server/sessions/agent-sessions.ts";
 import { addReviews, fileCalls, tempFolder } from "../file-calls.ts";

@@ -2,7 +2,7 @@
  * read-when: Changing the script tag lahe add writes, an attribute the layer reads off it, or the checks on its address lists.
  */
 
-import { DEFAULT_HELPER_ORIGIN } from "./helper-address.ts";
+import { DEFAULT_SERVER_ORIGIN } from "./server-address.ts";
 import { isSafeId } from "./safe-id.ts";
 import type { SafeId } from "./safe-id.ts";
 
@@ -131,7 +131,7 @@ export function scriptTag(options: ScriptTagOptions): string {
     '<script src="' + src + '"\n' +
     attributeLine(SCRIPT_ATTR.REVIEW, review) +
     attributeLine(SCRIPT_ATTR.TOKEN, token) +
-    attributeLine(SCRIPT_ATTR.HELPER, options.helper === undefined || options.helper === "" ? DEFAULT_HELPER_ORIGIN : options.helper) +
+    attributeLine(SCRIPT_ATTR.HELPER, options.helper === undefined || options.helper === "" ? DEFAULT_SERVER_ORIGIN : options.helper) +
     fallback +
     optIns +
     lists +

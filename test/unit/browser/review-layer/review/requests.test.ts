@@ -33,7 +33,7 @@ function rig(t: TestContext, leaving: { now: boolean } = { now: false }) {
   const requests = createRequests({
     review: "review 1&x",
     token: TOKEN,
-    helperOrigin: ORIGIN,
+    serverOrigin: ORIGIN,
     isLeaving: () => leaving.now,
     fetch: (url, init) =>
       new Promise((resolve, reject) => {
@@ -164,7 +164,7 @@ test("an error that repeats the token is told without it", async (t) => {
 });
 
 test("with no fetch there is no network, and nothing waits", async () => {
-  const requests = createRequests({ review: "r", token: "t", helperOrigin: ORIGIN, fetch: null, isLeaving: () => false });
+  const requests = createRequests({ review: "r", token: "t", serverOrigin: ORIGIN, fetch: null, isLeaving: () => false });
   const answer = await requests.send("replies.poll");
   assert.equal(answer.kind, "failed");
   assert.equal(requests.oldestWaiting(), null);

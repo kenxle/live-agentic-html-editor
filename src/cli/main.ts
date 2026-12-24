@@ -5,10 +5,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CLI_EXIT } from "../contract/agent-commands.ts";
-import { DEFAULT_PORT } from "../contract/helper-address.ts";
+import { DEFAULT_PORT } from "../contract/server-address.ts";
 import { isJsonObject } from "../contract/json-object.ts";
-import { CLONE } from "./server/clone.ts";
-import type { Command } from "./server/command.ts";
+import { CLONE } from "./clone.ts";
+import type { Command } from "./command.ts";
 
 export const COMMAND_NAMES = [
   "serve",

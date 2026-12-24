@@ -47,7 +47,7 @@ const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts")
 const editingModule = require("../../src/browser/review-layer/editing/editing.ts");
 
 const REVIEW = "review-refused-reword";
-const DEBOUNCE = protocol.FLUSH.HELPER_DEBOUNCE_MS;
+const DEBOUNCE = protocol.FLUSH.SERVER_DEBOUNCE_MS;
 const PAGE = { origin: "http://127.0.0.1:4000", path: "/plan", title: "Plan", seq: 1, source_hint: null };
 const REASON = "The source keeps ten minutes on purpose; see the coach's note.";
 
@@ -161,7 +161,7 @@ function rig(t) {
   const sync = syncModule.createSync({
     review: REVIEW,
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: doc,
     window: win,

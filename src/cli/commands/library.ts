@@ -5,8 +5,8 @@
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import { parseLibrary, USAGE } from "../library/library-args.ts";
 import type { LibraryArgs } from "../library/library-args.ts";
-import { stateDirFrom, streamsOf } from "../server/command.ts";
-import type { RunOptions, Streams } from "../server/command.ts";
+import { stateDirFrom, streamsOf } from "../command.ts";
+import type { RunOptions, Streams } from "../command.ts";
 
 export { USAGE };
 

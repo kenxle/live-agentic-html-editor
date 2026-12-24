@@ -39,7 +39,7 @@ const protocol = require("../../src/contract/script-tag.ts");
 const REVIEW = "helper-restart-holds";
 const PAGE_FILE = "page.html";
 
-function docHtml(helperOrigin, token) {
+function docHtml(serverOrigin, token) {
   const attrs = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>Steady Pace</title></head>\n' +
@@ -48,7 +48,7 @@ function docHtml(helperOrigin, token) {
     '<p id="second">The plan asks for one easy week before anything else is added.</p>\n' +
     "</main>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -60,7 +60,7 @@ function docHtml(helperOrigin, token) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }

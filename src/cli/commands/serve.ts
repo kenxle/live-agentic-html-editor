@@ -1,14 +1,14 @@
 /*
- * read-when: Changing lahe serve, or when the helper will not start or restart, or reports its port busy.
+ * read-when: Changing lahe serve, or when the server will not start or restart, or reports its port busy.
  */
 
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
-import { DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_PORT } from "../../contract/server-address.ts";
 import { isSafeId, SAFE_ID } from "../../contract/safe-id.ts";
 import { runServe } from "../serve/run-serve.ts";
 import type { ServeArgs, ServeSeams } from "../serve/run-serve.ts";
-import { streamsOf } from "../server/command.ts";
-import type { RunOptions } from "../server/command.ts";
+import { streamsOf } from "../command.ts";
+import type { RunOptions } from "../command.ts";
 
 export type ServeOptions = RunOptions & ServeSeams;
 

@@ -1,5 +1,5 @@
 /*
- * read-when: Bumping the service contract, or deciding what to do about a helper whose contract differs from this clone's.
+ * read-when: Bumping the service contract, or deciding what to do about a server whose contract differs from this clone's.
  */
 
 import { isJsonObject } from "./json-object.ts";
@@ -11,7 +11,7 @@ export const SERVICE_CONTRACT = 17;
 export const CONTRACT_VERDICT = { CURRENT: "current", OLDER: "older", NEWER: "newer" } as const;
 export type ContractVerdict = (typeof CONTRACT_VERDICT)[keyof typeof CONTRACT_VERDICT];
 
-export function helperContractVerdict(health: unknown): ContractVerdict {
+export function serverContractVerdict(health: unknown): ContractVerdict {
   const reported = isJsonObject(health) ? health["service_contract"] : undefined;
   const live = typeof reported === "number" && Number.isInteger(reported) ? reported : 0;
   if (live > SERVICE_CONTRACT) return CONTRACT_VERDICT.NEWER;

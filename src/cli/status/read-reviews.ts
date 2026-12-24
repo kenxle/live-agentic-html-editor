@@ -3,7 +3,7 @@
  */
 
 import { CLIENT_CLI, HEADER } from "../../contract/headers.ts";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { route } from "../../contract/routes.ts";

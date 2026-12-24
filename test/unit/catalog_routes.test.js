@@ -170,7 +170,7 @@ function catalogJson(dir) {
 }
 
 function catalogLogLines(dir) {
-  const file = stateDir.helperLogPath(dir);
+  const file = stateDir.serverLogPath(dir);
   if (!fs.existsSync(file)) return [];
   return fs.readFileSync(file, "utf8").split("\n").filter((line) => /^\S+ catalog (open|star|unstar|pickup|launch) /.test(line));
 }

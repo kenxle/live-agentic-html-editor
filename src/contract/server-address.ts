@@ -1,12 +1,12 @@
 /*
- * read-when: Changing where the helper listens or which Host headers count as naming it.
+ * read-when: Changing where the server listens or which Host headers count as naming it.
  */
 
 export const DEFAULT_PORT = 7817;
 
 export const DEFAULT_HOST = "127.0.0.1";
 
-export const DEFAULT_HELPER_ORIGIN: string = "http://" + DEFAULT_HOST + ":" + String(DEFAULT_PORT);
+export const DEFAULT_SERVER_ORIGIN: string = "http://" + DEFAULT_HOST + ":" + String(DEFAULT_PORT);
 
 const ALLOWED_HOST_NAMES = ["127.0.0.1", "localhost", "[::1]"] as const;
 

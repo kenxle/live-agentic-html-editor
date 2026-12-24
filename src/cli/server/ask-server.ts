@@ -5,12 +5,12 @@
 import http from "node:http";
 import path from "node:path";
 import { CLIENT_CLI, HEADER, JSON_CONTENT_TYPE } from "../../contract/headers.ts";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { route } from "../../contract/routes.ts";
 import type { RouteName } from "../../contract/routes.ts";
-import { createHelperLog } from "../../server/store/helper-log.ts";
+import { createServerLog } from "../../server/store/server-log.ts";
 import { RESCAN_INTERVAL_MS } from "../../server/store/review-shelf.ts";
 
 export const LIMITS: { tryMs: number; totalMs: number; startingMs: number; identifyMs: number } = {
@@ -77,7 +77,7 @@ export function caller(session?: string | null): string {
 
 export function note(dir: string, line: string): void {
   try {
-    createHelperLog({ dir })(line);
+    createServerLog({ dir })(line);
   } catch {
     return;
   }

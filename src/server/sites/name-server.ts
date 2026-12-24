@@ -1,5 +1,5 @@
 /*
- * read-when: Changing the helper's name server for .lahe addresses, or when a .lahe name does not resolve.
+ * read-when: Changing the server's name server for .lahe addresses, or when a .lahe name does not resolve.
  */
 
 import dgram from "node:dgram";

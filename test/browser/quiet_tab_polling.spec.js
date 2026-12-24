@@ -48,7 +48,7 @@ const REVIEW = "quiet-tab-polling";
 const PAGE_FILE = "page.html";
 const FIVE_MINUTES = 5 * 60 * 1000;
 
-function docHtml(helperOrigin, token) {
+function docHtml(serverOrigin, token) {
   const attrs = protocol.SCRIPT_ATTR;
   return (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>Long Run Plan</title></head>\n' +
@@ -56,7 +56,7 @@ function docHtml(helperOrigin, token) {
     '<p id="body">Build the long run by ten percent a week, and hold it every fourth week.</p>\n' +
     "</main>\n" +
     '<script src="' +
-    helperOrigin +
+    serverOrigin +
     '/lahe-layer.js" ' +
     attrs.REVIEW +
     '="' +
@@ -68,17 +68,17 @@ function docHtml(helperOrigin, token) {
     '" ' +
     attrs.HELPER +
     '="' +
-    helperOrigin +
+    serverOrigin +
     '"></script>\n</body>\n</html>\n'
   );
 }
 
 /** Every request this page makes to the helper, in order. */
-function recordHelperRequests(page, helperOrigin) {
+function recordHelperRequests(page, serverOrigin) {
   const seen = [];
   page.on("request", (request) => {
     const url = request.url();
-    if (url.indexOf(helperOrigin) !== 0) return;
+    if (url.indexOf(serverOrigin) !== 0) return;
     let kind = "other";
     if (url.indexOf("/window/release") !== -1) kind = "release";
     else if (url.indexOf("/window") !== -1) kind = "claim";
@@ -100,7 +100,7 @@ async function bootHolding(page, url) {
   await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {
     message: "the layer to boot from its script tag"
   });
-  await pollPage(page, () => window.__lahe.handle.sync.lockState().helperGranted === true, undefined, {
+  await pollPage(page, () => window.__lahe.handle.sync.lockState().serverGranted === true, undefined, {
     message: "the helper to grant this window the review"
   });
 }
@@ -290,7 +290,7 @@ test.describe("a tab nobody is looking at stops asking", () => {
     try {
       await bootHolding(next, url);
       const lock = await next.evaluate(() => window.__lahe.handle.sync.lockState());
-      expect(lock.helperGranted, "the next window got the review with no clock to wait out").toBe(true);
+      expect(lock.serverGranted, "the next window got the review with no clock to wait out").toBe(true);
       expect(await next.evaluate(() => window.__lahe.handle.sync.status().readOnly)).toBe(false);
     } finally {
       await next.evaluate(() => window.__lahe.handle.sync.commitOnUnload()).catch(() => null);

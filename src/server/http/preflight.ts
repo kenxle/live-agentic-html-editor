@@ -23,14 +23,14 @@ export function answerPreflight(parts: RequestParts, request: ServerRequest): vo
     return;
   }
   if (isCatalogPath(rawPath)) {
-    parts.log.helperLog(
+    parts.log.serverLog(
       "refused preflight: catalog path, origin " + JSON.stringify(origin.slice(0, SHOWN_MAX)) + " [request " + requestId + "]"
     );
     sendLibraryJson(res, statusFor("PROTO_CROSS_SITE"), errorBody("PROTO_CROSS_SITE", null, requestId, CHECK.SEC_FETCH_SITE), requestId);
     return;
   }
   if (!parts.addresses.mayAsk(origin)) {
-    parts.log.helperLog("refused preflight: origin " + origin + " is registered on no review [request " + requestId + "]");
+    parts.log.serverLog("refused preflight: origin " + origin + " is registered on no review [request " + requestId + "]");
     sendJson(res, {
       status: statusFor("PROTO_FORBIDDEN_ORIGIN"),
       body: errorBody("PROTO_FORBIDDEN_ORIGIN", origin, requestId, CHECK.ORIGIN),

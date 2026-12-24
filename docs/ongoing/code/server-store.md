@@ -62,13 +62,13 @@ Three files are only ever appended to: the event log, the wake feed and the Libr
 
 **`reply.seen` carries nothing extra**, because every window's poll receives it. Records are checked before anything is stored and refused, never cleaned, so a forgery shows.
 
-## `helper-log.ts`: what the server says about itself
+## `server-log.ts`: what the server says about itself
 
 `helper.log` is where "nothing outside gets in" can be checked by reading a file. Values an attacker controls reach it (an address, a review id, a Host header), so every line goes through one place that makes control characters visible. Escaping at each caller missed one, and a review id with a newline once wrote a forged refusal.
 
 `createNoteOnce` exists because any web page can make a browser ask for endless random names. "Once per name" without a limit lets a page grow the file and the server's memory for ever. An identical refusal is logged eight times and not once: a page's fetch and its beacon send the same request, and one line for each is the proof both were refused.
 
-The event log hands out a `helperLog` that never throws. A line the disk would not take is dropped, and the answer is the empty string. Every refusal writes a line, and so does the last handler for errors, so on a full disk one refused second window used to end the server for every page.
+The event log hands out a `serverLog` that never throws. A line the disk would not take is dropped, and the answer is the empty string. Every refusal writes a line, and so does the last handler for errors, so on a full disk one refused second window used to end the server for every page.
 
 ## `review-writer.ts`: the one writer of `review.json`
 

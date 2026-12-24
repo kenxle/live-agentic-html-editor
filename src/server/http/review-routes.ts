@@ -51,7 +51,7 @@ export const eventsAppend: ReviewHandler = (request, deps) => {
   tickReview(deps, request.review);
   appendWakeLines(request, deps, events.value, result);
   if (result.rejected.length > 0) {
-    deps.log.helperLog(
+    deps.log.serverLog(
       "review " + request.review + ": refused " + String(result.rejected.length) + " event(s): " +
         result.rejected.map((entry) => entry.reason).join("; ")
     );

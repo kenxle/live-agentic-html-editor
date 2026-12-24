@@ -5,14 +5,14 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import { errorBody, statusFor } from "../../contract/error-body.ts";
 import { HEADER } from "../../contract/headers.ts";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import { CHECK } from "../../contract/request-checks.ts";
 import { route } from "../../contract/routes.ts";
 import { API_VERSION, SERVICE_CONTRACT } from "../../contract/service-contract.ts";
 import { classifyHost, HOST_FAMILY } from "../../contract/site-addresses.ts";
 import type { HostClass } from "../../contract/site-addresses.ts";
-import { createNoteOnce } from "../store/helper-log.ts";
-import type { HelperLog } from "../store/helper-log.ts";
+import { createNoteOnce } from "../store/server-log.ts";
+import type { ServerLog } from "../store/server-log.ts";
 import type { ListenerKind } from "../system/listeners.ts";
 import { sendJson, sendLibraryJson } from "./answers.ts";
 import { BODY_MAX_BYTES, createBodies, SUMMARY_BODY_MAX_BYTES } from "./bodies.ts";
@@ -51,7 +51,7 @@ export interface Dispatch {
 }
 
 export function createDispatch(options: {
-  readonly log: HelperLog;
+  readonly log: ServerLog;
   readonly starting: StartingHealth;
   readonly pagesPort: () => number | null;
   readonly laheNames: () => boolean;
@@ -152,7 +152,7 @@ export function createDispatch(options: {
   }
 
   function handleFault(ready: RequestParts, req: IncomingMessage, res: ServerResponse, error: unknown): void {
-    log.helperLog("unhandled error serving " + String(req.method) + " " + String(req.url) + ": " + whyOf(error));
+    log.serverLog("unhandled error serving " + String(req.method) + " " + String(req.url) + ": " + whyOf(error));
     if (res.headersSent) {
       res.end();
       return;
@@ -169,7 +169,7 @@ export function createDispatch(options: {
     try {
       ready.pages.handle(req, res, name);
     } catch (error) {
-      log.helperLog("unhandled error serving a page of " + name + ": " + whyOf(error));
+      log.serverLog("unhandled error serving a page of " + name + ": " + whyOf(error));
       if (!res.headersSent) res.writeHead(500, { "content-type": TEXT_PLAIN, "cache-control": "no-store" });
       res.end("could not serve this page\n");
     }

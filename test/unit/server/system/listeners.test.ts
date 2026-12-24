@@ -27,7 +27,7 @@ function made(t: TestContext, more: Partial<ListenersOptions> = {}): Made {
     port: 0,
     pagesPort: 0,
     answer: (kind) => (request, response) => response.end(request.method === "GET" ? kind : ""),
-    log: { helperLog: (line) => lines.push(line) },
+    log: { serverLog: (line) => lines.push(line) },
     ...more
   });
   t.after(() => listeners.close());

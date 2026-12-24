@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { findAnswering, findServer, isOnRecord, lookOnce, serverPort, whyUnusable } from "../../../../src/cli/server/find-server.ts";
-import { DEFAULT_PORT } from "../../../../src/contract/helper-address.ts";
-import { folder, sharedPort, helperLog, limits, listening, record, says, speaking, STARTED } from "./rig.ts";
+import { DEFAULT_PORT } from "../../../../src/contract/server-address.ts";
+import { folder, sharedPort, serverLog, limits, listening, record, says, speaking, STARTED } from "./rig.ts";
 import type { Answer } from "./rig.ts";
 
 function html(status: number): Answer {
@@ -23,7 +23,7 @@ describe("what is on the port", () => {
     assert.equal(found.state, "ours");
     assert.equal(found.health.started_at, STARTED);
     assert.equal(server.asked(), 1);
-    assert.equal(helperLog(dir), "");
+    assert.equal(serverLog(dir), "");
   });
 
   test("ours, from before servers said whose they are", async (t) => {
@@ -144,7 +144,7 @@ describe("a server under load", () => {
     const server = await listening(t, () => undefined);
     assert.deepEqual(await lookOnce(dir, server.port), { state: "silent", why: "TIMEOUT" });
     assert.equal(server.asked(), 1);
-    assert.equal(helperLog(dir), "");
+    assert.equal(serverLog(dir), "");
   });
 });
 

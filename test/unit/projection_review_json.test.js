@@ -66,7 +66,7 @@ function allItems(projected) {
 test("a malformed item event is reported, not silently dropped (NEW-5)", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-proj-bad-"));
   const lines = [];
-  const log = logModule.createEventLog({ dir: dir, onHelperLog: (l) => lines.push(l) });
+  const log = logModule.createEventLog({ dir: dir, onServerLog: (l) => lines.push(l) });
   stateDir.ensureReviewDir(dir, REVIEW);
 
   // A well-formed ready item, so the projection has real work to do.

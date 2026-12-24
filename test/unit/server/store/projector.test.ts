@@ -25,7 +25,7 @@ import { writeReviewJson } from "../../../../src/server/store/review-writer.ts";
 import {
   ensureReviewDir,
   eventsPath,
-  helperLogPath,
+  serverLogPath,
   replyFilePath,
   reviewJsonPath
 } from "../../../../src/server/store/state-dir.ts";
@@ -354,7 +354,7 @@ test("one review that cannot be asked about is kept, and the others are still lo
   projector.tick();
   assert.deepEqual([...projector.watching()].sort(), ["r_a", "r_b"]);
   assert.deepEqual(w.states("r_b"), ["handled"]);
-  const said = fs.readFileSync(helperLogPath(w.dir), "utf8").split("\n");
+  const said = fs.readFileSync(serverLogPath(w.dir), "utf8").split("\n");
   assert.equal(said.filter((line) => line.includes("r_a") && line.includes("no file handles")).length, 1);
 });
 
@@ -364,7 +364,7 @@ test("three reviews on the timer, the second one's log cannot be written: the ot
   for (const id of ["r_a", "r_b", "r_c"]) projector.watch(id);
   for (const id of ["r_a", "r_b", "r_c"]) w.reply(id, "itm_one");
   const said = (): number =>
-    fs.readFileSync(helperLogPath(w.dir), "utf8").split("\n").filter((line) => line.includes("r_b: could not be read or written")).length;
+    fs.readFileSync(serverLogPath(w.dir), "utf8").split("\n").filter((line) => line.includes("r_b: could not be read or written")).length;
   let room = failWrites(t, "appendFileSync", path.join("r_b", "events.jsonl"));
   for (let i = 0; i < 10; i += 1) projector.tick();
   assert.deepEqual(["r_a", "r_b", "r_c"].map((id) => w.states(id)), [["handled"], ["ready"], ["handled"]]);

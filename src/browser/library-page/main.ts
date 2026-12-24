@@ -14,8 +14,8 @@ import { copyText } from "./copy-text.ts";
 import { createPageDrawer } from "./draw-page.ts";
 import type { PageElements } from "./draw-page.ts";
 import { createFocusKeeper } from "./focus.ts";
-import { createHelperClient } from "./helper-client.ts";
-import type { ListAnswer } from "./helper-client.ts";
+import { createServerClient } from "./server-client.ts";
+import type { ListAnswer } from "./server-client.ts";
 import type { Library } from "./library.ts";
 import { createListAsker } from "./list-asker.ts";
 import type { Verdict } from "./list-asker.ts";
@@ -139,7 +139,7 @@ function pageElements(): PageElements | null {
 
 function start(elements: PageElements, token: string): void {
   const { search, project, banner, main, dialog } = elements;
-  const client = createHelperClient(token, (path, init) => window.fetch(path, init));
+  const client = createServerClient(token, (path, init) => window.fetch(path, init));
   const reader = createListReader(nextTask);
   const drawer = createPageDrawer(elements);
   const keeper = createFocusKeeper(document, () => !dialog.open);

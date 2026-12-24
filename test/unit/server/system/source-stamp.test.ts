@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import {
-  helperPredatesSource,
+  serverPredatesSource,
   REASON,
   reasonSentence,
   roots,
@@ -48,9 +48,9 @@ function setSourceDir(t: TestContext, value: string): void {
 test("a helper that started after the last source change is not stale", (t) => {
   const source = tempDir(t);
   fileAt(source, "service/reviews.js", STARTED_MS - 60000);
-  assert.deepEqual(helperPredatesSource(STARTED, { roots: [source] }), {
+  assert.deepEqual(serverPredatesSource(STARTED, { roots: [source] }), {
     stale: false,
-    helperStartedMs: STARTED_MS,
+    serverStartedMs: STARTED_MS,
     sourceMtimeMs: STARTED_MS - 60000
   });
 });
@@ -59,9 +59,9 @@ test("a source file changed after the helper started makes it stale, at any dept
   const source = tempDir(t);
   fileAt(source, "service/reviews.js", STARTED_MS - 60000);
   fileAt(source, "shared/deeper/review_format.js", STARTED_MS + 1000);
-  assert.deepEqual(helperPredatesSource(STARTED, { roots: [source] }), {
+  assert.deepEqual(serverPredatesSource(STARTED, { roots: [source] }), {
     stale: true,
-    helperStartedMs: STARTED_MS,
+    serverStartedMs: STARTED_MS,
     sourceMtimeMs: STARTED_MS + 1000
   });
 });
@@ -73,24 +73,24 @@ test("symlinks are neither followed nor counted", (t) => {
   const newer = fileAt(elsewhere, "new.js", STARTED_MS + 1000);
   fs.symlinkSync(newer, path.join(source, "linked-file.js"));
   fs.symlinkSync(elsewhere, path.join(source, "linked-folder"));
-  assert.equal(helperPredatesSource(STARTED, { roots: [source] }).stale, false);
+  assert.equal(serverPredatesSource(STARTED, { roots: [source] }).stale, false);
 });
 
 test("a check that cannot tell never says stale", (t) => {
   const source = tempDir(t);
   fileAt(source, "new.js", STARTED_MS + 1000);
   for (const startedAt of ["", "not an instant", undefined, null, 17]) {
-    assert.deepEqual(helperPredatesSource(startedAt, { roots: [source] }), {
+    assert.deepEqual(serverPredatesSource(startedAt, { roots: [source] }), {
       stale: false,
-      helperStartedMs: null,
+      serverStartedMs: null,
       sourceMtimeMs: null
     });
   }
   const empty = tempDir(t);
   for (const root of [empty, path.join(empty, "nothing-here")]) {
-    assert.deepEqual(helperPredatesSource(STARTED, { roots: [root] }), {
+    assert.deepEqual(serverPredatesSource(STARTED, { roots: [root] }), {
       stale: false,
-      helperStartedMs: STARTED_MS,
+      serverStartedMs: STARTED_MS,
       sourceMtimeMs: null
     });
   }
@@ -104,7 +104,7 @@ test("the roots are this clone's own code, never dist, and LAHE_SOURCE_DIR repla
   process.env["LAHE_SOURCE_DIR"] = scratch;
   assert.deepEqual(roots(), [scratch]);
   fileAt(scratch, "new.js", STARTED_MS + 1000);
-  assert.equal(helperPredatesSource(STARTED).stale, true);
+  assert.equal(serverPredatesSource(STARTED).stale, true);
 });
 
 test("the reason is spelled once, and starts a sentence when asked", () => {

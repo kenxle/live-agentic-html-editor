@@ -7,7 +7,7 @@ import { whyOf } from "../../server/store/found-file.ts";
 import { flagFor, reviewsRoot } from "../../server/store/state-dir.ts";
 import { createPatience } from "../server/ask-server.ts";
 import type { Patience } from "../server/ask-server.ts";
-import type { Streams } from "../server/command.ts";
+import type { Streams } from "../command.ts";
 import { unreadLine } from "../status/drain.ts";
 import type { Drained } from "../status/drain.ts";
 import type { ToldItems } from "./told-items.ts";

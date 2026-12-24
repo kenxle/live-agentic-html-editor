@@ -6,10 +6,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import { removeScriptLine } from "../../server/sites/script-line.ts";
-import { visible } from "../../server/store/helper-log.ts";
+import { visible } from "../../server/store/server-log.ts";
 import { reviewsRoot } from "../../server/store/state-dir.ts";
-import { stateDirFrom } from "../server/command.ts";
-import type { Streams } from "../server/command.ts";
+import { stateDirFrom } from "../command.ts";
+import type { Streams } from "../command.ts";
 import { LAYER, LAYER_NAME } from "./layer-copy.ts";
 import { classify } from "./target.ts";
 

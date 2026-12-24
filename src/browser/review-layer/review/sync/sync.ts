@@ -7,7 +7,7 @@ import { tolerateStorageQuota } from "../../../../contract/failures.ts";
 import type { FailureName } from "../../../../contract/failures.ts";
 import { FLUSH } from "../../../../contract/flush.ts";
 import type { ImmediateFlushReason } from "../../../../contract/flush.ts";
-import { DEFAULT_HELPER_ORIGIN } from "../../../../contract/helper-address.ts";
+import { DEFAULT_SERVER_ORIGIN } from "../../../../contract/server-address.ts";
 import { isJsonObject } from "../../../../contract/json-object.ts";
 import type { Item } from "../../../../contract/record.ts";
 import { isDraft } from "../../../../domain/item-status.ts";
@@ -59,7 +59,7 @@ function pageFetch(): FetchPort | null {
 
 export function createSync(options: SyncOptions): Sync {
   const { review, store } = options;
-  const helperOrigin = options.helperOrigin || DEFAULT_HELPER_ORIGIN;
+  const serverOrigin = options.serverOrigin || DEFAULT_SERVER_ORIGIN;
   const win = options.window === undefined ? pageWindow() : options.window;
   const doc = options.document === undefined ? pageDocument() : options.document;
   const onFailure = guarded(options.onFailure);
@@ -97,7 +97,7 @@ export function createSync(options: SyncOptions): Sync {
   const requests = createRequests({
     review,
     token: options.token ?? "",
-    helperOrigin,
+    serverOrigin,
     fetch: options.fetch === undefined ? pageFetch() : options.fetch,
     isLeaving: leaving.isLeaving
   });
@@ -106,7 +106,7 @@ export function createSync(options: SyncOptions): Sync {
   const refusals = createRefusals({ review, store, onFailure, onItemRefused: guarded(options.onItemRefused) });
 
   const connection = createConnection({
-    page: () => ({ review, href: place().href ?? "this page", origin: place().origin ?? "this page's origin", helperOrigin }),
+    page: () => ({ review, href: place().href ?? "this page", origin: place().origin ?? "this page's origin", serverOrigin }),
     requests,
     untakenSince: () => (hold.isReadOnly() || store.pendingCount(review) === 0 ? null : unlessHeld(poster.untakenSince())),
     isWatched: () => watch.now() !== ATTENTION.HIDDEN,
@@ -251,7 +251,7 @@ export function createSync(options: SyncOptions): Sync {
   }
 
   function onPolicyViolation(event: SecurityPolicyViolationEvent): void {
-    if (blocksLahe(event, helperOrigin)) connection.blockedByPolicy();
+    if (blocksLahe(event, serverOrigin)) connection.blockedByPolicy();
   }
 
   function sendBeforeLeaving(): Promise<FlushResult> {

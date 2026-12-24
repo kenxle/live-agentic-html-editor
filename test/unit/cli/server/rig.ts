@@ -77,7 +77,7 @@ async function endServersOn(dir: string): Promise<void> {
   await until(() => serversOn(dir).length === 0, "the servers of this test to end");
 }
 
-export function helperLog(dir: string): string {
+export function serverLog(dir: string): string {
   const file = path.join(dir, "helper.log");
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
 }

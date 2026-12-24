@@ -266,7 +266,7 @@ var win = Object.assign(eventTarget(), { location: { pathname: PAGE.path } });
 var sync = syncModule.createSync({
   review: REVIEW,
   token: "t",
-  helperOrigin: "http://127.0.0.1:7817",
+  serverOrigin: "http://127.0.0.1:7817",
   store: store,
   document: doc,
   window: win,

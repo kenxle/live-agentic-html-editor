@@ -5,7 +5,7 @@
 import { HEADER } from "../../contract/headers.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { readCliSecret } from "../../server/sites/cli-secret.ts";
-import { visible } from "../../server/store/helper-log.ts";
+import { visible } from "../../server/store/server-log.ts";
 import { askOurs } from "../server/ask-ours.ts";
 import type { Asked } from "../server/ask-server.ts";
 import type { SiteAsked } from "./site-plan.ts";

@@ -19,7 +19,7 @@ const path = require("node:path");
 const links = Object.assign({}, require("../../src/server/sites/home-boundary.ts"), require("../../src/server/rendering/markdown-links.ts"));
 const markdown = require("../../src/server/rendering/markdown.ts");
 const pageRoutes = require("../../src/server/sites/named-files.ts");
-const { LOG_NOTE_CAP } = require("../../src/server/store/helper-log.ts");
+const { LOG_NOTE_CAP } = require("../../src/server/store/server-log.ts");
 const pandoc = require("../../src/server/rendering/pandoc-install.ts");
 const service = require("../../src/server/main.ts");
 const sitesModule = require("../../src/server/sites/registry-files.ts");
@@ -32,8 +32,8 @@ function real(file) {
   return fs.realpathSync.native(file);
 }
 
-function helperLog(w) {
-  try { return fs.readFileSync(stateDir.helperLogPath(w.state), "utf8"); } catch (err) { return ""; }
+function serverLog(w) {
+  try { return fs.readFileSync(stateDir.serverLogPath(w.state), "utf8"); } catch (err) { return ""; }
 }
 
 function count(text, needle) {
@@ -281,7 +281,7 @@ test("V10: a file that is not on the list writes one helper-log line naming the 
   const prefix = mountOf(w.hub.text, "far.md");
   const file = path.join(real(path.join(w.home, "ws", "other")), "unlisted.txt");
   for (let i = 0; i < 3; i += 1) assert.equal((await getPage(w, w.name, prefix + "unlisted.txt")).status, 404);
-  const log = helperLog(w);
+  const log = serverLog(w);
   assert.equal(count(log, file), 1, log);
   const line = log.split("\n").find((l) => l.includes(file));
   assert.ok(line.includes(w.name), line);
@@ -293,7 +293,7 @@ test("V10: a secret file writes one helper-log line too", async (t) => {
   writeFile(w.home, "todo.md", "# t\n");
   const bound = w.helper.sites.bind({ root: real(w.home), mode: "folder", entry: "todo.md" });
   for (let i = 0; i < 3; i += 1) assert.equal((await getPage(w, bound.name, "/.ssh/id_ed25519")).status, 404);
-  const log = helperLog(w);
+  const log = serverLog(w);
   assert.equal(count(log, path.join(real(w.home), ".ssh", "id_ed25519")), 1, log);
 });
 
@@ -582,9 +582,9 @@ test("refusal log lines have their own cap: past it one line says so, and other 
   const many = LOG_NOTE_CAP + 20;
   for (let i = 0; i < many; i += 1) writeFile(path.join(w.home, "ws", "other"), "nope-" + i + ".txt", "x");
   for (let i = 0; i < many; i += 1) assert.equal((await getPage(w, w.name, prefix + "nope-" + i + ".txt")).status, 404);
-  const log = helperLog(w);
+  const log = serverLog(w);
   assert.equal(count(log, "no page on the site links to it"), LOG_NOTE_CAP);
   assert.equal(count(log, "further refused files are not logged"), 1);
   await getPage(w, "nobody-at-all", "/");
-  assert.match(helperLog(w), /no document by the name nobody-at-all/, "another kind of note is not starved by the refusals");
+  assert.match(serverLog(w), /no document by the name nobody-at-all/, "another kind of note is not starved by the refusals");
 });

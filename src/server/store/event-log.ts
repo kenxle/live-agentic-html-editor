@@ -10,8 +10,8 @@ import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { REPLY_STAMP_MAX } from "../../contract/record.ts";
 import { validateRun } from "../../domain/run-check.ts";
-import { createHelperLog } from "./helper-log.ts";
-import type { WriteHelperLine } from "./helper-log.ts";
+import { createServerLog } from "./server-log.ts";
+import type { WriteServerLine } from "./server-log.ts";
 import { appendLine, compactedIdsPath, ensureReviewDir, eventsPath, finishLastLine } from "./state-dir.ts";
 
 const NEWLINE = 0x0a;
@@ -38,7 +38,7 @@ export interface EventLogOptions {
   readonly dir: string;
   readonly now?: (() => number) | undefined;
   readonly onAppend?: ((reviewId: string) => void) | undefined;
-  readonly onHelperLog?: ((line: string) => void) | undefined;
+  readonly onServerLog?: ((line: string) => void) | undefined;
 }
 
 export interface EventLog {
@@ -49,7 +49,7 @@ export interface EventLog {
   readonly since: (reviewId: string, cursor?: number | null) => LoggedEvent[];
   readonly epoch: (reviewId: string) => number;
   readonly currentSeq: (reviewId: string) => number;
-  readonly helperLog: WriteHelperLine;
+  readonly serverLog: WriteServerLine;
 }
 
 interface ReadingPoint {
@@ -201,10 +201,10 @@ function refusalOf(eventId: string, event: JsonObject): Rejection | null {
 export function createEventLog(options: EventLogOptions): EventLog {
   const { dir } = options;
   const now = options.now ?? Date.now;
-  const writeLine = createHelperLog({ dir, onLine: options.onHelperLog });
+  const writeLine = createServerLog({ dir, onLine: options.onServerLog });
   const reviews = new Map<string, ReviewState>();
 
-  function helperLog(line: unknown, at?: number): string {
+  function serverLog(line: unknown, at?: number): string {
     try {
       return writeLine(line, at);
     } catch {
@@ -217,7 +217,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
     try {
       text = fs.readFileSync(compactedIdsPath(dir, state.id), "utf8");
     } catch (error) {
-      if (!isMissing(error)) helperLog("review " + state.id + ": could not read its compacted-ids file: " + messageOf(error));
+      if (!isMissing(error)) serverLog("review " + state.id + ": could not read its compacted-ids file: " + messageOf(error));
       return;
     }
     for (const line of text.split("\n")) {
@@ -289,7 +289,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
     state.reportedUnreadable = true;
     if (state.unreadable === 0) return;
     const more = state.unreadable > 1 ? " (and " + String(state.unreadable - 1) + " more)" : "";
-    helperLog("review " + state.id + " has an unreadable log line: " + state.firstUnreadable + more);
+    serverLog("review " + state.id + " has an unreadable log line: " + state.firstUnreadable + more);
   }
 
   function wholeFile(file: string): LoggedEvent[] {
@@ -317,7 +317,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
     const unfinished = catchUp(state);
     reportUnreadable(state);
     if (unfinished && finishLastLine(state.path)) {
-      helperLog("review " + reviewId + ": the last line of its log had no newline; ended it there and kept its bytes");
+      serverLog("review " + reviewId + ": the last line of its log had no newline; ended it there and kept its bytes");
       catchUp(state);
     }
 
@@ -402,6 +402,6 @@ export function createEventLog(options: EventLogOptions): EventLog {
     since,
     epoch: (reviewId) => open(reviewId).epoch,
     currentSeq: (reviewId) => open(reviewId).seq,
-    helperLog
+    serverLog
   };
 }

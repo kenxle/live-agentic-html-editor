@@ -66,7 +66,7 @@ function rig(t: TestContext, more: Partial<SelfStopOptions> = {}, state = tempSt
       world.stops.push(reason);
     },
     log: {
-      helperLog: (line) => {
+      serverLog: (line) => {
         world.logged.push(line);
       }
     },
@@ -180,7 +180,7 @@ test("a session list that throws means do not stop, and a log that cannot be wri
       }
     },
     log: {
-      helperLog: () => {
+      serverLog: () => {
         throw new Error("disk full");
       }
     },

@@ -28,7 +28,7 @@ export function syncOptions(parts: Parts, noteStatus: (status: StorageStatus) =>
   return {
     review: reviewId,
     token: config.token ?? undefined,
-    helperOrigin: config.helper,
+    serverOrigin: config.helper,
     store,
     onStatus: (status) => {
       noteStatus(status);

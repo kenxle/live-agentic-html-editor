@@ -13,8 +13,8 @@ import type { PageView } from "./page-identity.ts";
 import { isList, listOf, stringOrNull } from "./values.ts";
 
 type Listed = "after_history" | "thread" | "new_blocks" | "remove_blocks";
-type HelperOnly = "closed_by" | "closed_at" | "received_at" | "reply_seen";
-type Given = Partial<Omit<Item, "kind" | "region" | "context" | Listed | HelperOnly>>;
+type ServerOnly = "closed_by" | "closed_at" | "received_at" | "reply_seen";
+type Given = Partial<Omit<Item, "kind" | "region" | "context" | Listed | ServerOnly>>;
 
 export type NewItemInput = Readonly<Given> &
   Pick<Item, "kind"> &

@@ -2,14 +2,14 @@
  * read-when: Changing how lahe serve runs the server in its own process, what a signal does to it, or what it says when the port is taken.
  */
 
-import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST, DEFAULT_PORT } from "../../contract/server-address.ts";
 import { PAGES } from "../../contract/site-addresses.ts";
 import type { RunningServer } from "../../server/main.ts";
-import { visible } from "../../server/store/helper-log.ts";
-import { helperPredatesSource, reasonSentence } from "../../server/system/source-stamp.ts";
+import { visible } from "../../server/store/server-log.ts";
+import { serverPredatesSource, reasonSentence } from "../../server/system/source-stamp.ts";
 import { LIMITS } from "../server/ask-server.ts";
-import { stateDirFrom } from "../server/command.ts";
-import type { Streams } from "../server/command.ts";
+import { stateDirFrom } from "../command.ts";
+import type { Streams } from "../command.ts";
 import { findServer, whyUnusable } from "../server/find-server.ts";
 import type { ServeArgs } from "./run-serve.ts";
 
@@ -36,7 +36,7 @@ async function whoHasThePort(args: ServeArgs, streams: Streams): Promise<number>
       "lahe serve: a helper is already answering on " + DEFAULT_HOST + ":" + String(port) +
         " (api " + visible(found.health.api) + "). Nothing to do.\n"
     );
-    if (helperPredatesSource(found.health.started_at).stale) {
+    if (serverPredatesSource(found.health.started_at).stale) {
       streams.out(
         "  " + reasonSentence(".") + "\n" +
           "  The next `lahe review` replaces it and says so, unless somebody has a review page open on\n" +

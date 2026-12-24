@@ -5,12 +5,12 @@
 import crypto from "node:crypto";
 import { EVENT, newEvent } from "../../contract/events.ts";
 import { HEADER } from "../../contract/headers.ts";
-import { DEFAULT_HOST } from "../../contract/helper-address.ts";
+import { DEFAULT_HOST } from "../../contract/server-address.ts";
 import { isRegisterableOrigin } from "../../contract/review-write.ts";
 import type { SafeId } from "../../contract/safe-id.ts";
 import { SERVICE_CONTRACT } from "../../contract/service-contract.ts";
 import { createEventLog } from "../../server/store/event-log.ts";
-import { visible } from "../../server/store/helper-log.ts";
+import { visible } from "../../server/store/server-log.ts";
 import type { ReviewMeta } from "../../server/store/review-files.ts";
 import { createReviews } from "../../server/store/reviews.ts";
 import { askOurs } from "../server/ask-ours.ts";

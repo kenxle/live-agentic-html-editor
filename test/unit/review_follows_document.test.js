@@ -361,7 +361,7 @@ test("R8: Ken's state. A newer empty review on the main copy loses to the old re
   });
   // Then the old review re-attached by hand with --review: it records the main path too.
   w.helper.reviews.recordPaths(w.review.id, { source_path: w.mainFile });
-  w.helper.reviews.stampServedByHelper(newer.id, new Date(Date.now() + 60000).toISOString());
+  w.helper.reviews.stampServedByServer(newer.id, new Date(Date.now() + 60000).toISOString());
   const held = pageRoutes.holderOfFile(w.state, w.mainFile);
   assert.equal(held.review, w.review.id);
   const page = await getPage(w, main.name, "/progress.md");
@@ -380,7 +380,7 @@ test("R8: a newer review that holds comments keeps the page; the old cards show 
     agent_session_id: w.s1,
     origins: ["null"]
   });
-  w.helper.reviews.stampServedByHelper(newer.id, new Date(Date.now() + 60000).toISOString());
+  w.helper.reviews.stampServedByServer(newer.id, new Date(Date.now() + 60000).toISOString());
   postItem(w.state, newer.id, { page_origin: main.origin, page_path: "/progress.md", note: "said on main" });
   assert.equal(pageRoutes.holderOfFile(w.state, w.mainFile).review, newer.id);
   const page = await getPage(w, main.name, "/progress.md");
@@ -465,7 +465,7 @@ test("R11: when the main copy's page carries another review, no redirect; the no
     origins: ["null"],
     name: "Main copy review"
   });
-  w.helper.reviews.stampServedByHelper(newer.id, new Date(Date.now() + 60000).toISOString());
+  w.helper.reviews.stampServedByServer(newer.id, new Date(Date.now() + 60000).toISOString());
   postItem(w.state, newer.id, { page_origin: main.origin, page_path: "/progress.md", note: "said on main" });
   const res = await getPage(w, w.oldSite.name, "/progress.md", NAVIGATE);
   assert.equal(res.status, 200);

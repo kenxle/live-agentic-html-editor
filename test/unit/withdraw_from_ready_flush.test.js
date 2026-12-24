@@ -22,7 +22,7 @@ const syncModule = require("../../src/browser/review-layer/review/sync/sync.ts")
 
 const REVIEW = "review-withdraw";
 const FLOOR = protocol.FLUSH.DRAFT_FLOOR_MS;
-const DEBOUNCE = protocol.FLUSH.HELPER_DEBOUNCE_MS;
+const DEBOUNCE = protocol.FLUSH.SERVER_DEBOUNCE_MS;
 
 function eventTarget() {
   const handlers = Object.create(null);
@@ -65,7 +65,7 @@ function rig(t) {
   const sync = syncModule.createSync({
     review: REVIEW,
     token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
+    serverOrigin: "http://127.0.0.1:7817",
     store: store,
     document: doc,
     window: win,

@@ -2,7 +2,7 @@
  * read-when: Changing site names, the pages port, how a Host or Origin header is classified, or the address a site is served at.
  */
 
-import { hostAllowed } from "./helper-address.ts";
+import { hostAllowed } from "./server-address.ts";
 
 declare const siteNameBrand: unique symbol;
 

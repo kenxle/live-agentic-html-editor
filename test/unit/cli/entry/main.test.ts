@@ -11,7 +11,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { COMMAND_NAMES, COMMANDS, main, USAGE } from "../../../../src/cli/main.ts";
-import { BIN, CLONE } from "../../../../src/cli/server/clone.ts";
+import { BIN, CLONE } from "../../../../src/cli/clone.ts";
 
 interface Ran {
   readonly code: number | null;
