@@ -23,15 +23,15 @@ async function printed(w: World): Promise<string> {
   return out;
 }
 
-test("with no helper, a review's line says today's words", async (t) => {
+test("with no helper, a review is not said to have gone unanswered", async (t) => {
   const w = world(t);
   w.review("r1", "s1");
   const port = await sharedPort();
   fs.writeFileSync(readyPath(w.dir), JSON.stringify({ port, reviews: { r1: { token: "t", origins: [] } } }));
-  assert.match(await printed(w), /^review r1  \(helper not answering for this review\)$/m);
+  assert.match(await printed(w), /^review r1$/m);
 });
 
-test("a held pages port is called another program's", async (t) => {
+test("a pages port held by Lahe's own starting server is not another program's", async (t) => {
   const holder = net.createServer();
   const port = await sharedPort();
   await new Promise<void>((resolve) => {
@@ -45,4 +45,7 @@ test("a held pages port is called another program's", async (t) => {
     holder.close();
   });
   assert.match((await pagesLines(null, "none")).join("\n"), /is taken by another program/);
+  const ours = (await pagesLines(null, "none", () => Promise.resolve(true))).join("\n");
+  assert.doesNotMatch(ours, /another program/);
+  assert.match(ours, /did not answer just now/);
 });

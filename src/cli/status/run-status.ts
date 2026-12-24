@@ -17,7 +17,7 @@ import { addresses, drain, lookAtReview, requestsFor, silentLine, summaryNeeded 
 import type { Drained, DrainOptions, SeenFile, Unread } from "./drain.ts";
 import { answerCommand } from "./library-requests.ts";
 import type { Describe, RequestEntry } from "./library-requests.ts";
-import { installLines, menubarLines, pagesLines } from "./machine-lines.ts";
+import { installLines, menubarLines, ourServerStarting, pagesLines } from "./machine-lines.ts";
 import type { MenuBarSeams, ServerSeen } from "./machine-lines.ts";
 import { createReviewReader } from "./read-reviews.ts";
 import { serviceFile, servicePort } from "./service-list.ts";
@@ -249,7 +249,7 @@ async function printText(run: Run): Promise<number> {
   }
   const running: ServerSeen = reader.silentWhy() === null ? server : "silent";
   const top = [
-    ...(await pagesLines(file, running)),
+    ...(await pagesLines(file, running, () => ourServerStarting(dir))),
     ...installLines(dir, file, server),
     ...(await menubarLines(dir, seams))
   ];
