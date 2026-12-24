@@ -25,7 +25,7 @@ export interface NoteOnce {
   say(key: string, line: string): void;
 }
 
-function visible(line: unknown): string {
+export function visible(line: unknown): string {
   const text = String(line).replace(CONTROL, (ch) => "\\x" + ch.charCodeAt(0).toString(16).padStart(2, "0"));
   return text.length > LINE_MAX ? text.slice(0, LINE_MAX) + " [log line truncated]" : text;
 }

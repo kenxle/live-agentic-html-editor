@@ -2,6 +2,8 @@
  * read-when: Changing what `lahe install --port-80` or `--lahe-names` runs as root, or the files those steps write.
  */
 
+import type { Command } from "./login-item.ts";
+
 export const MARKER = "# lahe-managed";
 export const RESOLVER_PATH = "/etc/resolver/lahe";
 export const FORWARD_RULE_PATH = "/etc/pf.anchors/lahe";
@@ -171,9 +173,9 @@ export const ROOT_SCRIPTS: {
   ].join("\n")
 };
 
-export function rootCommand(name: InstallStep, port: number): string[];
-export function rootCommand(name: RemoveStep): string[];
-export function rootCommand(name: InstallStep | RemoveStep, port?: number): string[] {
-  const command = ["sudo", "/bin/sh", "-c", ROOT_SCRIPTS[name], "lahe"];
+export function rootCommand(name: InstallStep, port: number): Command;
+export function rootCommand(name: RemoveStep): Command;
+export function rootCommand(name: InstallStep | RemoveStep, port?: number): Command {
+  const command: Command = ["sudo", "/bin/sh", "-c", ROOT_SCRIPTS[name], "lahe"];
   return port === undefined ? command : [...command, String(checkedPort(port))];
 }

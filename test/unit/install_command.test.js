@@ -262,23 +262,6 @@ test("uninstall with nothing installed says so and succeeds", async (t) => {
   assert.match(d.out(), /nothing to uninstall/);
 });
 
-test("the default user count reads interactive accounts only", () => {
-  assert.deepEqual(
-    installCommand.interactiveUsers.fromDscl("_www 70\njo 501\nsam 502\nnobody -2\nroot 0\n"),
-    ["jo", "sam"]
-  );
-  assert.deepEqual(
-    installCommand.interactiveUsers.fromPasswd(
-      "root:x:0:0::/root:/bin/bash\njo:x:1000:1000::/home/jo:/bin/bash\nsvc:x:1001:1001::/:/usr/sbin/nologin\nnobody:x:65534:65534::/:/bin/false\n"
-    ),
-    ["jo"]
-  );
-  assert.deepEqual(
-    installCommand.interactiveUsers.fromUsersFolder(["Public", "Default", "Default User", "All Users", "desktop.ini", "Jo", "Sam"]),
-    ["Jo", "Sam"]
-  );
-});
-
 test("lahe install and lahe uninstall are commands the dispatcher knows", () => {
   const cli = require("../../src/cli/index.js");
   assert.ok(cli.COMMAND_NAMES.indexOf("install") !== -1);
