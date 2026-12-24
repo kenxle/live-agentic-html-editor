@@ -1,11 +1,11 @@
 ---
-read-when: Changing a file in src/cli/server/, or working out why a command started, stopped, replaced or left alone the running helper.
+read-when: Changing a file in src/cli/, or working out why a command started, stopped, replaced or left alone the running helper, or why it wrote a review itself.
 not-for: How the TypeScript projects and the lint gate are set up; see README.md in this folder. What the server does as it starts and stops; see server.md.
 ---
 
 # `src/cli/`: the commands
 
-The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. The files in `commands/` are still JavaScript and call it. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
+The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/` and `library/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 A person and an agent read "helper" for the server. Slice W1 changes that.
 
@@ -89,3 +89,53 @@ To bind the port for an instant takes it from a server that starts in that insta
 ## `lahe install` and the server
 
 Install stops this folder's server on whichever port it runs, because the one that the login item starts would refuse beside it, every ten seconds, until the install gave up and undid itself. A failed install puts a server back on the port where one was. When somebody else holds the port, install says so before the old login item is taken out.
+
+## `ask-ours.ts`: who gets a token
+
+A review's token and the CLI secret are sent as they are, so whoever answers on the port has them. A program that waits on the port while the server is down could have any folder of the person served. So before each try the server on the port is asked who it is, and its start time must be the one in `service.json`. Before each try, and not once for each request: the tries of one request take up to twelve seconds, and a program can take the port in between.
+
+A server that is slow to say it is waited for: 20 seconds, because it writes a damaged `service.json` again within 15, and two minutes while it says that it is starting. When it still has not said so, the command does not know that it is a stranger. It stops with "run the same command again" and ends nothing.
+
+This is no wall against a program of the same person, which can read the file. Signing the two routes that take the secret would be the real answer.
+
+**What another program says is escaped** (`visible` in `helper-log.ts`) before a command prints it: the reason of a refusal, and the address of a page. A terminal obeys what is in between the words.
+
+## `reviews/review-index.ts`
+
+Who holds a file, whose review it is and which session a file belongs to are three questions about the same files. `lahe review` read every `meta.json` for each of them. Now one index reads them once for a command. Asked for one review only, it reads that one only.
+
+`again()` reads what is new: the folders that were not there before, and those that another command wrote. It reads no file twice that did not change.
+
+## `add/`: who writes the log
+
+Two writers of one log give the same number to two events. The server is the writer of every review that exists. A command writes only a review that it has just made, or when there is no server. It used to look in the list of `service.json` and wrote a review that was not in it by itself. A server that had learned the review a moment before wrote too.
+
+**The server is asked even when nothing changes,** for a page that gets a script line. Its answer is what shows that it takes the review. `lahe review` does not ask then: the request for the address shows the same.
+
+**The line goes into a page last.** A page that was loaded the moment after must find a server that takes it. A start can take forty seconds, and a build or a person may write the page meanwhile. So the page is read again just before the line goes in, and the line goes into what is there now. When the page has got another script line since, it is left alone: somebody put it there on purpose.
+
+**The line has two halves.** The address is the helper's own: one absolute address resolves from any folder and any origin, and a relative one breaks the first time the page is served from another folder. The second half is a copy of the built layer beside the page, for the times when the helper is down. Without it that page has no rail, no word that the helper cannot be reached, and nowhere to keep what is typed. It is copied again on every run, so it stays close to the built one.
+
+**`--remove` takes the copy out too,** when it is byte for byte the built layer. The line names it by a relative path, so a page and its copy that go to a public site together show the rail to every visitor. Any other file of that name is somebody's own.
+
+An app is never edited. `lahe add` cannot know how the app tells a development build from a public one.
+
+**`pick-review.ts`:** `--review`, then the line in the page, then the path. The path is what is left when a build has written the page anew without its line. A line whose review is gone or retired is dead: the page gets a new review, and the path is not asked. Another session's review is refused, and is never found by path.
+
+For a new review the choice is made twice: once before the server is asked, because a refusal should not wait for it, and once more just before the review is written. Two runs for one page make one review.
+
+## `review/`
+
+`open-review.ts` is the order, and each step before the review is made can stop without leaving anything but a closed session. A session that the command made is closed again when it fails.
+
+**One review for a file.** The file's review is looked for at the start, and again just before one is made: rendering a page takes seconds on a busy machine, and another agent can open the same file in that time.
+
+A file whose page already belongs to a notes review stays a notes page, whichever command opens it. `lahe review notes.md` with a site of its folder would serve everything that lies beside the notes.
+
+**`notes-path.ts`.** Notes are often written in a home folder. Following a symlink there would serve or make a file that nobody named. A second hard link is another file's name. The file is made only when it is not there, in one step with that check, so a file that appears in between is never written over. It is looked at again then, by the same rules.
+
+## `library/`
+
+`lahe library` without `--session` makes a new session every time. It cannot tell one agent from another, and an agent that got another one's session would have its monitor refused. It prints the address and opens no browser.
+
+**`serve-request.ts`** reads the document's path itself and hands it to `lahe review` as one argument, without a shell: the path is what a page recorded. A review from before sessions is served only when the recorded file is there, is the person's own, and holds that review's script line. A page can record any path with its own token; it cannot write its line into that file.
