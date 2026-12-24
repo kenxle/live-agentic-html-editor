@@ -188,13 +188,12 @@ export async function runWatch(
     codexThread: queued?.thread,
     ranFor: seams.ranFor
   });
-  const running = set.duplicate();
-  if (running !== null) return endFor(running, streams);
 
   const stopSignals = takeAlongOnSignal(set);
   const beats = keepBeating(set);
   try {
-    const { isWritten } = set.beat();
+    const { isWritten, rival } = set.beat();
+    if (rival !== null) return endFor(rival, streams);
     if (queued !== undefined && !isWritten) {
       streams.err("lahe monitor: could not write the Codex watcher's heartbeat\n");
       return CLI_EXIT.BAD_USAGE;

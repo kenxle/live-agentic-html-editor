@@ -215,6 +215,33 @@ describe("one monitor for a session", () => {
     assert.equal(sessions.readMonitor("s_a")?.pid, OTHER_PID);
   });
 
+  test("another monitor that turns up between two looks ends this one, and keeps its heartbeat", async (t) => {
+    const { dir, sessions } = two(t);
+    const ran = await watch(dir, A, {
+      pid: OWN_PID,
+      ranFor: () => HOUR,
+      look: () => ({}),
+      between: () => { sessions.writeMonitor("s_a", { pid: OTHER_PID, handoff_rev: 0 }); }
+    });
+    assert.deepEqual([ran.code, ran.looked.length], [4, 1]);
+    assert.equal(sessions.readMonitor("s_a")?.pid, OTHER_PID);
+  });
+
+  test("a Codex watcher beside a live monitor never says that it is ready", async (t) => {
+    const { dir, sessions } = two(t);
+    sessions.writeMonitor("s_b", { pid: OTHER_PID, handoff_rev: 0 });
+    const ran = await watch(dir, BOTH, {
+      pid: OWN_PID,
+      ranFor: () => HOUR,
+      queued: {
+        thread: "t", expected: new Map(), more: () => [], handOver: () => Promise.resolve(true),
+        onReady: () => assert.fail("it is not ready")
+      }
+    });
+    assert.equal(ran.code, 4);
+    assert.equal(sessions.readMonitor("s_a"), null);
+  });
+
   test("a heartbeat that cannot be read just now is waited for, and does not let a second monitor start", async (t) => {
     const { dir, sessions } = two(t);
     sessions.writeMonitor("s_a", { pid: OTHER_PID, handoff_rev: 0 });
