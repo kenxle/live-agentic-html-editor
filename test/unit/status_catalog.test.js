@@ -123,7 +123,7 @@ test("a pending request for the drained session gets past --quiet with nothing e
   );
   // The field classes that fence the page-text fields travel in review.json's
   // contract, not in the drain (the drain was trimmed on main).
-  assert.equal(require("../../src/domain/review-json.ts").PROJECTED_FIELD_CLASS["catalog_requests[].title"], "data");
+  assert.equal(require("../../src/domain/review-shape.ts").PROJECTED_FIELD_CLASS["catalog_requests[].title"], "data");
 });
 
 test("a pending request also gets past --quiet when the session owns reviews with nothing ready", async () => {

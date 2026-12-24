@@ -2,7 +2,7 @@
  * read-when: Changing the choice-button grammar, its markup names or its states, or when a choice record is refused.
  */
 
-import type { FailureCode } from "./failures.ts";
+import type { FailureCode } from "./failure-codes.ts";
 import { isJsonObject } from "./json-object.ts";
 import { FIELD, KIND, hasRunFields } from "./record.ts";
 

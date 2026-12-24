@@ -2,8 +2,10 @@
  * read-when: Changing what a key, a paste or an input method does in an open edit.
  */
 
-import { BLOCK_TYPES, EDGE, ENTER, breakIntentFor, edgeDeleteFor, enterIntentFor, historyIntentFor } from "../../../domain/gestures.ts";
-import type { BlockTag, EnterIntent, HistoryIntent } from "../../../domain/gestures.ts";
+import { BLOCK_TYPES, EDGE, ENTER, breakIntentFor, edgeDeleteFor, enterIntentFor } from "../../../domain/gestures.ts";
+import { historyIntentFor } from "../../../domain/history-keys.ts";
+import type { BlockTag, EnterIntent } from "../../../domain/gestures.ts";
+import type { HistoryIntent } from "../../../domain/history-keys.ts";
 import { isWritableBlockTag } from "../../../domain/run-blocks.ts";
 
 export interface InputFacts {

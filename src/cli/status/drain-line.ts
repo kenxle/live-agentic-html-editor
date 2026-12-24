@@ -4,7 +4,7 @@
 
 import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
-import { DATA_FIELDS, PROJECTED } from "../../domain/review-json.ts";
+import { DATA_FIELDS, PROJECTED } from "../../domain/review-shape.ts";
 import { normalizeText } from "../../domain/text.ts";
 
 export const DRAIN_PAGE_KEY = "page";

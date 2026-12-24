@@ -3,7 +3,7 @@
  */
 
 import { statusFor } from "../../contract/error-body.ts";
-import type { FailureCode } from "../../contract/failures.ts";
+import type { FailureCode } from "../../contract/failure-codes.ts";
 import { catalogLogLine } from "../../contract/library.ts";
 import type { CatalogLogAction } from "../../contract/library.ts";
 import type { Failed } from "../http/route-types.ts";

@@ -12,8 +12,11 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { FORWARD_PATH, createAddresses, envSeams } from "../../../../src/server/sites/addresses.ts";
-import type { AddressOptions, Addresses, Lookup } from "../../../../src/server/sites/addresses.ts";
+import { FORWARD_PATH } from "../../../../src/server/sites/address-checks.ts";
+import { envSeams } from "../../../../src/server/sites/address-seams.ts";
+import type { Lookup } from "../../../../src/server/sites/address-seams.ts";
+import { createAddresses } from "../../../../src/server/sites/addresses.ts";
+import type { AddressOptions, Addresses } from "../../../../src/server/sites/addresses.ts";
 import { createNameServer, isLaheName } from "../../../../src/server/sites/name-server.ts";
 
 const RESOLVER = "/etc/resolver/lahe";

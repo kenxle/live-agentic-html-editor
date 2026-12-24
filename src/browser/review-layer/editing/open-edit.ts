@@ -2,10 +2,9 @@
  * read-when: A key, a paste, a drop, an input method or a format does nothing in an open edit, or is not saved.
  */
 
-import { EDIT_HOST_ATTR, isInsideOverlay } from "../../../contract/markers.ts";
-import { HISTORY, historyIntentFor } from "../../../domain/gestures.ts";
-import type { HistoryIntent } from "../../../domain/gestures.ts";
-import { blockFor } from "../anchoring/selection.ts";
+import { EDIT_HOST_ATTR } from "../../../contract/markers.ts";
+import { HISTORY, historyIntentFor } from "../../../domain/history-keys.ts";
+import type { HistoryIntent } from "../../../domain/history-keys.ts";
 import { GROUP, on } from "../listeners.ts";
 import type { ListenerHandle } from "../listeners.ts";
 import { protectedBlocks, rebindTo, snapshotAfterTyping } from "../protection/protect.ts";
@@ -21,7 +20,7 @@ import { createInputTarget, plainTextOf, pointIn } from "./input-target.ts";
 import { decideInput, plainPieces } from "./key-rules.ts";
 import type { OpenBlocks } from "./open-blocks.ts";
 import type { EditingHost, OpenEditing } from "./open-editing.ts";
-import { isFocusable, isNode } from "./page-caret.ts";
+import { isFocusable, onPageOnly, pageBlockOf } from "./page-caret.ts";
 import type { EditSize, RunSize } from "./size-limit.ts";
 import { createStepHistory } from "./step-history.ts";
 import type { StepHistory } from "./step-history.ts";
@@ -49,17 +48,6 @@ export interface OpenEdit
   afterWrite: () => void;
   movingAnchor: <T>(change: () => T) => T;
   giveBack: () => void;
-}
-
-function onPageOnly<Ev extends Event>(handle: (event: Ev) => void): (event: Ev) => void {
-  return (event) => {
-    if (!isInsideOverlay(isNode(event.target) ? event.target : null)) handle(event);
-  };
-}
-
-function pageBlockOf({ startContainer }: Range): Element | null {
-  const element = startContainer instanceof Element ? startContainer : startContainer.parentElement;
-  return blockFor(element) ?? element;
 }
 
 function bytesOf(words: string): number {

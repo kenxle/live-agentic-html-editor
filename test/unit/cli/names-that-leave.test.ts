@@ -11,7 +11,7 @@ import { run } from "../../../src/cli/commands/status.ts";
 import { openLibrary } from "../../../src/cli/library/open-library.ts";
 import { CLI_EXIT } from "../../../src/contract/agent-commands.ts";
 import { AGENT_LIVENESS } from "../../../src/contract/agent-liveness.ts";
-import { CODE_NAMES } from "../../../src/contract/failures.ts";
+import { CODE_NAMES } from "../../../src/contract/failure-codes.ts";
 import { isJsonObject } from "../../../src/contract/json-object.ts";
 import { isSafeId } from "../../../src/contract/safe-id.ts";
 import { SCRIPT_ATTR, scriptTag } from "../../../src/contract/script-tag.ts";

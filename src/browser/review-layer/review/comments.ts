@@ -5,8 +5,9 @@
 import type { Failure } from "../../../contract/failures.ts";
 import { emptyContext, emptyRegion } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
-import { GESTURE, hintFor } from "../../../domain/gestures.ts";
-import type { SendKey } from "../../../domain/gestures.ts";
+import { hintFor } from "../../../domain/gesture-hints.ts";
+import { GESTURE } from "../../../domain/gestures.ts";
+import type { SendKey } from "../../../domain/send-key.ts";
 import { paintQuoteOf } from "../../../domain/subject.ts";
 import { resolve } from "../anchoring/anchor.ts";
 import { withPageReading } from "../anchoring/reading-session.ts";

@@ -3,7 +3,8 @@
  */
 
 import { failure } from "./failures.ts";
-import type { FailureCode, FailureDetail } from "./failures.ts";
+import type { FailureCode } from "./failure-codes.ts";
+import type { FailureDetail } from "./failures.ts";
 import type { CheckName } from "./request-checks.ts";
 
 type StatusCode = Extract<FailureCode, `PROTO_${string}`> | "AUTH_REFUSED" | "SUMMARY_VERSION";

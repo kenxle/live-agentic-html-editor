@@ -3,7 +3,8 @@
  */
 
 import { canonical, failure, isFailureName, isStanding, tolerateStorageQuota } from "../../../contract/failures.ts";
-import type { Failure, FailureCode } from "../../../contract/failures.ts";
+import type { FailureCode } from "../../../contract/failure-codes.ts";
+import type { Failure } from "../../../contract/failures.ts";
 import type { JsonObject } from "../../../contract/json-object.ts";
 import type { ChipStore } from "../storage/chips.ts";
 import type { Chip, FailureList } from "./rail-types.ts";

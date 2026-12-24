@@ -4,13 +4,11 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ALIASES, CODE_NAMES } from "../../../src/contract/failure-codes.ts";
+import { SEVERITY, SURFACE } from "../../../src/contract/failure-row.ts";
+import { CODES } from "../../../src/contract/failure-table.ts";
 import {
-  ALIASES,
   ANCHOR_FAILURE_CODES,
-  CODES,
-  CODE_NAMES,
-  SEVERITY,
-  SURFACE,
   canonical,
   chipAction,
   describe,
@@ -22,7 +20,8 @@ import {
   isStorageQuota,
   tolerateStorageQuota
 } from "../../../src/contract/failures.ts";
-import type { Failure, FailureAlias, FailureCode, FailureName } from "../../../src/contract/failures.ts";
+import type { FailureAlias, FailureCode, FailureName } from "../../../src/contract/failure-codes.ts";
+import type { Failure } from "../../../src/contract/failures.ts";
 
 interface Words {
   readonly severity: string;

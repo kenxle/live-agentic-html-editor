@@ -8,7 +8,7 @@ import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { route } from "../../contract/routes.ts";
 import { isDraft } from "../../domain/item-status.ts";
-import type { ReviewJson } from "../../domain/review-json.ts";
+import type { ReviewJson } from "../../domain/review-shape.ts";
 import { createEventLog } from "../../server/store/event-log.ts";
 import { whyOf } from "../../server/store/found-file.ts";
 import { itemsFrom } from "../../server/store/review-fold.ts";

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { errorBody, statusFor } from "../../../src/contract/error-body.ts";
-import { CODES } from "../../../src/contract/failures.ts";
+import { CODES } from "../../../src/contract/failure-table.ts";
 import { callUntyped } from "./support/untyped.ts";
 
 const STATUSES: readonly (readonly [number, readonly string[]])[] = [

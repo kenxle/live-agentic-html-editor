@@ -10,7 +10,7 @@ import { REPLY_POLL } from "../../contract/replies.ts";
 import type { LoggedEvent } from "../../contract/events.ts";
 import { isDraft, isUnansweredReady } from "../../domain/item-status.ts";
 import { stringifyReview } from "../../domain/review-json.ts";
-import type { ReviewJson } from "../../domain/review-json.ts";
+import type { ReviewJson } from "../../domain/review-shape.ts";
 import { movedCopyOf } from "../sites/gone-worktree.ts";
 import { movedFileOf } from "../sites/moved-page.ts";
 import { aliasMap } from "../sites/old-origins.ts";

@@ -4,7 +4,7 @@
 
 import { STATES } from "../../contract/record.ts";
 import { isUnansweredReady } from "../../domain/item-status.ts";
-import type { ProjectedItem, ReviewJson } from "../../domain/review-json.ts";
+import type { ProjectedItem, ReviewJson } from "../../domain/review-shape.ts";
 
 export type PlacedItem = ProjectedItem & {
   readonly page: {

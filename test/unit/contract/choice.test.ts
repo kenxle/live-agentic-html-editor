@@ -13,7 +13,7 @@ import {
   isChoiceToken,
   validateChoice
 } from "../../../src/contract/choice.ts";
-import { CODES } from "../../../src/contract/failures.ts";
+import { CODES } from "../../../src/contract/failure-table.ts";
 import { KIND, emptyRegion } from "../../../src/contract/record.ts";
 import { bumpRev } from "../../../src/domain/item-revisions.ts";
 import { followUp } from "../../../src/domain/thread.ts";

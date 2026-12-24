@@ -2,7 +2,7 @@
  * read-when: The server refuses a free-writing event, or changing what a run record may hold.
  */
 
-import type { FailureCode } from "../contract/failures.ts";
+import type { FailureCode } from "../contract/failure-codes.ts";
 import { isJsonObject } from "../contract/json-object.ts";
 import { FIELD, hasRunFields, isPlacement } from "../contract/record.ts";
 import type { RunBlock } from "../contract/record.ts";

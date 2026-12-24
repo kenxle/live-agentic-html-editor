@@ -8,7 +8,7 @@ import { chipLines } from "../../../../../src/browser/review-layer/rail/chip-row
 import { createChipRows } from "../../../../../src/browser/review-layer/rail/chip-rows.ts";
 import type { ChipRows } from "../../../../../src/browser/review-layer/rail/chip-rows.ts";
 import { failure } from "../../../../../src/contract/failures.ts";
-import type { FailureName } from "../../../../../src/contract/failures.ts";
+import type { FailureName } from "../../../../../src/contract/failure-codes.ts";
 
 export function domTypesFit(doc: Document): ChipRows {
   return createChipRows(doc, null, { act: () => null, dismiss: () => undefined });

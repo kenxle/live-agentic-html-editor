@@ -353,7 +353,7 @@ test.describe("the review's actions live in the head's menu", () => {
         return got.open ? got : null;
       }, { message: "the shortcuts panel to open from the menu" });
       expect(open.shown, "and to be really on screen").toBe(true);
-      expect(open.rows, "one row per gesture").toBe(require("../../src/domain/gestures.ts").panelLines().length);
+      expect(open.rows, "one row per gesture").toBe(require("../../src/domain/gesture-hints.ts").panelLines().length);
       expect(open.text).toContain("Cmd-Shift-C");
 
       await page.keyboard.press("Escape");

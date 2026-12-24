@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/sites/`: serving the pages a site publishes
 
-This folder holds the server code that names a site, serves its pages and keeps the lahe script line in them. It holds `sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts`, `site-index.ts`, `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `static-servers.ts`, `folder-pages.ts`, the modules that map an address to a file and a review, and the modules that draw and serve a page: `page-routes.ts`, `own-address.ts`, `page-render.ts` (described in [server-rendering.md](server-rendering.md)), `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` and `rebuild.ts`. The old `page_routes.js` and `rebuild.js` only forward.
+This folder holds the server code that names a site, serves its pages and keeps the lahe script line in them. It holds `sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts`, `site-index.ts`, `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `address-checks.ts`, `address-seams.ts`, `static-servers.ts`, `folder-pages.ts`, the modules that map an address to a file and a review, and the modules that draw and serve a page: `page-routes.ts`, `own-address.ts`, `page-render.ts` (described in [server-rendering.md](server-rendering.md)), `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` and `rebuild.ts`. The old `page_routes.js` and `rebuild.js` only forward.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -83,6 +83,8 @@ A site or a mount serves only what is under the home folder by its real path, an
 The file types that count as a page or as Markdown are spelled here too, because the answer to "what may be served" and "what a link may point at" share them.
 
 ## `addresses.ts`: proved, not assumed
+
+`address-checks.ts` asks the two questions, `addresses.ts` decides what the answers mean, and `address-seams.ts` holds the two test settings.
 
 `lahe install` can set up two things: a forward from port 80, so addresses lose their `:1483`, and `.lahe` names. Either can stop working later (another program takes the port, a VPN changes the resolver) with nothing in `install.json` to say so. So at start and every five minutes the server asks itself: through port 80 for a random path, and the system for a random `.lahe` name. Only its own listener, or its own name server, seeing that exact value counts. The printed ending is always `.lahe.localhost`; `.lahe` is an alias a person may type, so only the port changes.
 

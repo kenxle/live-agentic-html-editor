@@ -132,7 +132,7 @@ for (const id of NO_TAKEOVER) {
 }
 
 test("PROTO_NO_LAUNCH is a known failure with a remedy the page can show", () => {
-  const { CODES } = require("../../src/contract/failures.ts");
+  const { CODES } = require("../../src/contract/failure-table.ts");
   assert.ok(CODES.PROTO_NO_LAUNCH, "defined");
   assert.equal(protocol.statusFor("PROTO_NO_LAUNCH"), 409);
 });

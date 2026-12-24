@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { TABLE, hintFor, hintLines, panelLines } from "../../../src/domain/gesture-hints.ts";
 import {
   BLOCK_TYPES,
   BREAK,
@@ -13,10 +14,7 @@ import {
   FORMAT,
   FORMAT_COMMANDS,
   GESTURE,
-  HISTORY,
   OTHER_BLOCK_LABEL,
-  SEND_KEY,
-  TABLE,
   blockTypeChord,
   blockTypeLabel,
   breakIntentFor,
@@ -25,26 +23,14 @@ import {
   enterIntentFor,
   formatIntentFor,
   gestureFor,
-  hintFor,
-  hintLines,
-  historyIntentFor,
   isScrollbarPress,
-  isSendEvent,
-  isSendPress,
-  markdownShortcutFor,
-  normalizeSendKey,
-  panelLines,
-  sendKeyLabel
+  markdownShortcutFor
 } from "../../../src/domain/gestures.ts";
-import type {
-  ChordInput,
-  Gesture,
-  GestureDecision,
-  GestureInput,
-  HintLine,
-  Modifiers,
-  ReviewState
-} from "../../../src/domain/gestures.ts";
+import { HISTORY, historyIntentFor } from "../../../src/domain/history-keys.ts";
+import { SEND_KEY, isSendEvent, isSendPress, normalizeSendKey, sendKeyLabel } from "../../../src/domain/send-key.ts";
+import type { HintLine } from "../../../src/domain/gesture-hints.ts";
+import type { ChordInput, Gesture, GestureDecision, GestureInput, ReviewState } from "../../../src/domain/gestures.ts";
+import type { Modifiers } from "../../../src/domain/send-key.ts";
 
 type KeyInput = Extract<GestureInput, { readonly type: "keydown" }>;
 type ClickInput = Extract<GestureInput, { readonly type: "click" }>;

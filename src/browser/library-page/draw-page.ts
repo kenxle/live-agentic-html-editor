@@ -20,6 +20,18 @@ export interface PageElements {
   readonly dialog: HTMLDialogElement;
 }
 
+export function pageElements(): PageElements | null {
+  const agent = document.getElementById("lahe-catalog-agent");
+  const search = document.getElementById("lahe-catalog-search");
+  const project = document.getElementById("lahe-catalog-project");
+  const banner = document.getElementById("lahe-catalog-banner");
+  const main = document.getElementById("lahe-catalog-main");
+  const dialog = document.getElementById("lahe-catalog-confirm");
+  if (agent === null || banner === null || main === null) return null;
+  if (!(search instanceof HTMLInputElement) || !(project instanceof HTMLSelectElement) || !(dialog instanceof HTMLDialogElement)) return null;
+  return { agent, search, project, banner, main, dialog };
+}
+
 export interface PageDrawer {
   readonly draw: (view: LibraryView, project: string) => void;
 }

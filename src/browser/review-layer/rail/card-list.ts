@@ -5,25 +5,19 @@
 import type { Failure } from "../../../contract/failures.ts";
 import { validateItem } from "../../../contract/item-check.ts";
 import { isItemState } from "../../../contract/record.ts";
-import type { Item } from "../../../contract/record.ts";
 import { attach, attachAfter, detach, prepend, putBack } from "./card-attach.ts";
 import { NO_CARDS, factsOf, followsTheAgent, messageOf, newCard, recount, shareOf, stateOf } from "./card-facts.ts";
 import type { Card, CardTally } from "./card-facts.ts";
-import { createCardNode } from "./card-node.ts";
-import type { CardNode } from "./card-node.ts";
+import { createCardFrame } from "./card-frame.ts";
+import type { CardFrame } from "./card-frame.ts";
 import { activityAt, paneForItem } from "./card-place.ts";
 import { cardView, withRefusal } from "./card-view.ts";
 import { cardWait } from "./card-wait.ts";
 import type { CardWait, WaitFacts } from "./card-wait.ts";
 import type { ChoicePage } from "./choice-answer.ts";
+import { createComingCards } from "./coming-cards.ts";
 import type { HeldNow } from "./held-queue.ts";
-import { createPaneOrder } from "./pane-order.ts";
-import type { PaneOrder } from "./pane-order.ts";
 import type { PopoverGroup } from "./popover.ts";
-import { createPressWatch } from "./press-watch.ts";
-import type { PressWatch } from "./press-watch.ts";
-import { createQuoteWatch } from "./quote-more.ts";
-import type { QuoteWatch } from "./quote-more.ts";
 import type { RailMemory } from "./rail-memory.ts";
 import { isTabName } from "./rail-names.ts";
 import type { TabName } from "./rail-names.ts";
@@ -53,31 +47,17 @@ export interface CardList extends Omit<RailCards, "batchCards" | "revealCard"> {
   readonly widthChanged: () => void;
 }
 
-interface Coming {
-  readonly item: Item;
-  readonly sequence: number;
-  readonly share: CardTally;
-}
-interface Frame {
-  readonly shadow: ShadowRoot;
-  readonly orders: Readonly<Record<TabName, PaneOrder>>;
-  readonly quotes: QuoteWatch;
-  readonly press: PressWatch;
-  build(id: string): CardNode;
-}
-
 const NOT_WAITING: CardWait = { overdue: false, waitedMs: null, text: "" };
 
 export function createCardList(host: CardListHost): CardList {
   const cards = new Map<string, Card>();
-  const coming = new Map<string, Coming>();
+  const coming = createComingCards();
   const following = new Set<Card>();
   const moves = new Set<Card>();
   let tally = NO_CARDS;
-  let comingTally = NO_CARDS;
   let sequence = 0;
   let askRefusal: ((id: string) => Failure | null) | null = null;
-  let frame: Frame | null = null;
+  let frame: CardFrame | null = null;
 
   function refusalOf(id: string): Failure | null {
     try {
@@ -108,14 +88,6 @@ export function createCardList(host: CardListHost): CardList {
   function count(card: Card, share: CardTally): void {
     tally = recount(tally, card.share, share);
     card.share = share;
-  }
-
-  function comesNoMore(id: string): Coming | null {
-    const known = coming.get(id);
-    if (!known) return null;
-    coming.delete(id);
-    comingTally = recount(comingTally, known.share, NO_CARDS);
-    return known;
   }
 
   function settle(card: Card): void {
@@ -235,26 +207,16 @@ export function createCardList(host: CardListHost): CardList {
 
   return {
     paneForItem,
-    tally: () => recount(tally, NO_CARDS, comingTally),
-    coming: () => comingTally,
+    tally: () => recount(tally, NO_CARDS, coming.tally()),
+    coming: coming.tally,
     expectCards: (items) => {
-      const before = new Map(coming);
-      coming.clear();
-      comingTally = NO_CARDS;
-      const fresh = items.filter(({ id }) => !cards.has(id) && !before.has(id)).length;
-      let next = (sequence += fresh);
-      for (const item of items) {
-        if (cards.has(item.id)) continue;
-        const share = shareOf(newCard(item, 0));
-        coming.set(item.id, { item, share, sequence: before.get(item.id)?.sequence ?? next-- });
-        comingTally = recount(comingTally, NO_CARDS, share);
-      }
+      sequence = coming.expect(items, (id) => cards.has(id), sequence);
       host.changed("tally");
     },
     upsertCard: (item) => {
       validateItem(item);
       const known = cards.get(item.id);
-      const expected = comesNoMore(item.id);
+      const expected = coming.take(item.id);
       const card = known ?? newCard(item, expected?.sequence ?? (sequence += 1));
       cards.set(item.id, card);
       card.item = item;
@@ -284,7 +246,7 @@ export function createCardList(host: CardListHost): CardList {
     removeCard: (id) => {
       const card = cards.get(id);
       if (card) return remove(card);
-      if (comesNoMore(id)) host.changed("tally");
+      if (coming.take(id)) host.changed("tally");
       return false;
     },
     releaseCard: (id, tab) => {
@@ -365,7 +327,7 @@ export function createCardList(host: CardListHost): CardList {
     collapsedCardIds: () => Object.keys(host.memory.read().cards),
     setCardCollapsed: fold,
     setCardsCollapsed: (tab, folded) => {
-      const changed = [...cards.values(), ...coming.values()]
+      const changed = [...cards.values(), ...coming.waiting()]
         .filter(({ item }) => paneForItem(item) === tab && isFolded(item.id) !== folded)
         .map(({ item }) => item.id);
       foldAll(changed, folded);
@@ -390,26 +352,14 @@ export function createCardList(host: CardListHost): CardList {
       }
     },
     mount: (shadow, panes, popovers) => {
-      const doc = shadow.ownerDocument;
-      const view = doc.defaultView;
-      const quotes = createQuoteWatch((run) => view?.requestAnimationFrame(run));
-      frame = {
-        shadow,
-        orders: { active: createPaneOrder(panes.active), done: createPaneOrder(panes.done) },
-        quotes,
-        press: createPressWatch(doc, shadow, placeWaiting),
-        build: (id) =>
-          createCardNode(doc, shadow, popovers, id, {
-            fold: (each) => fold(each, !isFolded(each)),
-            activate: (each) => {
-              host.activate(each);
-            },
-            close,
-            quoteChanged: (quote) => {
-              quotes.changed(quote);
-            }
-          })
-      };
+      frame = createCardFrame(shadow, panes, popovers, {
+        placeWaiting,
+        fold: (id) => fold(id, !isFolded(id)),
+        activate: (id) => {
+          host.activate(id);
+        },
+        close
+      });
       cards.forEach(show);
     },
     unmount: () => {

@@ -166,7 +166,6 @@ const OUR_RULES = {
     { selector: "TSModuleDeclaration" },
     { selector: "CallExpression[callee.name='require']" }
   ],
-  "max-lines": ["off", { max: 400, skipBlankLines: false, skipComments: false }],
   "lahe/no-comments": ["error"],
   "lahe/no-js-imports": ["error"]
 };
@@ -197,22 +196,25 @@ const TEST_RULES = {
   ]
 };
 
+const MAX_LINES = { "max-lines": ["error", { max: 400, skipBlankLines: false, skipComments: false }] };
 const NO_BEACON = { "no-restricted-properties": ["error", { property: "sendBeacon" }] };
 
 // One file in each lint area, and what that area adds to OUR_RULES. The files
 // need not exist: ESLint works the configuration out from the path.
 const LINT_AREAS = {
-  "src/contract/probe.ts": restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["domain", "server", "cli", "browser"])]),
-  "src/domain/probe.ts": restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "browser"])]),
-  "src/server/probe.ts": restrictedImports([NO_PACKAGES, notFolders(["cli", "browser"])]),
-  "src/cli/probe.ts": restrictedImports([NO_PACKAGES, notFolders(["browser"])]),
+  "src/contract/probe.ts": Object.assign({}, MAX_LINES, restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["domain", "server", "cli", "browser"])])),
+  "src/domain/probe.ts": Object.assign({}, MAX_LINES, restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "browser"])])),
+  "src/server/probe.ts": Object.assign({}, MAX_LINES, restrictedImports([NO_PACKAGES, notFolders(["cli", "browser"])])),
+  "src/cli/probe.ts": Object.assign({}, MAX_LINES, restrictedImports([NO_PACKAGES, notFolders(["browser"])])),
   "src/browser/review-layer/probe.ts": Object.assign(
     {},
+    MAX_LINES,
     NO_BEACON,
     restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "library-page"])])
   ),
   "src/browser/library-page/probe.ts": Object.assign(
     {},
+    MAX_LINES,
     NO_BEACON,
     restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "review-layer"])])
   ),
@@ -276,6 +278,7 @@ const REFUSALS = [
   { file: "src/server/uses-enum.ts", tsc: [1294], eslint: ["no-restricted-syntax"] },
   { file: "src/server/uses-namespace.ts", tsc: [1294], eslint: ["no-restricted-syntax"] },
   { file: "src/server/uses-require.ts", eslint: ["no-restricted-syntax"] },
+  { file: "src/server/too-long.ts", eslint: ["max-lines"] },
   { file: "src/server/bad-name.ts", eslint: ["@typescript-eslint/naming-convention"] },
   { file: "src/server/snake-function.ts", eslint: ["@typescript-eslint/naming-convention"] }
 ];

@@ -11,9 +11,12 @@ import type { OpenResult } from "./answers.ts";
 import { decide } from "./clicks.ts";
 import type { Choice, OpenBody } from "./clicks.ts";
 import { copyText } from "./copy-text.ts";
-import { createPageDrawer } from "./draw-page.ts";
+import { createPageDrawer, pageElements } from "./draw-page.ts";
 import type { PageElements } from "./draw-page.ts";
 import { createFocusKeeper } from "./focus.ts";
+import { actOf, clickActionOf } from "./page-acts.ts";
+import type { Act } from "./page-acts.ts";
+import { bindRenameField, cardIdAt, nameKey, renameBody, renameField, targetOf } from "./rename-field.ts";
 import { createServerClient } from "./server-client.ts";
 import type { ListAnswer } from "./server-client.ts";
 import type { Library } from "./library.ts";
@@ -49,38 +52,8 @@ import { build, searchLibrary } from "./view-model.ts";
 import type { SearchHits } from "./view-model.ts";
 import { LIST_UNREADABLE, TOKEN_MISSING } from "./wording.ts";
 
-const ACTS = [
-  "open",
-  "pickup",
-  "launch",
-  "menu",
-  "star",
-  "rename",
-  "rename-session",
-  "pages",
-  "more",
-  "handoff",
-  "copy",
-  "close-panel",
-  "show-missing",
-  "hide-missing",
-  "reload",
-  "move",
-  "read",
-  "cancel"
-] as const;
-type Act = (typeof ACTS)[number];
-
 const QUARTER_HOUR_MS = 15 * 60 * 1000;
 const NEAR_END = "0px 0px 800px 0px";
-
-function actOf(value: string | null): Act | null {
-  return ACTS.find((act) => act === value) ?? null;
-}
-
-function clickActionOf(value: string | null): ClickAction {
-  return value === "pickup" || value === "launch" ? value : "open";
-}
 
 function nextTask(): Promise<void> {
   return new Promise((resolve) => {
@@ -93,64 +66,18 @@ function nextTask(): Promise<void> {
   });
 }
 
-function cardIdAt(node: Element): string {
-  return node.closest("details")?.getAttribute("data-session") ?? "";
-}
-
-function targetOf(input: HTMLInputElement): RenameTarget {
-  const named = input.getAttribute("data-rename") ?? "";
-  if (!named.startsWith("session:")) return { kind: "review", review: named };
-  return { kind: "session", session: named.slice("session:".length), card: cardIdAt(input) };
-}
-
-function nameKey(target: RenameTarget): string {
-  switch (target.kind) {
-    case "review":
-      return target.review + ":rename";
-    case "session":
-      return "session:" + target.card + ":rename";
-  }
-}
-
-function renameBody(target: RenameTarget, name: string): object {
-  switch (target.kind) {
-    case "review":
-      return { review: target.review, name };
-    case "session":
-      return { session: target.session, name };
-  }
-}
-
-function renameField(node: EventTarget | null): HTMLInputElement | null {
-  return node instanceof HTMLInputElement && node.hasAttribute("data-rename") ? node : null;
-}
-
-function pageElements(): PageElements | null {
-  const agent = document.getElementById("lahe-catalog-agent");
-  const search = document.getElementById("lahe-catalog-search");
-  const project = document.getElementById("lahe-catalog-project");
-  const banner = document.getElementById("lahe-catalog-banner");
-  const main = document.getElementById("lahe-catalog-main");
-  const dialog = document.getElementById("lahe-catalog-confirm");
-  if (agent === null || banner === null || main === null) return null;
-  if (!(search instanceof HTMLInputElement) || !(project instanceof HTMLSelectElement) || !(dialog instanceof HTMLDialogElement)) return null;
-  return { agent, search, project, banner, main, dialog };
-}
-
 function start(elements: PageElements, token: string): void {
   const { search, project, banner, main, dialog } = elements;
   const client = createServerClient(token, (path, init) => window.fetch(path, init));
   const reader = createListReader(nextTask);
   const drawer = createPageDrawer(elements);
   const keeper = createFocusKeeper(document, () => !dialog.open);
-  const settled = new WeakSet<HTMLInputElement>();
 
   let library: Library | null = null;
   let state: PageState = withQuery(initialState(), search.value);
   let hits: SearchHits | null = null;
   let drawing = false;
   let drawnInQuarter = 0;
-  let pointerDown = false;
 
   const asker = createListAsker({
     stamp: reader.stamp,
@@ -418,56 +345,21 @@ function start(elements: PageElements, token: string): void {
   dialog.addEventListener("close", () => {
     update(withDialog(state, null));
   });
-  document.addEventListener(
-    "pointerdown",
-    () => {
-      pointerDown = true;
-    },
-    true
-  );
-  for (const ended of ["pointerup", "pointercancel"] as const) {
-    document.addEventListener(
-      ended,
-      () => {
-        pointerDown = false;
-      },
-      true
-    );
-  }
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || state.menu === null) return;
     keeper.ask(state.menu + ":menu");
     update(withMenu(state, null));
   });
-  main.addEventListener("input", (event) => {
-    const input = renameField(event.target);
-    if (input !== null) state = withDraft(state, targetOf(input), input.value);
-  });
-  main.addEventListener("keydown", (event) => {
-    const input = renameField(event.target);
-    if (input === null || (event.key !== "Enter" && event.key !== "Escape")) return;
-    event.preventDefault();
-    const target = targetOf(input);
-    settled.add(input);
-    keeper.ask(nameKey(target));
-    if (event.key === "Enter") {
-      commit(input);
-      return;
-    }
-    event.stopPropagation();
-    closeField(target);
-  });
-  main.addEventListener("focusout", (event) => {
-    const input = renameField(event.target);
-    if (input === null || drawing || settled.has(input) || !input.isConnected) return;
-    settled.add(input);
-    const later = (): void => {
-      window.setTimeout(() => {
-        commit(input);
-      }, 0);
-    };
-    if (pointerDown) document.addEventListener("pointerup", later, { capture: true, once: true });
-    else later();
+  bindRenameField(main, {
+    isDrawing: () => drawing,
+    draft: (target, value) => {
+      state = withDraft(state, target, value);
+    },
+    keepFocus: (target) => {
+      keeper.ask(nameKey(target));
+    },
+    commit,
+    giveUp: closeField
   });
   search.addEventListener("input", () => {
     update(withQuery(state, search.value));

@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { AGENT_LIVENESS } from "../../contract/agent-liveness.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
-import type { ReviewJson } from "../../domain/review-json.ts";
+import type { ReviewJson } from "../../domain/review-shape.ts";
 import { createStore, LEGACY_ID } from "../../server/sessions/agent-sessions.ts";
 import { handoffRev } from "../../server/sessions/liveness.ts";
 import type { Liveness } from "../../server/sessions/liveness.ts";

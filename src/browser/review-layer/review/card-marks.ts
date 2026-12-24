@@ -3,7 +3,8 @@
  */
 
 import { failure } from "../../../contract/failures.ts";
-import type { FailureCode, FailureDetail } from "../../../contract/failures.ts";
+import type { FailureCode } from "../../../contract/failure-codes.ts";
+import type { FailureDetail } from "../../../contract/failures.ts";
 import type { Replaying } from "./replay-context.ts";
 
 export interface CardBadge {

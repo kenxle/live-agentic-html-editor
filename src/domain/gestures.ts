@@ -2,6 +2,9 @@
  * read-when: Changing a keyboard shortcut, a click rule, a hint line, or what Enter, Backspace, B, I or undo mean while writing on the page.
  */
 
+import { isKey, isPrimaryModifier, isSendPress, sendKeyLabel } from "./send-key.ts";
+import type { Modifiers, SendKey } from "./send-key.ts";
+
 export const GESTURE = {
   COMMENT_ON_SELECTION: "comment_on_selection",
   ENTER_ELEMENT_PICK: "enter_element_pick",
@@ -25,16 +28,6 @@ export type Disposition =
   | { readonly passThrough: true; readonly preventDefault: false }
   | { readonly passThrough: false; readonly preventDefault: false };
 export type GestureDecision = { readonly gesture: Gesture; readonly reason: string } & Disposition;
-
-export const SEND_KEY = { ENTER: "enter", MOD_ENTER: "mod_enter" } as const;
-export type SendKey = (typeof SEND_KEY)[keyof typeof SEND_KEY];
-
-export interface Modifiers {
-  readonly metaKey?: boolean;
-  readonly ctrlKey?: boolean;
-  readonly shiftKey?: boolean;
-  readonly altKey?: boolean;
-}
 
 export interface ReviewState {
   readonly hasSelection?: boolean;
@@ -72,194 +65,8 @@ export interface ClickInput extends Modifiers, ReviewState {
 
 export type GestureInput = KeyDownInput | PointerInput | ClickInput;
 
-export interface HintRow {
-  readonly gesture: Gesture;
-  readonly keys: string;
-  readonly when: string;
-  readonly hint: string;
-  readonly panelKeys?: string;
-  readonly panelHint?: string;
-  readonly inPanel?: false;
-}
-
-export interface HintLine {
-  readonly keys: string;
-  readonly hint: string;
-}
-
-interface SendKeyWords {
-  readonly keys: string;
-  readonly hint: string;
-  readonly panelHint: string;
-}
-
-const SEND_KEY_WORDS: { readonly [Key in SendKey]: SendKeyWords } = {
-  enter: {
-    keys: "Enter",
-    hint: "Enter when done with this comment. Shift-Enter for a new line.",
-    panelHint: "Send your comment. Shift-Enter for a new line."
-  },
-  mod_enter: {
-    keys: "Cmd-Enter",
-    hint: "Cmd-Enter when done with this comment.",
-    panelHint: "Send your comment. Enter for a new line."
-  }
-};
-
-export const TABLE: readonly HintRow[] = [
-  {
-    gesture: GESTURE.COMMENT_ON_SELECTION,
-    keys: "Cmd-Shift-C",
-    when: "text selected",
-    hint: "Select text and press Cmd-Shift-C to comment on it."
-  },
-  {
-    gesture: GESTURE.ENTER_ELEMENT_PICK,
-    keys: "Cmd-Shift-C",
-    when: "nothing selected",
-    hint: "Press Cmd-Shift-C with nothing selected, then click any element to comment on the whole thing.",
-    panelKeys: "Cmd-Shift-C (no selection)",
-    panelHint:
-      "As you hover over elements, they will be outlined. Click an element to comment on the element. Useful for images and other hard to highlight elements."
-  },
-  {
-    gesture: GESTURE.PICK_ELEMENT,
-    keys: "click",
-    when: "element-pick mode is open",
-    hint: "Click the outlined element to comment on it. Esc cancels.",
-    inPanel: false
-  },
-  {
-    gesture: GESTURE.EDIT_BLOCK,
-    keys: "Cmd-Shift-E",
-    when: "the cursor or a selection is in a block",
-    hint: "Press Cmd-Shift-E to edit the block you are in. Just that block.",
-    panelHint: "Select text and press Cmd-Shift-E to edit it by hand."
-  },
-  {
-    gesture: GESTURE.ENTER_EDIT_STATE,
-    keys: "Cmd-Shift-E",
-    when: "the cursor is in no block",
-    hint: "Click + Write here to add text. Esc to finish.",
-    panelKeys: "Cmd-Shift-E (no selection)",
-    panelHint: "As you hover, editable areas will be outlined. Click an area to hand edit it. Esc to finish."
-  },
-  {
-    gesture: GESTURE.MARK_READY,
-    keys: SEND_KEY_WORDS.enter.keys,
-    when: "a comment box is focused",
-    hint: SEND_KEY_WORDS.enter.hint,
-    panelHint: SEND_KEY_WORDS.enter.panelHint
-  },
-  {
-    gesture: GESTURE.COMMIT_EDIT,
-    keys: "Cmd-Enter, Esc, or a click outside",
-    when: "a block is in edit state",
-    hint: "Cmd-Enter, Esc, or click outside to finish the edit and give the page back.",
-    panelKeys: "Cmd-Enter or Esc",
-    panelHint: "Finish your edit."
-  },
-  {
-    gesture: GESTURE.CANCEL,
-    keys: "Esc",
-    when: "element-pick mode is open, or a comment box is focused",
-    hint: "Esc closes the comment box or cancels picking. Your draft is kept.",
-    panelHint: "Esc closes the comment box or cancels picking. Half-written drafts are kept in the chat bar."
-  },
-  {
-    gesture: GESTURE.TOGGLE_PRESENT,
-    keys: "Cmd-Shift-X",
-    when: "always, including while the tool is hidden",
-    hint: "Press Cmd-Shift-X to hide the review while you present, and again to bring it back.",
-    panelHint: "Presentation mode. Toggle hiding the chat bar and the pill."
-  },
-  {
-    gesture: GESTURE.TOGGLE_RAIL,
-    keys: "Cmd-Shift-1",
-    when: "always, except while the review is hidden for presenting",
-    hint: "Press Cmd-Shift-1 to open or close the review panel.",
-    panelHint: "Toggle the chat bar."
-  },
-  {
-    gesture: GESTURE.PAGE_DEFAULT,
-    keys: "everything else",
-    when: "always",
-    hint: "Everything else is the page. Links, buttons, and forms work exactly as they do without this.",
-    panelKeys: "page hotkeys",
-    panelHint: "Other page hotkeys should work as normal."
-  }
-];
-
-export function normalizeSendKey(value: unknown): SendKey {
-  return value === SEND_KEY.MOD_ENTER ? SEND_KEY.MOD_ENTER : SEND_KEY.ENTER;
-}
-
-export function sendKeyLabel(sendKey?: SendKey): string {
-  return SEND_KEY_WORDS[normalizeSendKey(sendKey)].keys;
-}
-
-function isPrimaryModifier(modifiers: Modifiers): boolean {
-  return modifiers.metaKey === true || modifiers.ctrlKey === true;
-}
-
-function isKey(key: string | undefined, letter: string): boolean {
-  return key !== undefined && key.toLowerCase() === letter;
-}
-
 function isDigitOne(event: { readonly code?: string; readonly key?: string }): boolean {
   return event.code === "Digit1" || event.key === "1" || event.key === "!";
-}
-
-interface SendFacts {
-  readonly key: string | undefined;
-  readonly composing: boolean;
-  readonly primary: boolean;
-  readonly shift: boolean;
-  readonly alt: boolean;
-  readonly sendKey: unknown;
-}
-
-function isSend(facts: SendFacts): boolean {
-  if (facts.key !== "Enter" || facts.composing) return false;
-  if (facts.primary) return true;
-  if (normalizeSendKey(facts.sendKey) !== SEND_KEY.ENTER) return false;
-  return !facts.shift && !facts.alt;
-}
-
-export interface SendPressInput extends Modifiers {
-  readonly key?: string;
-  readonly isComposing?: boolean;
-  readonly sendKey?: SendKey;
-}
-
-export function isSendPress(input: SendPressInput): boolean {
-  return isSend({
-    key: input.key,
-    composing: input.isComposing === true,
-    primary: isPrimaryModifier(input),
-    shift: input.shiftKey === true,
-    alt: input.altKey === true,
-    sendKey: input.sendKey
-  });
-}
-
-export interface KeyEventLike extends Modifiers {
-  readonly key?: string;
-  readonly isComposing?: boolean;
-  readonly keyCode?: number;
-}
-
-const IME_KEY_CODE = 229;
-
-export function isSendEvent(event: KeyEventLike, sendKey?: SendKey): boolean {
-  return isSend({
-    key: event.key,
-    composing: event.isComposing === true || event.keyCode === IME_KEY_CODE,
-    primary: isPrimaryModifier(event),
-    shift: event.shiftKey === true,
-    alt: event.altKey === true,
-    sendKey
-  });
 }
 
 function taken(gesture: Gesture, reason: string): GestureDecision {
@@ -372,31 +179,6 @@ export function gestureFor(input: GestureInput): GestureDecision {
     case "click":
       return clickDecision(input);
   }
-}
-
-function rowFor(row: HintRow, sendKey: SendKey | undefined): HintRow {
-  if (row.gesture !== GESTURE.MARK_READY) return row;
-  const words = SEND_KEY_WORDS[normalizeSendKey(sendKey)];
-  return { ...row, keys: words.keys, hint: words.hint, panelHint: words.panelHint };
-}
-
-export function hintFor(gesture: Gesture, sendKey?: SendKey): string | null {
-  const row = TABLE.find((one) => one.gesture === gesture);
-  return row === undefined ? null : rowFor(row, sendKey).hint;
-}
-
-export function hintLines(sendKey?: SendKey): readonly HintLine[] {
-  return TABLE.map((row) => {
-    const got = rowFor(row, sendKey);
-    return { keys: got.keys, hint: got.hint };
-  });
-}
-
-export function panelLines(sendKey?: SendKey): readonly HintLine[] {
-  return TABLE.filter((row) => row.inPanel !== false).map((row) => {
-    const got = rowFor(row, sendKey);
-    return { keys: got.panelKeys ?? got.keys, hint: got.panelHint ?? got.hint };
-  });
 }
 
 export interface ScrollbarGeometry {
@@ -612,27 +394,4 @@ export function edgeDeleteFor(input: EdgeInput): EdgeIntent | null {
   }
   if (input.atBlockEnd !== true) return null;
   return input.lastBlock === true ? EDGE.REFUSE : EDGE.MERGE_NEXT;
-}
-
-export const HISTORY = { UNDO: "undo", REDO: "redo" } as const;
-export type HistoryIntent = (typeof HISTORY)[keyof typeof HISTORY];
-
-export interface HistoryInput extends Modifiers {
-  readonly code?: string;
-  readonly key?: string;
-  readonly inputType?: string;
-  readonly editing?: boolean;
-  readonly platform?: Platform;
-}
-
-export function historyIntentFor(input: HistoryInput): HistoryIntent | null {
-  if (input.editing !== true) return null;
-  if (input.inputType === "historyUndo") return HISTORY.UNDO;
-  if (input.inputType === "historyRedo") return HISTORY.REDO;
-  if (!isPrimaryModifier(input) || input.altKey === true) return null;
-  if (input.code === "KeyZ" || isKey(input.key, "z")) return input.shiftKey === true ? HISTORY.REDO : HISTORY.UNDO;
-  if (input.platform !== "mac" && input.ctrlKey === true && (input.code === "KeyY" || isKey(input.key, "y"))) {
-    return HISTORY.REDO;
-  }
-  return null;
 }

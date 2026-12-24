@@ -2,7 +2,7 @@
  * read-when: The reviewer's "Use the fixes" changes the wrong words, loses formatting, or is refused.
  */
 
-import type { FailureCode } from "../contract/failures.ts";
+import type { FailureCode } from "../contract/failure-codes.ts";
 import { isJsonObject } from "../contract/json-object.ts";
 import { isRunRecord } from "../contract/record.ts";
 import type { Item, RunBlock } from "../contract/record.ts";

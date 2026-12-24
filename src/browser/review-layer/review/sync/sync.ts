@@ -4,7 +4,7 @@
 
 import type { WireEvent } from "../../../../contract/events.ts";
 import { tolerateStorageQuota } from "../../../../contract/failures.ts";
-import type { FailureName } from "../../../../contract/failures.ts";
+import type { FailureName } from "../../../../contract/failure-codes.ts";
 import { FLUSH } from "../../../../contract/flush.ts";
 import type { ImmediateFlushReason } from "../../../../contract/flush.ts";
 import { DEFAULT_SERVER_ORIGIN } from "../../../../contract/server-address.ts";

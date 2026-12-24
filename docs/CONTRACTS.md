@@ -1427,7 +1427,7 @@ The name is the rest of the path exactly as it arrived, matched before any URL n
 is decoded, joined or resolved, so `../`, `%2e%2e%2f`, an absolute path, or any other name is a 404
 with no file bytes. An allowlisted file not on disk yet is a 404 too.
 
-**New error codes.** Messages and remedies are in `src/contract/failures.ts`; the page shows the remedy.
+**New error codes.** Messages and remedies are in `src/contract/failure-table.ts`; the page shows the remedy.
 
 | Code | Status | When |
 |---|---|---|
@@ -1564,7 +1564,7 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
   one unlabeled line. `--json` prints the item lines, then the summary (on a drain, only when needed), and nothing ahead of them: no
   pointer to instructions and no `field_classes` table, because the drain repeats on every wake and
   repeats no rule text. The fence is structure instead: `status.drainLine` moves every page-derived field
-  (`DATA_FIELDS` in `src/domain/review-json.ts`: `quote`, `before`, `after_full`, `context`, `before_html`, `after_html`,
+  (`DATA_FIELDS` in `src/domain/review-shape.ts`: `quote`, `before`, `after_full`, `context`, `before_html`, `after_html`,
   `region_label`, `region`, `subject`, `after_history`, `new_blocks`, `anchor_after_html`,
   `remove_blocks`) into the item's `page` object, beside the
   page's own `path`. The reviewer's `note` and `change` stay at the top level, and so does `choice` on a choice item: `{"kind":"choice","choice":{"group":"lesson-css-counter","answer":"promote"},"page":{"path":"/doc.md","quote":"Promote this lesson?","context":{"heading":"..."}}}` and nothing else under `page`. The

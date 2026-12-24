@@ -7,7 +7,7 @@ import type { Item } from "../../contract/record.ts";
 import type { LoggedEvent } from "../../contract/events.ts";
 import { isDraft } from "../../domain/item-status.ts";
 import { projectReview } from "../../domain/review-json.ts";
-import type { ReviewJson } from "../../domain/review-json.ts";
+import type { ReviewJson } from "../../domain/review-shape.ts";
 import { isLinkedPage } from "../../domain/review-pages.ts";
 import type { OriginAliases } from "../../domain/review-pages.ts";
 import { createFold, foldEvents, itemsOf } from "./review-fold.ts";

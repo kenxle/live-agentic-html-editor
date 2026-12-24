@@ -2,7 +2,7 @@
  * read-when: Changing the allowlist a free-written block passes, or how a run's words are counted and compared.
  */
 
-import type { FailureCode } from "../contract/failures.ts";
+import type { FailureCode } from "../contract/failure-codes.ts";
 import { textOf } from "./block-text.ts";
 import { NOT_BOLD_TAG, NOT_ITALIC_TAG } from "./formatting.ts";
 import type { ResetTag } from "./formatting.ts";

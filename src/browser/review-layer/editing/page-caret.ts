@@ -3,6 +3,7 @@
  */
 
 import { isInsideOverlay } from "../../../contract/markers.ts";
+import { blockFor } from "../anchoring/selection.ts";
 import { liveRange } from "./edit-caret.ts";
 
 export interface PageCaret {
@@ -16,6 +17,17 @@ export function isNode(value: unknown): value is Node {
 
 export function isFocusable(element: Element | null): element is Element & HTMLOrSVGElement {
   return element !== null && "focus" in element;
+}
+
+export function onPageOnly<Ev extends Event>(handle: (event: Ev) => void): (event: Ev) => void {
+  return (event) => {
+    if (!isInsideOverlay(isNode(event.target) ? event.target : null)) handle(event);
+  };
+}
+
+export function pageBlockOf({ startContainer }: Range): Element | null {
+  const element = startContainer instanceof Element ? startContainer : startContainer.parentElement;
+  return blockFor(element) ?? element;
 }
 
 function isOnPage({ startContainer, startOffset }: Range, page: Document): boolean {

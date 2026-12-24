@@ -3,7 +3,7 @@
  */
 
 import { PLACEMENT } from "../../../contract/record.ts";
-import type { FailureCode } from "../../../contract/failures.ts";
+import type { FailureCode } from "../../../contract/failure-codes.ts";
 import { normalizeText } from "../../../domain/text.ts";
 import { CONTAINER_TAGS } from "./blocks.ts";
 import { candidatesAmong, climbToTag, elementsHolding } from "./candidates.ts";

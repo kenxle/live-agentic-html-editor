@@ -5,7 +5,7 @@
 import { KIND } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
 import { GESTURE, gestureFor } from "../../../domain/gestures.ts";
-import type { SendKey } from "../../../domain/gestures.ts";
+import type { SendKey } from "../../../domain/send-key.ts";
 import { paintSendButton } from "../rail/send-button.ts";
 import { createBoxDrag } from "./box-drag.ts";
 import { createBoxFit } from "./box-fit.ts";

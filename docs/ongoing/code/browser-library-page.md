@@ -4,11 +4,11 @@ read-when: Changing anything under src/browser/library-page/, or when the Librar
 
 # `src/browser/library-page/`: the Library page's script
 
-The Library lists every review on the machine, which is thousands. Source files carry no comments except their `read-when` header. The why and the traps live here. What the Library does is in [LIBRARY.md](../LIBRARY.md). `main.ts` is the start: it holds the state, the events and the order things happen in.
+The Library lists every review on the machine, which is thousands. Source files carry no comments except their `read-when` header. The why and the traps live here. What the Library does is in [LIBRARY.md](../LIBRARY.md). `main.ts` is the start: it holds the state, the events and the order things happen in. The field a name is typed in is `rename-field.ts`, and the buttons' names are in `page-acts.ts`.
 
 ## How a draw works
 
-The list is read once into an index (`library.ts`). The view (`view-model.ts`) is made from the index and the page's state, and holds at most `shown` pieces: card headers and rows, from the top. The drawing (`blocks.ts`) compares each piece with what it was drawn from and touches only the ones that differ. More pieces are drawn as the reader scrolls.
+The list is read once into an index (`library.ts`, one review at a time by `listed-review.ts`). The view (`view-model.ts`) is made from the index and the page's state, and holds at most `shown` pieces: card headers and rows, from the top. The drawing (`blocks.ts`) compares each piece with what it was drawn from and touches only the ones that differ. More pieces are drawn as the reader scrolls.
 
 The page used to redraw everything for anything. On a list of 7,200 reviews one typed letter made 115,783 elements. So: no work per review on a click, a poll with nothing new does nothing, and `test/unit/browser/library-page/size.test.ts` and `test/browser/library_large.spec.js` count it.
 
@@ -48,11 +48,11 @@ An action is never sent twice: a second pick-up could reach an agent twice.
 
 A new name shows at once; a star changes only when the helper has answered. Either is kept over the list's until a list asked for after the answer arrives. After that the list is right, whoever changed it.
 
-**Leaving a field saves after the press that left it, not before.** A save redraws the row, and the rows under it move. Saving on `focusout` moved the button the reader was pressing from under the pointer, so the press was lost. `main.ts` waits for the pointer to come up and saves in the next task.
+**Leaving a field saves after the press that left it, not before.** A save redraws the row, and the rows under it move. Saving on `focusout` moved the button the reader was pressing from under the pointer, so the press was lost. `rename-field.ts` waits for the pointer to come up and saves in the next task.
 
 A row whose name is being edited is not redrawn, because replacing the field loses the caret and any half-typed word. What was typed is kept until it is saved or cancelled, so a failed save loses nothing. Leaving the field saves, like Enter.
 
-`focusout` also fires when a draw moves the node that holds the field. Those are not the reader leaving, so `main.ts` ignores any that happen during a draw, and `focus.ts` puts the focus back.
+`focusout` also fires when a draw moves the node that holds the field. Those are not the reader leaving, so `rename-field.ts` ignores any that happen during a draw, and `focus.ts` puts the focus back.
 
 A card's header is a `summary`. The browser's own fold is always stopped and the page's state decides. A space typed in a name field inside a header can reach the header as a click, which is ignored.
 

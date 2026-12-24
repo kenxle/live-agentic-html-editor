@@ -2,8 +2,9 @@
  * read-when: Changing the shortcuts panel or the send key switch.
  */
 
-import { SEND_KEY, panelLines, sendKeyLabel } from "../../../domain/gestures.ts";
-import type { SendKey } from "../../../domain/gestures.ts";
+import { panelLines } from "../../../domain/gesture-hints.ts";
+import { SEND_KEY, sendKeyLabel } from "../../../domain/send-key.ts";
+import type { SendKey } from "../../../domain/send-key.ts";
 import { maker, setAttribute } from "./elements.ts";
 import type { PopoverGroup } from "./popover.ts";
 import { setSendTip } from "./send-button.ts";

@@ -3,7 +3,8 @@
  */
 
 import { chipAction, isCopyable, isFolded } from "../../../contract/failures.ts";
-import type { ChipAction, FailureDetail } from "../../../contract/failures.ts";
+import type { ChipAction } from "../../../contract/failure-row.ts";
+import type { FailureDetail } from "../../../contract/failures.ts";
 import { copyText } from "./clipboard.ts";
 import type { ClipboardPort } from "./clipboard.ts";
 import { createDetails, maker } from "./elements.ts";

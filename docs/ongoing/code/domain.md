@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/domain/`: logic the server and the browser both run
 
-This folder holds the code that the server and the review layer both run and must agree on. It holds `elapsed.ts`, `gestures.ts`, the nine modules that replace the old normalizer (`text.ts`, `html-syntax.ts`, `formatting.ts`, `clean-markup.ts`, `embedded-value.ts`, `block-text.ts`, `comparison.ts`, `run-blocks.ts` and `run-match.ts`), the record's rules (from `mint.ts` to `choice-state.ts` below; the record's shape is in [contract.md](contract.md)), the readers of stored values (`values.ts`), the item states (`lifecycle.ts`), and what an agent reads (`review-bounds.ts`, `review-pages.ts`, `review-json.ts` and `review-text.ts`).
+This folder holds the code that the server and the review layer both run and must agree on. It holds `elapsed.ts`, `gestures.ts` with `send-key.ts`, `history-keys.ts` and `gesture-hints.ts`, the nine modules that replace the old normalizer (`text.ts`, `html-syntax.ts`, `formatting.ts`, `clean-markup.ts`, `embedded-value.ts`, `block-text.ts`, `comparison.ts`, `run-blocks.ts` and `run-match.ts`), the record's rules (from `mint.ts` to `choice-state.ts` below; the record's shape is in [contract.md](contract.md)), the readers of stored values (`values.ts`), the item states (`lifecycle.ts`), and what an agent reads (`review-bounds.ts`, `review-pages.ts`, `review-shape.ts`, `review-json.ts` and `review-text.ts`).
 
 A file here imports only `src/contract/`, and nothing that needs Node or a DOM. The compiler enforces it: this project has neither Node's types nor the DOM's.
 
@@ -39,6 +39,8 @@ A start that is not a readable time is echoed as "since " and the value as given
 The local date and time come from the runtime's `toLocaleString()`, so the server's wording follows the machine's locale and the rail's follows the browser's. The two can differ only for a holder older than 90 minutes.
 
 ## `gestures.ts`: what a key, a click or an input means
+
+`send-key.ts` holds the key that sends a comment, `history-keys.ts` undo and redo, and `gesture-hints.ts` the lines that tell a person about the keys.
 
 The rule that keeps this table small: browsing is the page untouched. No intercepted clicks, no `contentEditable`, and no captured keys beyond the library's own shortcuts. Links navigate, buttons act, forms submit, and the page's JavaScript sees every event it would see without Lahe. The page keeps working, and that outranks editing convenience (D3 and R13 in [the original architecture](../../features/20260812.01_live_agentic_html_editor/)).
 
@@ -351,6 +353,8 @@ A page under `/.lahe-source/` is a document a reviewed page links to. Its source
 The Copy and Export text uses only the group's own hint, moved; it never had the review-wide fallback or the linked mapping, because the browser that renders it does not know them.
 
 ## `review-json.ts`: the review.json projection
+
+`review-shape.ts` holds the shape: every field, and whether it is an instruction or data. `review-json.ts` fills it.
 
 Review data is one JSON file. The separation between page text and reviewer intent is structural: page text sits in data-named fields, and the intent channel is exactly `note` and `change`, carried verbatim and never cut. A region's full `after` is not intent: it is mostly the page's own words with the reviewer's change mixed in, so carrying it as intent would let a document someone else wrote ride a hidden instruction into the instruction channel on the back of the reviewer's edit. It travels as `after_full`, the name an agent reads. The classification travels with the file as `field_classes`, so an agent sees the rule as structure; it names only fields the projection actually emits, never the record's internal names. A choice's group and answer are intent by key: two ids checked against the choice-token grammar at the door and again here, so neither can hold a sentence. The agent's own reply text is plain data, so one agent cannot instruct another through a reply the server re-projects. `lahe status` nests the data fields under `page` on a drain line, the same fence as structure rather than words.
 

@@ -2,14 +2,14 @@
  * read-when: Changing the rail's Copy and Export, the export filename or scope label, or when exported text is wrong or a copy fails.
  */
 
+import type { FailureCode } from "../../../contract/failure-codes.ts";
 import { failure } from "../../../contract/failures.ts";
-import type { Failure, FailureCode } from "../../../contract/failures.ts";
-import { CLIENT_LAYER, HEADER } from "../../../contract/headers.ts";
+import type { Failure } from "../../../contract/failures.ts";
 import { DEFAULT_SERVER_ORIGIN } from "../../../contract/server-address.ts";
-import { isValidItem } from "../../../contract/item-check.ts";
 import type { Item } from "../../../contract/record.ts";
-import { route } from "../../../contract/routes.ts";
 import { renderText } from "../../../domain/review-text.ts";
+import { ambientFetch, askForReview, messageOf, recordsFromBody, unionById } from "./export-source.ts";
+import type { ProbeAnswer, ProbeFetch } from "./export-source.ts";
 
 export const SCOPE = { FULL: "full", SLICE: "slice" } as const;
 export type ExportScope = (typeof SCOPE)[keyof typeof SCOPE];
@@ -32,22 +32,6 @@ export interface FilenameInput {
   readonly title?: string | null;
   readonly at?: Date;
 }
-
-export interface ProbeRequest {
-  readonly method: "GET";
-  readonly headers: Readonly<Record<string, string>>;
-  readonly signal?: AbortSignal;
-}
-export interface ProbeResponse {
-  readonly status: number;
-  json(): Promise<unknown>;
-}
-export type ProbeFetch = (url: string, request: ProbeRequest) => Promise<ProbeResponse>;
-export type ProbeAnswer =
-  | { readonly reachable: false; readonly via: "sync"; readonly reason: "csp_refused"; readonly status: null; readonly body: null }
-  | { readonly reachable: false; readonly via: "no_fetch"; readonly reason: "no fetch here"; readonly status: null; readonly body: null }
-  | { readonly reachable: true; readonly via: "helper"; readonly reason: null; readonly status: number; readonly body: unknown }
-  | { readonly reachable: false; readonly via: "helper"; readonly reason: string; readonly status: number | null; readonly body: unknown };
 
 export interface ExportClipboard {
   writeText(text: string): Promise<void>;
@@ -147,7 +131,6 @@ interface Gathered {
   readonly probe: ProbeAnswer;
 }
 
-const PROBE_TIMEOUT_MS = 4000;
 const FILE_PREFIX = "lahe-review-";
 const FILE_SUFFIX = ".txt";
 const SLICE_FILE_MARK = "-this-page-slice";
@@ -175,13 +158,6 @@ function canMakeUrls(urls: unknown): boolean {
     "createObjectURL" in urls &&
     typeof urls.createObjectURL === "function"
   );
-}
-
-function messageOf(error: unknown): string {
-  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
-    if (error.message !== "") return error.message;
-  }
-  return String(error);
 }
 
 export function renderReviewText(input: RenderInput): string {
@@ -220,38 +196,6 @@ export function filenameFor(input: FilenameInput): string {
   return FILE_PREFIX + titlePart(input.title ?? "") + id + label + "-" + stamp(input.at ?? new Date()) + mark + FILE_SUFFIX;
 }
 
-function isRecordList(value: unknown): value is Item[] {
-  return Array.isArray(value) && value.length > 0 && value.every(isValidItem);
-}
-
-export function recordsFromBody(body: unknown): Item[] | null {
-  if (typeof body !== "object" || body === null) return null;
-  const list =
-    "records" in body && Array.isArray(body.records) ? body.records : "items" in body ? body.items : null;
-  return isRecordList(list) ? list : null;
-}
-
-export function unionById(local: readonly Item[], remote: readonly Item[]): Item[] {
-  const union = [...local];
-  const at = new Map(union.map((item, index) => [item.id, index]));
-  for (const theirs of remote) {
-    const index = at.get(theirs.id);
-    if (index === undefined) {
-      at.set(theirs.id, union.length);
-      union.push(theirs);
-    } else if (theirs.rev > (union[index]?.rev ?? 0)) {
-      union[index] = theirs;
-    }
-  }
-  return union;
-}
-
-function ambientFetch(): ProbeFetch | null {
-  if (!("fetch" in globalThis)) return null;
-  const fetching = fetch.bind(globalThis);
-  return (url, request) => fetching(url, request);
-}
-
 function ambientWindow(): ExportWindow | null {
   return "window" in globalThis ? window : null;
 }
@@ -287,7 +231,6 @@ function saveFile<A extends DownloadAnchor<A>>(
 }
 
 export function createExport<A extends DownloadAnchor<A>>(options: ExportOptions<A>): Exporter {
-  const serverOrigin = options.serverOrigin || DEFAULT_SERVER_ORIGIN;
   const win = options.window ?? ambientWindow();
   const fetching = options.fetch ?? ambientFetch();
   const given = options.document ?? null;
@@ -311,7 +254,7 @@ export function createExport<A extends DownloadAnchor<A>>(options: ExportOptions
     return options.store ? options.store.read(requireReview()) : [];
   }
 
-  function cspRefused(): boolean {
+  function isRefusedByPolicy(): boolean {
     try {
       return options.sync?.status()?.cspRefused === true;
     } catch {
@@ -319,39 +262,16 @@ export function createExport<A extends DownloadAnchor<A>>(options: ExportOptions
     }
   }
 
-  async function probe(): Promise<ProbeAnswer> {
-    if (cspRefused()) return { reachable: false, via: "sync", reason: "csp_refused", status: null, body: null };
-    if (fetching === null) return { reachable: false, via: "no_fetch", reason: "no fetch here", status: null, body: null };
-    const url = serverOrigin + route("review.read").path + "?review=" + encodeURIComponent(requireReview());
-    const controller = new AbortController();
-    const timer = win?.setTimeout(() => {
-      controller.abort();
-    }, PROBE_TIMEOUT_MS);
-    const disarm = (): void => {
-      if (timer !== undefined) win?.clearTimeout(timer);
-    };
-    try {
-      const response = await fetching(url, {
-        method: "GET",
-        headers: { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: options.token ?? "" },
-        signal: controller.signal
-      });
-      disarm();
-      const body = await response.json().catch(() => null);
-      const { status } = response;
-      if (status === 200 || status === 501) return { reachable: true, via: "helper", reason: null, status, body };
-      const reason = "helper answered " + String(status) + " for this review";
-      return { reachable: false, via: "helper", reason, status, body };
-    } catch (error) {
-      disarm();
-      const reason = controller.signal.aborted ? "the helper did not answer in time" : messageOf(error);
-      return { reachable: false, via: "helper", reason, status: null, body: null };
-    }
-  }
-
   async function gather(): Promise<Gathered> {
     const mine = localRecords();
-    const answer = await probe();
+    const answer = await askForReview({
+      serverOrigin: options.serverOrigin || DEFAULT_SERVER_ORIGIN,
+      review: requireReview,
+      token: options.token ?? "",
+      isRefusedByPolicy,
+      fetching,
+      timers: win
+    });
     if (!answer.reachable) return { scope: SCOPE.SLICE, records: mine, probe: answer };
     const theirs = recordsFromBody(answer.body);
     return { scope: SCOPE.FULL, records: theirs === null ? mine : unionById(mine, theirs), probe: answer };

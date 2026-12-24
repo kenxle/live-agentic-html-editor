@@ -4,7 +4,7 @@
 
 import { AGENT_LIVENESS } from "../../contract/agent-liveness.ts";
 import { isUnansweredReady } from "../../domain/item-status.ts";
-import type { ProjectedItem } from "../../domain/review-json.ts";
+import type { ProjectedItem } from "../../domain/review-shape.ts";
 import type { Liveness } from "../sessions/liveness.ts";
 import { currentProjection } from "../store/projection.ts";
 import type { Tick } from "../store/projector.ts";

@@ -4,8 +4,8 @@
 
 import { tolerateStorageQuota } from "../../../../contract/failures.ts";
 import type { Failure } from "../../../../contract/failures.ts";
-import { isSendEvent } from "../../../../domain/gestures.ts";
-import type { SendKey } from "../../../../domain/gestures.ts";
+import { isSendEvent } from "../../../../domain/send-key.ts";
+import type { SendKey } from "../../../../domain/send-key.ts";
 import { setAttribute, setHidden } from "../elements.ts";
 import { isLocked, isTypingKey, setLocked } from "../locked-controls.ts";
 import { paintSendButton } from "../send-button.ts";

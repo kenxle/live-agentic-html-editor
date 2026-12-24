@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { failure } from "../../contract/failures.ts";
 import { FILE_NAMES, TEMP_SUFFIX, stringifyReview } from "../../domain/review-json.ts";
-import type { ReviewJson } from "../../domain/review-json.ts";
+import type { ReviewJson } from "../../domain/review-shape.ts";
 import { FILE_MODE, ensureReviewDir } from "./state-dir.ts";
 
 export interface ReviewPlace {

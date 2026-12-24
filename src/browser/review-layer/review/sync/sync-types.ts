@@ -3,7 +3,8 @@
  */
 
 import type { WireEvent } from "../../../../contract/events.ts";
-import type { Failure, FailureName } from "../../../../contract/failures.ts";
+import type { FailureName } from "../../../../contract/failure-codes.ts";
+import type { Failure } from "../../../../contract/failures.ts";
 import type { ImmediateFlushReason } from "../../../../contract/flush.ts";
 import type { JsonObject } from "../../../../contract/json-object.ts";
 import type { Item } from "../../../../contract/record.ts";

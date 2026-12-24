@@ -23,7 +23,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const rf = Object.assign({}, require("../../src/domain/review-json.ts"), require("../../src/domain/review-text.ts"), require("../../src/domain/review-bounds.ts"));
+const rf = Object.assign({}, require("../../src/domain/review-json.ts"), require("../../src/domain/review-shape.ts"), require("../../src/domain/review-shape.ts"), require("../../src/domain/review-text.ts"), require("../../src/domain/review-bounds.ts"));
 const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/field-class.ts"), require("../../src/domain/page-identity.ts"), require("../../src/domain/item-revisions.ts"), require("../../src/domain/thread.ts"), require("../../src/domain/page-check.ts"));
 
 function anEdit(overrides) {

@@ -40,6 +40,8 @@ Three files are only ever appended to: the event log, the wake feed and the Libr
 
 ## `event-log.ts`: the reviewer's words
 
+What the log refuses to store, and why, is in `event-refusal.ts`.
+
 `events.jsonl` holds one JSON line per event, per review. It is the source of truth; `review.json`, the rail's state and the Library are all worked out from it. So nothing here may lose, reorder or rewrite a line.
 
 **Whole lines, one write.** A post becomes one append of whole lines. A process that dies in the middle leaves whole lines and at most one half line at the end. When the write fails nothing is reported stored and nothing is remembered: the next look finds the lines that did land, the page's retry answers them as duplicates and stores the rest.

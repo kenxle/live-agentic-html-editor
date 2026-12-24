@@ -2,7 +2,7 @@
  * read-when: Changing the message a connection chip copies.
  */
 
-import type { FailureCode } from "../../../../contract/failures.ts";
+import type { FailureCode } from "../../../../contract/failure-codes.ts";
 
 export type ConnectionCode = Extract<
   FailureCode,

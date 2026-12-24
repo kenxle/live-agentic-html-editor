@@ -2,7 +2,7 @@
  * read-when: Changing what a route handler is given or may answer.
  */
 
-import type { FailureCode } from "../../contract/failures.ts";
+import type { FailureCode } from "../../contract/failure-codes.ts";
 import type { RouteName } from "../../contract/routes.ts";
 import type { SafeId } from "../../contract/safe-id.ts";
 import type { RequestQueue } from "../library/requests.ts";

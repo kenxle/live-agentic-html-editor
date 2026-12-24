@@ -7,13 +7,9 @@ import { test } from "node:test";
 import { KIND, STATE, TOOL_ROUND, emptyContext, emptyRegion } from "../../../src/contract/record.ts";
 import type { Item } from "../../../src/contract/record.ts";
 import {
-  DATA_FIELDS,
   FILE_NAMES,
   INTENT_FIELDS,
-  PROJECTED,
-  PROJECTED_FIELD_CLASS,
   PROOFREAD_MIN_WORDS,
-  SCHEMA,
   TEMP_SUFFIX,
   countItems,
   projectItem,
@@ -21,6 +17,7 @@ import {
   slideContext,
   stringifyReview
 } from "../../../src/domain/review-json.ts";
+import { DATA_FIELDS, PROJECTED, PROJECTED_FIELD_CLASS, SCHEMA } from "../../../src/domain/review-shape.ts";
 import { createFixtures } from "../../support/data/record-fixtures.ts";
 import { AT, aChoice, anItem, archived, folded } from "./support/items.ts";
 

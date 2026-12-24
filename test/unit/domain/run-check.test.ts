@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CODES } from "../../../src/contract/failures.ts";
+import { CODES } from "../../../src/contract/failure-table.ts";
 import { KIND, PLACEMENT } from "../../../src/contract/record.ts";
 import type { Item, RunBlock } from "../../../src/contract/record.ts";
 import { NEW_BLOCKS_MAX, NEW_BLOCKS_MAX_BYTES, RUN_RECORD_MAX_BYTES } from "../../../src/contract/run-limits.ts";

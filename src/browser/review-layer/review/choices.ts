@@ -5,7 +5,8 @@
 import { CHOICE_MARKUP, CHOICE_TOKEN_RULE, choiceRef, isChoiceToken } from "../../../contract/choice.ts";
 import type { ChoiceToken } from "../../../contract/choice.ts";
 import { failure } from "../../../contract/failures.ts";
-import type { Failure, FailureCode } from "../../../contract/failures.ts";
+import type { FailureCode } from "../../../contract/failure-codes.ts";
+import type { Failure } from "../../../contract/failures.ts";
 import { validateItem } from "../../../contract/item-check.ts";
 import { KIND, STATE, emptyContext } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";

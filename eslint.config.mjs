@@ -128,10 +128,13 @@ export default defineConfig(
         { selector: "TSModuleDeclaration", message: "No namespace: use a module." },
         { selector: "CallExpression[callee.name='require']", message: "Use import, not require, in a .ts file." }
       ],
-      "max-lines": ["off", { max: 400, skipBlankLines: false, skipComments: false }],
       "lahe/no-comments": "error",
       "lahe/no-js-imports": "error"
     }
+  },
+  {
+    files: ["src/**/*.ts"],
+    rules: { "max-lines": ["error", { max: 400, skipBlankLines: false, skipComments: false }] }
   },
   {
     files: ["test/**/*.ts"],

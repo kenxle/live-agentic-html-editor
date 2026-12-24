@@ -2,8 +2,8 @@
  * read-when: Changing what the rail does with a status, an answer about the agent, a refusal, Hold or the send key.
  */
 
-import { SEND_KEY } from "../../../domain/gestures.ts";
-import type { SendKey } from "../../../domain/gestures.ts";
+import { SEND_KEY } from "../../../domain/send-key.ts";
+import type { SendKey } from "../../../domain/send-key.ts";
 import type { CardList } from "./card-list.ts";
 import { copyText } from "./clipboard.ts";
 import type { ClipboardPort, CopyResult } from "./clipboard.ts";

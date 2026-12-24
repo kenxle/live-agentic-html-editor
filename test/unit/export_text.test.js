@@ -18,8 +18,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const exporter = require("../../src/browser/review-layer/review/export.ts");
-const failures = require("../../src/contract/failures.ts");
+const exporter = Object.assign({}, require("../../src/browser/review-layer/review/export.ts"), require("../../src/browser/review-layer/review/export-source.ts"), require("../../src/browser/review-layer/review/export-source.ts"));
+const failures = Object.assign({}, require("../../src/contract/failures.ts"), require("../../src/contract/failure-codes.ts"), require("../../src/contract/failure-row.ts"), require("../../src/contract/failure-codes.ts"), require("../../src/contract/failure-row.ts"));
 const fixtures = require("../support/data/record-fixtures.ts").createFixtures({ seed: "3c-export" });
 
 const REVIEW = "rev_export";

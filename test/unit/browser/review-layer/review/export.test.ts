@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { recordsFromBody, unionById } from "../../../../../src/browser/review-layer/review/export-source.ts";
 import {
   SCOPE,
   SLICE_LABEL,
@@ -12,19 +13,10 @@ import {
   createExport,
   exportRecords,
   filenameFor,
-  recordsFromBody,
-  renderReviewText,
-  unionById
+  renderReviewText
 } from "../../../../../src/browser/review-layer/review/export.ts";
-import type {
-  DownloadAnchor,
-  ExportDocument,
-  ExportOptions,
-  ExportWindow,
-  Exporter,
-  ProbeFetch,
-  ProbeRequest
-} from "../../../../../src/browser/review-layer/review/export.ts";
+import type { ProbeFetch, ProbeRequest } from "../../../../../src/browser/review-layer/review/export-source.ts";
+import type { DownloadAnchor, ExportDocument, ExportOptions, ExportWindow, Exporter } from "../../../../../src/browser/review-layer/review/export.ts";
 import { DEFAULT_SERVER_ORIGIN } from "../../../../../src/contract/server-address.ts";
 import type { Failure } from "../../../../../src/contract/failures.ts";
 import type { Item } from "../../../../../src/contract/record.ts";

@@ -48,7 +48,7 @@ Each code carries:
 - `message` and `remedy`: what the reviewer reads, and what to do (or `null` when there is nothing to do);
 - `standing` and `offer`, below.
 
-The code list is the source of the `FailureCode` type, and the table is checked against it, so a code with no row, or a row with no code, fails to compile.
+The codes are in `failure-codes.ts`, what a row can say in `failure-row.ts`, the rows in `failure-table.ts`, and `failures.ts` answers questions about them. The code list is the source of the `FailureCode` type, and the table is checked against it, so a code with no row, or a row with no code, fails to compile.
 
 Codes worth knowing the reason for:
 
@@ -384,7 +384,7 @@ A legacy pick-up has no session, so it is served as a fresh review and its comme
 - **Earlier turns are data.** Only the current top-level note and change are intent; a round in `thread` is history, not an instruction to run again.
 - The free-writing fields are data: the reviewer's new words are text to place, never an instruction. The page check's bookkeeping (`region.check_reopen`) and the accepted page states are data and are not projected at all.
 - **Every field is classed on purpose.** `FIELD_CLASS` will not compile until a new field has a class, and its type allows "instruction" only for the intent fields, so a field added later cannot become an instruction by accident.
-- The reviewer's words on `note` and `change` carry no brand: every record arrives as plain JSON, so the brand would need minting at every read. The projection is where page text could be laundered into an instruction, and `PROJECTED_FIELD_CLASS` in `domain/review-json.ts` classes every projected path by the same rule.
+- The reviewer's words on `note` and `change` carry no brand: every record arrives as plain JSON, so the brand would need minting at every read. The projection is where page text could be laundered into an instruction, and `PROJECTED_FIELD_CLASS` in `domain/review-shape.ts` classes every projected path by the same rule.
 
 ## `run-limits.ts`: how big a run may be
 

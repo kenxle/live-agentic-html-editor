@@ -96,6 +96,9 @@ import * as agentLiveness from "../../../src/contract/agent-liveness.ts";
 import * as choice from "../../../src/contract/choice.ts";
 import * as errorBody from "../../../src/contract/error-body.ts";
 import * as events from "../../../src/contract/events.ts";
+import * as failureCodes from "../../../src/contract/failure-codes.ts";
+import * as failureRow from "../../../src/contract/failure-row.ts";
+import * as failureTable from "../../../src/contract/failure-table.ts";
 import * as failures from "../../../src/contract/failures.ts";
 import * as fieldClass from "../../../src/contract/field-class.ts";
 import * as flush from "../../../src/contract/flush.ts";
@@ -123,8 +126,10 @@ import * as cleanMarkup from "../../../src/domain/clean-markup.ts";
 import * as comparison from "../../../src/domain/comparison.ts";
 import * as embeddedValue from "../../../src/domain/embedded-value.ts";
 import * as formatting from "../../../src/domain/formatting.ts";
+import * as gestureHints from "../../../src/domain/gesture-hints.ts";
 import * as gestures from "../../../src/domain/gestures.ts";
 import * as htmlSyntax from "../../../src/domain/html-syntax.ts";
+import * as historyKeys from "../../../src/domain/history-keys.ts";
 import * as itemRevisions from "../../../src/domain/item-revisions.ts";
 import * as itemStatus from "../../../src/domain/item-status.ts";
 import * as mint from "../../../src/domain/mint.ts";
@@ -136,11 +141,13 @@ import * as revert from "../../../src/domain/revert.ts";
 import * as reviewBounds from "../../../src/domain/review-bounds.ts";
 import * as reviewJson from "../../../src/domain/review-json.ts";
 import * as reviewPages from "../../../src/domain/review-pages.ts";
+import * as reviewShape from "../../../src/domain/review-shape.ts";
 import * as reviewText from "../../../src/domain/review-text.ts";
 import * as runBlocks from "../../../src/domain/run-blocks.ts";
 import * as runCheck from "../../../src/domain/run-check.ts";
 import * as runMatch from "../../../src/domain/run-match.ts";
 import * as runRecord from "../../../src/domain/run-record.ts";
+import * as sendKey from "../../../src/domain/send-key.ts";
 import * as stampSource from "../../../src/domain/stamp-source.ts";
 import * as subject from "../../../src/domain/subject.ts";
 import * as text from "../../../src/domain/text.ts";
@@ -187,8 +194,8 @@ const ALL = {
     createEditing: (options: Omit<EditingOptions, "store"> & Partial<Pick<EditingOptions, "store">>): Editing =>
       editing.createEditing({ store: shared, ...options })
   },
-  failures: { ...failures },
-  gestures: { ...gestures },
+  failures: { ...failureCodes, ...failureRow, ...failureTable, ...failures },
+  gestures: { ...gestures, ...sendKey, ...gestureHints, ...historyKeys },
   highlight: {
     ...highlight, ...highlightNames, ...surfaceNames, ...wholePaint, ...passingMarks, ...typingFence,
     ...sendButton, ...lockedControls
@@ -205,7 +212,7 @@ const ALL = {
     ...replay, ...replayContext, ...settling, ...mutationGate, ...recordCompare, ...splitRegion, ...conflicts,
     ...conflictAnswer, ...applyRecord, ...pageCheck
   },
-  review_format: { ...reviewJson, ...reviewText, ...reviewBounds, ...reviewPages },
+  review_format: { ...reviewShape, ...reviewJson, ...reviewText, ...reviewBounds, ...reviewPages },
   selection: { ...selection },
   store: { ...store, shared },
   sync: {

@@ -21,7 +21,7 @@ const path = require("node:path");
 
 const protocol = require("../../src/contract/events.ts");
 const record = Object.assign({}, require("../../src/contract/record.ts"), require("../../src/contract/field-class.ts"), require("../../src/domain/item-revisions.ts"));
-const reviewFormat = require("../../src/domain/review-json.ts");
+const reviewFormat = require("../../src/domain/review-shape.ts");
 const logModule = require("../../src/server/store/event-log.ts");
 const projectionModule = require("../../src/server/store/review-projection.ts");
 const routes = Object.assign({}, require("../../src/server/http/routes.ts"), require("../../src/server/http/route-match.ts"));

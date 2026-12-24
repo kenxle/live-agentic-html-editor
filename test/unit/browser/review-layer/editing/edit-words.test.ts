@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import * as words from "../../../../../src/browser/review-layer/editing/edit-words.ts";
-import { GESTURE, TABLE } from "../../../../../src/domain/gestures.ts";
+import { TABLE } from "../../../../../src/domain/gesture-hints.ts";
+import { GESTURE } from "../../../../../src/domain/gestures.ts";
 
 test("the bar says Editing for every edit", () => {
   assert.equal(words.LABEL_EDITING, "Editing");

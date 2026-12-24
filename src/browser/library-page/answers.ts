@@ -4,7 +4,7 @@
 
 import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
-import type { FailureCode } from "../../contract/failures.ts";
+import type { FailureCode } from "../../contract/failure-codes.ts";
 import type { HandOver } from "../../contract/library-list.ts";
 import { isLaheSiteUrl, isLoopbackHttpUrl } from "./addresses.ts";
 import { liveAgent } from "./agents.ts";

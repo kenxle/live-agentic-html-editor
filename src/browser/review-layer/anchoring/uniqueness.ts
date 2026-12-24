@@ -2,7 +2,7 @@
  * read-when: Changing the rule that decides whether an anchor match is safe to write to.
  */
 
-import type { FailureCode } from "../../../contract/failures.ts";
+import type { FailureCode } from "../../../contract/failure-codes.ts";
 import { normalizeText } from "../../../domain/text.ts";
 
 export const MATCH = { EXACT: "exact", CONTAINS: "contains", STRUCTURE: "structure" } as const;

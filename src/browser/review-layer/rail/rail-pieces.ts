@@ -2,7 +2,7 @@
  * read-when: A control of the rail does the wrong thing when it is pressed.
  */
 
-import type { SendKey } from "../../../domain/gestures.ts";
+import type { SendKey } from "../../../domain/send-key.ts";
 import type { ActiveFilter, PillSpot } from "../storage/preferences.ts";
 import type { ChipRows } from "./chip-rows.ts";
 import type { CopyResult } from "./clipboard.ts";
