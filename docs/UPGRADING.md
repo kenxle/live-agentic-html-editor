@@ -63,8 +63,8 @@ http://docs.features.my-plan.lahe.localhost:1483/brief.md
    npm run install-skills
    ```
 
-2. **Keep the helper running.** Run this yourself in a terminal (an agent
-   asks you to run it):
+2. **Keep the helper running.** Type this yourself in a terminal (an agent
+   asks you to type `! lahe install`):
 
    ```sh
    lahe install          # Windows: node bin/lahe.js install

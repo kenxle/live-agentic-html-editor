@@ -91,7 +91,7 @@ async function run(argv, deps) {
   if (args.action === "show" && !isTTY) {
     err(
       "lahe menubar show needs a terminal: only a person brings back an icon they hid.\n" +
-        "An agent asks its human to run `lahe menubar show` in their own terminal window.\n"
+        "An agent asks the human to type `! lahe menubar show`.\n"
     );
     return 1;
   }

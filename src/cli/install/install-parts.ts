@@ -83,7 +83,7 @@ export const USAGE: string = [
   "",
   "  install    start the helper at login and restart it if it stops, so a document's address",
   "             keeps working after a session closes, after idle time, and after a reboot.",
-  "             Run it yourself in a terminal; an agent asks you to run it.",
+  "             Run it yourself in a terminal; an agent asks you to type `! lahe install`.",
   "  uninstall  remove that. `lahe review` goes back to starting the helper on demand.",
   "",
   "  --port-80     macOS: forward this computer's own port 80 to the pages port, so addresses",
@@ -222,7 +222,7 @@ export function prepare(command: InstallCommand, argv: readonly string[], stream
   if (!(seams.isTTY ?? (process.stdin.isTTY && process.stdout.isTTY))) {
     return refuse(
       " needs a terminal: it changes what starts when you log in, so a person runs it.\n" +
-        "An agent asks its human to run `lahe " + command + "` in their own terminal window."
+        "An agent asks the human to type `! lahe " + command + "`."
     );
   }
   const uid = seams.uid === undefined ? (process.getuid?.() ?? null) : seams.uid;
