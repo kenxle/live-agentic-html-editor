@@ -38,14 +38,10 @@ function textOf(value: unknown, otherwise: string): string {
   return typeof value === "string" && value !== "" ? value : otherwise;
 }
 
-const NOT_KNOWN = "pages     the helper did not answer just now, so where it serves pages is not known. Run this again";
-
-export async function pagesLines(
-  ready: JsonObject | null,
-  server: ServerSeen,
-  ourServerIsStarting: () => Promise<boolean> = () => Promise.resolve(false)
-): Promise<readonly string[]> {
-  if (isSilent(server)) return [NOT_KNOWN, ""];
+export async function pagesLines(ready: JsonObject | null, server: ServerSeen): Promise<readonly string[]> {
+  if (isSilent(server)) {
+    return ["pages     the helper did not answer just now, so where it serves pages is not known. Run this again", ""];
+  }
   const pages = ready?.["pages"];
   if (server === "up" && isJsonObject(pages) && Number.isInteger(pages["port"])) {
     const forward = isJsonObject(pages["port_free"]) ? pages["port_free"] : {};
@@ -65,7 +61,6 @@ export async function pagesLines(
   }
   const port = configuredPagesPort();
   if (await portTaken(port)) {
-    if (await ourServerIsStarting()) return [NOT_KNOWN, ""];
     return [
       "pages     port " + String(port) + " is taken by another program, so a helper started now could not serve pages.",
       "          Free that port, then run lahe review again.",

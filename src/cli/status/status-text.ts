@@ -97,7 +97,7 @@ export function reviewLines(
   const { read, items, open, endedAt, liveness } = look;
   const counts = countsOf(items, open);
   const lines = [
-    "review " + read.id + (read.unanswered ? "  (helper not answering for this review)" : ""),
+    "review " + read.id + (read.server === null ? "  (helper not answering for this review)" : ""),
     "  page      " + (pageLabels(look).join(", ") || "none yet"),
     "  items     " + String(counts["total"]) + " total: " + String(counts["unanswered_ready"]) + " ready for you, " +
       String(counts[STATE.HANDLED]) + " handled, " + String(counts[STATE.NOT_HANDLED]) + " not handled"
