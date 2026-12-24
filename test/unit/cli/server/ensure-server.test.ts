@@ -3,6 +3,7 @@
  */
 
 import assert from "node:assert/strict";
+import childProcess from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
@@ -132,18 +133,24 @@ describe("a start", () => {
     limits(t, { tryMs: 100, totalMs: 300 });
     const dir = folder(t);
     const silent = await listening(t, () => undefined);
+    const spawns = t.mock.method(childProcess, "spawn");
     const ensured = await ensureServer(dir, silent.port);
     assert.match(why(ensured), /is there and did not answer/);
     assert.equal(ensured.state === "failed" ? ensured.because : null, "unanswered");
-    assert.equal(serversOn(dir).length, 0);
+    assert.equal(spawns.mock.callCount(), 0);
   });
 
   test("another folder's server that took the port ends the wait, and the process that was started", async (t) => {
     slowNode(t, 1500);
     const dir = folder(t);
-    const other = await listening(t, says(folder(t)));
+    const others = says(folder(t));
+    const other = await listening(t, (response, nth, request) => {
+      response.on("finish", () => void other.close());
+      others(response, nth, request);
+    });
     assert.match(why(await ensureServer(dir, other.port, NOBODY)), /uses a different state folder than/);
     await until(() => serversOn(dir).length === 0, "the started process to end");
+    assert.equal(fs.existsSync(path.join(dir, "service.json")), false, "it did not take the port that is free again");
   });
 
   test("the menu's Stop holds: nothing is started, and an old server is not stopped first", async (t) => {

@@ -167,15 +167,22 @@ describe("lahe install", { concurrency: 3 }, () => {
     assert.ok(await ownHelper(w.dir, first.port));
   });
 
-  test("changes nothing when somebody else holds the port", async (t) => {
+  test("changes nothing when somebody else holds the port: the login item of before stays", async (t) => {
     const w = folder(t);
     const stranger = http.createServer((req, res) => { res.end("hello"); });
     await new Promise((resolve) => stranger.listen(0, "127.0.0.1", resolve));
     t.after(() => new Promise((resolve) => { stranger.close(resolve); stranger.closeAllConnections(); }));
-    const mac = launchd(t, w, stranger.address().port);
+    const port = stranger.address().port;
+    const mac = launchd(t, w, port);
+    const label = "lahe-test-" + process.pid;
+    const item = loginItem.describe({ system: "macos", label, home: path.join(w.root, "home"), uid: 501, node: process.execPath, entry: BIN, port, stateDir: w.dir });
+    loginItem.writeItem(item);
+    const record = { system: "macos", label, login_item: item.path, port, state_dir: w.dir };
+    loginItem.writeInstall(w.dir, record);
     assert.equal(await mac.run(installCommand), 1);
     assert.match(mac.said(), /something on 127\.0\.0\.1:\d+ is not this state folder's helper\. Stop it, or install with --port <n>/);
     assert.equal(mac.seen.starts, 0);
-    assert.equal(loginItem.readInstall(w.dir), null);
+    assert.ok(fs.existsSync(item.path));
+    assert.deepEqual(loginItem.readInstall(w.dir), record);
   });
 });
