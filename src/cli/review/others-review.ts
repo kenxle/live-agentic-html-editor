@@ -8,7 +8,7 @@ import { DEFAULT_PORT } from "../../contract/helper-address.ts";
 import { PAGES, siteOrigin } from "../../contract/site-addresses.ts";
 import { LEGACY_ID } from "../../server/sessions/agent-sessions.ts";
 import type { AgentSession, SessionStore } from "../../server/sessions/agent-sessions.ts";
-import { isListening } from "../../server/sessions/liveness.ts";
+import { agentIsThere } from "../../server/sessions/monitor-holder.ts";
 import type { Holder } from "../../server/sites/file-review.ts";
 import { linkAddressFor } from "../../server/sites/page-files.ts";
 import { readyOrNull } from "../../server/store/ready-reading.ts";
@@ -75,7 +75,7 @@ function whoseItIs(session: AgentSession | null, owner: string): string {
 
 function whatToDo(store: SessionStore, owner: string): readonly string[] {
   if (owner === LEGACY_ID) return ["It is from before agent sessions. To work on it, pick it up from the Library."];
-  if (isListening(store, owner, Date.now())) {
+  if (agentIsThere(store, owner, Date.now())) {
     return [
       "That session's agent is listening right now. Ask your human before doing anything else with this page:",
       "handing a session to another agent is theirs to ask for."

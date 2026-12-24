@@ -91,7 +91,9 @@ function putDoc(options) {
 
 function errorsOn(page) {
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  // A recursion that ran out of stack was seen once in Firefox and never again,
+  // and its message alone says nothing. So that one is kept with its stack.
+  page.on("pageerror", (error) => errors.push(/recursion|call stack/i.test(error.message) ? String(error.stack || error.message) : error.message));
   return errors;
 }
 
@@ -268,10 +270,15 @@ test.describe("a page that takes the host away", () => {
       window.__lahe.handle.tab().focusNote();
     });
     await page.keyboard.type("Half a thought");
-    await page.evaluate(() => {
-      window.__lahe.rail.tabBody("active").scrollTop = 150;
-    });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    // Firefox scrolls to the caret some frames after a key, over a position set
+    // in between. So it is set until it stays.
+    const setScroll = () =>
+      page.evaluate(async () => {
+        window.__lahe.rail.tabBody("active").scrollTop = 150;
+        for (let frames = 0; frames < 2; frames += 1) await new Promise(requestAnimationFrame);
+        return window.__lahe.rail.railState().scroll;
+      });
+    await expect.poll(setScroll).toBe(150);
     const before = await page.evaluate(() => ({ rail: window.__lahe.rail.railState().scroll, box: window.__lahe.rail.activeElementInfo() }));
     expect(before.rail).toBe(150);
     expect(before.box.value).toBe("Half a thought");

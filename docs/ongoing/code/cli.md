@@ -5,11 +5,29 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/cli/`: the commands
 
-The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/`, `library/`, `install/`, `reply/` and `hook/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
+`src/cli/` is one project of ES modules. `main.ts` routes a command, `commands/<name>.ts` parses, calls and prints, and each folder beside them does one command's work. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 A person and an agent read "helper" for the server. Slice W1 changes that.
 
-`command.ts` and `clone.ts` belong one folder up. They stay in `server/` until `src/cli/` itself holds ES modules, because the old files beside them are CommonJS.
+`command.ts` and `clone.ts` are in `server/`, where every folder already imports them from.
+
+## `main.ts`: one command, its own files
+
+`COMMANDS` loads a command's module with `import()` when it runs, and a command loads what only one of its actions needs in the same way. The Stop hook runs at the end of every agent turn, so what it loads is time a person waits. `test/unit/cli/entry/loads.test.ts` counts the files of `lahe --help`, `lahe hook stop` and one drain.
+
+`bin/lahe.js` stays CommonJS that a very old Node can read, and reaches `main.ts` with `require`. That works while no module below it has a top-level `await`, which lint bans.
+
+A command sets an exit code and returns. It must leave nothing open that keeps the process alive, and it never ends the process itself, so output still being written is not cut.
+
+## The old paths
+
+`index.js`, `ask_helper.js`, `codex_monitor.js` and `commands/<name>.js` only hand on, for the tests written for the CommonJS commands, until F1. Some add names those tests read. An ES module's exports cannot be written to, so a test that replaced a function hands its own in instead.
+
+## `serve/`
+
+`lahe serve` on a port that is taken prints what the other program says of itself, escaped (`visible`): a terminal obeys what is in between the words. The menu's Stop is read before anything is stopped, so `--restart` does not stop a server that it then may not start.
+
+The server's own code is loaded only when this process is going to serve.
 
 ## `server/`: there, busy, or not there
 
@@ -134,9 +152,69 @@ A file whose page already belongs to a notes review stays a notes page, whicheve
 
 ## `library/`
 
+`openLibrary` takes the start of the server as its last argument. The command hands it `ensureServer`, and a test hands it its own.
+
 `lahe library` without `--session` makes a new session every time. It cannot tell one agent from another, and an agent that got another one's session would have its monitor refused. It prints the address and opens no browser.
 
 **`serve-request.ts`** reads the document's path itself and hands it to `lahe review` as one argument, without a shell: the path is what a page recorded. A review from before sessions is served only when the recorded file is there, is the person's own, and holds that review's script line. A page can record any path with its own token; it cannot write its line into that file.
+
+## `status/drain.ts`
+
+The drain is what an agent acts on, so it must not be quiet about what it could not read. A drain over a review that would not open printed nothing and exited 0, and the agent took that for "nothing waits". Now the review is named, and the exit code says so. A `meta.json` that cannot be read counts too: without it nobody can tell whose the review is, and leaving it out would be the same silence.
+
+Reading marks nothing: work is listed until an answer lands, so a missed wake costs nothing. An ended review is the one thing that never stops being true, so it is written down who was told.
+
+The marks come after the output. A drain that never reached its reader has told nobody.
+
+**The ledger of ended reviews** is one for each session, shared by the monitor (`woke`) and the drain (`drained`), each mark with the handoff's number. A takeover keeps the session id, so without the number the old agent's marks would hide an ending from the new one. While work is left in an ended review every drain says that it ended: an agent can be compacted or cut off in the middle of a batch. So `drained` is written only by a drain that shows the ending with nothing open in it.
+
+`drain()` answers data and a `commit()`. The command prints and commits. The monitor calls `drain()` itself, with `reader: "monitor"`, so the two cannot disagree about what waits. It marks no activity: a monitor that looks is not an agent at work.
+
+## `watch/`: one monitor
+
+Two monitors give one comment to an agent twice. `monitor.json` says who watches, and a process number alone does not prove it: the system gives numbers out again. A program that has the number now began after the heartbeat was written (`monitor-holder.ts`, in [server-sessions.md](server-sessions.md)).
+
+**The heartbeat has a timer of its own.** It was written once a loop. A slow look, or `--interval 60`, let it go stale, and a second monitor started beside the first.
+
+**Two that start at once.** Each reads the file before each heartbeat, and never writes over another live monitor. The one that finds another ends. At most one of the two does: the one that ends never writes again, so the other cannot find it. Before work is handed over the file is read once more. What is left is a stall between that read and the line, in one of two monitors that both started within the same few file calls. A lock would close it, and would keep a session unwatched when its holder dies.
+
+**It ends for four reasons,** and each has a number the host acts on. A file that could not be read is none of them, nor is a server that is silent, busy or gone. It says such a thing once for each start, and looks again. Nothing is handed over for a session whose record cannot be read, because nobody can say whose the session is. At the start it waits for such a record too.
+
+**The line first, then the marks.** The line is written with a call that fails when it was not written (`writeNow`); `process.stdout.write` says so only later, and the work was then marked as told. A full disk is tried again. A reader that is gone (`EPIPE`) ends the monitor as an error, with nothing marked: nobody is there to be told.
+
+**When a monitor ends with work,** for a while nobody watches and no command has run. The agent is there: it was just woken. That is a fact of its own, with a file of its own, `handed-over.json`. It is not "at work": a rail that said so would hold back the alarm about an agent that died.
+
+**`told-items.ts`.** What an agent was told at this handoff is in `delivered.json`, and it is only what waits now. Two things would wake an agent twice for one revision, and are handled: a list that cannot be read just now (that look tells nothing), and an item whose review could not be read when the list was written again (its key is kept). An item that was answered and comes back at the same revision wakes the agent again, as it always did.
+
+**`watched-reviews.ts`** remembers who owns each review between looks, so a quiet look opens the `meta.json` of its own session only. `cost.test.ts` counts it at 500 and 5,000 reviews.
+
+## `watch/codex-*`: Codex
+
+A model turn that waits for a monitor keeps Codex from restarting. So a process waits outside the turn and puts one message into Codex's own queue. It is detached and outlives the command. It ends when it has handed work over, when its last session closes or changes hands, and when `codex-monitors/<conversation>.json` names another process.
+
+**"Cannot tell" is an answer of its own.** When Codex was cut off while it took the message, nobody knows whether it has it. Asking again at once is how an agent got the same wake ten times. Nothing is marked, the log says so, and Codex is asked again after 5 minutes. A refusal is asked about after 15 seconds, 30, and so on up to 5 minutes. Codex has 60 seconds. One that ignores the signal to stop is not waited for.
+
+**The lock** serializes starting, adding a session and handing over. The watcher keeps it from the moment it asks Codex until it has ended; otherwise a session could be added to a watcher that is about to leave. So a command waits for it longer than Codex may take (80 seconds). It is a hard link to a finished file, because every system has those, and a process that dies leaves no empty lock. It is taken over only when its process has ended or its number is another program's, never for its age.
+
+**A watcher that is slow to start is left running.** The command says that it timed out. The next one finds the watcher, or starts one, and then the heartbeat decides.
+
+The process runs from `watch/codex-worker.ts`, which starts when Node runs that file. `codex_monitor.js` does the same for a command that was started before the move. The check for processes that a test left behind looks for both paths.
+
+## `status/read-reviews.ts`
+
+With a server, 8 reviews are asked about at a time, each lane with its own allowance of time, so one slow answer does not use up the time of the others. With none, the log is folded, not `review.json` read: `review.json` holds no drafts, and `status` counts them.
+
+The server proves itself before it gets a token: `isOnRecord`, once for a command, and again after a request that failed. `service.json` stays after a crash, and its process number can belong to another program by then. That program's empty answer would hide work, so an unproved server is not believed either: the review is read from the disk. An answer is taken up to 64 MB and no redirect is followed.
+
+`status` takes the server's port and each review's token from `service.json` (`service-list.ts`). The list leaves that file in CLI-6, and this is the one place that reads it.
+
+## `session/`
+
+**Two takeovers at the same moment.** Both read the same number and both wrote the next one, so both agents were told that the session is theirs, and `--handoff-rev` could not tell them apart. Each number is now claimed by a line in `handoffs.log` in the session's folder, and the first line with a number has it. The later takeover wins, and the first one's monitor ends as after any takeover. A number is given once, also when a takeover has to be written again. When the line cannot be written the takeover goes on without it: a full disk must not keep a person from handing work over.
+
+`list` reads `review.json` when the log is no newer. It folded every log of every review, which was 43,000 reads at 5,000 reviews.
+
+**A takeover holds.** A rename in another process could read the old record, then write it back over a takeover, and the old monitor went on. `setName` reads the record again just before its file goes into place, and `takeover` looks once more before it prints.
 
 ## `install/`: `lahe install` and `lahe uninstall`
 

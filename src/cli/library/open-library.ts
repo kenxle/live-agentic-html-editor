@@ -14,14 +14,11 @@ import { commandBlock } from "../../server/sessions/command-block.ts";
 import { readyOrNull } from "../../server/store/ready-reading.ts";
 import { flagFor, readyPath } from "../../server/store/state-dir.ts";
 import type { Streams } from "../server/command.ts";
+import type { Ensured } from "../server/ensure-server.ts";
 import { libraryUrl } from "./library-address.ts";
 import type { PrintArgs } from "./library-args.ts";
 
-export interface Started {
-  readonly started: boolean;
-  readonly keptForReviewer?: string | null | undefined;
-}
-export type StartServer = (dir: string, port: number, options: { readonly session: string }) => Promise<Started>;
+export type StartServer = (dir: string, port: number, options: { readonly session: string }) => Promise<Ensured>;
 
 function whyOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -61,19 +58,22 @@ export async function openLibrary(args: PrintArgs, dir: string, streams: Streams
     if (isNew) store.close(session);
     return stop(why, CLI_EXIT.HELPER_UNREACHABLE);
   };
-  let started: Started;
+  let ensured: Ensured;
   try {
-    started = await start(dir, args.port ?? DEFAULT_PORT, { session });
+    ensured = await start(dir, args.port ?? DEFAULT_PORT, { session });
   } catch (error) {
     return giveBack(whyOf(error));
   }
+  if (ensured.state === "failed") return giveBack(ensured.why);
+  const started = ensured.change === "started" || ensured.change === "replaced";
+  const keptForReviewer = ensured.change === "kept" ? ensured.sentence : null;
   const ready = readyOrNull(dir);
   if (ready === null) return giveBack("the helper is up but " + readyPath(dir) + " names no port");
   writeAttach(dir, session, nowMs);
   const url = libraryUrl(ready);
   const attached = createQueue({ dir }).readAttached(nowMs);
   if (args.json) {
-    streams.out(JSON.stringify({ url, attached, helper_started: started.started, session, session_created: isNew }) + "\n");
+    streams.out(JSON.stringify({ url, attached, helper_started: started, session, session_created: isNew }) + "\n");
     return CLI_EXIT.OK;
   }
   const again = "            next time, run: lahe library --session " + session + stateDirFlag(flagFor(dir)) + "\n";
@@ -81,7 +81,7 @@ export async function openLibrary(args: PrintArgs, dir: string, streams: Streams
     (isNew ? "session   " + session + "  (started for this agent)\n" + again : "") +
       "Library   " + url + "\n" +
       "attached  " + whoIsThere(attached) + "\n" +
-      (started.keptForReviewer ? "helper    " + started.keptForReviewer + "\n" : "") +
+      (keptForReviewer ? "helper    " + keptForReviewer + "\n" : "") +
       "open it   open " + url + "\n" +
       (isNew ? commandBlock({ dir, session }) : "")
   );

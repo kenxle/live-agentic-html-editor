@@ -133,14 +133,16 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | Today | Target | Slice |
 | --- | --- | --- |
 | `ask_helper.js`, the starts and stops in `commands/session.js`, `serve.js` and `add.js` | `cli/server/`: `ask-server.ts`, `find-server.ts`, `ensure-server.ts`, `stop-server.ts`, `last-close.ts`, `port-holder.ts`; `command.ts` and `clone.ts`, which move to `cli/` in CLI-6 | CLI-1 |
+| the rest of `commands/status.js` and `session.js` | `cli/status/` and `cli/session/`, with the two old files calling them until CLI-6 | CLI-2 |
 | `commands/install.js` | `cli/install/`: `install-parts.ts`, `run-install.ts`, `login-item-step.ts`, `address-setup.ts`, `icon.ts`, `accounts.ts`, `interruption.ts` | CLI-5 |
 | `commands/reply.js` | `cli/reply/`: `reply-args.ts`, `reply-rules.ts`, `reply-batch.ts`, `write-replies.ts`, `run-reply.ts` | CLI-5 |
 | `commands/hook.js` | `cli/hook/`: `transcript.ts`, `stop-decision.ts`, `run-hook.ts` | CLI-5 |
 | `index.js` | `cli/main.ts` | CLI |
-| `codex_monitor.js` | `cli/codex-monitor.ts` | CLI |
+| `commands/monitor.js`, `codex_monitor.js` | `cli/watch/`: `watch-args.ts`, `run-watch.ts`, `watch-set.ts`, `watch-loop.ts`, `watched-reviews.ts`, `told-items.ts`, `wake-line.ts`, `codex-start.ts`, `codex-worker.ts`, `codex-queue.ts`, `codex-registry.ts`; `server/sessions/monitor-holder.ts`, `handed-over.ts` | CLI-3 |
 | `commands/add.js` | `cli/add/`: `add-options.ts`, `target.ts`, `pick-review.ts`, `record-review.ts`, `layer-copy.ts`, `remove-line.ts`, `add-page.ts`, `add-text.ts`; `cli/reviews/review-index.ts`; `cli/server/ask-ours.ts` | CLI-4 |
 | `commands/review.js`, `write.js` | `cli/review/`: `review-options.ts`, `open-review.ts`, `others-review.ts`, `site-plan.ts`, `bind-site.ts`, `retire.ts`, `notes-path.ts`, `review-text.ts` | CLI-4 |
 | `commands/library.js` | `cli/library/`: `library-args.ts`, `library-address.ts`, `open-library.ts`, `serve-request.ts`, `answer-request.ts` | CLI-4 |
+| `commands/serve.js`, `style.js`, `menubar.js`, what is left of them | `cli/serve/`: `run-serve.ts`, `restart.ts`, `foreground.ts`; `cli/style/run-style.ts`; `cli/menubar/run-menubar.ts` | CLI-6 |
 | `commands/*.js` (13 files) | `cli/commands/<name>.ts` | CLI |
 
 ## Outside `src/`

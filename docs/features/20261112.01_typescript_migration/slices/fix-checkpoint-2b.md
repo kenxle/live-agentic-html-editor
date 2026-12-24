@@ -81,3 +81,11 @@ Three intermittent failures, none among the eleven and none fixed here.
 - The worktree named `clean` in the session's scratch folder.
 - The rest of that scratch folder: logs, small scripts and copies of two source files.
 - `test-results/` in the checkout.
+
+## After the review
+
+The orchestrator read every change and joined main (nothing conflicted; both bundles rebuilt). All eleven are accepted as they are.
+
+- **The recursion in Firefox** ("What is left", 1): the rail's drawing was read and holds no loop, and nothing is guessed. `errorsOn` in `start_and_stop.spec.js` now keeps the stack of such an error, so the next time it says where it was. On the board as LAHE-firefox-recursion-once.
+- **The pane's scroll in Firefox** ("What is left", 2) is mended: Firefox scrolls to the caret some frames after a key, over the position the test had set. The test now sets it until it stays. It failed on the Mac before the change; after it, 60 repeats in Firefox passed.
+- **The redraws in WebKit** ("What is left", 3) are on the board as LAHE-redraw-pass-webkit-flake.

@@ -4,8 +4,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { isJsonObject } from "../../contract/json-object.ts";
 import { LEGACY_ID } from "../sessions/agent-sessions.ts";
+import { findJson, whyOf } from "./found-file.ts";
 import { metaPath, reviewsRoot } from "./state-dir.ts";
 
 export const SLICE = 256;
@@ -15,6 +15,7 @@ export type Claims = Readonly<Partial<Record<string, { readonly agent_session_id
 export interface ReviewOwners {
   owners(dir: string, ids: readonly string[]): ReadonlySet<string>;
   ownedBy(dir: string, sessionId: string, ids: readonly string[], claims?: Claims | null): string[];
+  unread(): readonly { readonly id: string; readonly why: string }[];
 }
 
 interface Seen {
@@ -30,6 +31,7 @@ export function fileKey(file: string): string | null {
 
 export function createReviewOwners(): ReviewOwners {
   const seen = new Map<string, Seen>();
+  const failed = new Map<string, string>();
   let turn = 0;
 
   function look(dir: string, root: string, reviewId: string): string | null {
@@ -38,14 +40,26 @@ export function createReviewOwners(): ReviewOwners {
     if (key !== null && held?.key === key) return held.owner;
     let owner: string | null = null;
     try {
-      const meta: unknown = JSON.parse(fs.readFileSync(metaPath(dir, reviewId), "utf8"));
-      const named = isJsonObject(meta) ? meta["agent_session_id"] : null;
+      const meta = findJson(metaPath(dir, reviewId));
+      if (meta.state === "unreadable") failed.set(reviewId, meta.why);
+      if (meta.state !== "read") key = null;
+      const named = meta.state === "read" ? meta.value["agent_session_id"] : null;
       owner = typeof named === "string" ? named : null;
     } catch {
       key = null;
     }
     seen.set(reviewId, { key, owner });
     return owner;
+  }
+
+  function lookNow(dir: string, root: string, reviewId: string): string | null {
+    try {
+      return look(dir, root, reviewId);
+    } catch (error) {
+      failed.set(reviewId, whyOf(error));
+      seen.delete(reviewId);
+      return null;
+    }
   }
 
   function forgetUnlisted(ids: readonly string[]): void {
@@ -66,7 +80,9 @@ export function createReviewOwners(): ReviewOwners {
       forgetUnlisted(ids);
       return out;
     },
+    unread: () => [...failed].map(([id, why]) => ({ id, why })),
     ownedBy(dir, sessionId, ids, claims) {
+      failed.clear();
       if (ids.length === 0) return [];
       const root = reviewsRoot(dir);
       const from = turn % ids.length;
@@ -80,9 +96,9 @@ export function createReviewOwners(): ReviewOwners {
           held.owner === LEGACY_ID ||
           claims?.[id]?.agent_session_id === sessionId ||
           (index - from + ids.length) % ids.length < SLICE
-            ? look(dir, root, id)
+            ? lookNow(dir, root, id)
             : held.owner;
-        return (owner ?? LEGACY_ID) === sessionId;
+        return (owner ?? LEGACY_ID) === sessionId && !failed.has(id);
       });
       forgetUnlisted(ids);
       return mine;

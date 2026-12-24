@@ -83,6 +83,21 @@ test("a live monitor listens however old its heartbeat, a recent command works, 
   assert.equal(said(seen.agentOn("legacy", w.now)), "none");
 });
 
+test("an agent that was just handed work is working for ten minutes, without a monitor or a command", (t) => {
+  const w = world(t);
+  const given = (id: string, agoMs: number, rev = 0): void => {
+    w.session(id);
+    w.put(id, "handed-over.json", { at: new Date(w.now - agoMs).toISOString(), handoff_rev: rev });
+  };
+  given("s_woken", 9 * MINUTE);
+  given("s_long_ago", 11 * MINUTE);
+  given("s_moved", MINUTE, 1);
+  const seen = w.seen();
+  assert.deepEqual(["s_woken", "s_long_ago", "s_moved"].map((id) => said(seen.agentOn(id, w.now))), ["working s_woken", "none", "none"]);
+  const woken = seen.agentOn("s_woken", w.now);
+  assert.equal(woken.state === "watching" ? woken.agent.last_active : null, new Date(w.now - 9 * MINUTE).toISOString());
+});
+
 test("a heartbeat from before the computer started is nobody's", (t) => {
   const w = world(t);
   w.session("s1");

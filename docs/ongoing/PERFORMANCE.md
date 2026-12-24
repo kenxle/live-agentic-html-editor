@@ -391,6 +391,17 @@ One quiet poll of a session with 2 reviews, on a state folder of about 7,200:
 
 A monitor's first poll still reads every review once.
 
+With eight reviews in the session a quiet poll reads 32 files, and the number is the
+same among 500 reviews and among 5,000 (`test/unit/cli/watch/cost.test.ts`).
+
+`lahe status` and `lahe session list`, on made-up folders of 500 and 5,000
+reviews with eight in the session (`test/unit/cli/status/cost.test.ts`).
+
+| Command | What it reads |
+| --- | --- |
+| A session's drain | each `meta.json` once, and only the session's own logs |
+| `session list` | each `meta.json` once and each `review.json`; a log only when it is newer than its `review.json`. It folded every log of every review before |
+
 ## Open items
 
 Still over budget at this size, each a row on the [board](../BULLETIN.md):
@@ -401,10 +412,9 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   page, took about 0.4 s with pandoc inside it. pandoc now runs beside the
   helper; the rest of that fold has not been measured again.
 
-- **A plain `lahe status`** asks the helper about every review, one after
-  another. It took 5 to 8 minutes on 7,300, nearly all of it waiting: about 13 s
-  of CPU in the command and 7 s in the helper. Asking about several at once, or
-  one request for all of them, would shorten it.
+- **A plain `lahe status`** asks the helper about every review, 8 at a time. One
+  after another it took 5 to 8 minutes on 7,300, nearly all of it waiting. One
+  request for all of them would shorten it further.
 - **Writes that grow with the machine.** `service.json` is written whole for
   each new review, and at most once a second for new or removed addresses
   (it was once for each), and `sites.json` for each new site, which also
