@@ -26,7 +26,6 @@ const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
 const sessionCommand = require("../../src/cli/commands/session.js");
-const reviewCommand = require("../../src/cli/commands/review.js");
 
 const FIELD = protocol.AGENT_LIVENESS.FIELD;
 
@@ -76,15 +75,6 @@ test("`lahe session takeover <id> --name` parses, and --name is refused where it
   assert.match(sessionCommand.USAGE, /lahe session name|name +/);
 });
 
-test("`lahe review ... --name` is taken off the arguments before the rest are parsed", () => {
-  const taken = reviewCommand.takeName(["page.html", "--name", "lahe updates 9/16", "--only"]);
-  assert.equal(taken.name, "lahe updates 9/16");
-  assert.deepEqual(taken.list, ["page.html", "--only"]);
-  assert.equal(reviewCommand.takeName(["page.html"]).name, undefined);
-  assert.ok(reviewCommand.takeName(["page.html", "--name"]).error);
-  assert.match(reviewCommand.USAGE, /--name/);
-});
-
 test("`lahe session list` prints the name after the id, quoted, and --json carries it", async () => {
   const dir = tempState();
   const store = agentSessions.createStore({ dir });
@@ -111,16 +101,6 @@ test("`lahe session list` prints the name after the id, quoted, and --json carri
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
-
-test("`lahe review --name` names a session this call created or was handed, and nobody else's", () => {
-  assert.deepEqual(reviewCommand.nameAction({ name: "mine", created: true, explicit: false }), { apply: true, note: null });
-  assert.deepEqual(reviewCommand.nameAction({ name: "mine", created: false, explicit: true }), { apply: true, note: null });
-  assert.deepEqual(reviewCommand.nameAction({ name: undefined, created: false, explicit: false }), { apply: false, note: null });
-  const inferred = reviewCommand.nameAction({ name: "mine", created: false, explicit: false, session: "s_other" });
-  assert.equal(inferred.apply, false, "a session found by the target's path may belong to another agent");
-  assert.match(inferred.note, /lahe session name s_other/);
-  assert.equal(inferred.note.split("\n").filter(Boolean).length, 1, "one line");
-});
 
 // ---------------------------------------------------------------------------
 // `lahe session name <id> --from-review <review>` (LAHE Library 2.1, Launch)

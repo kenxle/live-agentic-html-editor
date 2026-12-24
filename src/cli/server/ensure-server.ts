@@ -71,7 +71,7 @@ export async function ourServerElsewhere(dir: string, port: number): Promise<Els
   if (found.state === "starting" || (found.state === "silent" && runsAsUs(ready.pid))) {
     return { port: ready.port, answers: false, why: whyUnusable(dir, ready.port, found) };
   }
-  if (found.state !== "ours" || !isOnRecord(dir, found.health) || !runsAsUs(ready.pid)) return null;
+  if (found.state !== "ours" || !isOnRecord(dir, ready.port, found.health)) return null;
   if ((await lookOnce(dir, ready.port)).state === "none") return null;
   const at = String(ready.port);
   return {
@@ -163,7 +163,7 @@ async function waitForStart(dir: string, port: number, waitMs: number, child: Ch
   for (;;) {
     const ended = looksAtChild ? child.ended : null;
     const seen = await lookOnce(dir, port);
-    if (seen.state === "ours" && isOnRecord(dir, seen.health)) return { state: "running", health: seen.health };
+    if (seen.state === "ours" && isOnRecord(dir, port, seen.health)) return { state: "running", health: seen.health };
     if (seen.state === "other-folder") {
       child.stop();
       return unusable(dir, port, seen);
@@ -192,7 +192,7 @@ async function startItem(installed: JsonObject, dir: string, port: number, optio
     const seen = await lookOnce(dir, port);
     last.seen = seen;
     if (seen.state === "starting") last.startingSince ??= Date.now();
-    return seen.state === "other-folder" || (seen.state === "ours" && isOnRecord(dir, seen.health));
+    return seen.state === "other-folder" || (seen.state === "ours" && isOnRecord(dir, port, seen.health));
   };
   try {
     await startThroughItem(installed, settled, { runner: options.runner, waitMs: options.waitMs });
@@ -214,7 +214,7 @@ async function identified(dir: string, port: number): Promise<Running | Failed> 
   const ends = Date.now() + LIMITS.identifyMs;
   for (;;) {
     const seen = await lookOnce(dir, port);
-    if (seen.state === "ours" && isOnRecord(dir, seen.health)) return { state: "running", health: seen.health };
+    if (seen.state === "ours" && isOnRecord(dir, port, seen.health)) return { state: "running", health: seen.health };
     if (Date.now() >= ends) {
       return failed(
         "the server on " +
