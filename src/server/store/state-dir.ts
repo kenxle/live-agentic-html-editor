@@ -297,10 +297,16 @@ export function replyFilePath(dir: string, reviewId: string, filename: string): 
   return inReview(dir, reviewId, filename);
 }
 
-export function writeAtomic(target: string, contents: string | Uint8Array): string {
+export function writeAtomic(
+  target: string,
+  contents: string | Uint8Array,
+  latest?: () => string
+): string {
   assertNotSymlink(target);
   const temp = target + "." + String(process.pid) + "." + String(Date.now()) + ".tmp";
   fs.writeFileSync(temp, contents, { mode: FILE_MODE });
+  const now = latest?.();
+  if (now !== undefined && now !== contents) fs.writeFileSync(temp, now, { mode: FILE_MODE });
   fs.renameSync(temp, target);
   return target;
 }

@@ -158,10 +158,22 @@ export function createStore(options: StoreOptions): SessionStore {
     return session;
   }
 
+  const asFile = (session: AgentSession): string => JSON.stringify(session, null, 2) + "\n";
+
   function write(session: AgentSession): AgentSession {
     ensureAgentSessionDir(dir, session.id);
-    writeAtomic(agentSessionPath(dir, session.id), JSON.stringify(session, null, 2) + "\n");
+    writeAtomic(agentSessionPath(dir, session.id), asFile(session));
     return session;
+  }
+
+  function rename(id: string, name: string | null, source: string | undefined): AgentSession {
+    let renamed = withName(known(id), name, source);
+    ensureAgentSessionDir(dir, id);
+    writeAtomic(agentSessionPath(dir, id), asFile(renamed), () => {
+      renamed = withName(known(id), name, source);
+      return asFile(renamed);
+    });
+    return renamed;
   }
 
   function announce(id: string, kind: "takeover" | "closed"): void {
@@ -252,7 +264,7 @@ export function createStore(options: StoreOptions): SessionStore {
       announce(id, WAKE.KIND.TAKEOVER);
       return taken;
     },
-    setName: (id, name, how) => write(withName(known(id), name, how?.source)),
+    setName: (id, name, how) => rename(id, name, how?.source),
     warmWatching(ids) {
       const watchers = probe();
       if (watchers.refresh === undefined) return Promise.resolve([]);
