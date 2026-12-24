@@ -267,7 +267,7 @@ describe("a server that answers", () => {
 
   test("one whose process cannot be told is not replaced", async (t) => {
     const dir = folder(t);
-    const old = await listening(t, says(dir, { service_contract: SERVICE_CONTRACT - 1 }));
+    const old = await listening(t, says(dir, { state_id: undefined, service_contract: SERVICE_CONTRACT - 1 }));
     const ensured = await ensureServer(dir, old.port);
     assert.equal(why(ensured), "refusing to replace an older helper whose process identity cannot be verified");
     assert.equal(ensured.state === "failed" ? ensured.because : null, "unidentified");
