@@ -4,7 +4,7 @@ read-when: Deciding where a new source file belongs, or which folders a file may
 
 # Module map
 
-**In progress.** This is the layout the [TypeScript migration](../features/20261112.01_typescript_migration/02_plan_typescript_migration.md) is moving `src/` to, not the layout of most of the code today. Most files are still JavaScript in `src/shared/`, `src/layer/`, `src/service/` and `src/cli/`, and move one slice at a time. [The target layout](../features/20261112.01_typescript_migration/parts/target_layout.md) says where each file goes and which slice moves it; `node scripts/import-layers.mts` prints what has moved and what may move next.
+**In progress.** This is the layout the [TypeScript migration](../features/20261112.01_typescript_migration/02_plan_typescript_migration.md) is moving `src/` to. The browser's side is done: both browser files are built from TypeScript only. What is still JavaScript in `src/shared/`, `src/layer/` and `src/service/` are short forwarders, and `src/cli/` moves one slice at a time. [The target layout](../features/20261112.01_typescript_migration/parts/target_layout.md) says where each file goes and which slice moves it; `node scripts/import-layers.mts` prints what has moved and what may move next.
 
 Put a new file in the folder below that matches its job. Each folder is its own TypeScript project, and the compiler refuses an import the arrows do not allow (error TS6307). See [docs/ongoing/code/README.md](../ongoing/code/README.md) for how the projects are set up.
 
@@ -41,11 +41,11 @@ An arrow means "may import". The two browser folders may not import each other, 
 
 | Folder | Runs in | May import | Built so far |
 | --- | --- | --- | --- |
-| `src/contract/` | anywhere | nothing in `src/` | nothing yet |
-| `src/domain/` | anywhere | `contract` | nothing yet |
-| `src/server/` | Node | `contract`, `domain` | `sites/script-line.ts` |
+| `src/contract/` | anywhere | nothing in `src/` | all of it |
+| `src/domain/` | anywhere | `contract` | all of it |
+| `src/server/` | Node | `contract`, `domain` | all of it |
 | `src/cli/` | Node | `contract`, `domain`, `server` | nothing yet |
-| `src/browser/review-layer/` | browser | `contract`, `domain` | nothing yet |
-| `src/browser/library-page/` | browser | `contract`, `domain` | nothing yet |
+| `src/browser/review-layer/` | browser | `contract`, `domain` | all of it; it starts in `main.ts`, and `boot/boot.ts` holds the order |
+| `src/browser/library-page/` | browser | `contract`, `domain` | all of it; it starts in `main.ts` |
 
-While the move is under way, an old path that callers still use keeps a one-line forwarder to its new `.ts` file (listed in `FORWARDERS` in `src/shared/manifest.js`), and the layer bundle is still built from `src/shared/manifest.js`'s load order.
+While the move is under way, an old path that callers still use keeps a one-line forwarder to its new `.ts` file (listed in `FORWARDERS` in `src/shared/manifest.js`), and both browser files are built from their `main.ts`, whose imports bring in the rest. Nothing in `src/layer/` is in either.

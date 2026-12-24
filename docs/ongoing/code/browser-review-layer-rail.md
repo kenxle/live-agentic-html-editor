@@ -64,8 +64,6 @@ Every button that sends carries `data-lahe-send`; whoever builds one paints it, 
 
 A window that lost the review to another one used to disable its boxes. A disabled control swallows the click, so a reviewer got a dead box that said nothing. A locked one keeps its events, so its owner can answer the click with the way out, and says where the review is in its placeholder. Tab, Escape and the arrows are not typing keys: they are how a keyboard reviewer moves through the rail.
 
-Both files register as `LAHE.highlight` with the modules in `protection/`, the name their old file had.
-
 ## The rail's words and rules
 
 What the rail says, what it decides and how it looks, in modules with no page behind them.
@@ -186,7 +184,7 @@ What an agent's answer does, says and marks, with no page behind it ([B7 and B8 
 
 **What outlives a remount.** The poll delivers an answer to a page once. So the answers that wait and the records that are kept are held by the store object (`pageFor` in `arrivals.ts`), not by the tab. A client-side move or a taken root builds a new tab and must not lose them. An answer that waits for a record of another page of the review is kept until that page is back.
 
-**When a waiting answer is applied.** The comments tell this tab that a rewording ended before `index.js` has posted the record and drawn its card. An answer applied inside that telling would be drawn over by the older record. So the tab refreshes in the microtask after it.
+**When a waiting answer is applied.** The comments tell this tab that a rewording ended before `review/after-save.ts` has posted the record and drawn its card. An answer applied inside that telling would be drawn over by the older record. So the tab refreshes in the microtask after it.
 
 **`read-marks.ts`.** Marks are read once and written once for a batch, and each newly read answer is posted after the write, in the order the answers came. One write for each answer made a load's work grow with the square of the review.
 

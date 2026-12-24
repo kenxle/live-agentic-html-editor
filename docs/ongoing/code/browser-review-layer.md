@@ -25,7 +25,9 @@ There is one registry per page, `shared`, made when the module loads; the module
 
 ## `boot/`: starting
 
-`src/layer/index.js` still holds the order and the wiring; the rules it calls are here. They reach it as `window.LAHE.bootRules`, one entry in the manifest.
+`main.ts` is the entry: it asks whether this copy may start, puts `LAHE.version` and `LAHE.layer` on the page, and starts when the document is ready. `boot.ts` holds the order of a start and nothing else. What each part is handed is in the files named `*-joins.ts`, one for each group: the load, access, sync, the rail, the tabs, replay and the host.
+
+**`Parts` is an object of getters.** The parts need each other in a ring: a tab asks the sync client, which tells the tab. So a join is handed all of them and asks at the moment it needs one. Each getter reads a `const` of `boot.ts`, so a part that is asked for before it is made throws at once and by name. With the `var` of the old file it was `undefined`, and the mistake showed much later or never. Two are asked for early on purpose and answer null until then: the sync client in the Done tab and the name of a style.
 
 One script tag is the whole contract. The copy pages use is the bundle in the host's own files, never one fetched from Lahe, so a stopped Lahe still means a working page. `script-config.ts` reads the tag. A page with no review id throws: a quiet nothing would be a reviewer typing into a rail that never comes. A page with no tag at all is silent, because a harness and a unit test load the file that way.
 
@@ -38,7 +40,10 @@ Orders that matter here, with the test that fails when two are swapped:
 - Which page this is, then bind, then merge. A comment made between carries the page that was left (`multi_page_review.spec.js`).
 - The rail's chords before the comment and edit keys, so that a chord finds the host back on the page before a box opens in it.
 - The claim before an answer is marked as read: a window that is refused marks nothing (`start_and_stop.spec.js`).
-- `sync.stop()` first in the teardown. A late answer must not reach parts that are gone, and it gives back the lock on the review.
+- `sync.stop()` and then `loading.stop()` first in the teardown. A late answer or a piece of the load must not reach parts that are gone, and the first gives back the lock on the review.
+- The load before the tabs, which ask it which records are in, and `loading.start()` after the moments it tells of have their listeners (`whenPlaced`, `whenIn`). Its pieces are tasks of their own, so each finds every part made.
+- The rows of comments and edits, then Done: Done puts Reopen on the card of a handled edit, which has to be there (`edits_tab.spec.js`).
+- After a move, the open rows, then Done ("coming back", below).
 - The saved edits back on the page, then the keys for editing ("Loading in pieces", below).
 
 **Late styles (`reader-place.ts`).** A preview that a reload kept is waited for, whatever time it takes, and the reader is put back when it has landed or failed. A limit of two seconds once put them back by the old layout. A reader who scrolled, pressed or typed in the meantime stays where they went, and the kept place is dropped.
@@ -118,7 +123,21 @@ The history functions are hooked once, at `start`, because a hook added again at
 
 ### One copy of the script
 
-A page can run the script twice: two tags, or a framework that runs body scripts at each visit. The second run once replaced every module on `window.LAHE` under the first copy and then threw: replay stopped, and edits no longer came back. So `scripts/build-layer.js` wraps the whole file in a guard. It does nothing when a copy has booted (`window.__lahe`), or when one already ran in a document that is still loading, because a script at the end of the body boots only at `DOMContentLoaded`. It is in the file and not in a module, because by the time a module runs, the others have registered. A new document has neither mark, and `teardown` removes `window.__lahe`. A page can set the name itself and keep Lahe from starting; it can do that in other ways too.
+A page can run the script twice: two tags, or a framework that runs body scripts at each visit. The second run once replaced every module under the first copy and then threw: replay stopped, and edits no longer came back. So `main.ts` asks `takeTurn` (`one-copy.ts`) first. A copy does nothing when one has booted (`window.__lahe`), or when one already ran in a document that is still loading, because a script at the end of the body boots only at `DOMContentLoaded`. A new document has neither mark, and a teardown removes `window.__lahe`. A page can set the name itself and keep Lahe from starting; it can do that in other ways too.
+
+The guard can only be there if **a module that is merely loaded changes nothing outside itself**: by the time `main.ts` runs, every module it imports has run too. So no module listens, writes to storage, draws or puts a name on the page as it loads. The shared store is the one that nearly did: it is made on load and claims a window id, so it is made over a storage in memory. `build_layer_one_copy.test.js` runs the built file twice in one page and looks at everything the page has.
+
+A copy whose start failed gives its turn back, so a later copy can try.
+
+## `boot/`: going away, and a start that fails
+
+**One list takes Lahe off a page** (`take-down.ts`). Each part is put on it as it is made, before it binds or draws anything, and the list is run from its end. A running copy goes away by it and so does a start that failed in the middle: nothing is left, no host, no listener, no timer, no key. The error goes to the console once and to whoever called `boot`. A failed start once left a rail that took words and saved them nowhere.
+
+- One entry that throws does not keep the others from running. The first error is thrown at the end.
+- A new part that binds, draws or sets a timer goes on the list on the line before it does so. A part that binds two things and is refused the second takes the first back itself, because its caller has nothing to stop yet.
+- The test breaks the first, second, third browser call of a start and so on to the last, and looks at what is left each time (`start_and_stop.spec.js`). A part that is forgotten on the list fails there without a test of its own.
+- After it, an answer that is on its way arms no timer (`page-leaving.ts`), and a style that is still loading puts no reader anywhere (`reader-place.ts`).
+- What the reviewer typed is saved by the teardown, not dropped: an open box and an open edit write their words before they close.
 
 ## Reloading a rebuilt page
 

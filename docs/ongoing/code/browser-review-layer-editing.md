@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/editing/`: the review layer's editing code
 
-This folder is the review layer's editor: opening a block, what each key means, every write to the open blocks, what is drawn round them, what an edit stores and when, and how it is taken back. `editing.ts` puts it together and is registered as `LAHE.editing`. `src/layer/editing.js` only forwards to it, for `index.js` in Node.
+This folder is the review layer's editor: opening a block, what each key means, every write to the open blocks, what is drawn round them, what an edit stores and when, and how it is taken back. `editing.ts` puts it together.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -153,7 +153,7 @@ At most one edit is open. There are two kinds. An edit of a block that can be fo
 
 *An edit that moves to another element takes its attributes along.* The page can build the block again in another place, or from its own live markup with `contenteditable` in it. The old host once stayed editable after the edit, or the new one was given Lahe's own attributes back at the end as if they were the page's. `makeEditable` is told which host the edit came from: that one is put back at once, and a value that is Lahe's own is not taken for the page's.
 
-*Words held in memory* (`waiting`): an ending that cannot wait closes the edit even when storage refused its words. No edit is open then, so `isBusy` in `index.js` asks for them too, or Lahe's own reload would lose them. They are tried again at the next key, the next save that lands, and `bind`.
+*Words held in memory* (`waiting`): an ending that cannot wait closes the edit even when storage refused its words. No edit is open then, so `isBusy` in `boot/sync-joins.ts` asks for them too, or Lahe's own reload would lose them. They are tried again at the next key, the next save that lands, and `bind`.
 
 *A window that lost the review* writes its open edit as a draft and drops it (see saving, above).
 

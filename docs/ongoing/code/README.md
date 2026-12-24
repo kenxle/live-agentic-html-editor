@@ -69,28 +69,23 @@ When a `.js` file becomes a `.ts` file somewhere else, its old path keeps a one-
 module.exports = require("../server/sites/script-line.ts");
 ```
 
-The forwarder is listed in `FORWARDERS` in `src/shared/manifest.js`. The `.ts` file is not in the manifest, unless the browser loads it (next section): lint's completeness check skips `.ts` files and the `package.json` and `tsconfig.json` files, because the folder owns them. Forwarders are removed in the finishing slice.
+The forwarder is listed in `FORWARDERS` in `src/shared/manifest.js`. The `.ts` file is not in the manifest, unless it is one of the two browser entries (next section): lint's completeness check skips `.ts` files and the `package.json` and `tsconfig.json` files, because the folder owns them. Forwarders are removed in the finishing slice.
 
-A module the browser also loads gets an ordinary object at its old path instead, a copy of its exports, because old code and tests replace functions on these objects and an ES module namespace is read-only. When several modules replace one old file, the forwarder copies all of them:
+A module whose functions old code or tests replace gets an ordinary object at its old path instead, a copy of its exports, because an assignment needs a writable object and an ES module namespace is read-only. When several modules replace one old file, the forwarder copies all of them:
 
 ```js
 module.exports = Object.assign({}, require("../domain/elapsed.ts"));
 ```
 
-**A converted module exports functions and constants only, never a `let` it reassigns later.** The forwarder and the bundle both hand callers a copy of the exports, taken once when the module loads. A reassigned export would change in the module and not in the copy. Lint refuses `export let` and `export var`; it cannot see a `let` exported by name later (`let x; export { x }`), so do not write that either.
+**A converted module exports functions and constants only, never a `let` it reassigns later.** The forwarder hands callers a copy of the exports, taken once when the module loads. A reassigned export would change in the module and not in the copy. Lint refuses `export let` and `export var`; it cannot see a `let` exported by name later (`let x; export { x }`), so do not write that either.
 
 ### Moving a browser file
 
-The review layer (`dist/lahe-layer.js`) and the Library page (`dist/lahe-library.js`) are built by `scripts/build-layer.js` from two lists in the manifest, `LAYER_FILES` and `CATALOG_PAGE`, in their order. Old files in those lists still read their dependencies off `window.LAHE` as they load, so a converted module has to be put there for them. The build does it from the manifest entry; nothing else changes:
+The review layer (`dist/lahe-layer.js`) and the Library page (`dist/lahe-library.js`) are each built by `scripts/build-layer.js` from one entry: `src/browser/review-layer/main.ts` and `src/browser/library-page/main.ts`, named in the manifest as `LAYER_FILES` and `CATALOG_PAGE`. An entry imports everything else, so a new browser file needs no line in the manifest, only somebody who imports it. There is no list with an order: a module's imports are its order.
 
-- Set the entry's `path` to the `.ts` file, at the old file's place in the list.
-- Add `registers`: the `window.LAHE` names the old file registered itself under (they do not always match the file name; `export.js` is both `exporter` and `export`). Use `[]` for a module nothing reads off the namespace.
-- When several modules replace one old file, add `modules`: every one of them, `path` first. The build registers one object holding all their exports, and refuses two modules that export the same name.
-- The registered object is an ordinary, writable copy of the exports, the same as the forwarder's.
+**`window.LAHE` is not a namespace of modules.** It once held every module, because the files found each other there. Now it holds two names of Lahe's, `version` and `layer`; a page's own names on it stay. What a running copy lets others read is `window.__lahe.handle` (`Handle` in `boot/public-handle.ts`).
 
-The Library page's list is one entry, `src/browser/library-page/main.ts`. It imports everything else, so nothing on that page reads `window.LAHE`.
-
-Browser specs that load the layer into a page take it from `test/browser/support/bundles.js`, which runs the same build in memory, so they test the source in front of them. `npm run build:layer` writes both files and `npm run check:layer` checks both. Builders never commit `dist/`.
+Browser specs take the layer from `test/browser/support/bundles.js`, which runs the same build in memory, so they test the source in front of them. A spec that needs an inner function gets `toolsBundle`, the same entry with names added for tests; [test-support.md](test-support.md) says which bundle is for what. `npm run build:layer` writes both files and `npm run check:layer` checks both. Builders never commit `dist/`.
 
 A `.ts` file may import only `.ts` files (`lahe/no-js-imports`). To see what you can convert now, run:
 

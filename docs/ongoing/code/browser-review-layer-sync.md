@@ -131,7 +131,7 @@ It puts the marks on what `changed-blocks.ts` found. The comparison is fair beca
 
 ## `owed-scan.ts`
 
-The first reading is the page as the reviewer left it, so it must hold their own change, or their edit counts as the page changing by itself and whatever stands there after the rebuild is not marked. Reading every block is 11 ms on a large page, in a task that already redraws, so a commit, an undo or a deletion only owes the reading, and it runs once, 250 ms after the last of them. A slow machine runs it late, never not. A reload saves its own reading, so `index.js` takes a waiting one first (`onPageChanged`): then the page's own movers may be marked, which is too much rather than too little. Taking the edited block alone is not enough: replay may put another element in its place, and a new block moves every later position.
+The first reading is the page as the reviewer left it, so it must hold their own change, or their edit counts as the page changing by itself and whatever stands there after the rebuild is not marked. Reading every block is 11 ms on a large page, in a task that already redraws, so a commit, an undo or a deletion only owes the reading, and it runs once, 250 ms after the last of them. A slow machine runs it late, never not. A reload saves its own reading, so `boot/sync-joins.ts` takes a waiting one first (`onPageChanged`): then the page's own movers may be marked, which is too much rather than too little. Taking the edited block alone is not enough: replay may put another element in its place, and a new block moves every later position.
 
 ## `block-scan.ts`
 

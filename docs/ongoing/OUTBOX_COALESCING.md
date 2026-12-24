@@ -225,7 +225,7 @@ the typing paths now tolerate it. `failures.js` has the one question
 (`isStorageQuota`) and the one wrapper (`tolerateStorageQuota`): a quota failure
 is reported and swallowed, and every other error is rethrown, because a silently
 dropped bug in the write path is worse than the quota was. `editing/edit-records.ts`
-and `review/comment-records.ts` use it, and `index.js` hands both surfaces an
+and `review/comment-records.ts` use it, and `boot/boot.ts` hands both surfaces an
 `onFailure` that adds a chip to the rail's failure list.
 
 The report is guarded too, and only against the same failure. The rail remembers
@@ -245,8 +245,8 @@ STALE record still on disk beats the newer one the reviewer typed.
 
 So a keystroke whose record write was refused posts nothing. Both surfaces read
 the failure: `editing/edit-records.ts` queues nothing and tells nobody, and
-`review/comment-records.ts` tells its listeners nothing, so `index.js` has
-nothing to post. Nothing is lost by waiting: both hold the refused words and try
+`review/comment-records.ts` tells its listeners nothing, so
+`review/after-save.ts` has nothing to post. Nothing is lost by waiting: both hold the refused words and try
 them again with the next key, Send, close or any other save that lands. An edit
 whose end is refused stays open, and `busyBoxes()` names the comments that wait; the page does not
 reload over either.
@@ -256,7 +256,7 @@ accepted events and stamps the item acknowledged inside a promise chain with no
 catch, so a full storage there was an unhandled rejection raised after `flushing`
 had gone back to false: the client looked idle and the only sign was a console
 error. And `review/comment-records.ts` tells its listeners one at a time, each guarded on
-its own, because `index.js`'s listener is the one that writes and a failure
+its own, because the listener of `review/after-save.ts` is the one that writes and a failure
 swallowed around the whole loop would skip every listener after it.
 
 ## What this does not do

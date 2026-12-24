@@ -123,7 +123,8 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `editing.js`, writing on the page | `browser/review-layer/editing/`: `key-rules.ts`, `step-history.ts`, `open-blocks.ts`, `edit-caret.ts`, `block-reading.ts`, `block-writes.ts`, `block-types.ts`, `format-words.ts` | B11b |
 | `editing.js`, the open edit | `browser/review-layer/editing/`: `editing.ts`, `editing-types.ts`, `open-edit.ts`, `open-editing.ts`, `run-edit.ts`, `cell-edit.ts`, `input-target.ts`, `page-events.ts`, `edit-gestures.ts`, `gap-press.ts`, `page-caret.ts`, `empty-page.ts`, `edit-drawing.ts`, `attempt.ts` | B11d |
 | `inject.js` | `browser/review-layer/boot/inject.ts`, `route-hooks.ts`; `browser/review-layer/review/reload/owed-scan.ts` | B11 |
-| `index.js` | `browser/review-layer/main.ts` | B12 |
+| `index.js`, the order and the entry | `browser/review-layer/main.ts`; `browser/review-layer/boot/`: `boot.ts`, `one-copy.ts`, `public-handle.ts`, `take-down.ts`, `build-version.ts`, `parts.ts`, `settled-page.ts`, `access-joins.ts`, `host-joins.ts`, `load-joins.ts`, `rail-joins.ts`, `replay-joins.ts`, `sync-joins.ts`, `tab-joins.ts` | B12c |
+| `index.js`, the rules | `B12a.md` and `B12b.md` list their files | B12a, B12b |
 | `catalog/view_model.js` | `browser/library-page/view-model.ts` | B13 |
 | `copy_text.js` | `browser/library-page/copy-text.ts` | B13 |
 | `catalog/page.js` | `browser/library-page/main.ts` | B13 |

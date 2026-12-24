@@ -385,6 +385,13 @@ written for is still there.
 Five things, and only five. Everything else in `test/helpers/` is
 harness-owned and does not move.
 
+The real layer has landed. What a running copy shows is `window.__lahe`:
+`counters` as below and `handle`, the parts of that copy (`Handle` in
+`src/browser/review-layer/boot/public-handle.ts`). `startStaticServer` answers
+`/dist/lahe-layer.js` with the layer plus the inner names some specs read;
+[test-support.md](../../docs/ongoing/code/test-support.md) says which bundle a
+spec gets.
+
 ### 1. The counter contract (`counters.js`)
 
 The real layer must publish, behind whatever test-hooks flag it wants:

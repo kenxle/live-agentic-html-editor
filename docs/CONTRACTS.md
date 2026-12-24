@@ -24,42 +24,25 @@ Everything here is frozen at CP0. A change goes through the orchestrator.
 
 ## How a shared module loads
 
-Every module under `src/shared/` and `src/layer/` runs in two environments: concatenated into one
-built file in a browser, and `require`d in Node by the helper, the CLI, and the unit tests. There is
-no module loader in the browser here, so each file registers itself on one global namespace during
-concatenation and exports itself in Node.
+A shared module is a TypeScript file under `src/contract/` or `src/domain/`. Both sides import the same
+file, and neither needs a wrapper:
 
-The wrapper, verbatim. Copy it; do not invent a variant:
+- **Node** runs the `.ts` file as it is. JavaScript that still requires an old path under `src/shared/`
+  gets it through a one-line forwarder there.
+- **The browser** gets it inside the built file. `scripts/build-layer.js` starts from one entry,
+  `src/browser/review-layer/main.ts`, and follows its imports.
 
-```js
-(function (root, factory) {
-  "use strict";
-  var browser = typeof window !== "undefined" && !!window.document;
-  if (browser) {
-    root.LAHE = root.LAHE || {};
-    root.LAHE.<name> = factory(root.LAHE.<dependency>, ...);
-  } else {
-    module.exports = factory(require("./<dependency>.js"), ...);
-  }
-})(typeof globalThis !== "undefined" ? globalThis : this, function (<dependency>, ...) {
-  "use strict";
-  // ...
-  return { /* the module's API */ };
-});
-```
+Three rules that come with it:
 
-Four rules that come with it:
+1. **A module that is only loaded changes nothing outside itself.** No listener, no storage, no name on
+   the page. The file may run twice on one page, and the second copy must be able to do nothing.
+2. **`window.LAHE` holds `version` and `layer`, and no module.** What a running copy shows is
+   `window.__lahe.handle`. A page's own names on `window.LAHE` stay.
+3. **An old path hands back a copy.** A module exports functions and constants only, never a `let` it
+   reassigns.
 
-1. **The namespace name matches the filename.** `src/shared/record.js` is `LAHE.record`;
-   `src/layer/comments.js` is `LAHE.comments`. The build script does not rewrite names, so a
-   mismatch is a runtime `undefined` in the browser and a passing unit test in Node, which is the
-   worst possible pairing.
-2. **Dependencies are resolved by the wrapper, never inside the factory.** The factory takes them as
-   arguments. A `require` inside the factory body runs in Node and throws in the browser.
-3. **A file may only use a namespace entry a file above it in the manifest already registered.**
-   Order is dependency order, and `src/shared/manifest.js` is that order.
-4. **A module with no dependencies may use the short form** (`(function (root) { ... })`), which
-   `gestures.js` and `markers.js` do. Everything else uses the factory form.
+[docs/ongoing/code/README.md](ongoing/code/README.md) has the folders, what each may import, and how the
+build is set up.
 
 `src/shared/contracts.js` is a Node-side barrel re-export that nothing imports. It is waiting to be
 removed.
@@ -75,11 +58,11 @@ Three kinds of entry:
 
 | Field | Meaning |
 | --- | --- |
-| (plain) | The file exists and, if it is a layer file, it is concatenated into the bundle |
+| (plain) | The file exists. The two browser entries are what the build starts from |
 | `planned: true` | A later task creates this file. The ownership question has an answer before the file exists, which is what stopped two tasks implicitly claiming the same work. The build script skips it |
 | `cut: true` | Dead code, on the Phase 4B cleanup batch. Nothing is deleted during the build |
 
-`manifest.builtFiles()` is what the build concatenates. `manifest.plannedFiles()` and
+`manifest.builtFiles()` is the entry the review layer is built from. `manifest.plannedFiles()` and
 `manifest.cutFiles()` are what the gate reports, so "nobody built it" is visible rather than
 discovered at a checkpoint.
 

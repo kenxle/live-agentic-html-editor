@@ -413,4 +413,4 @@ A legacy pick-up has no session, so it is served as a fresh review and its comme
 
 ## `protocol.ts`: the bridge
 
-Re-exports every module in this list under one namespace, for two readers only: the forwarder at `src/shared/protocol.js`, which unconverted JavaScript requires, and the browser registration that puts `LAHE.protocol` on the page for unconverted layer and Library files. New TypeScript imports the module it needs. The forwarder hands back an ordinary object (a copy of the exports), not the module namespace, because old code and tests replace functions on it. Two modules may not export the same name: `export *` of both fails to compile. The finishing slice removes this file.
+Re-exports every module in this list under one namespace, for one reader only: the forwarder at `src/shared/protocol.js`, which unconverted JavaScript requires. New TypeScript imports the module it needs. The forwarder hands back an ordinary object (a copy of the exports), not the module namespace, because old code and tests replace functions on it. Two modules may not export the same name: `export *` of both fails to compile. The finishing slice removes this file.

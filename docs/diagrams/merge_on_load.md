@@ -42,11 +42,11 @@ this browser already holds is left as it is, and a draft never comes over.
 sequenceDiagram
     participant N as Page at its new address
     participant H as Helper
-    N->>N: first merge: what this origin's storage holds
+    N->>N: load: what this origin's storage holds, in pieces
     N->>H: records.read (this review, this page, old spellings)
     H->>N: committed records for this page
     N->>N: store.adopt: only ids not held, acknowledged, no outbox
-    N->>N: merge again, replay anchors the new cards
+    N->>N: merge, replay anchors the new cards
 ```
 
 ### A document whose worktree is gone
