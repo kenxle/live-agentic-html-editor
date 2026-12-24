@@ -951,7 +951,10 @@ test.describe("a load in pieces", () => {
           const id = card.getAttribute("data-card-id");
           const item = window.__lahe.itemById(id);
           // A record that the test made has another id at every run.
-          return [item && item.created_at > "2026-06" ? "new" : id, card.textContent.replace(/\s+/g, " ")];
+          // A card says what time its comment was made, and the comment is made
+          // again at every piece, so a clock minute can turn between two readings.
+          const words = card.textContent.replace(/\s+/g, " ").replace(/\d{1,2}:\d{2}\s?[AP]M/g, "(time)");
+          return [item && item.created_at > "2026-06" ? "new" : id, words];
         });
       const [active, done] = [cardsIn("active"), cardsIn("done")];
       const note = handle.tab().noteBox();
