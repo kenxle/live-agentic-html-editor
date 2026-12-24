@@ -21,13 +21,13 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { test, expect } = require("../helpers");
 const { startStaticServer } = require("../helpers/servers");
-const { layerBundle } = require("./support/bundles");
+const { toolsBundle } = require("./support/bundles");
 
 const FIXTURE = "oversized-records.html";
 const REVIEW = "rev_oversized";
 
 async function bootLayer(page) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   await page.evaluate(function (reviewId) {
     var LAHE = window.LAHE;
     var pageFields = LAHE.record.pageFrom({

@@ -284,7 +284,7 @@ test.describe("F1: the protect restore of a run (CX P2, SR 7)", () => {
   }
 
   function restores(page) {
-    return page.evaluate(() => window.LAHE.protect.counters.restores);
+    return page.evaluate(() => window.__lahe.handle.protection.counters.restores);
   }
 
   test("a repaint that keeps the words but strips the bold is restored with the bold", async ({ page }) => {
@@ -307,7 +307,7 @@ test.describe("F1: the protect restore of a run (CX P2, SR 7)", () => {
       const el = window.__lahe.handle.editing.sessionElements()[1];
       el.innerHTML = el.textContent;
     });
-    await pollPage(page, (was) => window.LAHE.protect.counters.restores > was, before, {
+    await pollPage(page, (was) => window.__lahe.handle.protection.counters.restores > was, before, {
       message: "the stripped bold to count as damage"
     });
     const html = await page.evaluate(() => window.__lahe.handle.editing.sessionElements()[1].innerHTML);
@@ -327,7 +327,7 @@ test.describe("F1: the protect restore of a run (CX P2, SR 7)", () => {
     await page.evaluate(() => {
       document.getElementById("live-frame").innerHTML = window.__serverCopy;
     });
-    await pollPage(page, (was) => window.LAHE.protect.counters.restores > was, before, { message: "the repaint restore" });
+    await pollPage(page, (was) => window.__lahe.handle.protection.counters.restores > was, before, { message: "the repaint restore" });
     const out = await page.evaluate(() => ({
       handlers: document.querySelectorAll("#live-frame [onclick]").length,
       texts: window.__lahe.handle.editing.sessionElements().map((el) => el.textContent)

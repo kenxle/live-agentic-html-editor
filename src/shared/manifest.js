@@ -1,8 +1,8 @@
 /*
- * read-when: Adding a file under src or changing the order the layer bundle is built in.
+ * read-when: Adding a file under src that is not TypeScript, or changing which entry a browser file is built from.
  */
 
-// The file manifest: one owner per file, and the bundle's load order.
+// The file manifest: one owner per file, and what the two browser files are built from.
 //
 // Owner: 0A-kernel, and FROZEN AT CP0. Read by scripts/build-layer.js,
 // scripts/lint.js (the completeness check), and every builder who needs to know
@@ -17,17 +17,9 @@
 //    who needs a file they do not own asks the orchestrator rather than editing
 //    it, or the change goes in a file they do own.
 //
-// 2. THE LOAD ORDER. The library ships as one built file that a page loads
-//    with one script line (D1). An old file reads its dependencies off the
-//    namespace when it loads, so order is dependency order: a file may only
-//    use a namespace entry a file above it already registered.
-//
-//    During the TypeScript migration an entry may name a converted module (a
-//    path ending in .ts). It is an ES module and does not register itself, so
-//    it carries `registers`, the namespace names its old file used, and the
-//    build registers it under each of them at this same place in the order.
-//    When several modules back one name, `modules` lists them all, `path`
-//    first, and the build registers one object holding all their exports.
+// 2. THE TWO ENTRIES. The library ships as one built file that a page loads
+//    with one script line (D1), and the Library page has one of its own. Each is
+//    built from one TypeScript entry, whose imports bring in the rest.
 //    See scripts/build-layer.js.
 //
 // 3. THE FILES THAT DO NOT EXIST YET. Entries carrying `planned: true` name a
@@ -45,396 +37,11 @@
 
 "use strict";
 
-// The order is the load order. Do not sort this list.
 var LAYER_FILES = [
-  // --- the shared kernel ---------------------------------------------------
   {
-    path: "src/contract/markers.ts",
-    owner: "TypeScript C1",
-    registers: ["markers"],
-    why: "the one spelling of 'this node is ours'. Nothing above it; it depends on nothing"
-  },
-  {
-    path: "src/domain/text.ts",
-    owner: "TypeScript C2",
-    registers: ["normalize"],
-    modules: [
-      "src/domain/text.ts",
-      "src/domain/html-syntax.ts",
-      "src/domain/formatting.ts",
-      "src/domain/clean-markup.ts",
-      "src/domain/embedded-value.ts",
-      "src/domain/block-text.ts",
-      "src/domain/comparison.ts",
-      "src/domain/run-blocks.ts",
-      "src/domain/run-match.ts"
-    ],
-    why: "the one normalizer, both comparison modes, in nine modules registered as one name. Needs markers for cleanMarkup"
-  },
-  {
-    path: "src/contract/failures.ts",
-    owner: "TypeScript C1",
-    registers: ["failures"],
-    why: "the failure code enum. Depends on nothing"
-  },
-  {
-    path: "src/contract/style-rules.ts",
-    owner: "TypeScript C1",
-    registers: ["styleRules"],
-    why: "the style id pattern, hex colour rule and name limits, spelled once for the service and the layer. Depends on nothing"
-  },
-  {
-    path: "src/contract/record.ts",
-    owner: "TypeScript C3",
-    registers: ["record"],
-    modules: [
-      "src/contract/record.ts",
-      "src/contract/field-class.ts",
-      "src/contract/run-limits.ts",
-      "src/contract/choice.ts",
-      "src/contract/item-check.ts",
-      "src/domain/mint.ts",
-      "src/domain/page-identity.ts",
-      "src/domain/stamp-source.ts",
-      "src/domain/item-revisions.ts",
-      "src/domain/item-status.ts",
-      "src/domain/tool-round.ts",
-      "src/domain/thread.ts",
-      "src/domain/page-check.ts",
-      "src/domain/reply-unread.ts",
-      "src/domain/accepted-page-texts.ts",
-      "src/domain/subject.ts",
-      "src/domain/change-text.ts",
-      "src/domain/revert.ts",
-      "src/domain/run-record.ts",
-      "src/domain/run-check.ts",
-      "src/domain/proofread.ts",
-      "src/domain/choice-state.ts"
-    ],
-    why: "the record: its shape, the field classes, the run limits, the choice grammar and the rules every surface runs on a record, in twenty-two modules registered as one name. Needs normalize"
-  },
-  {
-    path: "src/domain/lifecycle.ts",
-    owner: "TypeScript C5",
-    registers: ["lifecycle"],
-    why: "the four states, who may move an item between them, and what one reply does to one. Needs record"
-  },
-  {
-    path: "src/browser/review-layer/storage/merge.ts",
-    owner: "TypeScript C5",
-    registers: ["merge"],
-    why: "D5's merge rule: browser wins on content, store wins on lifecycle per rev. Needs record"
-  },
-  {
-    path: "src/browser/review-layer/anchoring/regions.ts",
-    owner: "TypeScript C5",
-    registers: ["regions"],
-    why: "region label rules, and the lost state a failed mint leaves. Needs normalize"
-  },
-  {
-    path: "src/browser/review-layer/anchoring/uniqueness.ts",
-    owner: "TypeScript C5",
-    registers: ["uniqueness"],
-    why: "D9's predicate, no tunable number. Needs normalize"
-  },
-  {
-    path: "src/domain/gestures.ts",
-    owner: "TypeScript C1",
-    registers: ["gestures"],
-    why: "D3's gesture vocabulary. Depends on nothing"
-  },
-  {
-    path: "src/browser/review-layer/editing/write-epoch.ts",
-    owner: "TypeScript C1",
-    registers: ["epoch"],
-    why: "the write-epoch rule that stops replay retriggering replay. Depends on nothing"
-  },
-  {
-    path: "src/domain/elapsed.ts",
-    owner: "TypeScript S0c",
-    registers: ["elapsed"],
-    why: "the one wording for how long something has been going on. Helper and rail both say it. Depends on nothing"
-  },
-  {
-    path: "src/contract/protocol.ts",
-    owner: "TypeScript C4",
-    registers: ["protocol"],
-    why: "routes, headers, the per-review token, error shapes, the event and reply lines, the script tag and the agent commands, from seventeen modules in src/contract. Its error body takes the failure table from failures.ts"
-  },
-  {
-    path: "src/domain/review-json.ts",
-    owner: "TypeScript C5",
-    registers: ["review_format"],
-    modules: [
-      "src/domain/review-json.ts",
-      "src/domain/review-text.ts",
-      "src/domain/review-bounds.ts",
-      "src/domain/review-pages.ts"
-    ],
-    why: "the review.json projection and the copy and export text, in four modules registered as one name. In the bundle because copy and export must produce the same text with no helper (R10). Needs record, normalize and gestures"
-  },
-
-  // --- the library ---------------------------------------------------------
-  {
-    path: "src/browser/review-layer/listeners.ts",
-    owner: "TypeScript B1",
-    registers: ["listeners"],
-    why: "the listener registry. Everything that binds a handler goes through it, so it loads early"
-  },
-  {
-    path: "src/browser/review-layer/anchoring/selection.ts",
-    owner: "TypeScript B1",
-    registers: ["selection"],
-    why: "reading the live page's caret and selection, and the one caret move"
-  },
-  {
-    path: "src/browser/review-layer/anchoring/blocks.ts",
-    owner: "TypeScript B1",
-    registers: ["blocks"],
-    modules: ["src/browser/review-layer/anchoring/blocks.ts", "src/browser/review-layer/anchoring/block-build.ts"],
-    why: "the leaf walk, the insert point, the editing host, a record's run, and building or retagging a block, in two modules registered as one name. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
-  },
-  {
-    path: "src/browser/review-layer/storage/store.ts",
-    owner: "TypeScript B2",
-    registers: ["store"],
-    why: "browser storage, synchronous on every keystroke, keyed by review id: records, outbox, delivery marks, preferences, chips, follow-up drafts and the one-window claim, in twelve modules of storage/. Needs protocol, record, failures and elapsed, which it imports"
-  },
-  {
-    path: "src/browser/review-layer/anchoring/anchor.ts",
-    owner: "TypeScript B3",
-    registers: ["anchor"],
-    modules: [
-      "src/browser/review-layer/anchoring/anchor.ts",
-      "src/browser/review-layer/anchoring/mint-reference.ts",
-      "src/browser/review-layer/anchoring/describe.ts",
-      "src/browser/review-layer/anchoring/element-readers.ts",
-      "src/browser/review-layer/anchoring/page-tree.ts",
-      "src/browser/review-layer/anchoring/reading-session.ts",
-      "src/browser/review-layer/anchoring/reference.ts"
-    ],
-    why: "mint, resolve and describe, in seven modules registered as one name. Pure, no DOM ownership"
-  },
-  {
-    path: "src/browser/review-layer/anchoring/pointing.ts",
-    owner: "TypeScript B4",
-    registers: ["pointing"],
-    why: "where a comment points when its words are gone. Never reachable from a write"
-  },
-  {
-    path: "src/browser/review-layer/protection/protect.ts",
-    owner: "TypeScript B5",
-    registers: ["protect"],
-    modules: [
-      "src/browser/review-layer/protection/protect.ts",
-      "src/browser/review-layer/protection/page-guard.ts",
-      "src/browser/review-layer/protection/morph-frameworks.ts",
-      "src/browser/review-layer/protection/region-key.ts"
-    ],
-    why: "the three protection layers for the one open edit: cooperative skip, pre-morph veto, snapshot and restore, in four modules registered as one name. Replay subscribes to its releases"
-  },
-  {
-    path: "src/browser/review-layer/protection/highlight.ts",
-    owner: "TypeScript B4",
-    registers: ["highlight"],
-    modules: [
-      "src/browser/review-layer/protection/highlight.ts",
-      "src/browser/review-layer/protection/highlight-names.ts",
-      "src/browser/review-layer/protection/surface-names.ts",
-      "src/browser/review-layer/protection/whole-paint.ts",
-      "src/browser/review-layer/protection/passing-marks.ts",
-      "src/browser/review-layer/protection/typing-fence.ts",
-      "src/browser/review-layer/rail/send-button.ts",
-      "src/browser/review-layer/rail/locked-controls.ts"
-    ],
-    why: "Custom Highlight API registration, the one page-level stylesheet (D8's named exception), Lahe's one host, and what a Send button and a locked field say, in eight modules registered as one name"
-  },
-  {
-    path: "src/browser/review-layer/rail/style-switch.ts",
-    owner: "TypeScript B2",
-    registers: ["styleSwitch"],
-    modules: [
-      "src/browser/review-layer/rail/style-switch.ts",
-      "src/browser/review-layer/rail/style-panel.ts",
-      "src/browser/review-layer/rail/style-request.ts"
-    ],
-    why: "the document style switch: style-switch.ts puts the page's preview together, style-panel.ts holds the dropdown's words and rows, style-request.ts the note to the agent; needs contract/style-rules, contract/markers and domain/item-status"
-  },
-  {
-    path: "src/browser/review-layer/rail/rail.ts",
-    owner: "TypeScript B6c",
-    registers: ["overlay"],
-    modules: [
-      "src/browser/review-layer/rail/rail.ts",
-      "src/browser/review-layer/rail/rail-names.ts",
-      "src/browser/review-layer/rail/status-words.ts",
-      "src/browser/review-layer/rail/card-words.ts",
-      "src/browser/review-layer/rail/run-summary.ts",
-      "src/browser/review-layer/rail/choice-answer.ts",
-      "src/browser/review-layer/rail/time-words.ts",
-      "src/browser/review-layer/rail/card-place.ts",
-      "src/browser/review-layer/rail/turn.ts",
-      "src/browser/review-layer/rail/head-words.ts",
-      "src/browser/review-layer/rail/icons.ts",
-      "src/browser/review-layer/rail/end-review-words.ts",
-      "src/browser/review-layer/rail/rail-width.ts",
-      "src/browser/review-layer/rail/toast-swipe.ts",
-      "src/browser/review-layer/rail/pane-search.ts",
-      "src/browser/review-layer/rail/send-button.ts",
-      "src/browser/review-layer/rail/locked-controls.ts"
-    ],
-    why: "the panel beside the page: rail.ts makes it from its pieces, the other sixteen are the words, rules and names the tabs, sync and index.js read. Tab contents live elsewhere. Needs highlight's surface, store, failures, record and gestures"
-  },
-  {
-    path: "src/browser/review-layer/rail/tabs/active.ts",
-    owner: "TypeScript B7b",
-    registers: ["tabActive"],
-    why: "Active tab contents"
-  },
-  {
-    path: "src/browser/review-layer/rail/tabs/done.ts",
-    owner: "TypeScript B8b",
-    registers: ["tabDone"],
-    why: "Done tab contents: what an agent's answer does to a card, and what the card then shows"
-  },
-  {
-    path: "src/browser/review-layer/rail/tabs/edits.ts",
-    owner: "TypeScript B7b",
-    registers: ["tabEdits"],
-    why: "Hand-edit rows inside rail cards"
-  },
-  {
-    path: "src/browser/review-layer/rail/conflict-toast.ts",
-    owner: "TypeScript B1",
-    registers: ["conflictToast"],
-    why: "when a replay collision is news, the one toast that says so, and where pressing it goes. Needs nothing; handed the rail and replay"
-  },
-  {
-    path: "src/browser/review-layer/review/export.ts",
-    owner: "TypeScript B1",
-    registers: ["exporter", "export"],
-    why: "copy and export, calling the one human-readable formatter"
-  },
-  {
-    path: "src/browser/review-layer/review/sync/sync.ts",
-    owner: "TypeScript B9c",
-    registers: ["sync"],
-    modules: [
-      "src/browser/review-layer/review/sync/sync.ts",
-      "src/browser/review-layer/review/sync/attention.ts",
-      "src/browser/review-layer/review/sync/requests.ts",
-      "src/browser/review-layer/review/sync/item-events.ts",
-      "src/browser/review-layer/review/sync/refusals.ts",
-      "src/browser/review-layer/review/sync/claim-answer.ts",
-      "src/browser/review-layer/review/sync/connection-words.ts",
-      "src/browser/review-layer/review/sync/post-plan.ts",
-      "src/browser/review-layer/review/sync/poster.ts",
-      "src/browser/review-layer/review/sync/connection-judge.ts",
-      "src/browser/review-layer/review/sync/connection.ts",
-      "src/browser/review-layer/review/sync/storage-status.ts",
-      "src/browser/review-layer/review/sync/reply-poll.ts",
-      "src/browser/review-layer/review/sync/held-records.ts",
-      "src/browser/review-layer/review/sync/window-hold.ts",
-      "src/browser/review-layer/review/sync/page-leaving.ts",
-      "src/browser/review-layer/review/reload/tab-memory.ts",
-      "src/browser/review-layer/review/reload/block-scan.ts",
-      "src/browser/review-layer/review/reload/changed-blocks.ts",
-      "src/browser/review-layer/review/reload/reading-place.ts",
-      "src/browser/review-layer/review/reload/steady-page.ts",
-      "src/browser/review-layer/review/reload/rail-marker.ts",
-      "src/browser/review-layer/review/reload/page-version.ts",
-      "src/browser/review-layer/review/reload/page-reloader.ts",
-      "src/browser/review-layer/review/reload/owed-scan.ts"
-    ],
-    why: "how the page talks to the server: posting, the poll, the window, the connection, and reloading a rebuilt page, in twenty-five modules registered as one name. Needs the rail's words and the store, which it imports"
-  },
-  {
-    path: "src/browser/review-layer/review/choices.ts",
-    owner: "TypeScript B1",
-    registers: ["choices"],
-    why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, overlay, sync"
-  },
-  {
-    path: "src/browser/review-layer/review/comments.ts",
-    owner: "TypeScript B10b",
-    registers: ["comments"],
-    modules: [
-      "src/browser/review-layer/review/comments.ts",
-      "src/browser/review-layer/review/comment-target.ts",
-      "src/browser/review-layer/review/selection-pill.ts",
-      "src/browser/review-layer/review/pill-offer.ts"
-    ],
-    why: "comment boxes, the pill, element-pick mode, card notes and the untethered note. Needs record, anchor, store and highlight"
-  },
-  {
-    path: "src/browser/review-layer/editing/editing.ts",
-    owner: "TypeScript B11d",
-    registers: ["editing"],
-    why: "hand editing on the page: opening a block, every key in it, its record, what is drawn round it, and taking an edit back. Needs replay, protect, store and highlight, which it imports"
-  },
-  {
-    path: "src/browser/review-layer/rail/zoom.ts",
-    owner: "TypeScript B7a",
-    registers: ["zoom"],
-    modules: ["src/browser/review-layer/rail/zoom.ts", "src/browser/review-layer/rail/zoom-rules.ts"],
-    why: "the magnifier button on graphs and large images, and the full-screen zoom and pan view it opens. Needs listeners, markers and highlight's surface; index.js hands it the editing, pick mode and presenting gates"
-  },
-  {
-    path: "src/browser/review-layer/review/replay.ts",
-    owner: "TypeScript B5",
-    registers: ["replay"],
-    modules: [
-      "src/browser/review-layer/review/replay.ts",
-      "src/browser/review-layer/review/replay-context.ts",
-      "src/browser/review-layer/review/settling.ts",
-      "src/browser/review-layer/review/mutation-gate.ts",
-      "src/browser/review-layer/review/record-compare.ts",
-      "src/browser/review-layer/review/split-region.ts",
-      "src/browser/review-layer/review/conflicts.ts",
-      "src/browser/review-layer/review/conflict-answer.ts",
-      "src/browser/review-layer/review/apply-record.ts",
-      "src/browser/review-layer/review/page-check.ts"
-    ],
-    why: "putting the reviewer's words back after a redraw: when a pass runs, the four-way compare, conflicts and the page check, in ten modules registered as one name. Subscribes to protect's releases"
-  },
-  {
-    path: "src/browser/review-layer/boot/inject.ts",
-    owner: "2D",
-    registers: ["inject"],
-    why: "remount, route detection, CSP refusal. Needs listeners and replay"
-  },
-  {
-    path: "src/browser/review-layer/boot/script-config.ts",
+    path: "src/browser/review-layer/main.ts",
     owner: "TypeScript B12",
-    registers: ["bootRules"],
-    modules: [
-      "src/browser/review-layer/boot/script-config.ts",
-      "src/browser/review-layer/boot/frame-rule.ts",
-      "src/browser/review-layer/boot/this-page.ts",
-      "src/browser/review-layer/storage/page-store.ts",
-      "src/browser/review-layer/review/record-book.ts",
-      "src/browser/review-layer/review/after-save.ts",
-      "src/browser/review-layer/boot/access.ts",
-      "src/browser/review-layer/boot/reader-activity.ts",
-      "src/browser/review-layer/rail/rail-chords.ts",
-      "src/browser/review-layer/rail/style-desk.ts",
-      "src/browser/review-layer/review/review-ends.ts",
-      "src/browser/review-layer/review/show-place.ts",
-      "src/browser/review-layer/review/reload/changed-marks.ts",
-      "src/browser/review-layer/review/check-once.ts",
-      "src/browser/review-layer/boot/old-address.ts",
-      "src/browser/review-layer/boot/reader-place.ts",
-      "src/browser/review-layer/boot/surface-keeper.ts",
-      "src/browser/review-layer/boot/loading.ts",
-      "src/browser/review-layer/boot/page-breath.ts",
-      "src/browser/review-layer/rail/cards-by-name.ts"
-    ],
-    why: "the rules index.js follows as it starts and joins the parts, registered as one name. Read by index.js only"
-  },
-  {
-    path: "src/layer/index.js",
-    owner: "2D",
-    why: "boots the library. Last, because it calls into everything"
+    why: "the review layer's entry: one copy on a page, the start from the script tag, and window.LAHE. It imports the rest"
   }
 ];
 
@@ -475,16 +82,13 @@ var NON_BUNDLE_FILES = [
   }
 ];
 
-// The Library page's file, LIBRARY_OUTPUT, in load order. The helper serves it
-// through catalog.asset. It is built exactly as the layer is, so an entry here
-// may name a converted module with `registers` (and `modules`) too.
-//
+// What the Library page's file, LIBRARY_OUTPUT, is built from. The helper serves
+// it through catalog.asset.
 var CATALOG_PAGE = [
   {
     path: "src/browser/library-page/main.ts",
-    registers: [],
     owner: "Library 2.2",
-    why: "the Library page script, which imports everything else the page needs; nothing on that page reads the shared namespace"
+    why: "the Library page script, which imports everything else the page needs"
   }
 ];
 
@@ -492,14 +96,18 @@ var CATALOG_PAGE = [
 // that unconverted callers still require, and holds only
 // `module.exports = require("<new path>.ts")`, or, for a module the browser
 // also loads, `Object.assign({}, require(...))`, an ordinary object old code may
-// write to, as in the bundle. The .ts file it points at is
-// owned by its folder, not by this manifest; a browser module is also listed
-// in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
+// write to. The .ts file it points at is owned by its folder, not by this
+// manifest. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/index.js",
+    owner: "TypeScript B12",
+    why: "forwards to src/browser/review-layer/boot/boot.ts. Nothing loads it; the page's file is built from main.ts"
+  },
   {
     path: "src/layer/editing.js",
     owner: "TypeScript B11d",
-    why: "forwards to src/browser/review-layer/editing/editing.ts for index.js in Node"
+    why: "forwards to src/browser/review-layer/editing/editing.ts, for tests that are still JavaScript"
   },
   {
     path: "src/cli/ask_helper.js",
@@ -509,22 +117,22 @@ var FORWARDERS = [
   {
     path: "src/layer/inject.js",
     owner: "TypeScript B11e",
-    why: "forwards to src/browser/review-layer/boot/inject.ts for index.js in Node"
+    why: "forwards to src/browser/review-layer/boot/inject.ts, for tests that are still JavaScript"
   },
   {
     path: "src/layer/tab_active.js",
     owner: "TypeScript B7b",
-    why: "forwards to rail/tabs/active.ts for index.js in Node"
+    why: "forwards to rail/tabs/active.ts, for tests that are still JavaScript"
   },
   {
     path: "src/layer/tab_done.js",
     owner: "TypeScript B8b",
-    why: "forwards to rail/tabs/done.ts for index.js in Node"
+    why: "forwards to rail/tabs/done.ts, for tests that are still JavaScript"
   },
   {
     path: "src/layer/tab_edits.js",
     owner: "TypeScript B7b",
-    why: "forwards to rail/tabs/edits.ts for index.js in Node"
+    why: "forwards to rail/tabs/edits.ts, for tests that are still JavaScript"
   },
   {
     path: "src/service/routes.js",
@@ -534,7 +142,7 @@ var FORWARDERS = [
   {
     path: "src/layer/comments.js",
     owner: "TypeScript B10b",
-    why: "forwards to the comment modules of src/browser/review-layer/review/ for editing.js in Node"
+    why: "forwards to the comment modules of src/browser/review-layer/review/, for tests that are still JavaScript"
   },
   {
     path: "src/service/addresses.js",
@@ -574,37 +182,37 @@ var FORWARDERS = [
   {
     path: "src/layer/listeners.js",
     owner: "TypeScript B1",
-    why: "forwards to src/browser/review-layer/listeners.ts, for the layer's Node branches and tests"
+    why: "forwards to src/browser/review-layer/listeners.ts, for tests that are still JavaScript"
   },
   {
     path: "src/layer/selection.js",
     owner: "TypeScript B1",
-    why: "forwards to src/browser/review-layer/anchoring/selection.ts, for the layer's Node branches and tests"
+    why: "forwards to src/browser/review-layer/anchoring/selection.ts, for tests that are still JavaScript"
   },
   {
     path: "src/layer/blocks.js",
     owner: "TypeScript B1",
-    why: "forwards to the two src/browser/review-layer/anchoring/block*.ts modules, for the layer's Node branches and tests"
+    why: "forwards to the two src/browser/review-layer/anchoring/block*.ts modules, for tests that are still JavaScript"
   },
   {
     path: "src/layer/pointing.js",
     owner: "TypeScript B4",
-    why: "forwards to src/browser/review-layer/anchoring/pointing.ts, for the layer's Node branches and tests"
+    why: "forwards to src/browser/review-layer/anchoring/pointing.ts, for tests that are still JavaScript"
   },
   {
     path: "src/layer/protect.js",
     owner: "TypeScript B5",
-    why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
+    why: "forwards to the four registered modules of protection/, for tests that are still JavaScript; loads replay too, which listens for a released edit"
   },
   {
     path: "src/layer/replay.js",
     owner: "TypeScript B5",
-    why: "forwards to the ten registered modules of review/ that make up replay, for the layer's Node branches and tests"
+    why: "forwards to the ten registered modules of review/ that make up replay, for tests that are still JavaScript"
   },
   {
     path: "src/layer/highlight.js",
     owner: "TypeScript B4",
-    why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
+    why: "forwards to the eight registered modules of protection/ and rail/, for tests that are still JavaScript"
   },
   {
     path: "src/layer/sync.js",
@@ -619,7 +227,7 @@ var FORWARDERS = [
   {
     path: "src/layer/overlay.js",
     owner: "TypeScript B6c",
-    why: "forwards to the seventeen registered modules of rail/ that make up the rail, for the layer's Node branches and tests"
+    why: "forwards to the seventeen registered modules of rail/ that make up the rail, for tests that are still JavaScript"
   },
   {
     path: "src/layer/sync_parts.js",
@@ -634,32 +242,32 @@ var FORWARDERS = [
   {
     path: "src/layer/zoom.js",
     owner: "TypeScript B7a",
-    why: "forwards to the two registered modules of rail/, for index.js and the tests in Node"
+    why: "forwards to the two registered modules of rail/, for tests that are still JavaScript"
   },
   {
     path: "src/layer/conflict_toast.js",
     owner: "TypeScript B1",
-    why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
+    why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for tests that are still JavaScript"
   },
   {
     path: "src/layer/anchor.js",
     owner: "TypeScript B3",
-    why: "forwards to the seven registered modules of src/browser/review-layer/anchoring/, for the layer's Node branches and tests"
+    why: "forwards to the seven registered modules of src/browser/review-layer/anchoring/, for tests that are still JavaScript"
   },
   {
     path: "src/layer/store.js",
     owner: "TypeScript B2",
-    why: "forwards to src/browser/review-layer/storage/store.ts, for the layer's Node branches, the scripts and tests"
+    why: "forwards to src/browser/review-layer/storage/store.ts, for scripts and tests that are still JavaScript"
   },
   {
     path: "src/layer/style_switch.js",
     owner: "TypeScript B2",
-    why: "forwards to the three rail/style-*.ts modules, for the layer's Node branches and tests"
+    why: "forwards to the three rail/style-*.ts modules, for tests that are still JavaScript"
   },
   {
     path: "src/layer/export.js",
     owner: "3C",
-    why: "forwards to src/browser/review-layer/review/export.ts, for the layer's Node branches and tests"
+    why: "forwards to src/browser/review-layer/review/export.ts, for tests that are still JavaScript"
   },
   {
     path: "src/shared/lifecycle.js",
@@ -669,22 +277,22 @@ var FORWARDERS = [
   {
     path: "src/shared/merge.js",
     owner: "TypeScript C5",
-    why: "forwards to src/browser/review-layer/storage/merge.ts, for the layer's Node branches and tests"
+    why: "forwards to src/browser/review-layer/storage/merge.ts, for tests that are still JavaScript"
   },
   {
     path: "src/shared/regions.js",
     owner: "TypeScript C5",
-    why: "forwards to src/browser/review-layer/anchoring/regions.ts, for the layer's Node branches and tests"
+    why: "forwards to src/browser/review-layer/anchoring/regions.ts, for tests that are still JavaScript"
   },
   {
     path: "src/shared/uniqueness.js",
     owner: "TypeScript C5",
-    why: "forwards to src/browser/review-layer/anchoring/uniqueness.ts, for the layer's Node branches and tests"
+    why: "forwards to src/browser/review-layer/anchoring/uniqueness.ts, for tests that are still JavaScript"
   },
   {
     path: "src/shared/review_format.js",
     owner: "TypeScript C5",
-    why: "forwards to the four src/domain/review-*.ts modules, for the service, the CLI, the layer's Node branches and tests"
+    why: "forwards to the four src/domain/review-*.ts modules, for the service, the CLI, tests that are still JavaScript"
   },
   {
     path: "src/shared/record_fixtures.js",
@@ -939,8 +547,7 @@ function ownerOf(path) {
   return entry ? entry.owner : null;
 }
 
-// The entries the build script bundles: everything in the bundle that
-// actually exists yet.
+// The one entry the review layer's file is built from.
 function builtFiles() {
   return LAYER_FILES.filter(function (entry) {
     return entry.planned !== true;
@@ -955,8 +562,7 @@ function plannedFiles() {
   });
 }
 
-// The entries the build script bundles into the Library page's file:
-// CATALOG_PAGE without the planned entries, as builtFiles() does.
+// The one entry the Library page's file is built from.
 function libraryFiles() {
   return CATALOG_PAGE.filter(function (entry) {
     return entry.planned !== true;

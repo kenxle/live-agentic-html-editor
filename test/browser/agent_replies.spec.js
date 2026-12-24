@@ -32,6 +32,7 @@ const {
   SERVICE_ENTRY
 } = require("../helpers");
 const { startAppServer } = require("../fixtures/app/server");
+const { applySuggestions } = require("../../src/shared/record.js");
 
 const REVIEW = "agent-loop-review";
 const EPHEMERAL_PORT = ["--port", "0"];
@@ -2018,10 +2019,7 @@ test.describe("free writing: the proofreading question", () => {
       expect(tailWord, "a word that is in the tail exactly once").toBeTruthy();
       // record.applySuggestions refuses a from_anchor block itself (fix round
       // F3), and the card does not offer the button either: two guards.
-      const refused = await page.evaluate(
-        ([r, w]) => !!window.LAHE.record.applySuggestions(r, [{ block: 0, from: w, to: "REWRITTEN" }]).code,
-        [run, tailWord]
-      );
+      const refused = !!applySuggestions(run, [{ block: 0, from: tailWord, to: "REWRITTEN" }]).code;
       expect(refused, "the record layer refuses a fix aimed at the anchor's tail").toBe(true);
       await askProofread(helper, page, run, [{ block: 0, from: tailWord, to: "REWRITTEN" }]);
       const buttons = await proofButtons(page, run.id);

@@ -176,7 +176,7 @@ test.describe("flow walk fixes, replay and rail side", () => {
     expect(await page.evaluate(() => window.__lahe.counters.revertReopens), "the page check reopened nothing").toBe(0);
     expect(reviewJsonItem(world, first.id).state, "the helper holds it handled too").toBe("handled");
     expect(reviewJsonItem(world, first.id).note || "", "the agent is never told to reapply").not.toMatch(/Reapply/);
-    expect(await page.evaluate(() => window.LAHE.replay.conflictIds()), "no Which version stands card").toEqual([]);
+    expect(await page.evaluate(() => window.__lahe.handle.replay.conflictIds()), "no Which version stands card").toEqual([]);
     for (const t of words) expect(await countOnPage(page, t), "'" + t + "' once").toBe(1);
   }
 
@@ -281,12 +281,12 @@ test.describe("flow walk fixes, replay and rail side", () => {
       await world_.agentWrites(page, world, source.replace(c.words, c.theirs));
       await page.evaluate(() => window.__lahe.replayNow());
 
-      await pollPage(page, (id) => window.LAHE.replay.conflictIds().indexOf(id) !== -1, ref.id, {
+      await pollPage(page, (id) => window.__lahe.handle.replay.conflictIds().indexOf(id) !== -1, ref.id, {
         message: "the conflict card for the reworded anchor",
         timeoutMs: 20000
       });
       const card = await page.evaluate((id) => {
-        const k = window.LAHE.replay.conflictFor(id);
+        const k = window.__lahe.handle.replay.conflictFor(id);
         return { yours: k.yours, theirs: k.theirs, run: !!k.run };
       }, ref.id);
       expect(card.yours).toContain("results.");
@@ -320,12 +320,12 @@ test.describe("flow walk fixes, replay and rail side", () => {
       await shootCard(page, testInfo, ref.id, "item2-reworded-anchor-" + c.name.toLowerCase());
 
       // Either answer keeps the new blocks, once.
-      const res = await page.evaluate(([id, choice]) => window.LAHE.replay.resolveConflict(id, choice), [ref.id, c.choice]);
+      const res = await page.evaluate(([id, choice]) => window.__lahe.handle.replay.resolveConflict(id, choice), [ref.id, c.choice]);
       expect(res.resolved).toBe(true);
       await page.evaluate(() => window.__lahe.replayNow());
       expect(await nextTwo(c.choice === "keep_mine" ? "results." : "counting")).toEqual(blocks);
       for (const t of blocks) expect(await countOnPage(page, t, c.scope), "'" + t + "' once after the answer").toBe(1);
-      expect(await page.evaluate(() => window.LAHE.replay.conflictIds())).toEqual([]);
+      expect(await page.evaluate(() => window.__lahe.handle.replay.conflictIds())).toEqual([]);
     });
   }
 
@@ -358,7 +358,7 @@ test.describe("flow walk fixes, replay and rail side", () => {
 
     // Replay then finds the clash, and its card says so in its own words.
     await page.evaluate(() => window.__lahe.replayNow());
-    await pollPage(page, (id) => window.LAHE.replay.conflictIds().indexOf(id) !== -1, ref.id, {
+    await pollPage(page, (id) => window.__lahe.handle.replay.conflictIds().indexOf(id) !== -1, ref.id, {
       message: "the block clash card",
       timeoutMs: 20000
     });

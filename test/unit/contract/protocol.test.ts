@@ -1,12 +1,10 @@
 /*
- * read-when: Changing src/contract/protocol.ts, the forwarder at src/shared/protocol.js, or the protocol's place in the layer and Library bundles, or when one of these tests fails.
+ * read-when: Changing src/contract/protocol.ts, the forwarder at src/shared/protocol.js, or when one of these tests fails.
  */
 
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { after, test } from "node:test";
-import vm from "node:vm";
+import { test } from "node:test";
 import * as agentCommands from "../../../src/contract/agent-commands.ts";
 import * as agentLiveness from "../../../src/contract/agent-liveness.ts";
 import * as errorBody from "../../../src/contract/error-body.ts";
@@ -56,7 +54,7 @@ const NAMES = [
   "SAFE_ID", "SCRIPT_ATTR", "SCRIPT_FALLBACK_ONERROR", "SCRIPT_SELECTOR", "SERVICE_CONTRACT", "SITE_ROUTES",
   "START_HIDDEN", "SUGGESTIONS_MAX", "SUGGESTION_TEXT_MAX", "SUMMARY_ROUTES", "SUMMARY_VERSION", "WAKE",
   "acceptsNotesFlag", "agentFromFilename", "catalogLogLine", "checkRequest", "classifyHost", "drainCommand",
-  "encodeEventLine", "errorBody", "fitsKeepalive", "handoffMessage", "headerValue", "helperContractVerdict", "hostAllowed",
+  "encodeEventLine", "errorBody", "handoffMessage", "headerValue", "helperContractVerdict", "hostAllowed",
   "isJsonObject", "isLoopbackPortOrigin", "isPathAlias", "isRegisterableOrigin", "isSafeId", "isSiteLabel",
   "isSiteName", "isSpelling", "isSpellingOrigin", "legacyPickupNote", "livenessOverdue", "monitorCommand",
   "newEvent", "nextReadOffset", "originRegistered", "parseEventLine", "parseReplyLine", "refusal", "route", "scriptTag", "shellWord", "siteNameFromOrigin",
@@ -129,57 +127,4 @@ test("the old path is an ordinary object old code and tests may write to", () =>
   assert.equal(Reflect.get(old, "isSafeId"), replacement);
   Reflect.set(old, "isSafeId", original);
   assert.equal(Reflect.get(old, "isSafeId"), original);
-});
-
-const buildModule: unknown = load("../../../scripts/build-layer.js");
-const manifest: unknown = load("../../../src/shared/manifest.js");
-const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-
-function callExport(module: unknown, name: string, ...args: unknown[]): unknown {
-  assert.ok(isJsonObject(module));
-  const found = module[name];
-  assert.ok(typeof found === "function", name);
-  return Reflect.apply(found, module, args);
-}
-
-function entriesOf(list: unknown): readonly unknown[] {
-  assert.ok(Array.isArray(list));
-  return list;
-}
-
-function entryPath(entry: unknown): unknown {
-  assert.ok(isJsonObject(entry));
-  return entry["path"];
-}
-
-async function runProtocolBundle(entries: readonly unknown[]): Promise<Readonly<Record<string, unknown>>> {
-  const code: unknown = await callExport(buildModule, "bundle", {
-    root: ROOT,
-    entries,
-    title: "the protocol, as the manifest places it",
-    namespace: true
-  });
-  assert.ok(typeof code === "string");
-  const page = { document: {} };
-  Object.assign(page, { window: page });
-  vm.createContext(page);
-  vm.runInContext(code, page);
-  const lahe: unknown = Reflect.get(page, "LAHE");
-  assert.ok(isJsonObject(lahe));
-  const protocol = lahe["protocol"];
-  assert.ok(isJsonObject(protocol));
-  return protocol;
-}
-
-after(async () => {
-  await callExport(buildModule, "stop");
-});
-
-test("window.LAHE.protocol, built from the layer's own manifest entry, is the same set of names", async () => {
-  const layerEntries = entriesOf(callExport(manifest, "builtFiles"));
-  const upToProtocol = layerEntries.findIndex((entry) => entryPath(entry) === "src/contract/protocol.ts");
-  assert.ok(upToProtocol >= 0, "the layer's manifest registers src/contract/protocol.ts");
-
-  const inLayer = await runProtocolBundle(layerEntries.slice(0, upToProtocol + 1));
-  assert.deepEqual(sorted(inLayer), NAMES);
 });

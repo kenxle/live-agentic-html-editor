@@ -49,7 +49,7 @@ read-when: Writing or debugging a spec that needs the real library on a page the
 "use strict";
 
 const protocol = require("../../../src/shared/protocol.js");
-const { layerBundle } = require("./bundles.js");
+const { layerBundle, toolsBundle } = require("./bundles.js");
 
 // Same-origin by construction, so 'self' covers it under any CSP the app sends.
 const BUNDLE_ROUTE = "/__lahe/lahe-layer.js";
@@ -124,4 +124,14 @@ async function withLayer(page, config) {
   });
 }
 
-module.exports = { withLayer, BUNDLE_ROUTE, scriptTagFor };
+/**
+ * Names on window.LAHE that keep no state of their own, for a page that already
+ * runs the shipped file: reading a block, minting a reference, making an event.
+ * The running copy is not touched, and what a copy is doing (replay, protection,
+ * the store) is not there on purpose: read it off window.__lahe.handle.
+ */
+async function addTools(page) {
+  await page.addScriptTag({ content: await toolsBundle() });
+}
+
+module.exports = { withLayer, addTools, BUNDLE_ROUTE, scriptTagFor };

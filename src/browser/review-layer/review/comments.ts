@@ -13,7 +13,6 @@ import { withPageReading } from "../anchoring/reading-session.ts";
 import { NAME } from "../protection/highlight-names.ts";
 import { createHighlights, shared as sharedHighlights } from "../protection/highlight.ts";
 import type { Highlights } from "../protection/highlight.ts";
-import { shared as sharedStore } from "../storage/store.ts";
 import { BOX_STYLE } from "./box-styles.ts";
 import { createCardNotes } from "./card-notes.ts";
 import { openCommentBox, openNoteSession } from "./comment-box.ts";
@@ -38,7 +37,7 @@ export interface CommentsStore extends CommentStore {
   readSendKey: () => SendKey;
 }
 export interface CommentsOptions {
-  readonly store?: CommentsStore;
+  readonly store: CommentsStore;
   readonly reviewId: string;
   readonly page?: CommentPage | null;
   readonly document?: Document | null;
@@ -94,8 +93,7 @@ function elementAround(range: Range | undefined): Element | null {
 }
 
 export function createComments(options: CommentsOptions): Comments {
-  const store: CommentsStore = options.store ?? sharedStore;
-  const { reviewId, onLeave } = options;
+  const { store, reviewId, onLeave } = options;
   const view = typeof window === "undefined" ? null : window;
   const page = options.document !== undefined ? options.document : (view?.document ?? null);
   const highlights: Highlights | null =

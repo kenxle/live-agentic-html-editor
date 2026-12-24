@@ -346,5 +346,3 @@ export function createRail(options: RailOptions = {}): BuiltRail {
     }
   };
 }
-
-export const shared: BuiltRail = createRail();

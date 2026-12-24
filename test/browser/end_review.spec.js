@@ -39,6 +39,7 @@ const { execFileSync } = require("node:child_process");
 const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { onFreePort } = require("../helpers/free_port.js");
+const { newItem } = require("../../src/shared/record.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -338,12 +339,9 @@ test.describe("the reviewer ends the review from the rail", () => {
     // door their last keystrokes are ordinarily still in the outbox. Queueing
     // the event and pressing the door in ONE synchronous block is that moment,
     // with no timing left to luck: nothing can have flushed in between.
-    const pressed = await page.evaluate((note) => {
+    const pressed = await page.evaluate((made) => {
       const handle = window.__lahe.handle;
-      const item = window.LAHE.record.newItem({
-        kind: "comment",
-        state: "ready",
-        note: note,
+      const item = Object.assign(made, {
         page_origin: window.location.origin,
         page_path: window.location.pathname,
         page_title: document.title,
@@ -355,7 +353,7 @@ test.describe("the reviewer ends the review from the rail", () => {
       const queued = handle.sync.status().queued;
       root.querySelector(".endpanel__go").click();
       return { queued: queued, item: item.id };
-    }, LAST_TYPED);
+    }, newItem({ kind: "comment", state: "ready", note: LAST_TYPED }));
     expect(pressed.queued, "the keystroke really was unsent when End review was pressed").toBeGreaterThan(0);
 
     const ended = await pollUntil(

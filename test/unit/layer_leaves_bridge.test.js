@@ -1,15 +1,13 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, Active tab, edit rows, choices, comments, export, store, editing or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder, or a name the browser specs read, of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, Active tab, edit rows, choices, comments, export, store, editing or style switch modules, or when one of these tests fails.
 
 "use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
 const build = require("../../scripts/build-layer.js");
-const manifest = require("../../src/shared/manifest.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
@@ -73,17 +71,11 @@ const EXPORTS = {
     "defaultRailWidth", "emptyPageLines", "endReviewCounts", "fillTurn", "fullTime", "isLocked", "isQuietDraft",
     "isTabName", "isTypingKey", "isUnchangedDraft", "paintSendButton", "paintSendButtons", "paintSendForField",
     "paneForItem", "placeIn", "runSummary", "sampleSwipeVelocity", "searchEmptyText", "searchMatches", "setLocked",
-    "setSendTip", "setTurnTime", "shared", "shouldDismissSwipe", "standingMessage", "standsBefore", "statusView",
+    "setSendTip", "setTurnTime", "shouldDismissSwipe", "standingMessage", "standsBefore", "statusView",
     "timestampLabel", "toastSwipeThreshold", "unfinishedSentence"
   ],
   tabDone: ["createDoneTab"],
-  bootRules: [
-    "DRAWN_AT_ONCE", "FRAMED_REASON", "INTERACTION_BUSY_MS", "LONGEST_SLICE_MS", "PUT_BACK_AT_ONCE", "PUT_BACK_WAIT_MS", "SKIPPED_FRAMED", "SLICE_MS", "asksForOldRecords", "bindRailChords", "bringOldRecords", "chordAct", "clearOthers",
-    "createAccess", "createAfterSave", "createCardsByName", "createCheckOnce", "createLoading", "createPageStore", "createReaderActivity", "createRecordBook",
-    "createStyleDesk", "createSurfaceKeeper", "createThisPage", "drawQueued", "endReview", "frameDecision", "isFramed", "markWhatChanged", "mayComment", "mayEdit",
-    "pageBreath", "postOptions", "putRailBack", "putReaderBack", "queue", "readScriptConfig", "repaintOpen", "resolveConfig", "showOnPage", "takeReviewHere"
-  ],
-  choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
+  index: ["boot", "booted", "skipped"],
   store: ["createStore", "shared"],
   zoom: [
     "BUTTON_SIZE", "KEY_ZOOM", "MARGIN", "MAX_SCALE", "MIN_SCALE", "PAN_STEP", "buttonSpot", "createZoom", "fitView",
@@ -116,7 +108,8 @@ const FORWARDED = {
   exporter: "export",
   comments: "comments",
   inject: "inject",
-  editing: "editing"
+  editing: "editing",
+  index: "index"
 };
 
 test.after(() => build.stop());
@@ -133,32 +126,25 @@ test("each old path is a plain writable object with exactly the new modules' nam
   }
 });
 
-test("in a page each name holds the same exports, and export and exporter are one object", async () => {
-  const entries = manifest.LAYER_FILES.filter((entry) => (entry.registers || []).some((name) => Object.hasOwn(EXPORTS, name)));
-  const code = await build.bundle({ root: REPO_ROOT, entries, title: "b1 bridges", namespace: true });
-  const page = { document: {}, crypto: globalThis.crypto };
-  page.window = page;
-  vm.createContext(page);
-  vm.runInContext(code, page);
-  for (const [name, names] of Object.entries(EXPORTS)) {
-    assert.deepEqual(Object.keys(page.LAHE[name]).sort(), [...names].sort(), name);
-  }
-  assert.equal(page.LAHE.export, page.LAHE.exporter);
-});
+// The names a spec reads on window.LAHE come from test/support/layer/layer-tools.ts,
+// which is built as the page's file is. A name there is what its modules export,
+// but for createComments, which makes do without a store as the old one did.
+const TOOLS = [
+  "anchor", "blocks", "comments", "editing", "highlight", "overlay", "pointing", "protect", "replay", "selection", "store",
+  "tabActive", "tabEdits", "zoom"
+];
 
-test("every name an old layer file asks the namespace for is there in a page", async () => {
-  const code = await build.bundle({ root: REPO_ROOT, entries: manifest.LAYER_FILES, title: "the whole layer", namespace: true });
-  const page = { document: { readyState: "loading", addEventListener() {}, querySelector: () => null }, crypto: globalThis.crypto };
+test("in a page each name for the tests holds what its modules export, each one a plain object a spec may write to", async () => {
+  const code = await build.bundle({ root: REPO_ROOT, entry: "test/support/layer/layer-tools.ts", title: "the names for the tests" });
+  const page = { document: { readyState: "loading", currentScript: null, addEventListener() {} }, crypto: globalThis.crypto };
   page.window = page;
   vm.createContext(page);
   vm.runInContext(code, page);
-  const missing = [];
-  for (const file of manifest.LAYER_FILES.map((entry) => entry.path).filter((name) => /^src\/layer\/.*\.js$/.test(name))) {
-    const text = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
-    for (const [asked, name, member] of text.matchAll(/\b(?:ns|LAHE)\.(\w+)(?:\.(\w+))?/g)) {
-      const found = page.LAHE[name];
-      if (found === undefined || (member !== undefined && !(member in found))) missing.push(file + ": " + asked);
-    }
+  for (const name of TOOLS) {
+    const held = page.LAHE[name];
+    assert.deepEqual(Object.keys(held).sort(), [...EXPORTS[name]].sort(), name);
+    held.probe = name;
+    assert.equal(held.probe, name);
   }
-  assert.deepEqual(missing, []);
+  assert.equal(typeof page.LAHE.layer.boot, "function", "and the layer itself is there");
 });

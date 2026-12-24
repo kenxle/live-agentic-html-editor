@@ -349,6 +349,7 @@ test.describe("3D: hand-edit cards in Active", () => {
 // the root is closed.
 
 const fw = require("./support/free_writing_page");
+const { addTools } = require("./support/with_layer");
 const refusingHelper = require("./support/refusing_helper");
 
 const ANCHOR_WORDS = "Then I tried asking for one paragraph at a time, which kept the chat short.";
@@ -504,6 +505,7 @@ test.describe("free writing: the edits row and the card show new blocks", () => 
   test("the commit wash uses the modules the tab was given, not the page's global namespace", async ({ page }) => {
     await fw.openFixture(page, server, "blog.html");
     const item = await typeWorkedRun(page);
+    await addTools(page);
     const got = await page.evaluate((id) => {
       const calls = { resolved: 0, runElements: 0, marks: [] };
       const target = document.getElementById("p1");
@@ -675,6 +677,7 @@ test.describe("free writing: the edits row and the card show new blocks", () => 
   test("after Use the fixes, the blocks after the fixed one raise no placed-elsewhere note", async ({ page }, testInfo) => {
     await fw.openFixture(page, server, "blog.html");
     const item = await typeWorkedRun(page);
+    await addTools(page);
     await page.evaluate((id) => {
       const P = window.LAHE.protocol;
       const ev = P.newEvent({

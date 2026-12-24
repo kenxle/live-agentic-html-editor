@@ -23,6 +23,7 @@ const { test, expect } = require("@playwright/test");
 const { startService, readEventLog, SERVICE_ENTRY } = require("../helpers");
 const { pollUntil, pollPage } = require("../helpers/poll");
 const { startAppServer } = require("../fixtures/app/server");
+const failures = require("../../src/shared/failures.js");
 
 const REVIEW = "takeover-walk";
 const EPHEMERAL_PORT = ["--port", "0"];
@@ -221,9 +222,9 @@ test.describe("the takeover walk, on the real boot", () => {
       expect(refused.button.disabled, "and the button can be pressed again").toBe(false);
 
       // A chip left over from before can still offer the button in the window that holds the review.
-      await winA.evaluate(() => {
+      await winA.evaluate((leftOver) => {
         const { rail, sync } = window.__lahe.handle;
-        rail.failures.add(window.LAHE.failures.failure("SECOND_WINDOW_REFUSED", "left over"));
+        rail.failures.add(leftOver);
         rail.collapse(false);
         const add = rail.failures.add;
         window.__added = [];

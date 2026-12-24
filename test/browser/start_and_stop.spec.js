@@ -16,6 +16,7 @@ read-when: Changing how Lahe starts on a page, comes back when the page takes it
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { test, expect, pollPage, pollUntil, placeCaret, startService, SERVICE_ENTRY } = require("../helpers");
 const { layerBundle } = require("./support/bundles");
 const { scriptTagFor, BUNDLE_ROUTE } = require("./support/with_layer");
@@ -228,6 +229,90 @@ function swapBody(page, body) {
     next.innerHTML = html;
     document.body.replaceWith(next);
   }, body);
+}
+
+/**
+ * Keeps an account of what is bound and what is waiting on the page, and breaks
+ * the browser call Lahe makes at a given place in the row of all of them.
+ */
+function countAndBreak() {
+  const bound = [];
+  const waiting = new Map();
+  const soon = window.setTimeout.bind(window);
+  const { addEventListener, removeEventListener } = EventTarget.prototype;
+  const isPages = (target) => target === window || target instanceof Document || target === document.documentElement || target === document.body;
+  const same = (one, target, type, run, how) =>
+    one.target === target && one.type === type && one.run === run && one.capture === (typeof how === "object" && how ? how.capture === true : how === true);
+  EventTarget.prototype.addEventListener = function (type, run, how) {
+    const target = this || window;
+    if (isPages(target) && !bound.some((one) => same(one, target, type, run, how))) {
+      const entry = { target, type, run, capture: typeof how === "object" && how ? how.capture === true : how === true };
+      bound.push(entry);
+      if (how && how.signal) how.signal.addEventListener("abort", () => bound.splice(bound.indexOf(entry), 1));
+    }
+    return addEventListener.call(target, type, run, how);
+  };
+  EventTarget.prototype.removeEventListener = function (type, run, how) {
+    const target = this || window;
+    const at = bound.findIndex((one) => same(one, target, type, run, how));
+    if (at !== -1) bound.splice(at, 1);
+    return removeEventListener.call(target, type, run, how);
+  };
+  for (const [ask, drop, name] of [
+    ["setTimeout", "clearTimeout", "timer"],
+    ["setInterval", "clearInterval", "interval"],
+    ["requestAnimationFrame", "cancelAnimationFrame", "frame"]
+  ]) {
+    const asked = window[ask].bind(window);
+    const dropped = window[drop].bind(window);
+    window[ask] = (run, ms, ...rest) => {
+      const id = asked((...args) => {
+        if (ask !== "setInterval") waiting.delete(name + id);
+        run(...args);
+      }, ms, ...rest);
+      waiting.set(name + id, name + " of " + ((new Error().stack.split("\n").slice(2).find((line) => /at \S*[a-z]\S* \(http/.test(line)) || "").trim().split(" ")[1] || "the page"));
+      return id;
+    };
+    window[drop] = (id) => {
+      waiting.delete(name + id);
+      dropped(id);
+    };
+  }
+
+  const breaker = { at: 0, count: 0, stack: null };
+  const calls = [
+    [Document.prototype, "createElement"], [Document.prototype, "createRange"], [Document.prototype, "createTreeWalker"],
+    [Document.prototype, "querySelector"], [Document.prototype, "querySelectorAll"], [Document.prototype, "getElementsByTagName"],
+    [Element.prototype, "querySelector"], [Element.prototype, "querySelectorAll"], [Element.prototype, "attachShadow"],
+    [Element.prototype, "append"], [Element.prototype, "getBoundingClientRect"], [Node.prototype, "appendChild"],
+    [Node.prototype, "getRootNode"], [Storage.prototype, "getItem"], [Storage.prototype, "setItem"],
+    [EventTarget.prototype, "addEventListener"], [MutationObserver.prototype, "observe"], [MessagePort.prototype, "postMessage"],
+    [LockManager.prototype, "request"], [window, "getComputedStyle"], [window, "matchMedia"], [window, "setTimeout"],
+    [window, "setInterval"], [window, "requestAnimationFrame"], [window, "fetch"]
+  ];
+  for (const [owner, name] of calls) {
+    const real = owner[name];
+    owner[name] = function (...args) {
+      if (breaker.at > 0) {
+        breaker.count += 1;
+        if (breaker.count === breaker.at) {
+          const error = new Error("broke " + name);
+          breaker.stack = error.stack;
+          throw error;
+        }
+      }
+      return real.apply(this === undefined ? window : this, args);
+    };
+  }
+  window.__breaker = breaker;
+  window.__nextTurn = () => new Promise((next) => soon(next, 5));
+  window.__left = () => ({
+    bound: bound.map(({ target, type }) => (target === window ? "window" : target.nodeName || "document") + " " + type).sort(),
+    waiting: [...waiting.values()].sort(),
+    markup: document.documentElement.outerHTML,
+    lahe: typeof window.__lahe,
+    pushState: history.pushState === History.prototype.pushState
+  });
 }
 
 test.beforeAll(async () => {
@@ -511,6 +596,38 @@ test.describe("what a load says", () => {
     expect(await page.evaluate(() => sessionStorage.getItem("lahe.viewport.v1")), "and the next load is not moved either").toBe(null);
   });
 
+  test("Lahe that goes away while the style is on its way, or just after it put the reader back, leaves nothing that waits", async ({ page }) => {
+    await page.addInitScript(countAndBreak);
+    const { doc, land } = await styledPage(page);
+    // The browser driver listens on the window too, but not for these.
+    const goAway = () =>
+      page.evaluate(() => {
+        window.__lahe.teardown();
+        return window.__left().bound.filter((one) => /^window (scroll|wheel|keydown)$/.test(one));
+      });
+    await page.goto(doc.url, { waitUntil: "commit" });
+    await booted(page);
+    expect(await goAway(), "with the style on its way").toEqual([]);
+    land();
+    await pollPage(page, () => !!document.querySelector("[data-lahe-style-preview]").sheet, undefined, { message: "the style to land" });
+    await page.evaluate(() => window.__nextTurn());
+    expect(await page.evaluate(() => [window.scrollY, sessionStorage.getItem("lahe.viewport.v1")])).toEqual([0, null]);
+
+    await page.evaluate(
+      ({ url, review, where }) => {
+        localStorage.removeItem("lahe.style.v1:" + review + ":" + where);
+        const mark = { version: 1, exactHref: url, review, x: 0, y: 1500, blockText: "Paragraph number 20 of a long page.", blockOffset: 64 };
+        sessionStorage.setItem("lahe.viewport.v1", JSON.stringify(mark));
+      },
+      { url: doc.url, review: doc.config.review, where: doc.where }
+    );
+    await page.reload();
+    await booted(page);
+    expect(await page.evaluate(() => window.__lahe.handle.reload.lastSteady().state().stopped), "the place is being held").toBe(false);
+    expect(await goAway(), "just after the reader was put back").toEqual([]);
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute("style")), "and the page is shown").toBe(null);
+  });
+
   /** A page of thirty paragraphs with a kept style that lands when `land` is called, and a mark that says where the reader was. */
   async function styledPage(page) {
     const words = Array.from({ length: 30 }, (unused, at) => "Paragraph number " + at + " of a long page.");
@@ -732,6 +849,182 @@ test.describe("a change that a full storage kept from the queue", () => {
   });
 });
 
+test.describe("a start that fails", () => {
+  const LAHES_SCRIPT = '<script src="' + BUNDLE_ROUTE + '"></script>';
+  const quietly = (body) =>
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Start and stop</title></head><body>' + body + LAHES_SCRIPT + "</body></html>";
+
+  // A part that fails leaves what the parts before it made. So every call into the
+  // browser is broken once, from the first to the last of a start, which puts a
+  // failure into each part's maker and between any two of them. The page is the
+  // same one all along: whatever one start leaves, the next check sees.
+  for (const [what, prepare] of [
+    ["a page without a record", async () => undefined],
+    [
+      "a page with a comment and an edit to put back",
+      async (page) => {
+        await comment(page, "#p1", "Name the week.");
+        await edit(page, "#p2", "Edited. ");
+      }
+    ]
+  ]) {
+    test("whatever call breaks it, a start leaves the page as it was: " + what, async ({ page }) => {
+      test.setTimeout(120000);
+      const doc = await open(page);
+      await prepare(page);
+      site.docs[doc.where] = () => quietly(article(PARAGRAPHS));
+      await page.addInitScript(countAndBreak);
+      await page.goto(doc.url);
+      const found = await page.evaluate(async ({ review, token, helper }) => {
+        const { boot, booted } = window.LAHE.layer;
+        const breaker = window.__breaker;
+        let clean = JSON.stringify(window.__left());
+        const makers = new Set();
+        const found = { failed: 0, whole: false, dirty: [], wrong: [], makers: [], locks: null };
+        for (let at = 1; !found.whole; at += 1) {
+          Object.assign(breaker, { at, count: 0, stack: null });
+          let error = null;
+          try {
+            boot({ review, token, helper });
+          } catch (thrown) {
+            error = thrown;
+          }
+          breaker.at = 0;
+          if (error !== null) {
+            found.failed += 1;
+            for (const [, maker] of (breaker.stack || "").matchAll(/at (create\w+|install|start\w*|bind\w+|watchPage) /g)) makers.add(maker);
+            if (!String(error.message).startsWith("broke ") || booted() !== null) found.wrong.push(at + ": " + error.message);
+          } else {
+            found.whole = breaker.stack === null;
+            booted().teardown();
+          }
+          // A request that is given up ends in a turn of its own, and its timer with it.
+          for (let turn = 0; turn < 60 && JSON.stringify(window.__left()) !== clean; turn += 1) await window.__nextTurn();
+          if (JSON.stringify(window.__left()) !== clean) {
+            found.dirty.push({ at, broke: (breaker.stack || "").split("\n").slice(0, 8), left: window.__left() });
+            clean = JSON.stringify(window.__left());
+            if (found.dirty.length > 9) break;
+          }
+        }
+        found.makers = [...makers];
+        for (let turn = 0; turn < 100 && found.locks !== 0; turn += 1) {
+          await window.__nextTurn();
+          found.locks = (await navigator.locks.query()).held.length;
+        }
+        return found;
+      }, doc.config);
+      expect(found.dirty).toEqual([]);
+      expect(found.wrong).toEqual([]);
+      expect(found.locks, "the lock on the review").toBe(0);
+      expect(found.whole, "the last start, with nothing broken").toBe(true);
+      expect(found.failed).toBeGreaterThan(300);
+      expect(found.makers).toEqual(
+        expect.arrayContaining([
+          "bindRailChords", "createComments", "createEditing", "createPieces", "createReaderActivity", "createRecordBook",
+          "createStyleSwitch", "createSurfaceKeeper", "install", "startSync", "watchPage"
+        ])
+      );
+    });
+  }
+
+  test("the page's own start that fails says why once, and a copy that comes later starts", async ({ page }) => {
+    const errors = errorsOn(page);
+    await page.addInitScript(() => {
+      const { observe } = MutationObserver.prototype;
+      MutationObserver.prototype.observe = () => {
+        throw new Error("no watching today");
+      };
+      window.__mend = () => {
+        MutationObserver.prototype.observe = observe;
+      };
+    });
+    const doc = putDoc();
+    await page.goto(doc.url);
+    await expect.poll(() => errors).toEqual(["no watching today"]);
+    const left = () =>
+      page.evaluate((chord) => {
+        const event = new KeyboardEvent("keydown", chord);
+        document.body.dispatchEvent(event);
+        return {
+          taken: event.defaultPrevented,
+          lahe: typeof window.__lahe,
+          booted: window.LAHE.layer.booted(),
+          drawn: document.querySelectorAll("[data-lahe], #lahe-surface-root").length
+        };
+      }, { key: "!", code: "Digit1", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
+    expect(await left()).toEqual({ taken: false, lahe: "undefined", booted: null, drawn: 0 });
+
+    await page.evaluate(
+      ({ src, attrs }) => {
+        window.__mend();
+        const script = document.createElement("script");
+        script.src = src;
+        for (const [name, value] of attrs) script.setAttribute(name, value);
+        document.body.append(script);
+      },
+      {
+        src: BUNDLE_ROUTE,
+        attrs: [
+          [protocol.SCRIPT_ATTR.REVIEW, doc.config.review],
+          [protocol.SCRIPT_ATTR.TOKEN, doc.config.token],
+          [protocol.SCRIPT_ATTR.HELPER, doc.config.helper]
+        ]
+      }
+    );
+    await booted(page);
+    await comment(page, "#p1", "Name the week.");
+    expect(errors).toEqual(["no watching today"]);
+  });
+});
+
+test.describe("where Lahe starts, and what it shows of itself", () => {
+  // The refusal of an address that is not loopback broke a document opened from
+  // disk, which is a supported case. This is the guard against its coming back.
+  test("holds: a page of another host and a page opened from disk both start", async ({ page }, testInfo) => {
+    const doc = putDoc();
+    const html = site.docs[doc.where]();
+    const bundle = await layerBundle();
+    await page.route("http://example.test/**", (route) =>
+      route.request().url().endsWith(BUNDLE_ROUTE)
+        ? route.fulfill({ contentType: "text/javascript", body: bundle })
+        : route.fulfill({ contentType: "text/html", body: html })
+    );
+    await page.goto("http://example.test/page.html");
+    await booted(page);
+    await comment(page, "#p1", "Name the week.");
+
+    const dir = testInfo.outputPath("from-disk");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "layer.js"), bundle);
+    fs.writeFileSync(path.join(dir, "page.html"), html.replace(BUNDLE_ROUTE, "layer.js"));
+    await page.goto(pathToFileURL(path.join(dir, "page.html")).href);
+    await booted(page);
+    await comment(page, "#p1", "Name the week.");
+  });
+
+  test("the review's token is not on the handle", async ({ page }) => {
+    const { config } = await open(page, { config: { token: "a-token-nobody-reads" } });
+    const seen = await page.evaluate((token) => {
+      const { handle } = window.__lahe;
+      const holders = [];
+      const known = new Set();
+      const look = (value, where, depth) => {
+        if (value === token) holders.push(where);
+        if (typeof value !== "object" || value === null || known.has(value) || value instanceof Node || value instanceof Window || depth > 4) return;
+        known.add(value);
+        for (const name of Object.keys(value)) look(value[name], where + "." + name, depth + 1);
+      };
+      look(window.__lahe, "__lahe", 0);
+      return { holders, config: Object.keys(handle.config).sort(), review: handle.config.review };
+    }, config.token);
+    expect(seen.holders).toEqual([]);
+    expect(seen.review).toBe(config.review);
+    expect(seen.config).toEqual(
+      ["aliases", "documentPage", "frames", "from", "helper", "notes", "pathAliases", "review", "spellings", "startsHidden"]
+    );
+  });
+});
+
 test.describe("going away and starting again", () => {
   test("a teardown leaves no listener, and a start after it is a fresh one", async ({ page }) => {
     const errors = errorsOn(page);
@@ -762,6 +1055,29 @@ test.describe("going away and starting again", () => {
     await page.keyboard.press(RAIL_CHORD);
     expect(await collapsed()).toBe(!was);
     expect(errors).toEqual([]);
+  });
+
+  test("holds: words that are being typed as Lahe goes away are in their records", async ({ page }) => {
+    const { config } = await open(page);
+    const typed = (words) => page.evaluate((said) => window.__lahe.allItems().some((item) => String(item.note || item.after).includes(said)), words);
+    await page.evaluate(() => window.__lahe.handle.tab().focusNote());
+    await page.keyboard.type("A note nobody sent");
+    await page.evaluate(() => window.__lahe.teardown());
+    const again = () =>
+      page.evaluate((one) => {
+        window.LAHE.layer.boot({ review: one.review, token: one.token, helper: one.helper });
+      }, config);
+    await again();
+    expect(await typed("A note nobody sent")).toBe(true);
+
+    await placeCaret(page, { selector: "#p2", offset: 0 });
+    await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+    await pollPage(page, () => window.__lahe.isEditing(), undefined, { message: "the block to open" });
+    await page.keyboard.type("Half a sentence ");
+    await page.evaluate(() => window.__lahe.teardown());
+    await again();
+    expect(await typed("Half a sentence")).toBe(true);
+    expect(await text(page, "#p2")).toContain("Half a sentence");
   });
 
   test("an answer that arrives while Lahe goes away throws nothing", async ({ page }) => {
@@ -941,7 +1257,7 @@ test.describe("a load in pieces", () => {
       run();
       await frames();
       run();
-      window.LAHE.replay.noteSettling(0);
+      window.__lahe.handle.replay.noteSettling(0);
       await frames();
       run();
       const { rail, handle } = window.__lahe;
@@ -1221,7 +1537,7 @@ test.describe("a load in pieces", () => {
     const errors = errorsOn(page);
     const doc = await prepare(page, browser, () => {
       window.__breakPass = () => {
-        const { counters } = window.LAHE.replay;
+        const { counters } = window.__lahe.handle.replay;
         const passes = counters.passes;
         Object.defineProperty(counters, "passes", {
           configurable: true,
@@ -1337,10 +1653,10 @@ test.describe("a load in pieces", () => {
         await openAt(page, doc, 0);
         await page.evaluate((which) => {
           const { handle } = window.__lahe;
-          const [on, name] = { blocks: [window.LAHE.sync, "noteStableBlocks"], refresh: [handle.tab(), "refresh"] }[which] || [];
+          const [on, name] = { blocks: [Node.prototype, "contains"], refresh: [handle.tab(), "refresh"] }[which] || [];
           if (which === "places") {
             while (handle.loading.stage() !== "places") window.__piece();
-            const { counters } = window.LAHE.replay;
+            const { counters } = window.__lahe.handle.replay;
             const { passes } = counters;
             Object.defineProperty(counters, "passes", {
               configurable: true,
@@ -1352,6 +1668,7 @@ test.describe("a load in pieces", () => {
             });
             return;
           }
+          while (which === "blocks" && handle.loading.stage() !== "blocks") window.__piece();
           const real = on[name];
           on[name] = () => {
             on[name] = real;
@@ -1635,7 +1952,7 @@ test.describe("a load in pieces", () => {
       expect(await cards(page)).toEqual([]);
       const [id, words] = await page.evaluate(() => {
         window.__firstPass();
-        const [one] = window.LAHE.replay.conflictIds();
+        const [one] = window.__lahe.handle.replay.conflictIds();
         return [one, window.__lahe.rail.cardNode(one).textContent];
       });
       expect(words).toContain("Which version stands?");

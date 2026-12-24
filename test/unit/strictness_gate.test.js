@@ -99,7 +99,7 @@ const PROJECTS = {
   "src/cli": { lib: ["es2024"], types: ["node"], references: ["src/contract", "src/domain", "src/server"] },
   "src/browser/review-layer": { lib: ["es2024", "dom"], types: [], references: ["src/contract", "src/domain"] },
   "src/browser/library-page": { lib: ["es2024", "dom"], types: [], references: ["src/contract", "src/domain"] },
-  "test/support": { lib: ["es2024"], types: [], references: ["src/contract", "src/domain", "src/browser/review-layer"] },
+  "test/support": { lib: ["es2024", "dom"], types: [], references: ["src/contract", "src/domain", "src/browser/review-layer"] },
   "test/unit": { lib: ["es2024"], types: ["node"], references: ALL_SRC.concat("test/support"), exclude: ["test/unit/browser"] },
   "test/unit/browser": {
     lib: ["es2024", "dom"],

@@ -18,12 +18,12 @@ read-when: Writing or debugging a replay spec for run records that loads replay 
 
 "use strict";
 
-const { layerBundle } = require("./bundles");
+const { toolsBundle } = require("./bundles");
 
 /** Open a fixture page and load the layer bundle, then wire a replay context. */
 async function openReplayPage(page, server, fixture) {
   await page.goto(server.urlFor(fixture));
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   await page.evaluate(() => {
     const cards = { badges: {}, notices: {}, nodes: {}, removed: [] };
     const tray = document.createElement("div");

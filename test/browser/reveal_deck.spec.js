@@ -42,7 +42,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { test, expect, pollPage, pollUntil, startStaticServer, startService } = require("../helpers");
-const { layerBundle } = require("./support/bundles");
+const { layerBundle, toolsBundle } = require("./support/bundles");
 const protocol = require("../../src/shared/protocol.js");
 const highlightModule = require("../../src/layer/highlight.js");
 const replayModule = require("../../src/layer/replay.js");
@@ -134,7 +134,7 @@ async function deckReady(page) {
 
 /** The library on top of the booted deck, with the sync client held back. */
 async function bootLayer(page) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   await page.evaluate(function (review) {
     window.__h = window.LAHE.layer.boot({
       review: review,
@@ -848,14 +848,14 @@ test.describe("the speaker-notes window does not start a second review", () => {
  * away between those two readings.
  */
 async function readTwice(page) {
-  await pollPage(page, () => window.LAHE.sync.stableBlocks() !== null, undefined, {
+  await pollPage(page, () => window.__lahe.handle.reload.stableBlocks() !== null, undefined, {
     message: "the deck to be read once at boot"
   });
-  const firstReading = await page.evaluate(() => window.LAHE.sync.stableBlocks().join("|"));
+  const firstReading = await page.evaluate(() => window.__lahe.handle.reload.stableBlocks().join("|"));
   await pollPage(
     page,
     (was) => {
-      const now = window.LAHE.sync.stableBlocks();
+      const now = window.__lahe.handle.reload.stableBlocks();
       return !!now && now.join("|") !== was;
     },
     firstReading,

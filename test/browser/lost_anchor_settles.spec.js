@@ -117,7 +117,7 @@ async function rendered(page) {
  * about this page it has said by the time this returns.
  */
 async function afterTheWindowCloses(page) {
-  await pollPage(page, () => window.LAHE.replay.isSettling() === false, undefined, {
+  await pollPage(page, () => window.__lahe.handle.replay.isSettling() === false, undefined, {
     message: "replay's settling window to close"
   });
   await page.evaluate(() => window.__lahe.replayNow());

@@ -156,7 +156,7 @@ async function swipe(page, rect, distance) {
 
 /** A pass has run and said everything it is going to say. */
 async function afterAPass(page) {
-  await pollPage(page, () => window.LAHE.replay.isSettling() === false, undefined, {
+  await pollPage(page, () => window.__lahe.handle.replay.isSettling() === false, undefined, {
     message: "replay's settling window to close"
   });
   await page.evaluate(() => window.__lahe.replayNow());

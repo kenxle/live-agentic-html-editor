@@ -10,11 +10,8 @@ read-when: Changing what Lahe writes on the reviewed page, or when a mark, the s
 
 "use strict";
 
-const path = require("node:path");
-
 const { test, expect, pollPage } = require("../helpers");
-
-const LAYER = path.join(__dirname, "..", "..", "dist", "lahe-layer.js");
+const { toolsBundle } = require("./support/bundles");
 
 const HTML = [
   "<!doctype html>",
@@ -29,7 +26,7 @@ const HTML = [
 
 async function load(page) {
   await page.setContent(HTML);
-  await page.addScriptTag({ path: LAYER });
+  await page.addScriptTag({ content: await toolsBundle() });
   await pollPage(page, () => !!(window.LAHE && window.LAHE.highlight && window.LAHE.pointing), undefined, {
     message: "the bundle to register"
   });

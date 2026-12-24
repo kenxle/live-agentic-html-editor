@@ -4,7 +4,6 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FLUSH, fitsKeepalive } from "../../../src/contract/flush.ts";
 import { utf8ByteLength } from "../../../src/contract/utf8.ts";
 
 const encoder = new TextEncoder();
@@ -53,12 +52,4 @@ test("measuring makes no string per character, so a long record costs one pass",
   const codePointAt = t.mock.method(String.prototype, "codePointAt");
   assert.equal(utf8ByteLength("a\u00e9\u20ac\u{1F600}".repeat(1000)), 10000);
   assert.equal(codePointAt.mock.callCount(), 0);
-});
-
-test("the keepalive limit measures with the same count", () => {
-  const threes = Math.floor(FLUSH.KEEPALIVE_MAX_BYTES / 3);
-  assert.equal(fitsKeepalive("x".repeat(FLUSH.KEEPALIVE_MAX_BYTES)), true);
-  assert.equal(fitsKeepalive("x".repeat(FLUSH.KEEPALIVE_MAX_BYTES + 1)), false);
-  assert.equal(fitsKeepalive("\u20ac".repeat(threes) + "x"), true, "three-byte characters count three bytes each, to the limit");
-  assert.equal(fitsKeepalive("\u20ac".repeat(threes) + "xx"), false, "and one byte past it is refused");
 });

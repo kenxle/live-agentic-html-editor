@@ -35,6 +35,7 @@ const path = require("node:path");
 
 const { test, expect, pollPage, pollUntil, startStaticServer, startService, placeCaret, claimReview } = require("../helpers");
 const protocol = require("../../src/shared/protocol.js");
+const { addTools } = require("./support/with_layer");
 
 const REVIEW = "probable-place";
 const PAGE_FILE = "page.html";
@@ -145,7 +146,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
 
   /** The settling window is over, and a pass has run since it closed. */
   async function afterTheWindowCloses(page) {
-    await pollPage(page, () => window.LAHE.replay.isSettling() === false, undefined, {
+    await pollPage(page, () => window.__lahe.handle.replay.isSettling() === false, undefined, {
       message: "replay's settling window to close",
       timeoutMs: 20000
     });
@@ -371,7 +372,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
   /** The names of the highlight sets that hold this record's own range. */
   function wearing(page, id) {
     return page.evaluate((itemId) => {
-      const range = window.LAHE.highlight.shared.rangeFor(itemId);
+      const range = window.__lahe.handle.comments.highlights.rangeFor(itemId);
       return Array.from(window.CSS.highlights.keys()).filter((name) => window.CSS.highlights.get(name).has(range));
     }, id);
   }
@@ -400,7 +401,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
     await pollPage(
       page,
       (itemId) => {
-        const range = window.LAHE.highlight.shared.rangeFor(itemId);
+        const range = window.__lahe.handle.comments.highlights.rangeFor(itemId);
         const set = window.CSS.highlights.get("lahe-comment-probable");
         return !!range && !!set && set.has(range);
       },
@@ -435,7 +436,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
     expect((await stateOf(page, id)).notice.indexOf("probable"), "and the card still says probable").toBe(0);
 
     await page.evaluate(() => document.querySelector("#target").scrollIntoView({ block: "center" }));
-    await pollPage(page, () => window.LAHE.highlight.shared.emphasisRange() === null, undefined, {
+    await pollPage(page, () => window.__lahe.handle.comments.highlights.emphasisRange() === null, undefined, {
       message: "the wash of any jump to be gone"
     });
     await page.screenshot({
@@ -469,6 +470,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
     await commentOn(page, "#recovery p", note);
     // What an older version stored for a one-line comment: the section that holds
     // the line, with only the line as its quote.
+    await addTools(page);
     const id = await page.evaluate((said) => {
       const { store } = window.__lahe.handle;
       const item = window.__lahe.items().find((one) => one.note === said);
@@ -497,14 +499,14 @@ test.describe("a comment whose words are gone points at its probable place", () 
     const said = await stateOf(page, id);
     expect(said.notice).toContain("probable: somewhere in this section, words changed");
     expect(said.lost, "still lost for the agent").toBe(true);
-    expect(await page.evaluate((itemId) => window.LAHE.highlight.shared.rangeFor(itemId), id), "nothing on the page is washed for it").toBeNull();
+    expect(await page.evaluate((itemId) => window.__lahe.handle.comments.highlights.rangeFor(itemId), id), "nothing on the page is washed for it").toBeNull();
 
     await page.evaluate((itemId) => {
       window.__lahe.rail.collapse(false);
       window.__lahe.rail.cardNode(itemId).scrollIntoView({ block: "center" });
       document.querySelector("#recovery").scrollIntoView({ block: "center" });
     }, id);
-    await pollPage(page, () => window.__lahe.settled() && window.LAHE.highlight.shared.changedKeys().length === 0, undefined, {
+    await pollPage(page, () => window.__lahe.settled() && window.__lahe.handle.comments.highlights.changedKeys().length === 0, undefined, {
       message: "the marks on what the agent changed to fade, which are not the comment's",
       timeoutMs: 20000
     });
@@ -519,7 +521,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
       document.body.style.color = "#e8e8e8";
       window.__lahe.rail.refreshScheme();
     });
-    await pollPage(page, () => window.LAHE.highlight.shared.pageScheme() === "dark", undefined, { message: "the rail to go dark" });
+    await pollPage(page, () => window.__lahe.handle.comments.highlights.pageScheme() === "dark", undefined, { message: "the rail to go dark" });
     await shot("whole-section-guess-dark");
     await context.close();
   });

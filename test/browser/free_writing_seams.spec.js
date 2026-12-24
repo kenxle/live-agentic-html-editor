@@ -23,6 +23,7 @@ const { test, expect, pollPage, pollUntil } = require("../helpers");
 const fw = require("./support/free_writing_page");
 const world_ = require("./support/lahe_world");
 const agent = require("./support/scripted_agent");
+const { FLUSH } = require("../../src/shared/protocol.js");
 
 const {
   makeWorld,
@@ -601,7 +602,7 @@ test.describe("free writing seams", () => {
     world = await newWorld("doc.md", DOC_MD);
     await page.goto(world.open);
     await booted(page);
-    const max = await page.evaluate(() => window.LAHE.protocol.FLUSH.KEEPALIVE_MAX_BYTES);
+    const max = FLUSH.KEEPALIVE_MAX_BYTES;
     const para = (n) => "Paragraph " + n + " " + "of a long sitting that goes on and on ".repeat(12).trim();
     const count = Math.ceil(max / para(0).length) + 4;
     const text = Array.from({ length: count }, (_, i) => para(i)).join("\n\n");

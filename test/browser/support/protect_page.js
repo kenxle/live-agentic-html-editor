@@ -33,7 +33,7 @@ read-when: Writing or debugging a protection spec that needs the real protection
 
 "use strict";
 
-const { layerBundle } = require("./bundles");
+const { toolsBundle } = require("./bundles");
 
 /**
  * Stop the stub layer from ever loading on this page.
@@ -58,7 +58,7 @@ async function blockStubLayer(page) {
  *   cannot tell which one saved the caret.
  */
 async function loadRealLayer(page, options = {}) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
 
   return page.evaluate(function (opts) {
     const L = window.LAHE;

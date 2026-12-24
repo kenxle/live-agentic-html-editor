@@ -22,6 +22,14 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 
+// A fixture page names the built layer here. It gets the file built from this
+// checkout's source with the names the specs read, never what dist/ last held.
+const BUILT_LAYER = "dist/lahe-layer.js";
+
+function builtLayer() {
+  return require("../browser/support/bundles.js").toolsBundle();
+}
+
 const FIXTURE_ROOT = path.join(__dirname, "..", "fixtures");
 
 const MIME = {
@@ -80,7 +88,15 @@ async function startStaticServer(options = {}) {
       return;
     }
 
-    fs.readFile(resolved, function (err, body) {
+    if (relative === BUILT_LAYER) {
+      builtLayer().then(function (code) {
+        answer(null, code);
+      }, answer);
+      return;
+    }
+    fs.readFile(resolved, answer);
+
+    function answer(err, body) {
       if (err) {
         res.writeHead(404, { "Content-Type": "text/plain" });
         res.end("not found: " + relative);
@@ -96,7 +112,7 @@ async function startStaticServer(options = {}) {
       if (cspHeader) headers["Content-Security-Policy"] = cspHeader;
       res.writeHead(200, headers);
       res.end(body);
-    });
+    }
   });
 
   await new Promise(function (resolve, reject) {

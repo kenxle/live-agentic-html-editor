@@ -14,6 +14,7 @@ read-when: Changing block types, the bar's menu, hotkeys or lists in free writin
 
 const { test, expect, startStaticServer, pollPage } = require("../helpers");
 const fw = require("./support/free_writing_page");
+const { NEW_BLOCKS_MAX_BYTES, validateRun } = require("../../src/shared/record.js");
 
 const MAC = process.platform === "darwin";
 const CHORD = {
@@ -291,11 +292,8 @@ test.describe("free writing: block types", () => {
     b = await bar(page);
     expect(b.hint).toBe("This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.");
     await fw.commitByEsc(page);
-    const verdict = await page.evaluate(() => {
-      const item = window.__lahe.items().find((it) => it.kind === "edit");
-      return { blocks: item.new_blocks.length, refusal: window.LAHE.record.validateRun(item) };
-    });
-    expect(verdict).toEqual({ blocks: 400, refusal: null });
+    const item = await page.evaluate(() => window.__lahe.items().find((it) => it.kind === "edit"));
+    expect({ blocks: item.new_blocks.length, refusal: validateRun(item) }).toEqual({ blocks: 400, refusal: null });
   });
 
   // The count ceiling is tested above. The byte ceiling is the other half of
@@ -315,15 +313,13 @@ test.describe("free writing: block types", () => {
     const b = await bar(page);
     expect(b.hint).toBe("This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.");
     await fw.commitByEsc(page);
-    const verdict = await page.evaluate(() => {
-      const item = window.__lahe.items().find((it) => it.kind === "edit");
-      return {
-        blocks: item.new_blocks.length,
-        bytes: item.new_blocks.reduce((n, x) => n + new TextEncoder().encode(x.html).length, 0),
-        max: window.LAHE.record.NEW_BLOCKS_MAX_BYTES,
-        refusal: window.LAHE.record.validateRun(item)
-      };
-    });
+    const item = await page.evaluate(() => window.__lahe.items().find((it) => it.kind === "edit"));
+    const verdict = {
+      blocks: item.new_blocks.length,
+      bytes: item.new_blocks.reduce((n, x) => n + new TextEncoder().encode(x.html).length, 0),
+      max: NEW_BLOCKS_MAX_BYTES,
+      refusal: validateRun(item)
+    };
     expect(verdict.refusal, "validateRun accepts what the bar let through").toBeNull();
     expect(verdict.bytes).toBeLessThanOrEqual(verdict.max);
   });

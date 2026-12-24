@@ -23,6 +23,7 @@ read-when: Changing the zoom viewer for graphs and images, or when the magnifier
 const path = require("node:path");
 const { test, expect, startStaticServer, pollPage } = require("../helpers");
 const fw = require("./support/free_writing_page");
+const zoomRules = require("../../src/layer/zoom.js");
 
 const FIXTURE = "test/fixtures/zoom/zoom.html";
 const SHOT_DIR = path.join(fw.REPO_ROOT, "docs", "features", "20261007.01_zoom_viewer");
@@ -49,12 +50,8 @@ function info(page) {
   return page.evaluate(() => window.__lahe.handle.zoom.info());
 }
 
-function constants(page) {
-  return page.evaluate(() => ({
-    margin: window.LAHE.zoom.MARGIN,
-    min: window.LAHE.zoom.MIN_SCALE,
-    max: window.LAHE.zoom.MAX_SCALE
-  }));
+function constants() {
+  return { margin: zoomRules.MARGIN, min: zoomRules.MIN_SCALE, max: zoomRules.MAX_SCALE };
 }
 
 /** Move the pointer onto the middle of an element, scrolling it into view first. */
@@ -276,7 +273,7 @@ test.describe("zoom viewer: the view", () => {
   test("opens fitted to the window with a margin", async ({ page }) => {
     await open(page);
     const viewer = await openViewerOn(page, "#big");
-    const c = await constants(page);
+    const c = constants();
     const vp = page.viewportSize();
     const fit = Math.min((vp.width - 2 * c.margin) / viewer.width, (vp.height - 2 * c.margin) / viewer.height);
     expect(viewer.width).toBe(1600);
@@ -308,7 +305,7 @@ test.describe("zoom viewer: the view", () => {
   test("zoom stays inside its limits, and plus and minus keys zoom", async ({ page }) => {
     await open(page);
     let viewer = await openViewerOn(page, "#big");
-    const c = await constants(page);
+    const c = constants();
     await page.keyboard.press("+");
     let next = (await info(page)).viewer;
     expect(next.scale).toBeGreaterThan(viewer.scale);
@@ -329,7 +326,7 @@ test.describe("zoom viewer: the view", () => {
   test("dragging pans, arrow keys pan, and fit and 100% set the expected scale", async ({ page }) => {
     await open(page);
     let viewer = await openViewerOn(page, "#big");
-    const c = await constants(page);
+    const c = constants();
     const vp = page.viewportSize();
     const fit = Math.min((vp.width - 2 * c.margin) / viewer.width, (vp.height - 2 * c.margin) / viewer.height);
     const start = centre(viewer.contentRect);

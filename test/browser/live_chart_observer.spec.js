@@ -30,7 +30,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { test, expect, pollPage, readCounter, waitForCounter } = require("../helpers");
 const { startStaticServer } = require("../helpers/servers");
-const { layerBundle } = require("./support/bundles");
+const { toolsBundle } = require("./support/bundles");
 
 const REVIEW = "rev_live_chart";
 // Deep and long enough that a pass has real work in it, small enough to boot
@@ -38,7 +38,7 @@ const REVIEW = "rev_live_chart";
 const FIXTURE = "live-chart.html?sections=40&depth=8";
 
 async function bootLayer(page) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   await page.evaluate(function (review) {
     window.LAHE.layer.boot({ review: review, token: "", helper: "http://127.0.0.1:1", startSync: false });
   }, REVIEW);

@@ -13,6 +13,7 @@ read-when: Changing the free-writing editing host and session, or when Backspace
 
 const { test, expect, startStaticServer, pollPage, placeCaret } = require("../helpers");
 const fw = require("./support/free_writing_page");
+const { addTools } = require("./support/with_layer");
 
 const OUTSIDE = ["#title", "#h2", "#p2", "#list"];
 
@@ -506,6 +507,7 @@ test.describe("free writing: the editing host", () => {
 
   test("reopening a pre-feature multi-paragraph record keeps today's behavior", async ({ page }) => {
     await fw.openFixture(page, server, "blog.html");
+    await addTools(page);
     const id = await page.evaluate(() => {
       const L = window.LAHE;
       const h = window.__lahe.handle;

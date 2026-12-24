@@ -214,7 +214,7 @@ test.describe("the reviewer's decision on a collision, on a page that keeps repa
     });
 
     const conflict = await page.evaluate((itemId) => {
-      const flagged = window.LAHE.replay.conflictFor(itemId);
+      const flagged = window.__lahe.handle.replay.conflictFor(itemId);
       return { yours: flagged.yours, theirs: flagged.theirs };
     }, id);
     expect(conflict.yours, "the card shows the reviewer's version in full").toBe(MINE);

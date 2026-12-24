@@ -23,10 +23,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { test, expect, pollPage, pollUntil } = require("../helpers");
-const { withLayer } = require("./support/with_layer");
 const { startStaticServer } = require("../helpers/servers");
 const world$ = require("./support/lahe_world");
 const styles = require("./support/style_fixtures");
+const { addTools, withLayer } = require("./support/with_layer");
+const { paneForItem } = require("../../src/layer/overlay.js");
 
 const SHOT_DIR = process.env.LAHE_SCREENSHOT_DIR || null;
 const FIXTURES = path.join(__dirname, "..", "fixtures");
@@ -481,7 +482,8 @@ function topOf(page, selector) {
  * list) that shows in the window, partly visible counting. Returned as a
  * selector so its place can be read again after the switch.
  */
-function readingBlock(page) {
+async function readingBlock(page) {
+  await addTools(page);
   return page.evaluate(() => {
     const blocks = window.LAHE.sync.blockCandidates(document);
     for (const b of blocks) {
@@ -734,7 +736,7 @@ test.describe("keeping a style is one deliberate request (V13, V14, R6, R8)", ()
     expect(asked.note).toBe("Use the " + name + " style for this page (lahe-style: sample).");
     // An ordinary item on the Active tab.
     expect(await page.evaluate(() => window.__lahe.cardIds())).toContain(asked.id);
-    expect(await page.evaluate((it) => window.LAHE.overlay.paneForItem(it), asked)).toBe("active");
+    expect(paneForItem(asked)).toBe("active");
     // The helper has it, marker and all, where an agent reads.
     const stored = await world$.helperHas(world, asked.id, asked.rev);
     expect(stored.note).toContain("lahe-style: sample");

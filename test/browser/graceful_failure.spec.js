@@ -593,7 +593,7 @@ test.describe("the stamp's graceful failures: nothing written, and the reviewer 
       { message: "the collision to be flagged on the card", timeoutMs: 25000 }
     );
     const conflict = await page.evaluate((id) => {
-      const flagged = window.LAHE.replay.conflictFor(id);
+      const flagged = window.__lahe.handle.replay.conflictFor(id);
       return flagged ? { yours: flagged.yours, theirs: flagged.theirs } : null;
     }, made.id);
     expect(conflict.yours, "the card shows the reviewer's version").toBe(MINE);

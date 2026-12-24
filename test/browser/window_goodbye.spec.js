@@ -35,6 +35,7 @@ const path = require("node:path");
 
 const { test, expect, pollPage, startStaticServer, startService, handBackTheReview } = require("../helpers");
 const protocol = require("../../src/shared/protocol.js");
+const { newItem } = require("../../src/shared/record.js");
 
 const REVIEW = "window-goodbye";
 const PAGE_FILE = "page.html";
@@ -204,19 +205,16 @@ test.describe("closing the window hands the review back", () => {
       // A person goes on working, and an 80 KB comment is over what a closing page may send.
       await first.page.mouse.move(40, 40);
       await first.page.keyboard.press("Shift");
-      const queued = await first.page.evaluate(() => {
+      const queued = await first.page.evaluate((made) => {
         const { sync, allStore, review, page: where } = window.__lahe.handle;
-        const item = window.LAHE.record.newItem({
-          kind: "comment",
-          state: "ready",
-          note: "w".repeat(80000),
+        const item = Object.assign(made, {
           page_origin: where.origin || location.origin,
           page_path: where.path || location.pathname
         });
         allStore.write(review, item);
         sync.recordItem(item, { immediate: "ready" });
         return sync.status().queued;
-      });
+      }, newItem({ kind: "comment", state: "ready", note: "w".repeat(80000) }));
       expect(queued).toBeGreaterThan(0);
       await pollPage(first.page, () => window.__lahe.handle.sync.status().queued === 0, undefined, {
         message: "the long comment to be stored"

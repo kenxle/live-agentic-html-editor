@@ -13,142 +13,86 @@ const build = require("../../scripts/build-layer.js");
 const manifest = require("../../src/shared/manifest.js");
 const pkg = require("../../package.json");
 
-const REPO_ROOT = path.join(__dirname, "..", "..");
-const FIXTURES = path.join(REPO_ROOT, "test", "fixtures", "build_layer");
+const VERSION = new RegExp("^" + pkg.version.replace(/\./g, "\\.") + "\\+[0-9a-f]{12}$");
 
-test.after(() => build.stop());
+const ENTRY = [
+  'import { greet } from "./greet.ts";',
+  "declare const LAHE_BUILD: string;",
+  'Reflect.set(globalThis, "made", { version: LAHE_BUILD, again: LAHE_BUILD, greeting: greet("reviewer") });',
+  ""
+].join("\n");
 
-const ENTRIES = [
-  { path: "first.js" },
-  { path: "middle.ts", registers: ["middle", "greeter"] },
-  { path: "last.js" }
-];
+const greeting = (word) => "export function greet(name: string): string {\n  return " + JSON.stringify(word + " ") + " + name;\n}\n";
 
-// Runs a bundle the way a page does: one script, a window with a document, and
-// globalThis as the window. Returns the namespace it left behind.
-function runInPage(code) {
-  const page = { document: {} };
-  page.window = page;
+let root;
+
+test.before(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-build-layer-"));
+});
+
+test.after(async () => {
+  fs.rmSync(root, { recursive: true, force: true });
+  await build.stop();
+});
+
+/** The entry built on its own, and what it left behind in a page. */
+async function built(files) {
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(root, name), text, "utf8");
+  const code = await build.bundle({ root, entry: "entry.ts", title: "a test file" });
+  const page = {};
   vm.createContext(page);
   vm.runInContext(code, page);
-  return page.LAHE;
+  return { code, made: page.made };
 }
 
-function fixtureBundle(root, entries) {
-  return build.bundle({ root: root || FIXTURES, entries: entries || ENTRIES, title: "fixture bundle", namespace: true });
-}
-
-test("old files register themselves in order, and a converted module is registered at its own place", async () => {
-  const LAHE = runInPage(await fixtureBundle());
-  assert.equal(LAHE.first.sawMiddle, false, "first.js ran before the converted module was registered");
-  assert.equal(LAHE.last.greeting, "hello reviewer", "last.js received the converted module through window.LAHE");
-  assert.equal(LAHE.middle.greet("you"), "hello you");
+test("a file carries one version, the package version and a hash of its code, everywhere it says one", async () => {
+  const { code, made } = await built({ "entry.ts": ENTRY, "greet.ts": greeting("hello") });
+  assert.match(made.version, VERSION);
+  assert.equal(made.again, made.version);
+  assert.match(code, new RegExp("^/\\*\\n \\* a test file\\n \\* version " + made.version.replace(/[.+]/g, "\\$&") + "\\n"));
+  assert.equal(made.greeting, "hello reviewer");
 });
 
-test("a converted module is registered under every name its old file used", async () => {
-  const LAHE = runInPage(await fixtureBundle());
-  assert.equal(LAHE.greeter, LAHE.middle);
+test("a file that never asks for its version has it in the first lines alone", async () => {
+  const { code } = await built({ "entry.ts": 'import { greet } from "./greet.ts";\ngreet("you");\n', "greet.ts": greeting("hello") });
+  const version = / \* version (\S+)/.exec(code)[1];
+  assert.match(version, VERSION);
+  assert.equal(code.split(version).length, 2);
 });
 
-test("one namespace name can be backed by several converted modules, combined into one object", async () => {
-  const LAHE = runInPage(
-    await fixtureBundle(FIXTURES, [
-      { path: "first.js" },
-      { path: "middle.ts", modules: ["middle.ts", "middle_more.ts"], registers: ["middle"] },
-      { path: "last.js" }
-    ])
-  );
-  assert.equal(LAHE.middle.greet("you"), "hello you");
-  assert.equal(LAHE.middle.shout("you"), "YOU!");
-  assert.equal(LAHE.middle.PUNCTUATION, "!");
-  assert.equal(LAHE.last.greeting, "hello reviewer");
+test("building twice with no change gives the same bytes, and a source change gives a new version", async () => {
+  const first = await built({ "entry.ts": ENTRY, "greet.ts": greeting("hello") });
+  assert.equal((await built({})).code, first.code);
+  const changed = await built({ "greet.ts": greeting("hi") });
+  assert.equal(changed.made.greeting, "hi reviewer");
+  assert.notEqual(changed.made.version, first.made.version);
 });
 
-test("the registered object is ordinary and writable, so old code and tests can replace a function on it", async () => {
-  const LAHE = runInPage(await fixtureBundle());
-  const replacement = () => "replaced";
-  LAHE.middle.greet = replacement;
-  assert.equal(LAHE.middle.greet, replacement);
-});
-
-test("a converted entry with an empty registration runs in its place and registers nothing", async () => {
-  const LAHE = runInPage(
-    await fixtureBundle(FIXTURES, [{ path: "first.js" }, { path: "middle.ts", registers: [] }])
-  );
-  assert.deepEqual(Object.keys(LAHE).sort(), ["first", "version"]);
-});
-
-test("two modules combined under one name may not export the same name", async () => {
-  await assert.rejects(
-    () =>
-      fixtureBundle(FIXTURES, [{ path: "middle.ts", modules: ["middle.ts", "clashing.ts"], registers: ["middle"] }]),
-    /greet/
-  );
-});
-
-test("a combined entry's path is the first of its modules", async () => {
-  await assert.rejects(
-    () =>
-      fixtureBundle(FIXTURES, [{ path: "middle_more.ts", modules: ["middle.ts", "middle_more.ts"], registers: ["middle"] }]),
-    /middle_more\.ts/
-  );
-});
-
-test("an old file's Node branch stays out of the bundle, even when it requires a Node module", async () => {
-  const code = await fixtureBundle();
-  assert.equal(code.indexOf("NODE_ONLY_MARKER"), -1);
-  assert.equal(runInPage(code).last.greeting, "hello reviewer");
-});
-
-test("the bundle carries one version: the package version and a content hash, on the namespace and in the VERSION placeholder", async () => {
-  const LAHE = runInPage(await fixtureBundle());
-  assert.match(LAHE.version, new RegExp("^" + pkg.version.replace(/\./g, "\\.") + "\\+[0-9a-f]{12}$"));
-  assert.equal(LAHE.last.version, LAHE.version);
-});
-
-test("a bundle without the namespace leaves window.LAHE to the files themselves and sets no version", async () => {
-  const code = await build.bundle({ root: FIXTURES, entries: ENTRIES, title: "fixture bundle", namespace: false });
-  const LAHE = runInPage(code);
-  assert.equal(LAHE.version, undefined);
-  assert.equal(LAHE.last.greeting, "hello reviewer");
-});
-
-test("building twice with no change gives the same bytes, and a source change gives a new version", async (t) => {
-  const first = await fixtureBundle();
-  assert.equal(await fixtureBundle(), first);
-
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-build-layer-"));
-  t.after(() => fs.rmSync(copy, { recursive: true, force: true }));
-  for (const name of fs.readdirSync(FIXTURES)) fs.copyFileSync(path.join(FIXTURES, name), path.join(copy, name));
-  fs.writeFileSync(path.join(copy, "middle.ts"), 'export function greet(name: string): string {\n  return "hi " + name;\n}\n');
-  const changed = runInPage(await fixtureBundle(copy));
-  assert.equal(changed.last.greeting, "hi reviewer");
-  assert.notEqual(changed.version, runInPage(first).version);
-});
-
-test("a converted entry that names no registration is refused, naming the file", async () => {
-  await assert.rejects(
-    () => fixtureBundle(FIXTURES, [{ path: "first.js" }, { path: "middle.ts" }]),
-    /middle\.ts/
-  );
-});
-
-test("the repo builds two files: the review layer and the Library page", async () => {
+test("the repo builds two files: the review layer and the Library page, the same bytes each time", async () => {
   const outputs = await build.buildAll();
   assert.deepEqual(
     outputs.map((output) => output.output),
     [manifest.BUNDLE_OUTPUT, manifest.LIBRARY_OUTPUT]
   );
-  const layer = outputs[0].contents;
-  const version = /\.version = "([^"]+)"/.exec(layer);
-  assert.ok(version, "the layer sets window.LAHE.version");
-  assert.ok(layer.indexOf('var VERSION = "' + version[1] + '";') !== -1, "and stamps the same version into the layer's VERSION");
-  assert.equal(layer.indexOf("0.0.0-dev"), -1, "no unstamped placeholder is left");
+  assert.deepEqual(await build.buildAll(), outputs);
 });
 
-test("the Library page bundle is built from the page script, which imports the rest", () => {
+test("the layer says one version on window.LAHE, in its first lines and as its own, and has no test code in it", async () => {
+  const [layer] = await build.buildAll();
+  const page = { document: { readyState: "loading", currentScript: null, addEventListener() {} }, crypto: globalThis.crypto };
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(layer.contents, page);
+  assert.match(page.LAHE.version, VERSION);
+  assert.equal(page.LAHE.version, page.LAHE.layer.VERSION);
+  assert.ok(layer.contents.includes(" * version " + page.LAHE.version + "\n"));
+  assert.deepEqual(Object.keys(page.LAHE).sort(), ["layer", "version"]);
+  assert.equal(layer.contents.includes("createFixtures"), false, "no fixture code reaches a reviewed page");
+});
+
+test("each file is built from one entry, which imports the rest", () => {
   assert.deepEqual(
-    manifest.libraryFiles().map((entry) => entry.path),
-    ["src/browser/library-page/main.ts"]
+    [manifest.builtFiles(), manifest.libraryFiles()].map((entries) => entries.map((entry) => entry.path)),
+    [["src/browser/review-layer/main.ts"], ["src/browser/library-page/main.ts"]]
   );
 });

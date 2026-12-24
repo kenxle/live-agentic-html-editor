@@ -7,11 +7,11 @@ read-when: A browser spec needs comments and the Active tab on a page without th
 "use strict";
 
 const { expect, pollUntil } = require("../../helpers");
-const { layerBundle } = require("./bundles");
+const { toolsBundle } = require("./bundles");
 
 /** The layer, plus window.__commentTab(comments, reviewId) for the page's own boot. */
 async function addLayer(page) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   await page.evaluate(function () {
     window.__commentTab = function (comments, reviewId) {
       var LAHE = window.LAHE;

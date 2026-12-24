@@ -25,10 +25,10 @@ not-for: The simulated-DOM version of these checks; see test/unit/anchor_engine.
 
 const { test, expect } = require("../helpers");
 const { startAppServer } = require("../fixtures/app/server");
-const { layerBundle } = require("./support/bundles");
+const { toolsBundle } = require("./support/bundles");
 
 async function loadEngine(page) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   // The engine has to be there before anything asserts on its verdicts;
   // otherwise a bundle that failed to load reads as a failed anchor.
   expect(await page.evaluate(() => typeof window.LAHE.anchor.mint)).toBe("function");

@@ -11,7 +11,7 @@
 
 const path = require("node:path");
 const { test, expect, startStaticServer, pollPage, placeCaret } = require("../helpers");
-const { layerBundle } = require("./support/bundles");
+const { toolsBundle } = require("./support/bundles");
 
 const SOURCE = [
   "<p>Opening words here.</p>",
@@ -47,7 +47,7 @@ async function serve(page, main) {
 }
 
 test.beforeEach(async ({ page }) => {
-  const script = await layerBundle();
+  const script = await toolsBundle();
   await page.route(/^http:\/\/127\.0\.0\.1:7817\//, (route) => route.abort("connectionrefused"));
   await page.route("**/dist/lahe-layer.js", (route) => route.fulfill({ contentType: "text/javascript", body: script }));
   await serve(page, SOURCE);

@@ -54,6 +54,7 @@ const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { freshReview } = require("./support/fresh_review.js");
 const record = require("../../src/shared/record.js");
+const { addTools } = require("./support/with_layer.js");
 const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
@@ -218,7 +219,8 @@ test.describe("a paragraph break the reviewer types is kept", () => {
   }
 
   /** The break as the page itself reads it, through the one normalizer. */
-  function pageBlockText(page, selector) {
+  async function pageBlockText(page, selector) {
+    await addTools(page);
     return page.evaluate((sel) => window.LAHE.normalize.blockTextFromNode(document.querySelector(sel)), selector);
   }
 

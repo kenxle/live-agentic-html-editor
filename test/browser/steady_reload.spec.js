@@ -190,10 +190,10 @@ test.describe("a LAHE reload lands where the reviewer was looking", () => {
     await booted(page);
 
     // The corrections run across replay's settling window and end with it.
-    await pollPage(page, () => !!(window.LAHE.sync.lastSteady() || {}).state, undefined, {
+    await pollPage(page, () => !!(window.__lahe.handle.reload.lastSteady() || {}).state, undefined, {
       message: "the steady controller the restore built"
     });
-    await pollPage(page, () => window.LAHE.sync.lastSteady().state().stopped === true, undefined, {
+    await pollPage(page, () => window.__lahe.handle.reload.lastSteady().state().stopped === true, undefined, {
       message: "the settling window to close",
       timeoutMs: 20000
     });
@@ -202,7 +202,7 @@ test.describe("a LAHE reload lands where the reviewer was looking", () => {
       top: document.querySelector("#anchor").getBoundingClientRect().top,
       y: window.scrollY,
       opacity: document.documentElement.style.opacity,
-      byBlock: window.LAHE.sync.lastReloadRestore().byBlock
+      byBlock: window.__lahe.handle.reload.lastReloadRestore().byBlock
     }));
     expect(
       Math.abs(after.top - ANCHOR_OFFSET),
@@ -269,8 +269,8 @@ test.describe("a LAHE reload lands where the reviewer was looking", () => {
 
     const landed = await page.evaluate(() => ({
       y: window.scrollY,
-      steady: window.LAHE.sync.lastSteady() === null,
-      restore: window.LAHE.sync.lastReloadRestore()
+      steady: window.__lahe.handle.reload.lastSteady() === null,
+      restore: window.__lahe.handle.reload.lastReloadRestore()
     }));
     expect(landed.y, "the pixel offset was the fallback and it was honoured").toBe(before.y);
     expect(landed.restore.byBlock, "the ambiguous text was refused rather than guessed at").toBe(false);
@@ -290,7 +290,7 @@ test.describe("a LAHE reload lands where the reviewer was looking", () => {
       timeoutMs: 20000
     });
     await booted(page);
-    await pollPage(page, () => !!(window.LAHE.sync.lastSteady() || {}).state, undefined, {
+    await pollPage(page, () => !!(window.__lahe.handle.reload.lastSteady() || {}).state, undefined, {
       message: "the steady controller the restore built"
     });
 
@@ -299,7 +299,7 @@ test.describe("a LAHE reload lands where the reviewer was looking", () => {
       window.scrollTo(0, 40);
       return window.scrollY;
     });
-    await pollPage(page, () => window.LAHE.sync.lastSteady().state().stopped === true, undefined, {
+    await pollPage(page, () => window.__lahe.handle.reload.lastSteady().state().stopped === true, undefined, {
       message: "the corrections to stop the moment the reviewer scrolled"
     });
 

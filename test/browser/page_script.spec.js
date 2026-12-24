@@ -88,14 +88,14 @@ test.describe("one copy of the script", () => {
     await keepServerCopy(page);
     await editFirstParagraph(page);
     const before = await page.evaluate(() => {
-      window.__first = { editing: window.LAHE.editing, handle: window.__lahe.handle };
+      window.__first = { layer: window.LAHE.layer, handle: window.__lahe.handle };
       return window.__lahe.listenerCount();
     });
 
     await runScriptAgain(page, review);
 
     expect(
-      await page.evaluate(() => window.LAHE.editing === window.__first.editing && window.__lahe.handle === window.__first.handle)
+      await page.evaluate(() => window.LAHE.layer === window.__first.layer && window.__lahe.handle === window.__first.handle)
     ).toBe(true);
     expect(await page.evaluate(() => window.__lahe.listenerCount())).toBe(before);
     await repaint(page);
@@ -213,9 +213,9 @@ test.describe("what a redraw puts back", () => {
       page.evaluate(() => window.__lahe.handle.editing.sessionElements()[1].textContent.replace(/\u00a0/g, " "));
     expect(await added()).toBe(" Trail ");
 
-    const restores = await page.evaluate(() => window.LAHE.protect.counters.restores);
+    const restores = await page.evaluate(() => window.__lahe.handle.protection.counters.restores);
     await repaint(page);
-    await pollPage(page, (was) => window.LAHE.protect.counters.restores > was, restores, { message: "the run to be restored" });
+    await pollPage(page, (was) => window.__lahe.handle.protection.counters.restores > was, restores, { message: "the run to be restored" });
 
     expect(await added()).toBe(" Trail ");
     await page.keyboard.type("on", { delay: 2 });
@@ -228,7 +228,7 @@ test.describe("what a redraw puts back", () => {
     await fw.openEdit(page, "#p1");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Hello world.", { delay: 2 });
-    const restores = await page.evaluate(() => window.LAHE.protect.counters.restores);
+    const restores = await page.evaluate(() => window.__lahe.handle.protection.counters.restores);
 
     // A click and the redraw in one task, so no selectionchange has run yet.
     await page.evaluate(() => {
@@ -242,7 +242,7 @@ test.describe("what a redraw puts back", () => {
       block.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
       document.getElementById("post").innerHTML = window.__serverCopy;
     });
-    await pollPage(page, (was) => window.LAHE.protect.counters.restores > was, restores, { message: "the run to be restored" });
+    await pollPage(page, (was) => window.__lahe.handle.protection.counters.restores > was, restores, { message: "the run to be restored" });
     await page.keyboard.type("X", { delay: 2 });
 
     expect(
@@ -262,12 +262,16 @@ test.describe("the page scan a commit owes", () => {
     await page.clock.pauseAt(new Date(Date.now() + 60000));
     await page.evaluate(() => {
       window.__lahe.handle.interactionBusy(0);
-      const scan = window.LAHE.sync.blockTextsIn;
+      // A scan reads the words of every block; nothing else reads those of the last one.
+      const { get } = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      const last = Array.from(document.querySelectorAll("p")).at(-1);
       window.__scans = 0;
-      window.LAHE.sync.blockTextsIn = (doc) => {
-        window.__scans += 1;
-        return scan(doc);
-      };
+      Object.defineProperty(last, "textContent", {
+        get() {
+          window.__scans += 1;
+          return get.call(this);
+        }
+      });
       window.__lahe.handle.sync.noteTargetMtime("2000-01-01T00:00:00.000Z");
       window.__lahe.handle.sync.noteTargetMtime("2000-01-02T00:00:00.000Z");
     });

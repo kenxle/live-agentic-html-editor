@@ -16,7 +16,7 @@
 
 const { test, expect } = require("../helpers");
 const sim = require("../helpers/simulated_page.js");
-const { layerBundle } = require("./support/bundles");
+const { toolsBundle } = require("./support/bundles");
 
 // Attributes read per element of the page. One shared reading asks each element
 // a handful of times; a pass that reads the page again for each element asks
@@ -39,7 +39,7 @@ async function loadKnowledgeTree(page) {
     })
   );
   await page.goto(PAGE_URL);
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   expect(await page.evaluate(() => typeof window.LAHE.pointing.bestGuess)).toBe("function");
 }
 

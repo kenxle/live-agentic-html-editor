@@ -18,7 +18,7 @@ const path = require("node:path");
 const { test, expect, startStaticServer } = require("../helpers");
 const normalize = require("../../src/shared/normalize.js");
 const corpus = require("../fixtures/free_writing/corpus.js");
-const { layerBundle } = require("./support/bundles");
+const { toolsBundle } = require("./support/bundles");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const FIXTURES = path.join(REPO_ROOT, "test", "fixtures");
@@ -35,7 +35,7 @@ test.afterAll(async () => {
 
 async function open(page, fixture) {
   await page.goto(server.urlFor(fixture));
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   await page.waitForFunction(() => !!(window.LAHE && window.LAHE.blocks));
 }
 

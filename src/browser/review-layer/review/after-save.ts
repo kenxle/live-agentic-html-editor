@@ -5,7 +5,7 @@
 import { STATE, isChoice, isRevert } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
 import type { EditEvent } from "../editing/edit-records.ts";
-import type { Rail } from "../rail/rail-types.ts";
+import type { CardsByName } from "../rail/cards-by-name.ts";
 import type { ChangeNote, CommentEvent } from "./comment-records.ts";
 import type { RecordBook } from "./record-book.ts";
 import type { RecordOptions, Sync } from "./sync/sync-types.ts";
@@ -24,6 +24,10 @@ export interface AfterSave {
   pressed: (item: Item) => void;
 }
 
+export interface SavedCards extends Pick<CardsByName, "upsertCard" | "setCardNotice" | "setCardState"> {
+  readonly removeCard: (id: string) => void;
+}
+
 const TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
 
 export function postOptions(event: CommentEvent, note?: ChangeNote): RecordOptions | undefined {
@@ -36,13 +40,13 @@ export function queue(sync: Pick<Sync, "recordItem">, item: Item, options?: Reco
   return { item, [isQueued]: true };
 }
 
-export function drawQueued(rail: Pick<Rail, "upsertCard">, queued: Queued): void {
+export function drawQueued(rail: Pick<SavedCards, "upsertCard">, queued: Queued): void {
   rail.upsertCard(queued.item);
 }
 
 export function createAfterSave(options: {
   readonly book: RecordBook;
-  readonly rail: Pick<Rail, "upsertCard" | "removeCard" | "setCardNotice" | "setCardState">;
+  readonly rail: SavedCards;
   readonly sync: Pick<Sync, "recordItem" | "deleteItem" | "closeItem">;
   readonly write: (item: Item) => "saved" | "refused";
   readonly bindElement: (id: string, element: Element) => void;

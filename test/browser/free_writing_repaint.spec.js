@@ -40,7 +40,7 @@ async function keepServerCopy(page, frame) {
 }
 
 function restores(page) {
-  return page.evaluate(() => window.LAHE.protect.counters.restores);
+  return page.evaluate(() => window.__lahe.handle.protection.counters.restores);
 }
 
 async function repaint(page, frame, how) {
@@ -53,7 +53,7 @@ async function repaint(page, frame, how) {
     },
     [frame, how]
   );
-  await pollPage(page, (was) => window.LAHE.protect.counters.restores > was, before, {
+  await pollPage(page, (was) => window.__lahe.handle.protection.counters.restores > was, before, {
     message: "layer three to restore the run after the repaint"
   });
 }

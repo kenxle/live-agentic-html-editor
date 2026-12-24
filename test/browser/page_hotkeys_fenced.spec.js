@@ -39,7 +39,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { test, expect } = require("../helpers");
 const { startStaticServer } = require("../helpers/servers");
-const { layerBundle } = require("./support/bundles");
+const { toolsBundle } = require("./support/bundles");
 
 const FIXTURE = "hotkeys-page.html";
 const REVIEW = "rev_hotkeys";
@@ -48,7 +48,7 @@ const REVIEW = "rev_hotkeys";
 // helper is not part of this question and a poll loop against a closed port
 // would only add chips to the rail. Everything under test here is in the page.
 async function bootLayer(page) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   await page.evaluate(function (review) {
     window.__h = window.LAHE.layer.boot({
       review: review,

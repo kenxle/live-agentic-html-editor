@@ -31,7 +31,7 @@ const fs = require("node:fs");
 const { test, expect } = require("../helpers");
 const { startStaticServer } = require("../helpers/servers");
 const { pollPage } = require("../helpers/poll");
-const { layerBundle } = require("./support/bundles");
+const { toolsBundle } = require("./support/bundles");
 
 const FIXTURE = "css-reset.html";
 const PARA_ID = "drag-para";
@@ -55,7 +55,7 @@ async function addDragParagraph(page) {
 }
 
 async function bootLayer(page, options = {}) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await page.addScriptTag({ content: await toolsBundle() });
   await page.evaluate(
     function (opts) {
       var LAHE = window.LAHE;

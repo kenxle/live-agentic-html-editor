@@ -176,14 +176,14 @@ function markedIds(page, names) {
  * to go on and the counter guard to fall back to.
  */
 async function readTwice(page) {
-  await pollPage(page, () => window.LAHE.sync.stableBlocks() !== null, undefined, {
+  await pollPage(page, () => window.__lahe.handle.reload.stableBlocks() !== null, undefined, {
     message: "the page to be read once at boot"
   });
-  const firstReading = await page.evaluate(() => window.LAHE.sync.stableBlocks().join("|"));
+  const firstReading = await page.evaluate(() => window.__lahe.handle.reload.stableBlocks().join("|"));
   await pollPage(
     page,
     (was) => {
-      const now = window.LAHE.sync.stableBlocks();
+      const now = window.__lahe.handle.reload.stableBlocks();
       return !!now && now.join("|") !== was;
     },
     firstReading,
