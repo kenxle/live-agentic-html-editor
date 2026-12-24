@@ -9,6 +9,7 @@ import { FILES, reviewsRoot } from "../store/state-dir.ts";
 const QUIET_MS = 2000;
 const QUIET_MAX_MS = 10000;
 const SHORTEST_WAIT_MS = 100;
+const LOGS_LOOKED_AT_AGAIN = 50;
 
 export interface QuietOptions {
   readonly quietMs?: number | undefined;
@@ -17,24 +18,25 @@ export interface QuietOptions {
   readonly wait?: ((ms: number) => Promise<void>) | undefined;
 }
 
-function newestReviewWriteMs(dir: string): number | null {
+function reviewLogs(dir: string): string[] {
   const root = reviewsRoot(dir);
-  let names: string[];
   try {
-    names = fs.readdirSync(root);
+    return fs.readdirSync(root).map((name) => path.join(root, name, FILES.events));
   } catch {
-    return null;
+    return [];
   }
-  let newest: number | null = null;
-  for (const name of names) {
-    try {
-      const at = Math.round(fs.statSync(path.join(root, name, FILES.events)).mtimeMs);
-      if (newest === null || at > newest) newest = at;
-    } catch {
-      continue;
-    }
-  }
-  return newest;
+}
+
+function newestFirst(logs: readonly string[]): { readonly log: string; readonly at: number }[] {
+  return logs
+    .flatMap((log) => {
+      try {
+        return [{ log, at: Math.round(fs.statSync(log).mtimeMs) }];
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => b.at - a.at);
 }
 
 function pause(ms: number): Promise<void> {
@@ -48,10 +50,12 @@ export async function waitForQuiet(dir: string, options: QuietOptions = {}): Pro
   const now = options.now ?? Date.now;
   const wait = options.wait ?? pause;
   const deadline = now() + (options.maxMs ?? QUIET_MAX_MS);
-  for (;;) {
-    const newest = newestReviewWriteMs(dir);
+  for (let logs = reviewLogs(dir); ; ) {
+    const written = newestFirst(logs);
+    logs = written.slice(0, LOGS_LOOKED_AT_AGAIN).map((one) => one.log);
+    const newest = written[0]?.at;
     const at = now();
-    if (newest === null || at - newest >= quietMs) return true;
+    if (newest === undefined || at - newest >= quietMs) return true;
     if (at >= deadline) return false;
     await wait(Math.min(deadline - at, Math.max(SHORTEST_WAIT_MS, newest + quietMs - at)));
   }

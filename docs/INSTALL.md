@@ -274,6 +274,12 @@ its review's key, so another account can open the pages and read and write
 every review, and what it writes reaches your agent. Install warns when more
 than one account exists, and goes on.
 
+**When an install fails half way,** or you stop it with Ctrl-C, it puts back the
+login item that was there before. When the new login item does not start the
+helper within two minutes, it takes that item out and says what is still there,
+such as a port 80 forward from an earlier install. Run `lahe install` again: it
+finds that forward and keeps using it, with no new password.
+
 **Taking it out.**
 
 ```sh

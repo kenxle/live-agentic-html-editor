@@ -141,8 +141,8 @@ function assertDone(out, code) {
   assert.equal(out.code, code, out.all);
 }
 
-test("one try has 4 seconds, all tries together 12, and a helper that says it is starting two minutes", () => {
-  assert.deepEqual(askHelper.LIMITS, { tryMs: 4000, totalMs: 12000, startingMs: 120000 });
+test("one try has 4 seconds, all tries together 12, a helper that says it is starting two minutes, and one that has to identify itself 20 seconds", () => {
+  assert.deepEqual(askHelper.LIMITS, { tryMs: 4000, totalMs: 12000, startingMs: 120000, identifyMs: 20000 });
 });
 
 describe("a command that only reads reads the disk, and says the helper did not answer", { concurrency: 3 }, () => {
@@ -489,8 +489,8 @@ test("a helper that answers is asked no more often than before", async (t) => {
     return { health: after.health - before.health, read: after.read - before.read, retire: after.retire - before.retire };
   };
   assert.deepEqual(await costs(["session", "takeover", "s_calm"]), { health: 1, read: 0, retire: 0 });
-  assert.deepEqual(await costs(["status", "--session", "s_calm", "--json", "--quiet"]), { health: 0, read: 1, retire: 0 }, "a drain");
-  assert.deepEqual(await costs(["monitor", "--session", "s_work"]), { health: 0, read: 1, retire: 0 }, "a monitor's look");
+  assert.deepEqual(await costs(["status", "--session", "s_calm", "--json", "--quiet"]), { health: 1, read: 1, retire: 0 }, "a drain: the server proves itself before it gets a token");
+  assert.deepEqual(await costs(["monitor", "--session", "s_work"]), { health: 1, read: 1, retire: 0 }, "a monitor's look");
   assert.deepEqual(await costs(["status"]), { health: 1, read: 2, retire: 0 }, "a plain status");
   assert.deepEqual(await costs(["session", "list"]), { health: 0, read: 0, retire: 0 });
   assert.deepEqual(await costs(["review", "retire", "r_none", "--session", "s_calm"], 1), { health: 1, read: 0, retire: 1 }, "a refusal is an answer");

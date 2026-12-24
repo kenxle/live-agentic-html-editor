@@ -77,6 +77,31 @@ test("a log written at every look is five waits of the window, then no", async (
   assert.deepEqual(r.waits, [2000, 2000, 2000, 2000, 2000]);
 });
 
+test("after the first look it looks again at the newest logs only, however many there are", async (t) => {
+  const looks: number[] = [];
+  const r = rig(t, () => {
+    looks.push(stats.mock.callCount());
+  });
+  for (let i = 0; i < 120; i += 1) r.writeLog("old" + String(i), START - 100000 - i);
+  r.writeLog("busy", START);
+  const stats = t.mock.method(fs, "statSync");
+  assert.equal(await waitForQuiet(r.dir, { quietMs: 60000, maxMs: 100000, now: r.now, wait: r.wait }), true);
+  assert.deepEqual(looks, [121]);
+  assert.equal(stats.mock.callCount(), 121 + 50);
+});
+
+test("a log that is written while it waits is seen at the next look", async (t) => {
+  let written = false;
+  const r = rig(t, (write, clock) => {
+    if (!written) write("quiet", clock);
+    written = true;
+  });
+  r.writeLog("quiet", START - 9000);
+  r.writeLog("busy", START - 1000);
+  assert.equal(await waitForQuiet(r.dir, { now: r.now, wait: r.wait }), true);
+  assert.deepEqual(r.waits, [1000, 2000]);
+});
+
 test("a wait is at least a tenth of a second and never past the limit", async (t) => {
   const r = rig(t);
   r.writeLog("r1", START - 1990);

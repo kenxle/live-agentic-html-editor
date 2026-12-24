@@ -111,7 +111,7 @@ test("health answers while the helper is still reading, and every other answer w
     }),
     raw(port, { path: path1("health") + "?review=" + last, headers: api }),
     service.probeHealth("127.0.0.1", port, { timeoutMs: 60000 }),
-    askHelper.findHelper(world.state, port)
+    askHelper.findServer(world.state, port)
   ]);
   const [review, page, preflight, claim, addressed, probed, found] = asked;
   assert.equal(review.status, 200, review.text);
@@ -121,7 +121,7 @@ test("health answers while the helper is still reading, and every other answer w
   assert.notEqual(claim.json.granted, true, "no second window: " + claim.text);
   assert.equal(addressed.json.address_known, true, "a page's own health waits for the answer about its review");
   assert.equal(probed.starting, undefined, "a command that will read service.json next waits until it is written");
-  assert.equal(found.live.started_at, JSON.parse(fs.readFileSync(path.join(world.state, "service.json"), "utf8")).started_at);
+  assert.equal(found.health.started_at, JSON.parse(fs.readFileSync(path.join(world.state, "service.json"), "utf8")).started_at);
   await helper;
 });
 

@@ -23,20 +23,18 @@
 
 "use strict";
 
-var childProcess = require("node:child_process");
-var path = require("node:path");
 var protocol = require("../../shared/protocol.js");
 var service = require("../../service/index.js");
 var sourceStamp = require("../../service/source_stamp.js");
 var stateDirModule = require("../../service/state_dir.js");
 var reviewsModule = require("../../service/reviews.js");
-var askHelper = require("../ask_helper.js");
-var sessionCommand = require("./session.js");
 var loginItem = require("../../service/login_item.js");
-var selfStop = require("../../service/self_stop.js");
-
-var BIN = path.join(__dirname, "..", "..", "..", "bin", "lahe.js");
-var RESTART_WAIT_MS = 15000;
+var asking = require("../server/ask-server.ts");
+var command = require("../server/command.ts");
+var ensure = require("../server/ensure-server.ts");
+var finding = require("../server/find-server.ts");
+var helperLog = require("../../server/store/helper-log.ts");
+var stopping = require("../server/stop-server.ts");
 // The signals that stop the helper, and the exit code when one ends it at once.
 var STOP_SIGNALS = { SIGTERM: 143, SIGINT: 130, SIGHUP: 129 };
 
@@ -133,53 +131,78 @@ function stateDirOf(options) {
     : stateDirModule.stateDir();
 }
 
+function portOf(options) {
+  return options.port === undefined ? protocol.DEFAULT_PORT : options.port;
+}
+
+var UNIDENTIFIED = " that this state directory cannot identify as its own helper. Stop it yourself, then run serve again.";
+
 /**
- * Stop the helper answering on this port so this process can take its place.
- *
- * @returns {Promise<true|number>} true when the port is free (including when
- *   nothing was on it), otherwise the exit code to return
+ * Say what is about to be interrupted. The whole reason --restart exists is
+ * that the other commands refuse to do this silently, so doing it silently
+ * here would put the problem back.
  */
-async function replaceRunningHelper(options) {
-  var port = options.port === undefined ? protocol.DEFAULT_PORT : options.port;
+function sayWhoIsInterrupted(dir, out) {
+  var holders = reviewsModule.readLiveHolders(dir, reviewsModule.LIVE_WINDOW_MS);
+  if (holders.length > 0) out("lahe serve: " + reviewsModule.liveReviewerSentence(holders, { forced: true }) + "\n");
+}
+
+/** --restart: replace the server on this port, whoever has a page open on it, or start one. */
+async function restart(options, installed, streams, runner) {
+  var port = portOf(options);
+  var at = protocol.DEFAULT_HOST + ":" + port;
+  var because = "a person ran it with --restart";
   var dir;
   try {
     dir = stateDirOf(options);
-    if (!(await askHelper.findAnswering(dir, port))) return true;
   } catch (err) {
-    process.stderr.write("lahe serve: " + err.message + "\n");
+    streams.err("lahe serve: " + err.message + "\n");
     return 1;
   }
-  // Say what is about to be interrupted. The whole reason this flag exists is
-  // that the other commands refuse to do this silently, so doing it silently
-  // here would put the problem back.
-  var holders = reviewsModule.readLiveHolders(dir, reviewsModule.LIVE_WINDOW_MS);
-  if (holders.length > 0) {
-    process.stdout.write("lahe serve: " + reviewsModule.liveReviewerSentence(holders, { forced: true }) + "\n");
-  }
-  try {
-    var replaced = await sessionCommand.stopVerifiedHelper(dir, "a person ran it with --restart");
-    if (!replaced) {
-      process.stderr.write(
-        "lahe serve: something is answering on " + protocol.DEFAULT_HOST + ":" + port +
-          " that this state directory cannot identify as its own helper. Stop it yourself, then run serve again.\n"
-      );
-      return 1;
-    }
-  } catch (err) {
-    process.stderr.write("lahe serve: " + err.message + "\n");
+  var found = await finding.findServer(dir, port, { startingMs: asking.LIMITS.startingMs });
+  if (found.state === "ours") sayWhoIsInterrupted(dir, streams.out);
+
+  // A service manager runs --always-on and watches the process it started, so
+  // that one goes on in this process. Every other start is detached: run in the
+  // foreground it lived inside the shell that ran the command, and an agent's
+  // shell being reaped took every review page with it.
+  if (options.alwaysOn) {
+    var stopped = found.state === "ours" ? await stopping.stopServer(dir, because) : found;
+    if (stopped.state === "stopped" || found.state === "none") return null;
+    streams.err("lahe serve: " + (
+      found.state !== "ours" ? finding.whyUnusable(dir, port, found)
+        : stopped.state === "silent" ? finding.whyUnusable(dir, port, stopped)
+          : stopped.state === "failed" ? stopped.why
+            : stopped.state === "not-ours" ? "refusing to stop an unverified pid from service.json"
+              : "something is answering on " + at + UNIDENTIFIED
+    ) + "\n");
     return 1;
   }
-  return true;
+
+  var how = {
+    found: found,
+    runner: runner,
+    serveArgs: options.reviews.reduce(function (args, id) { return args.concat("--review", id); }, [])
+      .concat(options.origins.reduce(function (args, origin) { return args.concat("--origin", origin); }, []))
+  };
+  var ensured = found.state === "ours"
+    ? await ensure.replaceServer(dir, port, found.health, because, how)
+    : await ensure.ensureServer(dir, port, how);
+  if (ensured.state === "failed") {
+    streams.err("lahe serve: " + (ensured.because === "unidentified" ? "something is answering on " + at + UNIDENTIFIED : ensured.why) + "\n");
+    return 1;
+  }
+  streams.out(
+    installed
+      ? "lahe serve: restarted through the login item " + installed.label + " on " + at + ".\n"
+      : "lahe serve: restarted the helper on " + at + ". It runs in the background; `lahe status` shows it.\n"
+  );
+  return 0;
 }
 
 function installedHere(options) {
-  var dir;
-  try {
-    dir = options.stateDir ? stateDirModule.stateDir({ dir: options.stateDir }) : stateDirModule.stateDir();
-  } catch (err) {
-    return null;
-  }
-  return loginItem.installedFor(dir, options.port === undefined ? protocol.DEFAULT_PORT : options.port);
+  var found = command.stateDirFrom(options.stateDir);
+  return found.ok ? loginItem.installedFor(found.dir, portOf(options)) : null;
 }
 
 /**
@@ -189,95 +212,42 @@ function installedHere(options) {
  * one that goes ahead; service.serve applies the same rule as it starts.
  */
 function stopHold(options) {
-  var dir;
-  try {
-    dir = options.stateDir ? stateDirModule.stateDir({ dir: options.stateDir }) : stateDirModule.stateDir();
-  } catch (err) {
-    return null;
-  }
-  var marker = loginItem.readStopMarker(dir);
+  var found = command.stateDirFrom(options.stateDir);
+  var marker = found.ok ? loginItem.readStopMarker(found.dir) : null;
   if (!marker) return null;
-  var record = loginItem.installedFor(dir, options.port === undefined ? protocol.DEFAULT_PORT : options.port);
-  if (options.alwaysOn && loginItem.startedByLoginItem(record)) return null;
+  if (options.alwaysOn && loginItem.startedByLoginItem(installedHere(options))) return null;
   return loginItem.stopMessage(marker);
 }
 
-async function serveInstalled(options, installed, deps) {
-  var out = deps.stdout || function (text) { process.stdout.write(text); };
-  var err = deps.stderr || function (text) { process.stderr.write(text); };
-  var port = installed.port;
-  if (!options.restart) {
-    err(
-      "lahe serve: the login item " + installed.label + " runs the helper on this port (lahe install).\n" +
-        "  `lahe serve --restart` restarts it through the login item; `lahe uninstall` goes back to serving by hand.\n"
-    );
-    return 1;
-  }
-  var stopped = await replaceRunningHelper(options);
-  if (stopped !== true) return stopped;
-  try {
-    await loginItem.startThroughItem(installed, function () {
-      return service.probeHealth(protocol.DEFAULT_HOST, port);
-    }, { runner: deps.runner });
-  } catch (error) {
-    err("lahe serve: " + error.message + "\n");
-    return 1;
-  }
-  out("lahe serve: restarted through the login item " + installed.label + " on " + protocol.DEFAULT_HOST + ":" + port + ".\n");
-  return 0;
-}
-
-/**
- * Start `lahe serve` with the same arguments, minus --restart, as a detached
- * process, and wait for it to answer.
- *
- * @returns {Promise<number>} the exit code
- */
-async function startDetached(argv, options) {
-  var port = options.port === undefined ? protocol.DEFAULT_PORT : options.port;
+/** The port is taken: a server that is there already is no failure. */
+async function whoHasThePort(options, streams) {
+  var port = portOf(options);
   var dir = stateDirOf(options);
-  var child = childProcess.spawn(
-    process.execPath,
-    // By name, so `--restart=1` is dropped too: a child that still restarts
-    // would find the port free and spawn another, without end.
-    [BIN, "serve"].concat((argv || []).filter(function (arg) { return arg.split("=")[0] !== "--restart"; })),
-    { detached: true, stdio: "ignore" }
-  );
-  // A start that fails (the port taken by something else, the pages port, the
-  // stop hold) exits at once; say so then, not after the whole wait.
-  var exited = null;
-  child.on("exit", function (code, signal) { exited = signal || code; });
-  child.unref();
-  var deadline = Date.now() + RESTART_WAIT_MS;
-  for (;;) {
-    if (exited !== null) {
-      process.stderr.write(
-        "lahe serve: the new helper exited (" + exited + ") before it answered on " + protocol.DEFAULT_HOST + ":" + port +
-          ". Run `lahe serve` yourself to see why.\n"
-      );
-      return 1;
-    }
-    var live = await service.probeHealth(protocol.DEFAULT_HOST, port, { timeoutMs: service.HEALTH_PROBE_TIMEOUT_MS });
-    // Another state folder's helper can take the port before this child binds.
-    // The child is stopped, or it would bind later, when nobody is waiting.
-    if (live && selfStop.stateFolderMismatch(dir, live)) {
-      child.kill("SIGTERM");
-      process.stderr.write("lahe serve: " + selfStop.differentFolderSentence(protocol.DEFAULT_HOST, port, dir) + "\n");
-      return 1;
-    }
-    if (live) {
-      process.stdout.write(
-        "lahe serve: restarted the helper on " + protocol.DEFAULT_HOST + ":" + port +
-          ". It runs in the background; `lahe status` shows it.\n"
-      );
-      return 0;
-    }
-    if (Date.now() >= deadline) break;
-    await new Promise(function (resolve) { setTimeout(resolve, 100); });
+  var found = await finding.findServer(dir, port, { startingMs: asking.LIMITS.startingMs });
+  if (found.state === "silent" || found.state === "starting") {
+    streams.err("lahe serve: " + finding.whyUnusable(dir, port, found) + "\n");
+    return 1;
   }
-  process.stderr.write(
-    "lahe serve: the new helper did not answer on " + protocol.DEFAULT_HOST + ":" + port + " within " +
-      RESTART_WAIT_MS / 1000 + " seconds. Run `lahe serve` yourself to see why.\n"
+  if (found.state === "ours" || found.state === "other-folder") {
+    streams.out(
+      "lahe serve: a helper is already answering on " + protocol.DEFAULT_HOST + ":" + port +
+        " (api " + helperLog.visible(found.health.api) + "). Nothing to do.\n"
+    );
+    // Say it, do not act on it. `serve` starts the helper; deciding to
+    // replace a shared one belongs to the commands that are about to use it
+    // (`lahe review` and `lahe session`), which do it with the reviewer told
+    // why. Staying quiet here is how a two-day-old helper goes unnoticed.
+    if (sourceStamp.helperPredatesSource(found.health.started_at).stale) {
+      streams.out(
+        "  " + sourceStamp.reasonSentence(".") + "\n" +
+          "  The next `lahe review` replaces it and says so, unless somebody has a review page open on\n" +
+          "  it, in which case it is left alone and `lahe serve --restart` is how you replace it anyway.\n"
+      );
+    }
+    return 0;
+  }
+  streams.err(
+    "lahe serve: port " + port + " is taken by something that is not a lahe helper. Free it, or run with --port <n> and put that port on the script tag.\n"
   );
   return 1;
 }
@@ -289,40 +259,33 @@ async function startDetached(argv, options) {
  * @returns {Promise<number>} the process exit code
  */
 async function run(argv, deps) {
+  var streams = command.streamsOf(deps);
   var parsed = parseArgs(argv);
   if (!parsed.ok) {
-    process[parsed.help ? "stdout" : "stderr"].write(parsed.message + "\n");
+    streams[parsed.help ? "out" : "err"](parsed.message + "\n");
     return parsed.help ? protocol.CLI_EXIT.OK : protocol.CLI_EXIT.BAD_USAGE;
   }
 
   var held = stopHold(parsed.options);
   if (held) {
-    process.stderr.write("lahe serve: " + held + "\n");
+    streams.err("lahe serve: " + held + "\n");
     return 1;
   }
 
   // INSTALLED (lahe install): the login item owns this port. A helper bound by
   // hand beside it would hold the port while the service manager's restarts
   // fail on it, so serve by hand refuses, and --restart goes through the item.
-  if (!parsed.options.alwaysOn) {
-    var installed = installedHere(parsed.options);
-    if (installed) return serveInstalled(parsed.options, installed, deps || {});
+  var installed = parsed.options.alwaysOn ? null : installedHere(parsed.options);
+  if (installed && !parsed.options.restart) {
+    streams.err(
+      "lahe serve: the login item " + installed.label + " runs the helper on this port (lahe install).\n" +
+        "  `lahe serve --restart` restarts it through the login item; `lahe uninstall` goes back to serving by hand.\n"
+    );
+    return 1;
   }
-
-  // --restart is the one path that replaces a helper a reviewer is using. It
-  // happens BEFORE the bind, because the bind is what would fail with the port
-  // still held. Everything else about serve is unchanged: without the flag a
-  // port a helper already answers on is reported and left alone.
   if (parsed.options.restart) {
-    var stopped = await replaceRunningHelper(parsed.options);
-    if (stopped !== true) return stopped;
-    // The new helper runs detached, like every other start, and the command
-    // returns once it answers. Run in the foreground, it lived inside the shell
-    // that ran the command, and went down with it: an agent's background shell
-    // being stopped or reaped took every review page with it
-    // (LAHE-serve-restart-foreground). --always-on stays in the foreground: a
-    // service manager runs that one and watches the process it started.
-    if (!parsed.options.alwaysOn) return startDetached(argv, parsed.options);
+    var restarted = await restart(parsed.options, installed, streams, deps && deps.runner);
+    if (restarted !== null) return restarted;
   }
 
   var helper;
@@ -338,52 +301,16 @@ async function run(argv, deps) {
     if (err && typeof err.pagesPort === "number") {
       // The pages port, not the API port: say which one, so nobody goes
       // looking for what holds the API port.
-      process.stderr.write(
+      streams.err(
         "lahe serve: " + err.message + ". Free port " + err.pagesPort + ", or set " +
           protocol.PAGES.PORT_ENV + " to another port.\n"
       );
       return 1;
     }
     if (err && err.code === "EADDRINUSE") {
-      var port = parsed.options.port === undefined ? protocol.DEFAULT_PORT : parsed.options.port;
-      var already;
-      try {
-        already = await askHelper.findAnswering(stateDirOf(parsed.options), port);
-      } catch (silent) {
-        process.stderr.write("lahe serve: " + silent.message + "\n");
-        return 1;
-      }
-      if (already) {
-        process.stdout.write(
-          "lahe serve: a helper is already answering on " +
-            protocol.DEFAULT_HOST +
-            ":" +
-            port +
-            " (api " +
-            already.api +
-            "). Nothing to do.\n"
-        );
-        // Say it, do not act on it. `serve` starts the helper; deciding to
-        // replace a shared one belongs to the commands that are about to use it
-        // (`lahe review` and `lahe session`), which do it with the reviewer told
-        // why. Staying quiet here is how a two-day-old helper goes unnoticed.
-        if (sourceStamp.helperPredatesSource(already.started_at).stale) {
-          process.stdout.write(
-            "  " + sourceStamp.reasonSentence(".") + "\n" +
-              "  The next `lahe review` replaces it and says so, unless somebody has a review page open on\n" +
-              "  it, in which case it is left alone and `lahe serve --restart` is how you replace it anyway.\n"
-          );
-        }
-        return 0;
-      }
-      process.stderr.write(
-        "lahe serve: port " +
-          port +
-          " is taken by something that is not a lahe helper. Free it, or run with --port <n> and put that port on the script tag.\n"
-      );
-      return 1;
+      return whoHasThePort(parsed.options, streams);
     }
-    process.stderr.write("lahe serve: " + (err && err.message ? err.message : String(err)) + "\n");
+    streams.err("lahe serve: " + (err && err.message ? err.message : String(err)) + "\n");
     return 1;
   }
 

@@ -9,7 +9,7 @@
 //   node scripts/spike_login_item.js [--ci] [--commands]
 //
 // --commands drives the real `lahe install` and `lahe uninstall` commands
-// (src/cli/commands/install.js), in this process, instead of login_item.js
+// (src/cli/install/run-install.ts), in this process, instead of login_item.js
 // directly. The commands refuse to run without a terminal, which CI has not
 // got, so the spike tells them it has one; everything else is the real path.
 // It passes a unique label, a temp state folder and a free port. The helper
@@ -201,7 +201,8 @@ async function main() {
 
 /** Install, kill, restart, uninstall, through the real commands. */
 async function commandsSpike(system) {
-  var installCommand = require("../src/cli/commands/install.js");
+  var installing = require("../src/cli/install/run-install.ts");
+  var streams = require("../src/cli/server/command.ts").streamsOf();
   var root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-spike-")));
   var dir = path.join(root, "state dir");
   var port = await freePort();
@@ -218,7 +219,7 @@ async function commandsSpike(system) {
   say("spike (commands): " + system + ", label " + label + ", port " + port + ", state " + dir);
   try {
     var started = Date.now();
-    var code = await installCommand.run(args, deps);
+    var code = await installing.runInstall(args, streams, deps);
     var first = code === 0 ? await up() : null;
     verdicts.start = first ? "ok in " + ((Date.now() - started) / 1000).toFixed(1) + "s (lahe install exited 0)" : "fail: lahe install exited " + code;
     say("INSTALL AND START: " + verdicts.start);
@@ -234,7 +235,7 @@ async function commandsSpike(system) {
   } catch (err) {
     say("spike error: " + (err && err.stack ? err.stack : String(err)));
   } finally {
-    var uninstalled = await installCommand.uninstall.run(args, deps);
+    var uninstalled = await installing.runUninstall(args, streams, deps);
     var gone = await waitFor(function () { return service.probeHealth(HOST, port).then(function (live) { return !live; }); }, 15000);
     // launchd can list a job for a moment after bootout returns, while its
     // process exits; wait for it to go rather than reading one instant.

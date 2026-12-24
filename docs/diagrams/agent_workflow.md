@@ -121,6 +121,10 @@ the loop above, and the wake channel below carrying all four required pieces.
   short timeout, or a scheduled wakeup, fires on nothing and looks exactly
   like new work landing, which is the no-op token burn shown in the lower
   diagram.
+- The monitor ends for the reasons in the diagram, or because another monitor
+  holds the session (4), and for no other. A helper that is silent or gone, or a
+  file that cannot be read just now, is said once and looked at again. Right
+  after exit 0 the agent counts as there.
 - Exit codes 5 and 6 both mean stop, but for different reasons: 5 is the
   reviewer ending the session on purpose, 6 is another agent explicitly
   taking it over. Either way, relaunching the monitor is wrong.

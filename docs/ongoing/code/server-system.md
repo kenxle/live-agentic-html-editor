@@ -55,7 +55,7 @@ The forward is a pf rule in the `com.apple/lahe` anchor. macOS's own `/etc/pf.co
 
 ## `quiet-moment.ts`: waiting for a quiet moment
 
-An always-on helper older than its code is replaced even with review windows open: the address and port do not change, and the layer rides out a helper restart. It waits for a moment when no review's log is being written, so a comment is not in flight while the helper goes. A comment that is still lands anyway, from the page's outbox on reconnect; the wait only makes that rare. A look reads the log time of every review, so it looks again when the newest write could have gone quiet, not on a short timer.
+An always-on helper older than its code is replaced even with review windows open: the address and port do not change, and the layer rides out a helper restart. It waits for a moment when no review's log is being written, so a comment is not in flight while the helper goes. A comment that is still lands anyway, from the page's outbox on reconnect; the wait only makes that rare. The first look reads the log time of every review. It looks again when the newest write could have gone quiet, and then only at the fifty newest logs: thousands of looks, several times in ten seconds, kept a busy machine busy. A log outside the fifty that is written meanwhile is missed, and costs what a post that is in flight costs anyway.
 
 ## `source-stamp.ts`: a helper older than its code
 
@@ -68,14 +68,6 @@ The helper is deliberately shared and long-lived: one process serves every proje
 **Cost:** one readdir per folder and one stat per file, stopping at the first file newer than the start, and it runs only when a helper is answering.
 
 Its module sits three folders below the clone root (`src/server/system/`), not two as the old file did.
-
-## A helper that does not answer when install runs
-
-This part lives in `src/cli/commands/install.js` too. Every other command leaves a silent helper alone, because a busy one looks the same as a stuck one. A person who runs install or uninstall wants the old one gone, and with a login item there is something that can end it: launchd asks it to stop, and ends it by force after 20 seconds. So install unloads the item and waits up to a minute for the port to be free. Refusing here would leave no way out of a stuck helper. With no login item nothing here may stop it, and install refuses before it changes anything.
-
-## Undoing an install
-
-This part lives in `src/cli/commands/install.js`. Install waits two minutes for the helper the item starts, and says after fifteen seconds that it is still waiting, because undoing throws away admin steps a person typed a password for. A rollback leaves the server as the install found it: if a helper of this state folder was running, or was there and never answered, one is started on demand again.
 
 ## `process-alive.ts`: whether the owner is still there
 
@@ -131,4 +123,4 @@ One flag said "running" and was put back only when everything went well. One mom
 
 It asks a port that any program may hold. So it follows no redirect, which would let that program choose who answers, and stops reading after 64 KB, which is far more than `health` ever says.
 
-For a loop that waits for a start. It has a limit, because a port that takes a connection and never answers once held a wait for a day. A command that has to know whether there is a server asks in another way (`src/cli/ask_helper.js`), which tells "none" from "busy".
+For a loop that waits for a start. It has a limit, because a port that takes a connection and never answers once held a wait for a day. A command that has to know whether there is a server asks in another way (`src/cli/server/find-server.ts`, in [cli.md](cli.md)), which tells "none" from "busy". No command uses `probeHealth` any more; the tests do.

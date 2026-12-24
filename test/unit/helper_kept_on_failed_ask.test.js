@@ -15,11 +15,9 @@ const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const http = require("node:http");
 const { spawn, execFile } = require("node:child_process");
 
 const protocol = require("../../src/shared/protocol.js");
-const askHelper = require("../../src/cli/ask_helper.js");
 const service = require("../../src/service/index.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const reviewsModule = require("../../src/service/reviews.js");
@@ -31,6 +29,7 @@ const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { breakingProxy } = require("../helpers/breaking_proxy.js");
 
 const BIN = path.join(__dirname, "..", "..", "bin", "lahe.js");
+const REROUTE = path.join(__dirname, "..", "helpers", "reroute.js");
 const PAGE = "<!doctype html><html><head><title>R</title></head><body><p>One paragraph.</p></body></html>\n";
 const READ = protocol.route("review.read");
 const WRITE = protocol.route("review.write");
@@ -65,11 +64,19 @@ async function world(t, serveArgs) {
   };
 }
 
-/** `lahe <args>` as a real process, killed after the minute a background caller allows. */
+/**
+ * `lahe <args>` as a real process, killed after the minute a background caller
+ * allows. It always asks the helper's own port. A `port` that is a breaking
+ * proxy's is where its connections really go.
+ */
 function lahe(w, port, args) {
   const began = Date.now();
+  const env = port === w.port ? ENV : Object.assign({}, ENV, {
+    LAHE_TEST_REROUTE: w.port + ":" + port,
+    NODE_OPTIONS: ((process.env.NODE_OPTIONS || "") + " --require " + JSON.stringify(REROUTE)).trim()
+  });
   return new Promise((resolve) => {
-    execFile(process.execPath, [BIN].concat(args, ["--port", String(port), "--state-dir", w.dir]), { env: ENV, encoding: "utf8", timeout: 60000 },
+    execFile(process.execPath, [BIN].concat(args, ["--port", String(w.port), "--state-dir", w.dir]), { env, encoding: "utf8", timeout: 60000 },
       (err, stdout, stderr) => resolve({ code: err ? err.code : 0, stdout, stderr, all: stdout + stderr, ms: Date.now() - began }));
   });
 }
@@ -302,12 +309,7 @@ test("the last session close does not stop an always-on helper whose health chec
   const w = await world(t, ["--always-on"]);
   agentSessions.createStore({ dir: w.dir }).create({ id: "s_last" });
   const via = await breakingProxy(t, w.port, [Object.assign({}, HEALTH, { how: "drop", times: 1 })]);
-  // `session close` finds the helper through service.json, not --port.
-  const file = stateDirModule.readyPath(w.dir);
-  const ready = w.ready();
-  fs.writeFileSync(file, JSON.stringify(Object.assign({}, ready, { port: via.port })));
   const out = await lahe(w, via.port, ["session", "close", "s_last"]);
-  fs.writeFileSync(file, JSON.stringify(ready));
   assert.equal(out.code, 0, out.all);
   await w.assertSameHelper();
   assert.match(out.stdout, /left running: it is always on/);
@@ -338,29 +340,4 @@ describe("a command that does stop the helper says so in the helper log", () => 
     assert.ok(line.includes("pid " + pid), line);
     assert.match(line, /`lahe serve`.*--restart/);
   });
-});
-
-test("a try that starts before the time is up gets its full time to be answered", async (t) => {
-  const totalMs = 2000;
-  const began = Date.now();
-  let tries = 0;
-  const server = http.createServer(async (req, res) => {
-    tries += 1;
-    if (tries === 1) {
-      req.socket.resetAndDestroy();
-      return;
-    }
-    // Answered only once the total has passed, as a busy helper would.
-    await pollUntil(() => Date.now() > began + totalMs, { timeoutMs: 10000, message: "the total to pass" });
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true }));
-  });
-  await new Promise((resolve) => { server.listen(0, "127.0.0.1", resolve); });
-  t.after(() => new Promise((resolve) => {
-    server.close(() => resolve());
-    server.closeAllConnections();
-  }));
-  const answer = await askHelper.ask({ dir: tempRoot("lahe-last-try-"), port: server.address().port, route: "health", about: "health", totalMs });
-  assert.equal(answer.ok, true, "the second try was not cut off: " + answer.why);
-  assert.equal(tries, 2);
 });

@@ -30,7 +30,7 @@ lahe skill; after that a plain sentence works:
 | `lahe add ... --source path/to/template` | Record where the source lives, so an agent edits the template rather than build output |
 | `lahe add ... --review <id>` | Re-attach this page to a review that already exists, by id |
 | `lahe review <new path> --session <id> --review <review-id>` | After you move or rename a reviewed file: the review records the new path, and its earlier comments, open and done, show on the new page. A page load of the old address goes to the new one. Leave `--review` off only when your human asks for a fresh start. Only the review's own session can do this |
-| `lahe status [--session <id>] [--review <id>] [--json]` | What is open right now. Agent monitors must name their session; plain global status is only a human diagnostic. The printed form starts with the pages port, the ending addresses print with and why, and whether they print with the port and why; with no helper running it names a pages port another program holds. Each review shows its `address`. It also says whether a login item runs the helper, and when to run `lahe install` again. On macOS one `menu bar` line says whether the icon is installed and running, installed and not running (hidden), installed with macOS not saying whether it runs, or not installed, and names a failed rebuild with its time and error. While Lahe is stopped from the menu, that line says "stopped by you" with the time |
+| `lahe status [--session <id>] [--review <id>] [--json]` | What is open right now. A review it could not read is named on standard error, and the exit code is `2`. Agent monitors must name their session; plain global status is only a human diagnostic. The printed form starts with the pages port, the ending addresses print with and why, and whether they print with the port and why; with no helper running it names a pages port another program holds. Each review shows its `address`. It also says whether a login item runs the helper, and when to run `lahe install` again. On macOS one `menu bar` line says whether the icon is installed and running, installed and not running (hidden), installed with macOS not saying whether it runs, or not installed, and names a failed rebuild with its time and error. While Lahe is stopped from the menu, that line says "stopped by you" with the time |
 | `lahe reply --review <id> --item <itm> --rev <n> --status handled\|not_handled\|question` | Write one reply. Add `--text` or `--reason` for what you want to say, `--file <path>` per file you changed, `--needs-see` when the reviewer should read it, `--agent <name>` with the kind of agent you are (claude, codex) for the card and the per-agent file. The command encodes the JSON, so a newline or a quote in your answer cannot split the line |
 | `lahe reply --review <id> --batch [--agent <name>]` | Answer many items in one run. Reads a JSON array from stdin; each entry is `{"item", "rev", "status"}` plus the optional `text`, `reason`, `files` (a list), `needs_see`, `proofread` and `suggest` (a list of `[block, from, to]`). Every entry is checked with the single form's rules before anything is written; one bad entry means nothing is written, and the error names the entry by position and item. Prints one `{"item","status"}` line per entry, in order. A raw line break inside a string fails JSON parsing and is refused. It cannot be combined with `--item`, `--rev`, `--status`, `--text`, `--reason`, `--file`, `--needs-see`, `--proofread` or `--suggest` |
 | `lahe reply ... --status question --proofread --suggest <block> <from> <to>` | A proofreading question on an item that carries `proofread: true`. Place the reviewer's words as written first, then ask. `--suggest` is one fix: in `new_blocks[<block>]`, change `<from>` to `<to>`; repeat it for each fix. The command reads the item from `review.json` at the rev you name and refuses, by name, a suggestion whose `<from>` is not in that block's words exactly once (`SUGGESTION_NOT_FOUND`), and refuses the whole line when the rev is not the item's current one. Both flags belong on `--status question` only, and `--suggest` needs `--proofread` |
@@ -64,15 +64,21 @@ lahe skill; after that a plain sentence works:
 
 No command waits for ever. A request that may be done twice is asked again when it gets no answer: a new connection each time, 4 seconds a try, 12 seconds in all. A helper that says it is still starting is waited for longer by a command that is about to use it, up to two minutes.
 
+A command that starts the helper gives it 40 seconds, and up to two minutes while it says that it is starting. After that the helper is left running, and the command says that it may still be starting and to run the same command again. The second run finds it.
+
+A port that something else holds is named at once, and nothing is started. When the helper of this state folder runs on another port than the one the command was given, the command starts no second one and names the port to use. `lahe install --port N` moves such a helper to the new port.
+
 - `lahe status`, a drain and a monitor's look read the disk then, as they do with no helper, and say on standard error that the helper did not answer. Their exit codes do not change. A reply the helper has not taken in yet can still be listed as waiting.
-- A monitor never ends because the helper is silent or slow. It says so once, and looks again.
+- A monitor never ends because the helper is silent or slow. It says so once, and looks again. The same holds for a file that it cannot read just now.
 - `lahe session takeover` and `reopen`, `library`, `serve`, `serve --restart`, `review retire`, and `install` with no login item yet, stop with nothing changed, and say to run the same command again. The exit code is the one each has for a helper it cannot reach: `2` for `library` and `review retire`, `1` for the others.
 - `lahe install` and `uninstall` go on when a login item runs the helper: the service manager ends it, by force if it must. So a helper that is stuck, and not only busy, is replaced by running `lahe install` again.
 - `lahe session close` closes the session and leaves the helper running, with the ask to stop once it is quiet.
 - `lahe review` needs the helper to give the page an address. If it does, the command succeeds, even when an earlier request went unanswered. If it does not, the command exits `1`.
 - `lahe add` exits `1` when the helper never confirms the review, and puts no script line into the page.
+- A command hands a review's token or the CLI secret only to the helper that `service.json` names. When the program on the port does not show within 20 seconds that it is that helper, the command stops with nothing sent, and says to run it again: a helper that is only slow will answer then.
+- `lahe add` reads the page again just before it writes the script line. When the page got another script line meanwhile, it is left alone and the command exits `1`.
 - A review made before a failure is on disk. Running the same command again uses it. Without `--session`, `lahe review` closes the new session it made when it fails, and the second run prints how to take that session over.
-- A review the helper holds is changed by the helper only. When it refuses a change, the command prints the reason. One such refusal is an `--origin` that is not on this computer: only a new review can take that, with `lahe add <page> --new --origin <origin>`.
+- While a helper runs, a review that exists is changed by the helper only. When it refuses a change, the command prints the reason. One such refusal is an `--origin` that is not on this computer: only a new review can take that, with `lahe add <page> --new --origin <origin>`.
 
 `helper.log` in the state folder has one line for each failed try, with its reason (`ECONNRESET`, `TIMEOUT`, `status 503`), and one line before any command stops the helper, with the command, its process id, the agent session and why. The menu bar's Stop and a signal from the system are not in it.
 
@@ -151,7 +157,9 @@ without spending model tokens:
   command, with no page text. It exits after Codex accepts the queue, and the
   agent drains to empty and re-arms after handling the batch. Re-arming an
   active watcher for the same conversation returns successfully. Queue failures
-  are retried locally without marking feedback delivered. The bare command
+  are retried locally without marking feedback delivered: after 15 seconds, 30, and so
+  on up to 5 minutes. Codex has 60 seconds to take a wake. When it does not answer by
+  then, nobody can tell whether it took it, and it is asked again after 5 minutes. The bare command
   selects this mode automatically under `CODEX_THREAD_ID` or `CODEX_SESSION_ID`.
   It requires the local shared Codex daemon and a CLI with `codex queue`.
   Missing prerequisites produce an error, without an indefinite foreground
@@ -176,7 +184,9 @@ Merely reporting that an item arrived is a workflow failure.
 
 Monitor exit codes tell a host what to do next: `0` work is waiting, `4` bad
 usage or a live monitor already holds the session, `5` the session is closed, and
-`6` another agent took it over. On `5` or `6`, stop relaunching.
+`6` another agent took it over. On `5` or `6`, stop relaunching. It ends for no other
+reason. A monitor holds its session for as long as its process runs, however slow the
+computer is, and a process number that another program has now holds nothing.
 
 **The Stop hook** (Claude Code only). Relaunching the monitor after every exit is
 the step agents forget, so on Claude Code the host enforces it. Claude Code runs
@@ -347,7 +357,7 @@ for example `{"item":"itm_x","status":"handled"}`: the agent just wrote the
 words, so echoing them would cost it the same tokens twice. To answer several
 items at once, `lahe reply --review <id> --batch` reads one JSON array from
 stdin and writes every reply in one run, or none of them if any entry fails
-its checks; it prints one such line per entry. Hand-appending still works and is still read:
+its checks or the disk is full; it prints one such line per entry. Hand-appending still works and is still read:
 if you do it, the whole object goes on one physical line and every newline
 inside `text` or `reason` is the two characters backslash n.
 

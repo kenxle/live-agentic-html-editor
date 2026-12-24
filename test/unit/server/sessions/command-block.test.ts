@@ -38,6 +38,13 @@ test("elsewhere, every command names the state folder", () => {
   );
 });
 
+test("a state folder with a space or a quote is one word of the wake command", () => {
+  for (const [folder, word] of [["/no where/x", "'/no where/x/agent-sessions/s_one/wake.log'"], ["/it's/x", "'/it'\\''s/x/agent-sessions/s_one/wake.log'"]] as const) {
+    const [first] = commandBlock({ dir: folder, session: "s_one" }).split("\n");
+    assert.equal(first, "  wake      tail -n 0 -f " + word);
+  }
+});
+
 test("a folder and a session are both required", () => {
   for (const input of [{ dir: "", session: "s" }, { dir: "/d", session: "" }]) {
     assert.throws(() => commandBlock(input), /agent_sessions\.commandBlock: dir and session are required/);

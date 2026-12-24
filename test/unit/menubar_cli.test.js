@@ -164,14 +164,17 @@ test("lahe menubar is a command the dispatcher knows", () => {
 // menubar.test.js: the tick runs on an always-on helper's beat only, and a
 // rebuild restarts the app only when it was already running (V24).
 test("V23: the commands an agent runs (review, monitor, session, add, library, serve) never require the menu bar module themselves; lahe status only reads its state", () => {
-  const agentPaths = ["cli/commands/review.js", "cli/commands/monitor.js", "cli/commands/session.js", "cli/commands/add.js", "cli/commands/library.js", "cli/commands/serve.js"];
+  const agentPaths = ["cli/commands/review.js", "cli/commands/monitor.js", "cli/commands/session.js", "cli/commands/add.js", "cli/commands/library.js", "cli/commands/serve.js"]
+    .concat(["server", "reviews", "add", "review", "library", "session", "status", "watch"].flatMap((folder) =>
+      fs.readdirSync(path.join(SRC, "cli", folder)).filter((name) => name.endsWith(".ts") && name !== "machine-lines.ts")
+        .map((name) => "cli/" + folder + "/" + name)));
   agentPaths.forEach((rel) => {
     const text = fs.readFileSync(path.join(SRC, rel), "utf8");
-    assert.doesNotMatch(text, /require\([^)]*menubar/, rel + " must not load the menu bar module");
+    assert.doesNotMatch(text, /(?:require\(|from )[^)\n]*menu-?bar/, rel + " must not load the menu bar module");
   });
-  const statusText = fs.readFileSync(path.join(SRC, "cli", "commands", "status.js"), "utf8");
-  const called = new Set((statusText.match(/\bmenubar\.[a-z][A-Za-z]*\(/g) || []).map((m) => m.slice("menubar.".length, -1)));
-  assert.deepEqual([...called], ["appState"], "status reads the icon's state and calls nothing else on it");
+  const statusText = fs.readFileSync(path.join(SRC, "cli", "status", "machine-lines.ts"), "utf8");
+  const loaded = [...statusText.matchAll(/^import \{([^}]*)\} from "[^"]*menu-bar[^"]*";$/gm)].flatMap((m) => m[1].split(",").map((name) => name.trim()));
+  assert.deepEqual(loaded, ["appState", "LOG_FILE"], "status reads the icon's state and calls nothing else on it");
 });
 
 // --- V26: the status line ------------------------------------------------------

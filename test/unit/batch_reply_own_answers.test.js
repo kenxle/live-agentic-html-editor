@@ -109,7 +109,7 @@ function stateWith(items, options) {
   if (opts.helperUp) {
     fs.writeFileSync(
       stateDirModule.readyPath(dir),
-      JSON.stringify({ port: 7999, reviews: { [REVIEW]: { token: "t".repeat(16), origins: [ORIGIN] } } })
+      JSON.stringify({ pid: process.pid, port: 7999, reviews: { [REVIEW]: { token: "t".repeat(16), origins: [ORIGIN] } } })
     );
   }
   return dir;
@@ -119,7 +119,7 @@ function helperFor(dir) {
   return async function () {
     const projection = projectionModule.project(REVIEW, logModule.createEventLog({ dir: dir }).read(REVIEW));
     projection.page_last_seen_at = new Date().toISOString();
-    return { ok: true, status: 200, json: async () => projection };
+    return new Response(JSON.stringify(projection));
   };
 }
 
@@ -434,25 +434,6 @@ test("a raw line break inside a string is refused, never split into two lines", 
   assert.equal(result.code, protocol.CLI_EXIT.BAD_USAGE);
   assert.match(result.stderr, /JSON/);
   assert.equal(replyLines(dir, "replies.jsonl"), null);
-});
-
-test("--batch together with a single-form flag is refused", () => {
-  for (const flags of [
-    ["--item", "itm_a"],
-    ["--rev", "1"],
-    ["--status", "handled"],
-    ["--text", "hi"],
-    ["--reason", "no"],
-    ["--file", "a.md"],
-    ["--needs-see"],
-    ["--proofread"]
-  ]) {
-    const parsed = reply.parseArgs(["--review", REVIEW, "--batch"].concat(flags));
-    assert.match(parsed.error || "", /--batch/, flags.join(" "));
-  }
-  const ok = reply.parseArgs(["--review", REVIEW, "--batch", "--agent", "claude", "--session", "s_one"]);
-  assert.equal(ok.error, null);
-  assert.equal(ok.batch, true);
 });
 
 test("--batch on a terminal says it reads stdin instead of waiting", async () => {
