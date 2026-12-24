@@ -7,6 +7,7 @@ import { CATALOG } from "../../contract/library.ts";
 import { ANSWER_STATUSES, createQueue } from "../../server/library/requests.ts";
 import type { Answered } from "../../server/library/requests.ts";
 import { createStore } from "../../server/sessions/agent-sessions.ts";
+import { visible } from "../../server/store/helper-log.ts";
 import type { Streams } from "../server/command.ts";
 import type { AnswerArgs } from "./library-args.ts";
 
@@ -20,7 +21,7 @@ function whyRefused({ request: id, session }: AnswerArgs, refused: Extract<Answe
       return "request " + id + " has expired (" + refused.expired.reason + "); the Library row already says nobody answered";
     case "answered": {
       const { answered_at: at, status, text } = refused.first;
-      return "request " + id + " was already answered at " + at + ": " + status + ": " + text;
+      return "request " + id + " was already answered at " + at + ": " + status + ": " + visible(text);
     }
     case "too_long":
       return "--text is at most " + String(CATALOG.ANSWER_TEXT_MAX) + " characters";

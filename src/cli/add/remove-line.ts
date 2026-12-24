@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CLI_EXIT } from "../../contract/agent-commands.ts";
 import { removeScriptLine } from "../../server/sites/script-line.ts";
+import { visible } from "../../server/store/helper-log.ts";
 import { reviewsRoot } from "../../server/store/state-dir.ts";
 import { stateDirFrom } from "../server/command.ts";
 import type { Streams } from "../server/command.ts";
@@ -75,7 +76,7 @@ export function removeLine(target: string, stateDir: string | null, streams: Str
     [
       "lahe add --remove: " + target,
       "",
-      "  Took out the script line for review " + stripped.review + ".",
+      "  Took out the script line for review " + visible(stripped.review) + ".",
       ...takeCopyOut(target),
       "  That review's history is still in " + (found.ok ? reviewsRoot(found.dir) : "the helper's state directory") + ".",
       "  Stop the helper and delete that directory to forget it. See `Removing it` in the README.",

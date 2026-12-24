@@ -315,7 +315,7 @@ async function waitForInstalledHelper(env) {
     var seen = await finding.lookOnce(env.dir, env.port);
     // Up, and done starting: service.json names this same helper, so a later
     // command can stop it by its pid.
-    if (seen.state === "ours" && seen.health.always_on === true && finding.isOnRecord(env.dir, seen.health)) return true;
+    if (seen.state === "ours" && seen.health.always_on === true && finding.isOnRecord(env.dir, env.port, seen.health)) return true;
     if (!said && Date.now() >= noticeAt) {
       env.out("lahe install: still waiting for the helper to start. A busy computer can take a minute or two.\n");
       said = true;

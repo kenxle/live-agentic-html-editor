@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { askOurs, UNPROVED } from "../../../../src/cli/server/ask-ours.ts";
 import { HEADER } from "../../../../src/contract/headers.ts";
 import { route } from "../../../../src/contract/routes.ts";
-import { folder, limits, listening, record, says, sharedPort, STARTED } from "./rig.ts";
+import { anotherProcess, folder, limits, listening, record, says, sharedPort, STARTED } from "./rig.ts";
 import type { Answer } from "./rig.ts";
 
 const SECRET = "the-secret";
@@ -58,6 +58,32 @@ describe("a secret goes only to the server that service.json names", () => {
       assert.deepEqual(seen, []);
     });
   }
+
+  test("a program that repeats the answer of a server that has ended gets nothing", async (t) => {
+    limits(t, { identifyMs: 300 });
+    const dir = folder(t);
+    const seen: string[] = [];
+    const gone = anotherProcess(t);
+    const program = await listening(t, keeping(seen, says(dir), yes));
+    record(dir, program.port, gone.pid);
+    await new Promise((resolve) => {
+      gone.once("exit", resolve);
+      gone.kill("SIGKILL");
+    });
+    assert.deepEqual(await askOurs(question(dir, program.port)), { state: "silent", why: UNPROVED });
+    assert.deepEqual(await askOurs(question(dir, program.port), { ok: true, started_at: STARTED }), { state: "silent", why: UNPROVED });
+    assert.deepEqual(seen, []);
+  });
+
+  test("a program that repeats the answer of a server on another port gets nothing", async (t) => {
+    limits(t, { identifyMs: 300 });
+    const dir = folder(t);
+    const seen: string[] = [];
+    const program = await listening(t, keeping(seen, says(dir), yes));
+    record(dir, await sharedPort(), process.pid);
+    assert.deepEqual(await askOurs(question(dir, program.port)), { state: "silent", why: UNPROVED });
+    assert.deepEqual(seen, []);
+  });
 
   test("a program that takes the port between two tries gets nothing", async (t) => {
     limits(t, { identifyMs: 300 });

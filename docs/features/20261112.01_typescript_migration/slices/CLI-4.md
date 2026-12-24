@@ -185,3 +185,18 @@ The longest is `open-review.ts` with 258.
 - An empty file `lib.js` in the folder above the checkout on the build machine, made by a slip of mine.
 - Nothing in the repository. `test-results/` and `.tsbuild/` in the checkout are ignored by git.
 - In the build machine's scratch folder: a clone of the base, three copies for the broken checks, the comparison scripts and their reports. In its temp folder: folders named `cmp4-*` and `cnt4-*`, and two files `rr` and `rr2`. The machine is thrown away.
+
+## After the review
+
+Read line by line against the old commands, joined with main. A security review ran its own programs against both sides. It found nobody else's review touched and no check gone.
+
+**Mended,** each case seen failing first:
+
+- **The proof was a value that the server tells everybody.** `health` gives out the start time, and `service.json` stays after the server has ended. So a program that had asked once could repeat the answer later, or pass on the answer of a server on another port, and got a review's token and the CLI secret. Older than this slice. `isOnRecord` now also wants the recorded port, and the recorded process to be there. `helper_kept_on_failed_ask` had its relay on another port; its commands now ask the helper's own port, and `test/helpers/reroute.js` sends the connections through the relay. No case and no assertion changed.
+- **`lahe add` wrote through a link named `lahe-layer.js`** beside the page (finding 2). The copy takes the place of the link now.
+- **`lahe add --remove` printed a page's review id as it is,** and `lahe library answer` an earlier answer. Both are escaped.
+- **A page that is moved while `lahe add` waits** ended in a stack trace. New sentence: "the script line could not be written into … (…). Run the same command again."
+
+**Held out:** `a175664d`, the owner's words, by "Keep today's words after a service.json that stays unreadable until the owner has answered".
+
+**Still open:** a process number that was used again, and the milliseconds between the look and the request. Signing the two routes (CLI-6) ends both.

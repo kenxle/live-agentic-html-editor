@@ -32,6 +32,7 @@ export interface Added {
   readonly review: string | null;
   readonly unanswered: boolean;
 }
+type Written = { readonly ok: true; readonly where: string } | { readonly ok: false; readonly why: string };
 export type ServedBy =
   | { readonly by: "nobody" }
   | { readonly by: "lahe"; readonly notes: boolean };
@@ -56,13 +57,21 @@ function lineIn(target: string): { readonly page: string; readonly carried: stri
   return { page, carried: reviewAlreadyInFile(page) || null };
 }
 
-function writeLine(target: string, carried: string | null, tag: string): string | null {
-  const now = lineIn(target);
-  if (now.carried !== carried) return null;
-  copyLayerBeside(target);
-  const placed = replaceScriptLine(now.page, tag) ?? placeScriptLine(now.page, tag);
-  fs.writeFileSync(target, placed.html);
-  return placed.where;
+function writeLine(target: string, carried: string | null, tag: string): Written {
+  const again = ". Run the same command again.";
+  try {
+    const now = lineIn(target);
+    if (now.carried !== carried) {
+      return { ok: false, why: target + " was given another script line while this ran, so nothing was written into it" + again };
+    }
+    copyLayerBeside(target);
+    const placed = replaceScriptLine(now.page, tag) ?? placeScriptLine(now.page, tag);
+    fs.writeFileSync(target, placed.html);
+    return { ok: true, where: placed.where };
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    return { ok: false, why: "the script line could not be written into " + target + " (" + why + ")" + again };
+  }
 }
 
 export async function addPage(options: AddOptions, served: ServedBy, streams: Streams, known: ReviewIndex | null = null): Promise<Added> {
@@ -131,9 +140,7 @@ export async function addPage(options: AddOptions, served: ServedBy, streams: St
     fallback: (writesPage ? "" : "/") + LAYER_NAME
   };
   const placed = writesPage ? writeLine(target, carried, scriptTag(tag)) : null;
-  if (writesPage && placed === null) {
-    return stop(target + " was given another script line while this ran, so nothing was written into it. Run the same command again.");
-  }
+  if (placed?.ok === false) return stop(placed.why);
   streams.out(
     addText({
       options: { target: options.target, source: options.source === "" ? null : options.source },
@@ -146,7 +153,7 @@ export async function addPage(options: AddOptions, served: ServedBy, streams: St
       tag,
       origins,
       originNote: note,
-      placed,
+      placed: placed?.where ?? null,
       served: isServed,
       carriesLine: carried !== null,
       onlyThisPage: options.only || (change.made === "reused" && change.meta.only_recorded_pages === true)

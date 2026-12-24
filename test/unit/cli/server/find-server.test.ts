@@ -156,10 +156,16 @@ test("the port is the one that was named, else the one on record, else the usual
   assert.equal(serverPort(dir, 5000), 5000);
 });
 
-test("a server is the one on record when its start time is", (t) => {
+test("a server is the one on record when its start time and its port are, and its process is there", (t) => {
   const dir = folder(t);
-  assert.equal(isOnRecord(dir, { ok: true, started_at: STARTED }), false);
+  const health = { ok: true, started_at: STARTED } as const;
+  assert.equal(isOnRecord(dir, 4321, health), false);
   record(dir, 4321, process.pid);
-  assert.equal(isOnRecord(dir, { ok: true, started_at: STARTED }), true);
-  assert.equal(isOnRecord(dir, { ok: true }), false);
+  assert.equal(isOnRecord(dir, 4321, health), true);
+  assert.equal(isOnRecord(dir, 4321, { ok: true }), false);
+  assert.equal(isOnRecord(dir, 4322, health), false);
+  t.mock.method(process, "kill", () => {
+    throw new Error("ESRCH");
+  });
+  assert.equal(isOnRecord(dir, 4321, health), false);
 });

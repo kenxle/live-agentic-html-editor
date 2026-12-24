@@ -17,7 +17,7 @@ async function proveOurs(dir: string, port: number): Promise<Asked | null> {
   for (;;) {
     const seen = await lookOnce(dir, port);
     if (seen.state === "none") return { state: "nobody" };
-    if (seen.state === "ours" && isOnRecord(dir, seen.health)) return null;
+    if (seen.state === "ours" && isOnRecord(dir, port, seen.health)) return null;
     if (seen.state === "starting") waitMs = Math.max(waitMs, LIMITS.startingMs);
     if (Date.now() - began >= waitMs) return { state: "silent", why: UNPROVED };
     await pause(LOOK_EVERY_MS);
@@ -30,7 +30,7 @@ export function askOurs(question: Omit<Question, "proof">, justSeen: Health | nu
   return ask({
     ...question,
     proof: () => {
-      const isProved = seen !== null && isOnRecord(dir, seen);
+      const isProved = seen !== null && isOnRecord(dir, port, seen);
       seen = null;
       return isProved ? Promise.resolve(null) : proveOurs(dir, port);
     }

@@ -161,6 +161,17 @@ describe("a page that changes while the server starts", { concurrency: 2 }, () =
     assert.equal(fs.readFileSync(w.page, "utf8"), theirs);
     assert.equal(fs.existsSync(path.join(w.docs, "lahe-layer.js")), false);
   });
+
+  test("and is moved away is said in one sentence, and is not made again", async (t) => {
+    const w = world(t);
+    const out = said();
+    const adding = add(w, await sharedPort(), out);
+    await until(() => reviewsIn(w).length === 1, "the review");
+    fs.renameSync(w.page, w.page + ".moved");
+    assert.deepEqual(await adding, { code: 1, review: null, unanswered: false });
+    assert.match(out.wrong(), /^lahe add: the script line could not be written into .*page\.html \(ENOENT: [^\n]*\)\. Run the same command again\.\n$/);
+    assert.equal(fs.existsSync(w.page), false);
+  });
 });
 
 test("two runs for one page make one review", async (t) => {
