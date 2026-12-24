@@ -12,6 +12,7 @@ export const PLACEHOLDER = "Start writing" as const;
 export const CEILING_WARN: string = "This edit is getting long. Press Esc to send it. Once the agent places it, you can keep writing.";
 export const CEILING_FULL: string = "This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.";
 export const UNDO_ALREADY_TAKEN_BACK: string = "You already took this change back. The agent has been asked to remove it from the source.";
+export const WORDS_SAID = 6 as const;
 export const WRITING_AT_START = "Writing at the start of the page" as const;
 export const SENT = "Sent to the agent" as const;
 

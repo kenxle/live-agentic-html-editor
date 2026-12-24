@@ -7,6 +7,7 @@ import { RESET_TAGS, isNotBoldWeight, isNotItalicStyle } from "../../../domain/f
 import { FORMAT, formatIntentFor } from "../../../domain/gestures.ts";
 import type { FormatCommand, FormatIntent } from "../../../domain/gestures.ts";
 import { liveRange, selectFrom } from "./edit-caret.ts";
+import type { CaretView } from "./edit-caret.ts";
 import { write } from "./write-epoch.ts";
 
 export interface FormatResult {
@@ -16,6 +17,7 @@ export interface FormatResult {
 }
 export interface EditableHost {
   readonly element: Element;
+  readonly before: ReadonlyMap<string, string | null>;
   restore: () => void;
 }
 export interface CommandPage {
@@ -35,14 +37,21 @@ const ELEMENT_NODE = 1;
 const STYLE_PROPERTY = { bold: "font-weight", italic: "font-style" } as const;
 const SAYS_NOT: Readonly<Record<FormatCommand, (value: string) => boolean>> = { bold: isNotBoldWeight, italic: isNotItalicStyle };
 
-export function makeEditable(element: Element, options: { readonly isRunHost: boolean }): EditableHost {
-  const attributes = { ...EDITABLE_ATTRS, ...(options.isRunHost && { [EDIT_HOST_ATTR]: "true" }) };
-  const before = Object.keys(attributes).map((name) => [name, element.getAttribute(name)] as const);
+export function makeEditable(element: Element, options: { readonly isRunHost: boolean; readonly movedFrom?: EditableHost }): EditableHost {
+  const { isRunHost, movedFrom } = options;
+  const attributes: Readonly<Record<string, string>> = { ...EDITABLE_ATTRS, ...(isRunHost && { [EDIT_HOST_ATTR]: "true" }) };
+  const pagesOwn = (name: string, ours: string): string | null => {
+    const worn = element.getAttribute(name);
+    return movedFrom && worn === ours ? (movedFrom.before.get(name) ?? null) : worn;
+  };
+  const before = new Map(Object.entries(attributes).map(([name, ours]) => [name, pagesOwn(name, ours)] as const));
+  if (movedFrom && movedFrom.element !== element) movedFrom.restore();
   write("editing.enter", () => {
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
   });
   return {
     element,
+    before,
     restore: () => {
       write("editing.leave", () => {
         for (const [name, value] of before) {
@@ -75,7 +84,7 @@ function styledNot(scope: Element, command: FormatCommand): readonly Element[] {
   return [...scope.querySelectorAll("[style]")].filter((element) => saysNot(element, command));
 }
 
-function selectionIn(scope: Element, view: Window): Range | null {
+function selectionIn(scope: Element, view: CaretView): Range | null {
   const range = liveRange(view);
   return range && scope.contains(range.commonAncestorContainer) ? range : null;
 }
@@ -100,7 +109,7 @@ function coversWordsOf(range: Range, element: Element): boolean {
   );
 }
 
-function takeBackResets(scope: Element, command: FormatCommand, view: Window): boolean {
+function takeBackResets(scope: Element, command: FormatCommand, view: CaretView): boolean {
   const range = selectionIn(scope, view);
   if (!range) return false;
   const covered = [...scope.querySelectorAll(RESET_TAGS[command])].filter((reset) => coversWordsOf(range, reset));
@@ -127,7 +136,7 @@ function markReset(styled: Element, command: FormatCommand): Element {
   return reset;
 }
 
-function wrapSelection(scope: Element, command: FormatCommand, view: Window): boolean {
+function wrapSelection(scope: Element, command: FormatCommand, view: CaretView): boolean {
   const range = selectionIn(scope, view);
   if (!range || range.collapsed) return false;
   const { commonAncestorContainer: around } = range;
@@ -141,7 +150,7 @@ function wrapSelection(scope: Element, command: FormatCommand, view: Window): bo
   return true;
 }
 
-function takeOff(page: CommandPage, scope: Element, command: FormatCommand, view: Window): boolean {
+function takeOff(page: CommandPage, scope: Element, command: FormatCommand, view: CaretView): boolean {
   const authors = new Set(styledNot(scope, command));
   const didRun = page.execCommand(command, false);
   const resets = styledNot(scope, command)
@@ -155,7 +164,7 @@ function takeOff(page: CommandPage, scope: Element, command: FormatCommand, view
   return page.queryCommandState(command) ? wrapSelection(scope, command, view) || didRun : didRun;
 }
 
-export function writeFormat(view: Window, scope: Element, command: FormatCommand): FormatResult {
+export function writeFormat(view: CaretView, scope: Element, command: FormatCommand): FormatResult {
   const page: CommandPage = view.document;
   const intent = formatIntentFor({ command, active: page.queryCommandState(command) }) ?? FORMAT.APPLY;
   const applied = write("editing.format", () => {

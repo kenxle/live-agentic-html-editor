@@ -9,7 +9,7 @@ import { swapTag } from "../anchoring/block-build.ts";
 import { insertPointAfter, startPointIn } from "../anchoring/blocks.ts";
 import { hasWords, writtenBlock } from "./block-reading.ts";
 import { caretTo, caretToEnd, placeCaretIn, textsIn } from "./edit-caret.ts";
-import type { EditCaret } from "./edit-caret.ts";
+import type { CaretView, EditCaret } from "./edit-caret.ts";
 import { tailTagFor } from "./key-rules.ts";
 import { movedOffAnchor, movedOnSplit } from "./moved-words.ts";
 import { unitsOf } from "./open-blocks.ts";
@@ -20,7 +20,7 @@ import { write } from "./write-epoch.ts";
 
 export interface WriteAt {
   readonly blocks: OpenBlocks;
-  readonly view: Window;
+  readonly view: CaretView;
   readonly anchorBefore: string | null;
 }
 
@@ -108,7 +108,7 @@ function endsUnit(node: Node, unit: Element): boolean {
   return true;
 }
 
-function writeLine(range: Range, unit: Element, view: Window): void {
+function writeLine(range: Range, unit: Element, view: CaretView): void {
   const line = unit.ownerDocument.createElement("br");
   range.insertNode(line);
   if (endsUnit(line, unit)) line.after(unit.ownerDocument.createElement("br"));
@@ -167,7 +167,7 @@ function innerBlockOf(node: Node, cell: Element): Element {
   return cell;
 }
 
-export function writeBreakIn(cell: Element, range: Range, isLine: boolean, view: Window): void {
+export function writeBreakIn(cell: Element, range: Range, isLine: boolean, view: CaretView): void {
   write("editing.enter_key", () => {
     range.deleteContents();
     if (isLine) {

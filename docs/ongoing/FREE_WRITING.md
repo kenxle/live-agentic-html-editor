@@ -4,7 +4,7 @@ read-when: Changing free writing in the layer, blocks, replay or the run fields 
 
 # Free writing
 
-Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.js`, `src/browser/review-layer/editing/`, `blocks.ts`, `apply-run.ts`, `run-anchor.ts`, `place-run.ts`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/browser/review-layer/editing/`, `blocks.ts`, `apply-run.ts`, `run-anchor.ts`, `place-run.ts`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
 ## Summary
 
@@ -19,7 +19,7 @@ Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.
 
 - Cmd-Shift-E in a block opens an edit on it, as before. Enter at the end of a block starts a new paragraph after it. Enter in the middle splits it. The second half has the same tag when a new block may have it, and is a paragraph otherwise (a title, a quote, a `pre`). A block with words is always in the record: one that the record's list of tags refuses is stored as a paragraph of its words, one line for each block inside it.
 - With the caret in no block, Cmd-Shift-E opens edit state with no block open. The "+ Write here" lines show between blocks and below the last one. A click on one opens a session with an empty first block.
-- The bar has a block menu before B and I (Paragraph, Heading, Subheading, Small heading, Bulleted list, Numbered list). The menu, the hotkeys, and the Markdown shortcuts all go through `setBlockType` in `editing.js`, which writes through `block-types.ts`.
+- The bar has a block menu before B and I (Paragraph, Heading, Subheading, Small heading, Bulleted list, Numbered list). The menu, the hotkeys, and the Markdown shortcuts all go through `setType` in `run-edit.ts`, which writes through `block-types.ts`.
 - The hotkey table and the shortcut list are pinned in the plan (`03_plan_free_writing.md`, "Block-type hotkeys"); the matcher lives in `src/domain/gestures.ts`. The `#` shortcuts follow Markdown: `## ` makes h2, `### ` h3, `#### ` h4, and `# ` also makes h2, because the page title is the h1.
 - Paste is plain text, in a new block and in a table cell. Rich paste is board row `LAHE-rich-paste`.
 
@@ -113,7 +113,7 @@ There are two checks, and they do different jobs.
 
 | Job | File |
 | --- | --- |
-| The open edit and its listeners | `src/layer/editing.js` |
+| The open edit, its two kinds, and the listeners on the page | `editing.ts`, `open-edit.ts`, `run-edit.ts`, `cell-edit.ts`, `page-events.ts`, `edit-gestures.ts` in `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | The bar and its menu, the frame, "+ Write here", the placeholder, the room below the page | `edit-bar.ts`, `type-menu.ts`, `edit-frame.ts`, `write-here-line.ts`, `gap-finder.ts`, `writing-aids.ts`, `page-room.ts` in `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | What each key means, the edit's own undo, its blocks and caret, Enter, joins, paste, block types, bold and italic | `key-rules.ts`, `step-history.ts`, `open-blocks.ts`, `edit-caret.ts`, `block-writes.ts`, `block-types.ts`, `format-words.ts` in `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | What a sitting stores, when, the size estimate, finding and undoing a record | `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |

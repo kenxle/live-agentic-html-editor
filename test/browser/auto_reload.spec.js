@@ -405,6 +405,52 @@ test.describe("the page updates itself as the agent lands changes (R36)", () => 
     ).toBeGreaterThan(0);
   });
 
+  test("no reload comes while words that storage refused are held, and it lands once storage has them", async ({ page }) => {
+    rebuild(filePath, service.url, token, "Before the full storage");
+    await page.goto(pages.origin + "/" + PAGE_FILE);
+    await booted(page);
+    await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
+      message: "the first poll to establish the baseline mtime"
+    });
+    await claimReview(page);
+    await page.click("#body");
+    await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+    await pollPage(page, () => window.__lahe.isEditing(), undefined, {
+      message: "Cmd-Shift-E to open the edit session"
+    });
+    await page.evaluate(() => {
+      const proto = Object.getPrototypeOf(window.localStorage);
+      const real = proto.setItem;
+      window.__giveRoom = () => { proto.setItem = real; };
+      proto.setItem = () => { throw new DOMException("The quota has been exceeded.", "QuotaExceededError"); };
+    });
+    await page.keyboard.type("Held words. ");
+
+    // Present mode cannot wait for storage: it ends the edit all the same.
+    await page.keyboard.press("ControlOrMeta+Shift+KeyX");
+    await pollPage(page, () => window.__lahe.present() === true && !window.__lahe.isEditing(), undefined, {
+      message: "present mode to end the edit"
+    });
+    expect(await page.evaluate(() => window.__lahe.handle.editing.waiting().length)).toBe(1);
+
+    rebuild(filePath, service.url, token, "After the full storage");
+    await pollUntil(async () => (await reloadState(page)).checks >= 2, {
+      timeoutMs: 20000,
+      message: "the library to decide about the reload, twice"
+    });
+    expect(await reloadState(page), "the reload is owed, not made").toMatchObject({ fired: 0, pending: true });
+
+    await page.evaluate(() => window.__giveRoom());
+    await page.keyboard.press("ControlOrMeta+Shift+KeyX");
+    await pollPage(page, () => document.querySelector("#edition").textContent === "After the full storage", undefined, {
+      message: "the reload once storage took the words",
+      timeoutMs: 20000
+    });
+    await booted(page);
+    const held = await page.evaluate(() => window.__lahe.items().map((item) => [item.state, item.after]));
+    expect(held.filter(([, after]) => String(after).includes("Held words."))).toEqual([["ready", expect.any(String)]]);
+  });
+
   test("a rebuild that stripped the script line heals itself, with no CLI call in between", async ({ page }) => {
     rebuild(filePath, service.url, token, "Fifth edition");
     await page.goto(pages.origin + "/" + PAGE_FILE);

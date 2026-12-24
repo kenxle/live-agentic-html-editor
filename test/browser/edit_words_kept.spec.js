@@ -262,6 +262,19 @@ test("an edit goes on after a client-side move, for the page it was made on", as
   expect(items[0]).toMatchObject({ state: "ready", page_path: "/edit-words.html", after: "Always wWarm up for ten minutes." });
 });
 
+test("a new block of an edit ended after a client-side move still belongs to that edit", async ({ page }) => {
+  await open(page, "#last", 24);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("More.");
+  await page.evaluate(() => history.pushState({}, "", "/somewhere-else.html?review=edit-words"));
+  await leave(page);
+  await page.evaluate(() => history.pushState({}, "", "/edit-words.html?review=edit-words"));
+  await open(page, "#last + p", 0);
+  await page.keyboard.type("And ");
+  await leave(page);
+  expect(await edits(page)).toMatchObject([{ state: "ready", rev: 2, blocks: ["p:And More."] }]);
+});
+
 test("Present mode in the middle of a first edit commits it", async ({ page }) => {
   await open(page, "#last", 0);
   await page.keyboard.type("Always w");
@@ -808,4 +821,305 @@ test("a stored edit's markup runs no code when undo writes it", async ({ page })
   expect(await undo(page, edit.id)).toMatchObject({ reverted: true });
   expect(await page.locator("#first img").count()).toBe(1);
   expect(await hostileRan(page)).toBe(false);
+});
+
+// The bar's own keys, and keys with nothing in focus (D10, D11).
+
+function focusedOnBar(page) {
+  return page.evaluate(() => {
+    const bar = window.__lahe.handle.editing.buttonNode("bold").getRootNode();
+    return bar.activeElement ? bar.activeElement.getAttribute("data-lahe-command") : null;
+  });
+}
+
+for (const [name, selector, first] of [
+  ["a paragraph", "#last", "block-type"],
+  ["a quote", "#quote", "bold"],
+  ["a table cell", "#cell", "bold"]
+]) {
+  test("Tab in " + name + " goes to the bar's first control, and Escape comes back to the text", async ({ page }) => {
+    await open(page, selector, 4);
+    await page.keyboard.press("Tab");
+    expect(await focusedOnBar(page)).toBe(first);
+    await page.keyboard.press("Escape");
+    expect(await isEditing(page), "Escape only leaves the bar").toBe(true);
+    await page.keyboard.type("X");
+    expect((await words(page, selector)).slice(0, 6)).toMatch(/^.{4}X./);
+    await escape(page);
+    expect(await isEditing(page), "the next Escape ends the edit").toBe(false);
+  });
+}
+
+test("Escape on Bold goes back to the text, with the caret where it was", async ({ page }) => {
+  await open(page, "#last", 4);
+  await page.keyboard.press("Tab");
+  await page.evaluate(() => window.__lahe.handle.editing.buttonNode("bold").focus());
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("X");
+  expect(await words(page, "#last")).toBe("WarmX up for ten minutes.");
+  expect(await isEditing(page)).toBe(true);
+});
+
+for (const selector of ["#last", "#cell"]) {
+  test("letters typed after a comment on the open edit was sent go into the edit, in " + selector, async ({ page }) => {
+    await open(page, selector, 0);
+    await page.keyboard.type("Al");
+    await page.keyboard.press("Shift+ArrowRight");
+    await page.keyboard.press("ControlOrMeta+Shift+KeyC");
+    await pollPage(page, () => !!window.__lahe.focusedBoxQuote(), undefined, { message: "the comment box to open" });
+    await page.keyboard.type("Why this?");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await pollPage(page, () => !window.__lahe.focusedBoxQuote(), undefined, { message: "the comment to be sent" });
+    expect(await isEditing(page)).toBe(true);
+    await page.keyboard.type("xy");
+    expect(await words(page, selector), "after the words it was about, which stay").toMatch(/^Al.xy/);
+    await leave(page);
+    const edit = (await stored(page)).find((item) => item.kind === "edit");
+    expect(edit).toMatchObject({ state: "ready" });
+    expect(edit.after).toMatch(/^Al.xy/);
+  });
+}
+
+// A page that throws Lahe's host out: what an open edit draws is on the page
+// again with it, the placeholder and the screen reader line too.
+
+test("the placeholder and the screen reader line come back with Lahe's host", async ({ page }) => {
+  await page.addInitScript(() => {
+    const attach = Element.prototype.attachShadow;
+    window.__roots = [];
+    Element.prototype.attachShadow = function (init) {
+      const root = attach.call(this, init);
+      window.__roots.push(root);
+      return root;
+    };
+  });
+  await page.reload();
+  await ready(page);
+  await open(page, "#last", 24);
+  await page.keyboard.press("Enter");
+  const onPage = (selector) => page.evaluate((sel) => {
+    const nodes = window.__roots.filter((root) => root.isConnected).flatMap((root) => [...root.querySelectorAll(sel)]);
+    return nodes.map((node) => [node.textContent, node.getBoundingClientRect().height > 0]);
+  }, selector);
+  expect(await onPage(".lahe-edit-placeholder")).toEqual([["Start writing", true]]);
+  await page.evaluate(() => {
+    window.__roots.find((root) => root.querySelector(".lahe-edit-frame")).host.remove();
+  });
+  await expect.poll(() => onPage(".lahe-edit-placeholder")).toEqual([["Start writing", true]]);
+  await page.keyboard.type("More.");
+  await leave(page);
+  expect((await onPage(".lahe-edit-live")).map(([words]) => words)).toEqual(["Sent to the agent"]);
+});
+
+// An error in one place does not leave the edit half alive: the next key is
+// saved, and Escape ends the edit.
+
+async function lastWordsSaved(page, words) {
+  const items = (await stored(page)).filter((item) => item.kind === "edit");
+  expect(items.map((item) => item.after)).toEqual([words]);
+}
+
+async function endsClean(page, selector) {
+  await escape(page);
+  expect(await isEditing(page)).toBe(false);
+  const left = await page.evaluate((sel) => {
+    const marked = [...document.querySelectorAll("[contenteditable], [data-lahe-protected]")];
+    const editing = window.__lahe.handle.editing;
+    return { marked: marked.length, frame: editing.frameRect(), bar: editing.barInfo(), found: !!document.querySelector(sel) };
+  }, selector);
+  expect(left).toEqual({ marked: 0, frame: null, bar: null, found: true });
+  expect((await stored(page)).map((item) => item.state)).toEqual(["ready"]);
+}
+
+test("a page listener that throws on each input costs no key and no ending", async ({ page }) => {
+  await page.evaluate(() => {
+    for (const on of [document, document.querySelector("#last")]) {
+      on.addEventListener("input", () => { throw new Error("the page's own"); }, true);
+    }
+  });
+  await open(page, "#last", 0);
+  await page.keyboard.type("Al");
+  await lastWordsSaved(page, "AlWarm up for ten minutes.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("ways ");
+  await endsClean(page, "#last");
+});
+
+test("a page that takes the open block away between two keys gets it back, and the next key is saved", async ({ page }) => {
+  await open(page, "#last", 0);
+  await page.keyboard.type("Al");
+  await page.evaluate(() => document.querySelector("#last").remove());
+  await page.evaluate(() => {
+    const again = document.createElement("p");
+    again.id = "last";
+    again.textContent = "Warm up for ten minutes.";
+    document.querySelector("main").append(again);
+  });
+  await page.keyboard.type("so ");
+  await lastWordsSaved(page, "Also Warm up for ten minutes.");
+  await endsClean(page, "#last");
+});
+
+// A page can build the block again somewhere else, or build it from its own
+// live markup, with Lahe's attributes in it. Nothing stays editable either way.
+for (const [name, selector, rebuild] of [
+  ["in another part of the page", "#last", () => {
+    const place = document.createElement("section");
+    document.querySelector("main").after(place);
+    document.querySelector("#last").remove();
+    place.innerHTML = "<p id='last'>Warm up for ten minutes.</p>";
+  }],
+  ["with all of the page, from its live markup", "#last", () => {
+    const main = document.querySelector("main");
+    main.replaceWith(main.cloneNode(true));
+  }],
+  ["as a new table cell", "#cell", () => {
+    document.querySelector("#table").innerHTML = "<tbody><tr><td id='cell'>Cell words</td></tr></tbody>";
+  }]
+]) {
+  test("a page that builds the open block again " + name + " is not left editable", async ({ page }) => {
+    await open(page, selector, 0);
+    await page.keyboard.type("Al");
+    const was = await words(page, selector);
+    await page.evaluate(rebuild);
+    await pollPage(page, ([sel, text]) => document.querySelector(sel)?.textContent === text, [selector, was], { message: "the words to be put back" });
+    await page.keyboard.type("so ");
+    await lastWordsSaved(page, was.replace(/^Al/, "Also "));
+    await endsClean(page, selector);
+  });
+}
+
+test("Escape ends an edit whose block the page took away for good, with its words", async ({ page }) => {
+  await open(page, "#cell", 0);
+  await page.keyboard.type("Al");
+  await page.evaluate(() => document.querySelector("#table").remove());
+  await page.keyboard.type("so ");
+  await escape(page);
+  expect(await isEditing(page)).toBe(false);
+  expect(await stored(page)).toMatchObject([{ state: "ready", after: "AlCell words" }]);
+  await open(page, "#last", 0);
+  await page.keyboard.type("Next ");
+  expect(await words(page, "#last")).toBe("Next Warm up for ten minutes.");
+});
+
+// The next call of a method fails, with an error a page's own patch could throw.
+// The owner is a block, the window (null), or every object of a kind.
+function failOnce(page, owner, method) {
+  return page.evaluate(([of, name]) => {
+    const target = of === null ? window : of.startsWith("#") ? document.querySelector(of) : window[of].prototype;
+    const real = target[name];
+    window.__failed = false;
+    target[name] = () => {
+      target[name] = real;
+      window.__failed = true;
+      throw new Error("a patch of the page");
+    };
+  }, [owner, method]);
+}
+
+for (const at of ["while it is open", "as it opens", "as it ends"]) {
+  test("a frame that throws once " + at + " costs no key and no ending", async ({ page }) => {
+    const box = () => failOnce(page, "#last", "getBoundingClientRect");
+    if (at === "as it opens") await box();
+    await open(page, "#last", 0);
+    await page.keyboard.type("A");
+    if (at === "while it is open") {
+      await box();
+      await pollPage(page, () => window.__failed, undefined, { message: "the frame to look and fail" });
+    }
+    await page.keyboard.type("l");
+    await lastWordsSaved(page, "AlWarm up for ten minutes.");
+    await page.keyboard.press("Enter");
+    await pollPage(page, () => {
+      const [frame, block] = [window.__lahe.handle.editing.frameRect(), document.querySelector("#last").getBoundingClientRect()];
+      return !!frame && Math.abs(frame.y - (block.y - 6)) < 1 && frame.height > block.height + 20;
+    }, undefined, { message: "the frame to stand round its blocks again" });
+    if (at === "as it ends") await failOnce(page, null, "cancelAnimationFrame");
+    await endsClean(page, "#last");
+  });
+}
+
+test("a listener that throws at the commit does not leave the edit half open", async ({ page }) => {
+  await open(page, "#last", 0);
+  await page.keyboard.type("Al");
+  await page.evaluate(() => {
+    window.__lahe.handle.editing.onChange((item, event) => {
+      if (event === "committed") throw new Error("a card that cannot be drawn");
+    });
+  });
+  await endsClean(page, "#last");
+});
+
+test("an Enter that fails half way costs neither the next key nor the ending", async ({ page }) => {
+  await open(page, "#last", 4);
+  await failOnce(page, "Range", "extractContents");
+  await page.keyboard.press("Enter");
+  expect(await page.evaluate(() => window.__failed)).toBe(true);
+  await page.keyboard.type("X");
+  expect((await words(page, "#last")).replace("X", "")).toBe("Warm up for ten minutes.");
+  await lastWordsSaved(page, await words(page, "#last"));
+  await endsClean(page, "#last");
+});
+
+test("a bold that fails does not stop the next key from being saved", async ({ page }) => {
+  await open(page, "#last", 0);
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.evaluate(() => {
+    const real = document.execCommand;
+    document.execCommand = () => {
+      document.execCommand = real;
+      throw new Error("a patch of the page");
+    };
+    try {
+      window.__lahe.handle.editing.format("bold");
+    } catch {
+      window.__failed = true;
+    }
+  });
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("Al");
+  await lastWordsSaved(page, "AlWarm up for ten minutes.");
+  await endsClean(page, "#last");
+});
+
+test("a page that takes the block away in the middle of an input method's word leaves an edit that works", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium's protocol can compose a word");
+  await open(page, "#last", 0);
+  const protocol = await page.context().newCDPSession(page);
+  await protocol.send("Input.imeSetComposition", { text: "ka", selectionStart: 2, selectionEnd: 2 });
+  await page.evaluate(() => {
+    const again = document.createElement("p");
+    again.id = "last";
+    again.textContent = "The page's own.";
+    document.querySelector("#last").replaceWith(again);
+  });
+  await pollPage(page, () => document.querySelector("#last").textContent.startsWith("ka"), undefined, { message: "the words to be put back" });
+  await page.keyboard.type("x ");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("y");
+  expect(await sessionNow(page)).toMatchObject({ blocks: ["p:kax", "p:yWarm up for ten minutes."] });
+  await endsClean(page, "#last");
+  expect((await stored(page))[0].new_blocks.map((block) => block.html)).toEqual(["yWarm up for ten minutes."]);
+});
+
+test("Enter still works after the page put a block beside the open one", async ({ page }) => {
+  await openOn(page, "<div><h2 id='u'>one two</h2><span>1</span></div>", 3);
+  await page.evaluate(() => {
+    const own = document.createElement("p");
+    own.textContent = "From the page.";
+    document.querySelector("#u").before(own);
+  });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("X");
+  expect(await sessionNow(page)).toEqual({ blocks: ["h2:one", "h2:Xtwo"], caret: [1, 1] });
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => document.querySelectorAll("[contenteditable]").length)).toBe(0);
+});
+
+test("a paste over all of a table cell leaves the pasted words and nothing else", async ({ page }) => {
+  await open(page, "#cell", 0);
+  await page.keyboard.press("Shift+End");
+  await fw.pasteText(page, "one line");
+  await leave(page);
+  expect((await stored(page))[0]).toMatchObject({ after: "one line", after_html: "one line" });
 });

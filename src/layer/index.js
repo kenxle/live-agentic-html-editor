@@ -567,7 +567,7 @@
       // session or a comment box on screen: the reload waits for both, because a
       // page that swaps under a half-typed sentence is worse than a late reload.
       isBusy: function () {
-        if (editing && typeof editing.isEditing === "function" && editing.isEditing()) return true;
+        if (editing && (editing.isEditing() || editing.waiting().length > 0)) return true;
         // busyBoxes, not openBoxes: the rail's page-note box is open for the
         // whole session, and counting it deferred the reload forever.
         if (comments && typeof comments.busyBoxes === "function" && comments.busyBoxes().length > 0) return true;

@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+0e54fb410f04
+ * version 0.4.0+b5a21840f610
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+0e54fb410f04";
+  g.LAHE.version = "0.4.0+b5a21840f610";
 })();
 (() => {
   var __create = Object.create;
@@ -58,1527 +58,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
     mod
   ));
-
-  // src/layer/editing.js
-  var require_editing = __commonJS({
-    "src/layer/editing.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.editing = factory(
-            root.LAHE.markers,
-            root.LAHE.normalize,
-            root.LAHE.record,
-            root.LAHE.epoch,
-            root.LAHE.gestures,
-            root.LAHE.selection,
-            root.LAHE.store,
-            root.LAHE.highlight,
-            root.LAHE.listeners,
-            root.LAHE.protect,
-            root.LAHE.blocks,
-            root.LAHE.editRules,
-            root.LAHE.editView,
-            // replay.js loads AFTER this file (it depends on everything), so it is
-            // resolved when a pass is scheduled rather than when this module loads.
-            function() {
-              return root.LAHE.replay;
-            }
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/normalize.js"),
-            __require("../shared/record.js"),
-            __require("../shared/epoch.js"),
-            __require("../shared/gestures.js"),
-            __require("./selection.js"),
-            __require("./store.js"),
-            __require("./highlight.js"),
-            __require("./listeners.js"),
-            __require("./protect.js"),
-            __require("./blocks.js"),
-            Object.assign(
-              {},
-              __require("../browser/review-layer/editing/edit-records.ts"),
-              __require("../browser/review-layer/editing/edit-session.ts"),
-              __require("../browser/review-layer/editing/edit-record.ts"),
-              __require("../browser/review-layer/editing/run-fields.ts"),
-              __require("../browser/review-layer/editing/moved-words.ts"),
-              __require("../browser/review-layer/editing/size-limit.ts"),
-              __require("../browser/review-layer/editing/draft-clock.ts"),
-              __require("../browser/review-layer/editing/edit-origin.ts"),
-              __require("../browser/review-layer/editing/record-finder.ts"),
-              __require("../browser/review-layer/editing/take-back.ts"),
-              __require("../browser/review-layer/editing/key-rules.ts"),
-              __require("../browser/review-layer/editing/step-history.ts"),
-              __require("../browser/review-layer/editing/open-blocks.ts"),
-              __require("../browser/review-layer/editing/edit-caret.ts"),
-              __require("../browser/review-layer/editing/block-reading.ts"),
-              __require("../browser/review-layer/editing/block-writes.ts"),
-              __require("../browser/review-layer/editing/block-types.ts"),
-              __require("../browser/review-layer/editing/format-words.ts")
-            ),
-            Object.assign(
-              {},
-              __require("../browser/review-layer/editing/edit-bar.ts"),
-              __require("../browser/review-layer/editing/edit-words.ts"),
-              __require("../browser/review-layer/editing/edit-styles.ts"),
-              __require("../browser/review-layer/editing/bar-place.ts"),
-              __require("../browser/review-layer/editing/nearby-text.ts"),
-              __require("../browser/review-layer/editing/page-room.ts"),
-              __require("../browser/review-layer/editing/type-menu.ts"),
-              __require("../browser/review-layer/editing/edit-frame.ts"),
-              __require("../browser/review-layer/editing/gap-finder.ts"),
-              __require("../browser/review-layer/editing/write-here-line.ts"),
-              __require("../browser/review-layer/editing/writing-aids.ts")
-            ),
-            function() {
-              return __require("./replay.js");
-            }
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, epoch2, gestures, selection, storeModule, highlightModule, listeners2, protect, blocks, editRules, editView2, replayRef) {
-        "use strict";
-        var LISTENER_GROUP = listeners2.GROUP.EDITING;
-        var MODE = { RUN: "run", LEGACY: "legacy" };
-        var FIRST_WORDS3 = 6;
-        function createEditing(options) {
-          var opts = options || {};
-          var store = opts.store || storeModule.shared;
-          var reviewId = opts.reviewId || null;
-          var hasDoc = Object.prototype.hasOwnProperty.call(opts, "document");
-          var doc = hasDoc ? opts.document : typeof document !== "undefined" ? document : null;
-          var win = opts.window || (typeof window !== "undefined" ? window : null);
-          var sync = opts.sync || null;
-          var isRealDocument = doc && typeof document !== "undefined" && doc === document;
-          var highlights = opts.highlights || (isRealDocument ? highlightModule.shared : doc ? highlightModule.createHighlights({ document: doc }) : null);
-          var defaultPage = opts.page || null;
-          var onFailure = typeof opts.onFailure === "function" ? opts.onFailure : null;
-          var notesReview = opts.notes === true;
-          var railTextFocus = typeof opts.railTextFocus === "function" ? opts.railTextFocus : null;
-          var session = null;
-          var listenerHandles = [];
-          var commandsReady = false;
-          var records = editRules.createEditRecords({
-            store,
-            reviewId,
-            sync: sync && {
-              recordItem: function(item, postOptions2) {
-                return typeof sync.recordItem === "function" ? sync.recordItem(item, postOptions2) : null;
-              },
-              deleteItem: function(item) {
-                return typeof sync.deleteItem === "function" ? sync.deleteItem(item) : null;
-              }
-            },
-            onFailure
-          });
-          var finder = editRules.createRecordFinder({ document: doc, records });
-          var takeBack = editRules.createTakeBack({
-            reviewId,
-            records,
-            finder,
-            undone: store,
-            originOf: originFor,
-            leaveSession: function(id) {
-              if (session && session.itemId === id) dropSession();
-            },
-            replay: scheduleReplay
-          });
-          var draftClock = {
-            now: Date.now,
-            setTimeout: function(run, ms) {
-              return (win || globalThis).setTimeout(run, ms);
-            },
-            clearTimeout: function(timer) {
-              (win || globalThis).clearTimeout(timer);
-            }
-          };
-          function originFor(element) {
-            return editRules.originOf(element, doc, defaultPage);
-          }
-          function setPage(page) {
-            defaultPage = page;
-            return defaultPage;
-          }
-          function tagOf6(el) {
-            return el && typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
-          }
-          function isRun() {
-            return !!session && session.mode === MODE.RUN;
-          }
-          function openBlock() {
-            return session.blocks.anchor();
-          }
-          function sessionBlocks() {
-            return session ? session.blocks.all() : [];
-          }
-          function inSession(node) {
-            return !!session && !!node && session.blocks.blockAt(node) !== null;
-          }
-          function unitAt(node) {
-            return isRun() ? session.blocks.unitAt(node) : session.blocks.blockAt(node);
-          }
-          function liveRange2() {
-            return win ? editRules.liveRange(win) : null;
-          }
-          function caretUnit() {
-            var range = liveRange2();
-            var unit = range ? unitAt(range.startContainer) : null;
-            if (unit) return unit;
-            return session.caretUnit && session.caretUnit.isConnected ? session.caretUnit : null;
-          }
-          function noteCaretUnit() {
-            var range = liveRange2();
-            var unit = range ? unitAt(range.startContainer) : null;
-            if (unit) session.caretUnit = unit;
-          }
-          function touchSelected() {
-            var range = liveRange2();
-            var first = range && unitAt(range.startContainer);
-            var last2 = range && unitAt(range.endContainer);
-            if (!first || !last2) return session.blocks.touchAll();
-            session.blocks.touch(first);
-            session.blocks.touch(last2);
-            if (first !== last2) session.blocks.unitsBetween(first, last2).forEach(session.blocks.touch);
-          }
-          function afterWrite() {
-            showProtection();
-            captureTyping({ now: true });
-            refreshBar();
-          }
-          function showProtection() {
-            var changed = session.unprotected;
-            session.blocks.touched().forEach(changed.add, changed);
-            session.unprotected = /* @__PURE__ */ new Set();
-            protect.snapshotAfterTyping(session.host.element, function() {
-              return changed;
-            });
-          }
-          function measureCommitted() {
-            var item = session.record.item();
-            var committed2 = editRules.committedEdit(item, session.reader.read(), "run", editRules.wasCommitted(item));
-            return record.recordBytes(committed2 || item);
-          }
-          function noteSize() {
-            session.blocks.touched().forEach(session.unprotected.add, session.unprotected);
-            var size = session.reader.size();
-            if (isRun()) session.size.note(size);
-            return size;
-          }
-          function overCeiling(moreBlocks, moreBytes) {
-            return isRun() && !session.size.allows({ blocks: moreBlocks, bytes: moreBytes });
-          }
-          function refuseAtCeiling() {
-            session.ceilingRefused = true;
-            refreshBar();
-          }
-          function utf8Length(text2) {
-            return new TextEncoder().encode(text2).length;
-          }
-          function announce(text2) {
-            var view2 = drawing();
-            if (view2) view2.aids.say(text2);
-            return text2;
-          }
-          function firstWords2(text2) {
-            return normalize.firstWords(text2, FIRST_WORDS3);
-          }
-          function isContainerTag(el) {
-            return blocks.isContainerAnchor(el);
-          }
-          function startSession(item, options2) {
-            var open3 = editRules.createOpenBlocks({
-              anchor: options2.anchor,
-              placement: options2.placement,
-              added: options2.added || []
-            });
-            var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-            var reader = editRules.createSittingReader(open3, options2.anchorTag);
-            var at = { blocks: open3, view: win, anchorBefore: before.text };
-            session = {
-              mode: options2.mode,
-              blocks: open3,
-              reader,
-              at,
-              host: null,
-              itemId: item[record.FIELD.ID],
-              before,
-              composing: false,
-              stray: null,
-              // The last key seen while this block was open. An input event carries no
-              // modifier state, and WebKit reports Shift-Enter with the same
-              // inputType as a bare Enter.
-              lastKey: null,
-              caretUnit: null,
-              isFormatting: false,
-              wasNew: options2.isNew,
-              unprotected: /* @__PURE__ */ new Set(),
-              ceilingRefused: false,
-              history: editRules.createStepHistory({
-                clock: draftClock,
-                take: function() {
-                  return Object.assign({ caret: editRules.caretIn(open3, liveRange2()) }, reader.markup());
-                },
-                put: function(step) {
-                  editRules.writeStep(at, reader.markup(), step);
-                }
-              })
-            };
-            return reader.read();
-          }
-          function openRun(anchorEl, opts2) {
-            var o = opts2 || {};
-            var existing = o.existing || null;
-            var placement = o.placement || (isContainerTag(anchorEl) ? record.PLACEMENT.START_OF_CONTAINER : record.PLACEMENT.AFTER_ANCHOR);
-            var container = placement === record.PLACEMENT.START_OF_CONTAINER;
-            var saved = liveRange2() ? liveRange2().cloneRange() : null;
-            prepareCommands2();
-            var item = existing;
-            if (!item) {
-              item = editRules.openedEdit(container ? { text: "", html: "" } : editRules.versionOf(anchorEl), originFor(anchorEl));
-              records.open(item);
-            }
-            var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf6(anchorEl);
-            var opened = startSession(item, {
-              mode: MODE.RUN,
-              anchor: anchorEl,
-              placement,
-              added: o.added,
-              anchorTag: container ? tagOf6(anchorEl) : mintedTag,
-              isNew: !existing
-            });
-            session.record = editRules.createEditSession({
-              item,
-              isNew: !existing,
-              start: {
-                before: session.before,
-                anchorTag: container ? tagOf6(anchorEl) : mintedTag,
-                isContainer: container,
-                hadRunFields: !!existing && record.hasRunFields(existing),
-                hasUnseenRun: !!existing && record.isRunRecord(existing) && !session.blocks.added().length
-              },
-              opened,
-              records
-            });
-            session.openedAnchorHtml = opened.anchor.html;
-            session.size = editRules.createSizeLimit(measureCommitted);
-            noteSize();
-            var owner = session;
-            session.draft = editRules.createDraftClock(draftClock, function() {
-              if (session === owner) owner.record.key(owner.reader.read());
-            });
-            var host = session.blocks.host();
-            session.host = editRules.makeEditable(host, { isRunHost: true });
-            protect.mark(anchorEl, {
-              reason: "edit",
-              item: item[record.FIELD.ID],
-              blocks: function() {
-                return sessionBlocks();
-              },
-              host: function() {
-                return session ? session.host.element : null;
-              },
-              // A repaint that rebuilt the anchor without an attribute protection
-              // can find it by: the anchor engine finds it by its words.
-              refind: function() {
-                return session ? finder.placeOf(session.record.item()) : null;
-              },
-              container,
-              placement
-            });
-            rememberSession();
-            bindBlock(host);
-            drawEditor();
-            if (typeof host.focus === "function") {
-              try {
-                host.focus({ preventScroll: true });
-              } catch (err) {
-                host.focus();
-              }
-            }
-            if (o.caretEl) editRules.caretTo(win, o.caretEl, 0);
-            else if (saved && inSession(saved.startContainer)) {
-              var sel = win.getSelection();
-              sel.removeAllRanges();
-              sel.addRange(saved);
-            } else if (!container) {
-              editRules.caretToEnd(win, anchorEl);
-            }
-            protect.snapshot();
-            announce(container ? editView2.WRITING_AT_START : editView2.writingAfter(firstWords2(anchorEl.textContent)));
-            refreshBar();
-            return sessionInfo();
-          }
-          function rememberSession() {
-            finder.remember(session.itemId, openBlock(), addedElements());
-          }
-          function addedElements() {
-            return session.blocks.added().map(function(block) {
-              return block.element;
-            });
-          }
-          function pressEnter(isLine) {
-            var range = liveRange2();
-            if (!isRun()) {
-              session.history.change();
-              breakBlock(range, isLine);
-              afterWrite();
-              return;
-            }
-            var spans = unitAt(range.startContainer) !== unitAt(range.endContainer);
-            if (spans) {
-              session.history.change();
-              editRules.deleteSpan(session.at, range);
-              range = liveRange2();
-            }
-            var intent = enterIntent(range, isLine);
-            if (intent && editRules.growsEdit(intent) && overCeiling(1, 0)) {
-              refuseAtCeiling();
-              intent = null;
-            }
-            if (intent) {
-              if (!spans) session.history.change();
-              editRules.writeEnter(session.at, range, intent);
-            }
-            if (intent || spans) afterWrite();
-          }
-          function enterIntent(range, isLine) {
-            var unit = unitAt(range.startContainer);
-            return editRules.enterFor({
-              isLine,
-              tag: tagOf6(unit),
-              atStart: editRules.isAtStart(range, unit),
-              atEnd: editRules.isAtEnd(range, unit),
-              isEmpty: !editRules.hasWords(unit),
-              isLastItem: !unit.nextElementSibling
-            });
-          }
-          function breakBlock(range, isLine) {
-            if (!isRun()) {
-              editRules.writeBreakIn(openBlock(), range, isLine, win);
-              session.blocks.touchAll();
-              return;
-            }
-            var unit = unitAt(range.startContainer);
-            var splits2 = editRules.isAtEnd(range, unit) ? gestures.ENTER.SIBLING : gestures.ENTER.SPLIT;
-            var intent = tagOf6(unit) === "li" ? gestures.ENTER.NEW_ITEM : splits2;
-            editRules.writeEnter(session.at, range, isLine ? gestures.ENTER.LINE : intent);
-          }
-          function join(side) {
-            var unit = unitAt(liveRange2().startContainer);
-            var beside2 = session.blocks.unitBeside(unit, side);
-            session.history.change();
-            if (side === "previous") editRules.mergeUnits(session.at, beside2, unit);
-            else editRules.mergeUnits(session.at, unit, beside2);
-            afterWrite();
-          }
-          function deleteSelected() {
-            session.history.change();
-            editRules.deleteSpan(session.at, liveRange2());
-          }
-          function typeOver(words2) {
-            deleteSelected();
-            if (words2) editRules.writeText(session.at, liveRange2(), words2);
-            afterWrite();
-          }
-          function insertPlain(text2) {
-            session.history.change();
-            if (isRun() && !liveRange2().collapsed) editRules.deleteSpan(session.at, liveRange2());
-            writePieces(editRules.plainPieces(text2));
-            afterWrite();
-          }
-          function writePieces(pieces) {
-            for (var i = 0; i < pieces.length; i += 1) {
-              if (i > 0) {
-                if (overCeiling(1, 0)) return refuseAtCeiling();
-                breakBlock(liveRange2(), false);
-                noteSize();
-              }
-              for (var l = 0; l < pieces[i].length; l += 1) {
-                if (l > 0) breakBlock(liveRange2(), true);
-                var line = pieces[i][l];
-                if (!line) continue;
-                if (overCeiling(0, utf8Length(line))) return refuseAtCeiling();
-                editRules.writeText(session.at, liveRange2(), line);
-                noteSize();
-              }
-            }
-          }
-          function typeState() {
-            return editRules.typeStateAt(session.at, isRun() ? caretUnit() : null);
-          }
-          function setBlockType(tag) {
-            if (!isRun()) return false;
-            var state = typeState();
-            if (!state.allowed.has(tag) || state.tag === tag) return false;
-            session.history.change();
-            writeBlockType(tag);
-            return true;
-          }
-          function writeBlockType(tag) {
-            movingAnchor(function() {
-              editRules.writeType(session.at, caretUnit(), tag);
-            });
-            afterWrite();
-            announce(gestures.blockTypeLabel(tag));
-          }
-          function movingAnchor(change) {
-            var was = openBlock();
-            var result = change();
-            if (openBlock() !== was) protect.rebindTo(openBlock());
-            noteCaretUnit();
-            rememberSession();
-            return result;
-          }
-          function maybeShortcut() {
-            var range = liveRange2();
-            var unit = range && range.collapsed ? unitAt(range.startContainer) : null;
-            if (!isRun() || !unit || tagOf6(unit) === "li") return false;
-            var head = doc.createRange();
-            head.setStart(unit, 0);
-            head.setEnd(range.startContainer, range.startOffset);
-            var tag = gestures.markdownShortcutFor(head.toString());
-            var state = typeState();
-            if (!tag || !state.allowed.has(tag)) return false;
-            session.history.change();
-            editRules.deleteSpan(session.at, head);
-            editRules.caretTo(win, unit.firstChild.nodeType === 3 ? unit.firstChild : unit, 0);
-            if (state.tag === tag) afterWrite();
-            else writeBlockType(tag);
-            return true;
-          }
-          function historyStep(intent) {
-            var didStep = movingAnchor(intent === gestures.HISTORY.UNDO ? session.history.undo : session.history.redo);
-            if (didStep) afterWrite();
-          }
-          function rangeInSession(range) {
-            if (!range) return false;
-            return inSession(range.startContainer) && inSession(range.endContainer);
-          }
-          function targetRange(event) {
-            if (typeof event.getTargetRanges === "function") {
-              var ranges = event.getTargetRanges();
-              if (ranges && ranges.length) return ranges[0];
-            }
-            return liveRange2();
-          }
-          function isTargetInSession(target) {
-            return (inSession(target.startContainer) || inSession(nodeAt(target.startContainer, target.startOffset, "nextSibling"))) && (inSession(target.endContainer) || inSession(nodeAt(target.endContainer, target.endOffset - 1, "previousSibling")));
-          }
-          function nodeAt(container, index, onward) {
-            var node = container.nodeType === 1 ? container.childNodes[index] : container;
-            while (node && node.nodeType === 3 && !/\S/.test(node.data)) node = node[onward];
-            return node;
-          }
-          function inputFacts(event) {
-            var range = liveRange2();
-            var target = targetRange(event);
-            var facts = {
-              inputType: String(event.inputType || ""),
-              isComposing: session.composing,
-              isInSession: rangeInSession(range) && (range.collapsed ? rangeInSession(target) : isTargetInSession(target)),
-              isShiftEnter: !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey),
-              spansUnits: false,
-              isCollapsed: !range || range.collapsed,
-              atUnitStart: false,
-              atUnitEnd: false,
-              isFirstUnit: true,
-              isLastUnit: true
-            };
-            if (facts.isComposing || !facts.isInSession) return facts;
-            var unit = unitAt(range.startContainer);
-            var last2 = unitAt(range.endContainer);
-            if (!unit || !last2) return Object.assign(facts, { isInSession: false });
-            facts.spansUnits = last2 !== unit || !rangeInSession(target);
-            facts.atUnitStart = editRules.isAtStart(range, unit);
-            facts.atUnitEnd = editRules.isAtEnd(range, unit);
-            if (isRun()) {
-              facts.isFirstUnit = !session.blocks.unitBeside(unit, "previous");
-              facts.isLastUnit = !session.blocks.unitBeside(unit, "next");
-            }
-            return facts;
-          }
-          function onBeforeInput(event) {
-            if (!session || markers.isInsideOverlay(event.target)) return;
-            var facts = inputFacts(event);
-            var decision = editRules.decideInput(facts);
-            var words2 = typeof event.data === "string" ? event.data : "";
-            if (decision.kind === "browser") {
-              if (!facts.isComposing && /^format/.test(facts.inputType) && !facts.isCollapsed && !session.isFormatting) session.history.change();
-              return;
-            }
-            var isTyped = decision.kind === "typing" || decision.kind === "type over";
-            if (isTyped && words2 && overCeiling(0, utf8Length(words2))) {
-              event.preventDefault();
-              refuseAtCeiling();
-              return;
-            }
-            if (decision.kind === "typing") {
-              session.history.key();
-              session.blocks.touch(targetRange(event).startContainer);
-              return;
-            }
-            event.preventDefault();
-            if (decision.kind === "history") historyStep(decision.step);
-            else if (decision.kind === "enter") pressEnter(decision.isLine);
-            else if (decision.kind === "merge") join(decision.with);
-            else if (decision.kind === "delete span") typeOver("");
-            else if (decision.kind === "type over") typeOver(words2);
-            else if (decision.kind === "insert plain") insertPlain(plainTextOf2(event.dataTransfer) || words2);
-          }
-          function plainTextOf2(transfer) {
-            return transfer ? transfer.getData("text/plain") : "";
-          }
-          function onPaste(event) {
-            if (!session || markers.isInsideOverlay(event.target)) return;
-            event.preventDefault();
-            var text2 = plainTextOf2(event.clipboardData);
-            if (text2 && rangeInSession(liveRange2())) insertPlain(text2);
-          }
-          function onDrop(event) {
-            if (!session || markers.isInsideOverlay(event.target)) return;
-            event.preventDefault();
-            var text2 = plainTextOf2(event.dataTransfer);
-            var point = null;
-            if (typeof doc.caretRangeFromPoint === "function") point = doc.caretRangeFromPoint(event.clientX, event.clientY);
-            else if (typeof doc.caretPositionFromPoint === "function") {
-              var pos = doc.caretPositionFromPoint(event.clientX, event.clientY);
-              if (pos) {
-                point = doc.createRange();
-                point.setStart(pos.offsetNode, pos.offset);
-              }
-            }
-            if (!point || !inSession(point.startContainer) || !text2) return;
-            editRules.caretTo(win, point.startContainer, point.startOffset);
-            insertPlain(text2);
-          }
-          function onCut(event) {
-            if (!session || markers.isInsideOverlay(event.target)) return;
-            if (!rangeInSession(liveRange2())) event.preventDefault();
-          }
-          function onCompositionStart() {
-            if (!session) return;
-            var range = liveRange2();
-            if (range && !inSession(range.startContainer)) {
-              var el = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
-              var block = selection.blockFor(el) || el;
-              session.stray = { el: block, html: block.innerHTML };
-              return;
-            }
-            session.history.key();
-            session.composing = true;
-          }
-          function onCompositionEnd() {
-            if (!session) return;
-            if (session.stray) {
-              var stray = session.stray;
-              session.stray = null;
-              epoch2.write("editing.stray_composition", function() {
-                stray.el.innerHTML = stray.html;
-              });
-              commit({ reason: "composition outside" });
-              return;
-            }
-            session.composing = false;
-            touchSelected();
-            showProtection();
-            captureTyping();
-          }
-          function onInput(event) {
-            if (!session || session.isFormatting) return;
-            touchSelected();
-            if (session.composing) {
-              session.record.keyWhileComposing(session.reader.read());
-              return;
-            }
-            if (event.inputType === "insertText" && event.data === " " && maybeShortcut()) return;
-            captureTyping();
-            session.unprotected.clear();
-            refreshBar();
-          }
-          function selectSession() {
-            var list = sessionBlocks();
-            if (!list.length) return;
-            var last2 = editRules.unitsOf(list[list.length - 1]);
-            editRules.selectFrom(win, editRules.unitsOf(list[0])[0], last2[last2.length - 1]);
-          }
-          function platform() {
-            var nav = win && win.navigator ? win.navigator : null;
-            var p = nav ? String(nav.platform || nav.userAgent || "") : "";
-            return /Mac|iPhone|iPad/.test(p) ? "mac" : "other";
-          }
-          function onEditKeydown(event) {
-            var mod = event.metaKey === true || event.ctrlKey === true;
-            var chord = isRun() && gestures.blockTypeChord({
-              code: event.code,
-              key: event.key,
-              metaKey: event.metaKey === true,
-              ctrlKey: event.ctrlKey === true,
-              altKey: event.altKey === true,
-              shiftKey: event.shiftKey === true,
-              altGraph: typeof event.getModifierState === "function" && event.getModifierState("AltGraph") === true,
-              platform: platform()
-            });
-            if (chord) {
-              event.preventDefault();
-              setBlockType(chord);
-              return true;
-            }
-            var history = gestures.historyIntentFor({
-              code: event.code,
-              key: event.key,
-              metaKey: event.metaKey === true,
-              ctrlKey: event.ctrlKey === true,
-              shiftKey: event.shiftKey === true,
-              altKey: event.altKey === true,
-              editing: true,
-              platform: platform()
-            });
-            if (history) {
-              event.preventDefault();
-              historyStep(history);
-              return true;
-            }
-            if (!isRun()) return false;
-            if (mod && !event.shiftKey && !event.altKey && (event.code === "KeyA" || String(event.key).toLowerCase() === "a")) {
-              event.preventDefault();
-              selectSession();
-              return true;
-            }
-            if (event.key === "Tab" && !event.shiftKey && !mod) {
-              event.preventDefault();
-              focusMenuButton();
-              return true;
-            }
-            return false;
-          }
-          function onRunKeyup(event) {
-            if (!isRun()) return;
-            if (!/^(Arrow|Page|Home|End)/.test(String(event.key || ""))) return;
-            var range = liveRange2();
-            if (!range) return;
-            var sel = win.getSelection();
-            var focus = sel && sel.focusNode ? sel.focusNode : range.endContainer;
-            if (!inSession(focus)) commit({ reason: "arrow out" });
-            else refreshBar();
-          }
-          function onRunSelectionChange() {
-            notePageCaret();
-            if (!isRun()) return followFrame();
-            noteCaretUnit();
-            followFrame();
-            if (win && !session.barRaf && win.requestAnimationFrame) {
-              session.barRaf = win.requestAnimationFrame(function() {
-                if (session) session.barRaf = null;
-                refreshBar();
-              });
-            }
-          }
-          function prepareCommands2() {
-            if (commandsReady || typeof doc.execCommand !== "function") return;
-            commandsReady = true;
-            if (highlights && typeof highlights.ensureStylesheet === "function") {
-              try {
-                highlights.ensureStylesheet();
-              } catch (err) {
-                void err;
-              }
-            }
-            editRules.prepareCommands(doc);
-          }
-          function editBlockAtCaret() {
-            var block = selection.blockFor(null);
-            if (!block && selection.selectedRange()) {
-              var range = selection.selectedRange();
-              block = selection.blockFor(
-                range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement
-              );
-            }
-            return editBlock(block);
-          }
-          function editBlock(block, options2) {
-            if (!block || markers.isInsideOverlay(block)) return null;
-            if (session && (inSession(block) || openBlock() === block)) return sessionInfo();
-            if (session) commit({ reason: "another block" });
-            if (session) return null;
-            leaveEditState();
-            var caretEl = (options2 || {}).caretEl;
-            var found = editOn(block);
-            var existing = found ? found.item : null;
-            if (existing && (editRules.isNestedShape(existing) || tagOf6(found.anchor) === "li")) return openLegacy(block, existing);
-            if (existing && record.hasRunFields(existing)) {
-              return openRun(found.anchor, {
-                existing,
-                added: found.added,
-                placement: existing[record.FIELD.PLACEMENT] || void 0,
-                caretEl
-              });
-            }
-            var anchorEl = found ? found.anchor : editRules.anchorBlockFor(block);
-            if (!blocks.canHoldRun(anchorEl)) return openLegacy(block, existing);
-            return openRun(anchorEl, { existing, caretEl });
-          }
-          function editOn(block) {
-            if (!reviewId || !block) return null;
-            var whole = editRules.anchorBlockFor(block);
-            return finder.editOn(block) || (whole === block ? null : finder.editOn(whole));
-          }
-          function openLegacy(block, existing) {
-            prepareCommands2();
-            var item = existing;
-            if (!item) {
-              item = editRules.openedEdit(editRules.versionOf(block), originFor(block));
-              records.open(item);
-            }
-            var opened = startSession(item, {
-              mode: MODE.LEGACY,
-              anchor: block,
-              placement: record.PLACEMENT.AFTER_ANCHOR,
-              anchorTag: tagOf6(block),
-              isNew: !existing
-            });
-            session.record = editRules.createEditSession({
-              item,
-              isNew: !existing,
-              start: { before: session.before, anchorTag: "", isContainer: false, hadRunFields: false, hasUnseenRun: false },
-              opened,
-              records
-            });
-            rememberSession();
-            session.host = editRules.makeEditable(block, { isRunHost: false });
-            announce(editView2.writingAfter(firstWords2(block.textContent)));
-            protect.mark(block, { reason: "edit", item: item[record.FIELD.ID] });
-            bindBlock(block);
-            drawEditor();
-            if (typeof block.focus === "function") block.focus();
-            return sessionInfo();
-          }
-          function rebind(el) {
-            if (!session || !el) return false;
-            var built = isRun() ? protect.protectedBlocks() : null;
-            var isSame = !built && openBlock() === el;
-            if (built) session.blocks.adopt(built.anchor, built.run);
-            else session.blocks.adopt(session.blocks.isContainer ? openBlock() : el, addedElements());
-            if (!isRun() && isSame) return false;
-            var host = isRun() ? session.blocks.host() : el;
-            if (host !== session.host.element || isRun() && !host.hasAttribute(markers.EDIT_HOST_ATTR)) {
-              session.host = editRules.makeEditable(host, { isRunHost: isRun() });
-              bindBlock(host);
-            }
-            rememberSession();
-            followFrame();
-            return true;
-          }
-          function sessionInfo() {
-            if (!session) {
-              return { open: false, itemId: null, blockId: null, before: null, editState: !!editState, mode: null };
-            }
-            var info = {
-              open: true,
-              mode: session.mode,
-              itemId: session.itemId,
-              blockId: openBlock().id || null,
-              before: session.before ? session.before.text : null,
-              editState: false
-            };
-            if (isRun()) {
-              var t = typeState();
-              info.anchorTag = session.blocks.isContainer ? null : tagOf6(openBlock());
-              info.placement = session.blocks.placement;
-              info.runTags = addedElements().map(tagOf6);
-              info.menuLabel = t.label;
-              info.menuDisabled = t.allowed.size === 0;
-              info.enabledTypes = {};
-              gestures.BLOCK_TYPES.forEach(function(type) {
-                info.enabledTypes[type.tag] = t.allowed.has(type.tag);
-              });
-              info.ceilingRatio = session.size.ratio();
-              var steps = session.history.report();
-              info.historyDepth = steps.undo;
-              info.redoDepth = steps.redo;
-              info.historyChars = steps.chars;
-            }
-            return info;
-          }
-          var blockHandles = [];
-          function bindBlock(block) {
-            unbindBlock();
-            blockHandles.push(listeners2.on(block, "beforeinput", askReveal, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "input", askReveal, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "paste", askReveal, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "beforeinput", onBeforeInput, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "input", onInput, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "paste", onPaste, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "drop", onDrop, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "cut", onCut, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "compositionstart", onCompositionStart, false, LISTENER_GROUP));
-            blockHandles.push(listeners2.on(block, "compositionend", onCompositionEnd, false, LISTENER_GROUP));
-          }
-          function unbindBlock() {
-            blockHandles.forEach(function(handle) {
-              handle.off();
-            });
-            blockHandles = [];
-          }
-          function captureTyping(options2) {
-            if (!isRun()) {
-              session.record.key(session.reader.read());
-              followFrame();
-              return;
-            }
-            var isBlockChange = !!(options2 && options2.now);
-            var size = noteSize();
-            if (isBlockChange && session.size.ratio() >= editRules.CEILING_WARN_RATIO) {
-              session.size = editRules.createSizeLimit(measureCommitted);
-              noteSize();
-            }
-            var isSent = session.record.item()[record.FIELD.STATE] === record.STATE.READY;
-            session.draft.key(size.bytes, isBlockChange || isSent);
-            followFrame();
-          }
-          function recoverWithdrawn() {
-            if (!reviewId) return [];
-            return records.all().flatMap(function(item) {
-              if (session && session.itemId === item[record.FIELD.ID]) return [];
-              var recovered = editRules.recoveredEdit(item);
-              if (!recovered) return [];
-              records.save(recovered, "committed", { immediate: "ready" });
-              return [recovered];
-            });
-          }
-          function commit(options2) {
-            if (!session) return null;
-            var reason = (options2 || {}).reason;
-            var isLeaving = reason === "navigation" || reason === "teardown";
-            var open3 = session;
-            var sitting = open3.reader.read();
-            if (open3.draft) open3.draft.cancel();
-            session = null;
-            var outcome = open3.record.commit(sitting, { isLeaving });
-            if (outcome.kind === "refused" && !isLeaving) {
-              session = open3;
-              refreshBar();
-              return null;
-            }
-            open3.history.endBurst();
-            if (open3.barRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(open3.barRaf);
-            unbindBlock();
-            open3.host.restore();
-            if (open3.mode === MODE.RUN) editRules.takeOutEmpty(open3.blocks);
-            hideEditor();
-            if (outcome.kind === "unchanged" && open3.wasNew) finder.forget(open3.itemId);
-            else {
-              finder.remember(
-                open3.itemId,
-                open3.blocks.anchor(),
-                open3.blocks.added().flatMap(function(block) {
-                  return block.element.parentNode ? [block.element] : [];
-                })
-              );
-            }
-            records.retry();
-            if (outcome.kind === "committed" && open3.mode === MODE.RUN) announce(editView2.SENT);
-            protect.release(open3.blocks.anchor());
-            return outcome.kind === "committed" ? outcome.item : null;
-          }
-          function deleteBlock(block) {
-            if (!block && isRun()) {
-              var range = liveRange2();
-              var unit = caretUnit();
-              var item = session.blocks.itemToDelete(range && unitAt(range.startContainer) ? range.startContainer : unit);
-              if (item) {
-                session.history.change();
-                editRules.deleteItem(session.at, item);
-                noteCaretUnit();
-                afterWrite();
-                return null;
-              }
-              var target = session.blocks.blockAt(unit);
-              if (target && target !== openBlock()) {
-                session.history.change();
-                editRules.deleteAdded(session.at, target);
-                afterWrite();
-                return null;
-              }
-              if (session.blocks.added().length || session.blocks.isContainer) return null;
-            }
-            if (!reviewId) return null;
-            var el = block || (session ? openBlock() : null);
-            if (!el) return null;
-            if (session && openBlock() === el) {
-              if (session.blocks.added().length || session.blocks.isContainer) return null;
-              if (session.draft) session.draft.flush();
-              return takeBack.deleteBlock(el, records.current(session.itemId) || session.record.item());
-            }
-            return takeBack.deleteBlock(el, itemFor(el));
-          }
-          function format(command) {
-            if (!session) return null;
-            var range = liveRange2();
-            if (range && !range.collapsed) session.history.change();
-            touchSelected();
-            session.isFormatting = true;
-            var result = editRules.writeFormat(win, caretUnit() || openBlock(), command);
-            session.isFormatting = false;
-            touchSelected();
-            afterWrite();
-            return result;
-          }
-          function dropSession() {
-            if (!session) return null;
-            var open3 = session;
-            session = null;
-            open3.history.endBurst();
-            if (open3.draft) open3.draft.cancel();
-            unbindBlock();
-            open3.host.restore();
-            protect.release(open3.blocks.anchor());
-            hideEditor();
-            return open3;
-          }
-          function itemFor(el) {
-            var found = reviewId && el ? finder.editOn(el) : null;
-            return found ? found.item : null;
-          }
-          var view = null;
-          function surface() {
-            if (!doc || !highlights) return null;
-            var got = highlights.surface();
-            highlights.addSurfaceStyle("editing", editView2.EDIT_STYLE);
-            return got.root;
-          }
-          function drawing() {
-            if (view || !win || !highlights || !doc || typeof doc.createElement !== "function") return view;
-            var room = editView2.createPageRoom({ window: win, document: doc, highlights, listeners: listeners2 });
-            var bar = editView2.createEditBar({
-              document: doc,
-              platform: platform(),
-              actions: {
-                format,
-                setType: setBlockType,
-                remove: function() {
-                  deleteBlock(null);
-                },
-                backToText: returnFocusToCaret,
-                keepCaret
-              }
-            });
-            var frame = editView2.createEditFrame({ document: doc, window: win, surface, bar, room, subject });
-            var line = editView2.createWriteHereLine({
-              document: doc,
-              window: win,
-              surface,
-              isWanted: isEditOpen,
-              keepClearOf: function() {
-                return { frame: frame.rect(), bar: barRect() };
-              },
-              write: openAfter
-            });
-            var aids = editView2.createWritingAids({ document: doc, window: win, surface });
-            view = { room, bar, frame, line, aids };
-            return view;
-          }
-          function barRect() {
-            return view && view.bar.node.style.display !== "none" ? view.bar.node.getBoundingClientRect() : null;
-          }
-          function drawEditor() {
-            if (!drawing()) return;
-            refreshBar();
-            view.frame.show();
-          }
-          function followFrame(options2) {
-            if (view && isEditOpen()) view.frame.changed(options2);
-          }
-          function askReveal() {
-            if (session) followFrame({ reveal: true });
-          }
-          function hideEditor() {
-            if (!view) return;
-            view.aids.placeholderOn(null);
-            if (!isEditOpen()) view.line.remove();
-            view.frame.hide();
-          }
-          function subject() {
-            if (!session) return null;
-            var framed = framedElements();
-            var range = liveRange2();
-            return {
-              elements: framed.length ? framed : [openBlock()],
-              caret: range && inSession(range.startContainer) ? range : null
-            };
-          }
-          function framedElements() {
-            var added = addedElements();
-            if (session.blocks.isContainer) return added;
-            var range = liveRange2();
-            var isFramed2 = !added.length || !!range && session.blocks.blockAt(range.startContainer) === openBlock() || isAnchorChanged();
-            return isFramed2 ? [openBlock()].concat(added) : added;
-          }
-          function isAnchorChanged() {
-            var sitting = session.reader.read();
-            return sitting.anchorTagAfter !== null || sitting.anchor.html !== session.openedAnchorHtml;
-          }
-          function refreshBar() {
-            if (!view || !isEditOpen()) return;
-            var run = isRun();
-            var noBlock = !session;
-            var notice = null;
-            var remove = noBlock ? "off" : "block";
-            var unit = null;
-            if (run) {
-              var ratio = session.size.ratio();
-              if (session.ceilingRefused || ratio >= 1) notice = editView2.CEILING_FULL;
-              else if (ratio >= editRules.CEILING_WARN_RATIO) notice = editView2.CEILING_WARN;
-              var range = liveRange2();
-              unit = range ? unitAt(range.startContainer) : null;
-              var inAnchor = unit && session.blocks.blockAt(unit) === openBlock();
-              if (session.blocks.itemToDelete(range ? range.startContainer : null)) remove = "item";
-              else if (inAnchor && session.blocks.added().length > 0) remove = "off";
-            }
-            view.bar.show({ mode: noBlock ? "no block" : run ? "run" : "legacy", type: run ? typeState() : null, remove, notice });
-            if (run) {
-              var isBlank = !!unit && session.blocks.blockAt(unit) !== openBlock() && !editRules.hasWords(unit);
-              view.aids.placeholderOn(isBlank ? unit : null);
-            }
-            view.frame.changed();
-          }
-          var menuSavedRange = null;
-          function keepCaret() {
-            var range = liveRange2();
-            if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
-          }
-          function returnFocusToCaret() {
-            if (!session || !isRun()) return false;
-            var host = session.host.element;
-            if (host && typeof host.focus === "function") {
-              try {
-                host.focus({ preventScroll: true });
-              } catch (err) {
-                host.focus();
-              }
-            }
-            if (menuSavedRange && inSession(menuSavedRange.startContainer)) {
-              var sel = win.getSelection();
-              sel.removeAllRanges();
-              sel.addRange(menuSavedRange);
-            }
-            return true;
-          }
-          function focusMenuButton() {
-            return !!view && view.bar.focusFirst();
-          }
-          function closeMenu(returnFocus) {
-            return !!view && view.bar.closeMenu(returnFocus);
-          }
-          var editState = false;
-          var emptyPageChecked = false;
-          function enterEditState() {
-            if (session) commit({ reason: "edit state" });
-            if (session) return sessionInfo();
-            editState = true;
-            drawEditor();
-            return sessionInfo();
-          }
-          function leaveEditState() {
-            if (!editState) return false;
-            editState = false;
-            if (!session && view) {
-              view.line.remove();
-              view.frame.hide();
-            }
-            return true;
-          }
-          function isEditOpen() {
-            return !!session || editState;
-          }
-          function onLineAway(event) {
-            if (event && event.type === "mouseout" && event.relatedTarget) return;
-            if (event && event.type === "focusin" && !markers.isInsideOverlay(event.target)) return;
-            if (view) view.line.pointerAway();
-          }
-          function onLineMove(event) {
-            if (view) view.line.pointerMoved(event);
-          }
-          function openAfter(block) {
-            if (view) view.line.pointerAway();
-            if (session) commit({ reason: "write here" });
-            if (session) return null;
-            leaveEditState();
-            if (!block || !block.isConnected) return null;
-            var info = editBlock(block);
-            if (!info || !isRun()) return info;
-            var holder = session.blocks.blockAt(block) || openBlock();
-            session.history.change();
-            session.caretUnit = editRules.addParagraphAfter(session.at, holder);
-            afterWrite();
-            return sessionInfo();
-          }
-          function hasContent2() {
-            return blocks.leafWalk(doc.body).some(function(el) {
-              if (markers.isInsideOverlay(el)) return false;
-              return !(el.closest && el.closest("details.frontmatter"));
-            });
-          }
-          function containerOfPage() {
-            var mains = doc.getElementsByTagName("main");
-            return mains.length === 1 ? mains[0] : doc.body;
-          }
-          function openEmptyPage() {
-            if (!notesReview || !doc || !doc.body || !reviewId || session || hasContent2()) return null;
-            var outstanding = records.all().some(function(item) {
-              return item[record.FIELD.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER && record.isReplayable(item);
-            });
-            if (outstanding) return null;
-            return openAtStart(containerOfPage());
-          }
-          function openAtStart(container) {
-            openRun(container, { placement: record.PLACEMENT.START_OF_CONTAINER });
-            session.caretUnit = editRules.addParagraphAfter(session.at, container);
-            afterWrite();
-            return sessionInfo();
-          }
-          function scheduleEmptyPage() {
-            if (!notesReview || emptyPageChecked || !win || !listenerHandles.length) return;
-            emptyPageChecked = true;
-            win.setTimeout(openEmptyPage, 0);
-          }
-          function setNotes(flag) {
-            notesReview = flag === true;
-            scheduleEmptyPage();
-            return notesReview;
-          }
-          function scheduleReplay(reason) {
-            var replay = typeof replayRef === "function" ? replayRef() : replayRef;
-            if (!replay || typeof replay.schedule !== "function") return false;
-            var run = function() {
-              replay.schedule(reason);
-            };
-            if (typeof queueMicrotask === "function") queueMicrotask(run);
-            else Promise.resolve().then(run);
-            return true;
-          }
-          function bind2(input) {
-            var src = input || {};
-            var target = src.document || doc;
-            if (!target) return { bound: false, reason: "no document" };
-            if (src.page) setPage(src.page);
-            unbind();
-            listenerHandles.push(listeners2.on(target, "keydown", onKeydown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "click", onClick, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "pointerdown", onPointerDown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "mousedown", onPointerDown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "keyup", onRunKeyup, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "selectionchange", onRunSelectionChange, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "mousemove", onLineMove, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "mouseout", onLineAway, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "focusin", onLineAway, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "scroll", onViewMoved, { capture: true, passive: true }, LISTENER_GROUP));
-            if (win) listenerHandles.push(listeners2.on(win, "resize", onViewMoved, false, LISTENER_GROUP));
-            if (win) {
-              listenerHandles.push(listeners2.on(win, "blur", onWindowBlur, false, LISTENER_GROUP));
-            }
-            if (win) {
-              listenerHandles.push(listeners2.on(win, "pagehide", onUnload, false, LISTENER_GROUP));
-              listenerHandles.push(listeners2.on(win, "beforeunload", onUnload, false, LISTENER_GROUP));
-            }
-            if (session) bindBlock(session.host.element);
-            records.retry();
-            scheduleEmptyPage();
-            return { bound: true, listeners: listenerHandles.length };
-          }
-          function onViewMoved() {
-            followFrame();
-          }
-          function unbind() {
-            listenerHandles.forEach(function(handle) {
-              handle.off();
-            });
-            listenerHandles = [];
-          }
-          function pressedOnScrollbar(event) {
-            var node = event.target;
-            if (!node || node.nodeType !== 1) return false;
-            if (typeof event.clientX !== "number" || typeof event.clientY !== "number") return false;
-            var docEl = doc && doc.documentElement ? doc.documentElement : null;
-            if (docEl && win && (node === docEl || node === doc.body)) {
-              var onRootBar = gestures.isScrollbarPress({
-                x: event.clientX,
-                y: event.clientY,
-                contentWidth: docEl.clientWidth,
-                contentHeight: docEl.clientHeight,
-                boxWidth: win.innerWidth || docEl.clientWidth,
-                boxHeight: win.innerHeight || docEl.clientHeight
-              });
-              if (onRootBar) return true;
-            }
-            if (typeof node.getBoundingClientRect !== "function") return false;
-            var rect = node.getBoundingClientRect();
-            return gestures.isScrollbarPress({
-              x: event.clientX - rect.left - (node.clientLeft || 0),
-              y: event.clientY - rect.top - (node.clientTop || 0),
-              contentWidth: node.clientWidth,
-              contentHeight: node.clientHeight,
-              boxWidth: rect.width,
-              boxHeight: rect.height
-            });
-          }
-          function describe3(event) {
-            return {
-              type: event.type,
-              // Which mouse button, and whether the press was on a scrollbar. Both
-              // exist for the commit-outside rule: only a primary press on content is
-              // the reviewer leaving the block.
-              button: typeof event.button === "number" ? event.button : void 0,
-              onScrollbar: event.type === "pointerdown" || event.type === "mousedown" ? pressedOnScrollbar(event) : false,
-              key: event.key,
-              metaKey: event.metaKey === true,
-              ctrlKey: event.ctrlKey === true,
-              shiftKey: event.shiftKey === true,
-              hasSelection: selection.hasSelection(),
-              inOverlay: markers.isInsideOverlay(event.target),
-              pickMode: false,
-              editing: !!session,
-              editState: !!editState && !session,
-              blockMenuOpen: !!view && view.bar.isMenuOpen(),
-              inBlock: event.type === "keydown" && !session ? caretInBlock() : void 0,
-              inEditedBlock: inSession(event.target)
-            };
-          }
-          var lastPageCaret = null;
-          function notePageCaret() {
-            var range = liveRange2();
-            if (!range) return;
-            var node = range.startContainer;
-            var el = node && node.nodeType === 1 ? node : node && node.parentElement;
-            if (!el || !el.isConnected || markers.isInsideOverlay(el)) return;
-            if (!doc.body || !doc.body.contains(el)) return;
-            lastPageCaret = range.cloneRange();
-          }
-          function chordFromRail(event) {
-            var got = gestures.gestureFor(describe3(event));
-            if (got.gesture !== gestures.GESTURE.EDIT_BLOCK && got.gesture !== gestures.GESTURE.ENTER_EDIT_STATE) return false;
-            if (railTextFocus && railTextFocus()) return false;
-            if (typeof event.preventDefault === "function") event.preventDefault();
-            var active = doc.activeElement;
-            if (active && markers.isInsideOverlay(active) && typeof active.blur === "function") active.blur();
-            if (lastPageCaret && lastPageCaret.startContainer.isConnected && win) {
-              var sel = win.getSelection();
-              sel.removeAllRanges();
-              sel.addRange(lastPageCaret.cloneRange());
-            }
-            if (session) {
-              session.host.element.focus({ preventScroll: true });
-              return true;
-            }
-            if (caretInBlock()) {
-              leaveEditState();
-              editBlockAtCaret();
-            } else {
-              enterEditState();
-            }
-            return true;
-          }
-          function caretInBlock() {
-            var el = selection.caretContainer();
-            if (!el || markers.isInsideOverlay(el)) return false;
-            return !!selection.blockFor(el);
-          }
-          function onKeydown(event) {
-            if (editRules.isInputMethodKey(event)) return;
-            if (markers.isInsideOverlay(event.target)) {
-              chordFromRail(event);
-              return;
-            }
-            if (session) session.lastKey = { key: event.key, shiftKey: event.shiftKey === true };
-            followFrame();
-            if (!event.metaKey && !event.ctrlKey && !event.altKey) askReveal();
-            if (session && onEditKeydown(event)) return;
-            var got = gestures.gestureFor(describe3(event));
-            if (got.gesture === gestures.GESTURE.EDIT_BLOCK) {
-              if (got.preventDefault) event.preventDefault();
-              leaveEditState();
-              editBlockAtCaret();
-            } else if (got.gesture === gestures.GESTURE.ENTER_EDIT_STATE) {
-              if (got.preventDefault) event.preventDefault();
-              enterEditState();
-            } else if (got.gesture === gestures.GESTURE.COMMIT_EDIT) {
-              if (got.preventDefault) event.preventDefault();
-              if (session) commit({ reason: event.key === "Escape" ? "escape" : "primary enter" });
-              else leaveEditState();
-            } else if (got.gesture === gestures.GESTURE.CLOSE_MENU) {
-              if (got.preventDefault) event.preventDefault();
-              closeMenu(true);
-            }
-          }
-          function onPointerDown(event) {
-            if (writeInGap(event)) return;
-            if (!session) {
-              if (editState && markers.isInsideOverlay(event.target) && !onOwnFrame(event)) leaveEditState();
-              return;
-            }
-            if (onOwnFrame(event)) return;
-            var got = gestures.gestureFor(describe3(event));
-            if (got.gesture !== gestures.GESTURE.COMMIT_EDIT) return;
-            commit({ reason: "pointer outside" });
-          }
-          function onOwnFrame(event) {
-            if (typeof event.clientX !== "number") return false;
-            if (!view) return false;
-            return view.line.holds(event.clientX, event.clientY) || view.bar.holds(event.clientX, event.clientY);
-          }
-          function onWindowBlur(event) {
-            if (event && event.target && win && event.target !== win && event.target !== doc) return;
-            onLineAway(null);
-            if (!session) return;
-            commit({ reason: "window blur" });
-          }
-          var swallowClick = false;
-          var gapPress = null;
-          function writeInGap(event) {
-            if (event.type === "mousedown" && gapPress && gapPress.x === event.clientX && gapPress.y === event.clientY) {
-              gapPress = null;
-              if (typeof event.preventDefault === "function") event.preventDefault();
-              return true;
-            }
-            gapPress = null;
-            swallowClick = false;
-            if (!isEditOpen() || typeof event.clientX !== "number") return false;
-            if (typeof event.button === "number" && event.button !== 0) return false;
-            if (markers.isInsideOverlay(event.target) || pressedOnScrollbar(event)) return false;
-            var gap = editView2.gapAt(doc, event.clientX, event.clientY, { strict: true });
-            if (!gap) return false;
-            var target = event.target;
-            if (!target || target.nodeType !== 1 || !target.contains(gap.block)) return false;
-            if (typeof event.preventDefault === "function") event.preventDefault();
-            swallowClick = true;
-            if (event.type === "pointerdown") gapPress = { x: event.clientX, y: event.clientY };
-            openAfter(gap.block);
-            return true;
-          }
-          function onClick(event) {
-            if (swallowClick) {
-              swallowClick = false;
-              return;
-            }
-            if (markers.isInsideOverlay(event.target)) return;
-            if (editState && !session) {
-              var clicked = selection.blockFor(event.target);
-              if (clicked) {
-                leaveEditState();
-                editBlock(clicked);
-              }
-              return;
-            }
-            var got = gestures.gestureFor(describe3(event));
-            if (got.gesture !== gestures.GESTURE.COMMIT_EDIT) return;
-            commit({ reason: "click outside" });
-          }
-          function hasLostReview() {
-            return !!sync && typeof sync.isReadOnly === "function" && sync.isReadOnly();
-          }
-          function onUnload(event) {
-            var committed2 = commit({ reason: "navigation" });
-            if (sync && typeof sync.sendBeforeLeaving === "function") sync.sendBeforeLeaving();
-            return committed2;
-          }
-          function teardown() {
-            if (session && hasLostReview()) {
-              if (session.draft) session.draft.flush();
-              dropSession();
-            }
-            commit({ reason: "teardown" });
-            unbind();
-            unbindBlock();
-            editState = false;
-            hideEditor();
-            if (view) {
-              view.room.drop();
-              view.line.remove();
-              view.frame.forget();
-              view.aids.forget();
-            }
-            return true;
-          }
-          return {
-            setPage,
-            setNotes,
-            isNotes: function() {
-              return notesReview;
-            },
-            onChange: records.onChange,
-            bind: bind2,
-            unbind,
-            rebind,
-            teardown,
-            editBlock,
-            editBlockAtCaret,
-            commit,
-            deleteBlock,
-            format,
-            undo: takeBack.undo,
-            replyAfterUndo: function(itemId, rev, status) {
-              return hasLostReview() ? null : takeBack.answeredAfterUndo(itemId, rev, status);
-            },
-            retire: takeBack.retire,
-            recoverWithdrawn,
-            itemFor,
-            elementFor: finder.placeOf,
-            isEditing: function() {
-              return !!session;
-            },
-            state: sessionInfo,
-            frameRect: function() {
-              return view ? view.frame.rect() : null;
-            },
-            frameLabel: function() {
-              return view && view.bar.report() ? view.bar.node.textContent : null;
-            },
-            buttonNode: function(name) {
-              return view ? view.bar.buttonNode(String(name)) : null;
-            },
-            barInfo: function() {
-              return view ? view.bar.report() : null;
-            },
-            // The anchor (unless it is a container) and the run, in order.
-            sessionElements: function() {
-              return session ? sessionBlocks() : [];
-            },
-            lineInfo: function() {
-              return view ? view.line.report() : null;
-            },
-            placeholderInfo: function() {
-              return view ? view.aids.placeholder() : null;
-            },
-            announcements: function() {
-              return view ? view.aids.said() : [];
-            },
-            liveText: function() {
-              var said2 = view ? view.aids.said() : [];
-              return said2.length ? said2[said2.length - 1] : null;
-            },
-            enterEditState,
-            leaveEditState,
-            isInEditState: function() {
-              return !!editState && !session;
-            },
-            openAfter,
-            openEmptyPage,
-            setBlockType,
-            items: function() {
-              return store.read(reviewId);
-            }
-          };
-        }
-        return {
-          createEditing
-        };
-      });
-    }
-  });
 
   // src/layer/index.js
   var require_layer = __commonJS({
@@ -1645,7 +124,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+0e54fb410f04";
+        var VERSION = "0.4.0+b5a21840f610";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -1949,7 +428,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             // session or a comment box on screen: the reload waits for both, because a
             // page that swaps under a half-typed sentence is worse than a late reload.
             isBusy: function() {
-              if (editing && typeof editing.isEditing === "function" && editing.isEditing()) return true;
+              if (editing && (editing.isEditing() || editing.waiting().length > 0)) return true;
               if (comments && typeof comments.busyBoxes === "function" && comments.busyBoxes().length > 0) return true;
               return activity.isRecent();
             },
@@ -12508,12 +10987,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const onTyping = (event) => {
       if (!isNode(event.target)) return;
       let taken3 = [];
-      const isOnPage2 = snapshotAfterTyping(event.target, () => {
+      const isOnPage3 = snapshotAfterTyping(event.target, () => {
         if (!observer) return "all";
         taken3 = observer.takeRecords();
         return touchedBy(taken3);
       });
-      if (!isOnPage2 && taken3.length > 0) queueMicrotask(() => {
+      if (!isOnPage3 && taken3.length > 0) queueMicrotask(() => {
         check([]);
       });
     };
@@ -27975,487 +26454,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.comments = converted32;
 
-  // src/browser/review-layer/editing/edit-records.ts
-  var edit_records_exports = {};
-  __export(edit_records_exports, {
-    createEditRecords: () => createEditRecords
-  });
-  var NOBODY_HEARS = { queue: false, event: null, post: {} };
-  function runFieldsOf(item) {
-    return {
-      ...item.new_blocks === void 0 ? {} : { new_blocks: item.new_blocks },
-      ...item.anchor_after_html === void 0 ? {} : { anchor_after_html: item.anchor_after_html },
-      ...item.anchor_tag_after === void 0 ? {} : { anchor_tag_after: item.anchor_tag_after },
-      ...item.placement === void 0 ? {} : { placement: item.placement }
-    };
-  }
-  function laidOver3(stored, held) {
-    const { rev, kind, change, after, after_html, after_history, updated_at } = held;
-    const isAnswered = stored.state === STATE.HANDLED || stored.state === STATE.NOT_HANDLED;
-    const state = isAnswered && stored.rev >= rev ? stored.state : held.state;
-    const laid = { ...stored, ...runFieldsOf(held), rev, kind, change, after, after_html, after_history, updated_at, state };
-    if (rev > stored.rev) {
-      delete laid.closed_by;
-      delete laid.closed_at;
-    }
-    return laid;
-  }
-  function createEditRecords(options) {
-    const { store, reviewId, sync, onFailure } = options;
-    const waiting = /* @__PURE__ */ new Map();
-    const takenBackUnsaid = /* @__PURE__ */ new Set();
-    let listeners2 = [];
-    const durably = (run) => tolerateStorageQuota(run, onFailure) === null;
-    const current2 = (id) => {
-      const stored = store.readItem(reviewId, id);
-      const held = waiting.get(id);
-      if (!held) return stored;
-      return stored ? laidOver3(stored, held.item) : held.item;
-    };
-    const tell = (item, event) => {
-      for (const listener of listeners2) {
-        durably(() => {
-          listener(item, event);
-        });
-      }
-    };
-    const queue2 = (item, post) => {
-      const saysTakenBack = takenBackUnsaid.delete(item.id) && isDraft(item);
-      const said2 = saysTakenBack ? { ...post, withdrawnFromReady: true } : post;
-      durably(() => {
-        sync?.recordItem(item, Object.keys(said2).length > 0 ? said2 : void 0);
-      });
-    };
-    const isWritten = (item) => durably(() => {
-      store.write(reviewId, item);
-    });
-    const land2 = (item, then) => {
-      if (!isWritten(item)) return false;
-      waiting.delete(item.id);
-      if (then.queue) queue2(item, then.post);
-      then.onSaved?.();
-      if (then.event) tell(item, then.event);
-      return true;
-    };
-    const retry = () => {
-      for (const id of [...waiting.keys()]) {
-        const held = waiting.get(id);
-        if (held) land2(current2(id) ?? held.item, held.then);
-      }
-    };
-    const attempt3 = (item, then) => {
-      if (!land2(item, then)) return "refused";
-      retry();
-      return "saved";
-    };
-    const holding = (item, then) => {
-      const kept2 = attempt3(item, then);
-      if (kept2 === "refused") {
-        waiting.set(item.id, { item, then });
-        if (then.post.withdrawnFromReady) takenBackUnsaid.add(item.id);
-      }
-      return kept2;
-    };
-    return {
-      all: () => {
-        const stored = store.read(reviewId);
-        const ids = new Set(stored.map((item) => item.id));
-        const laid = stored.map((item) => {
-          const held = waiting.get(item.id);
-          return held ? laidOver3(item, held.item) : item;
-        });
-        return [...laid, ...[...waiting.values()].map(({ item }) => item).filter((item) => !ids.has(item.id))];
-      },
-      current: current2,
-      open: (item) => holding(item, { queue: true, event: null, post: {} }),
-      save: (item, event, post = {}) => holding(item, { queue: true, event, post }),
-      saveNow: (item, event, post, onSaved) => attempt3(item, { queue: true, event, post, onSaved }),
-      keep: (item) => holding(item, waiting.get(item.id)?.then ?? NOBODY_HEARS),
-      drop: (item, event, onSaved) => {
-        const removed = durably(() => {
-          store.remove(reviewId, item.id);
-        });
-        if (!removed) return "refused";
-        waiting.delete(item.id);
-        takenBackUnsaid.delete(item.id);
-        durably(() => {
-          sync?.deleteItem(item);
-        });
-        onSaved?.();
-        tell(item, event);
-        return "saved";
-      },
-      waiting: () => [...waiting.keys()],
-      retry,
-      onChange: (listener) => {
-        listeners2 = [...listeners2, listener];
-        return () => {
-          listeners2 = listeners2.filter((each) => each !== listener);
-        };
-      }
-    };
-  }
-
-  // src/browser/review-layer/editing/edit-session.ts
-  var edit_session_exports = {};
-  __export(edit_session_exports, {
-    createEditSession: () => createEditSession
-  });
-
-  // src/browser/review-layer/editing/edit-record.ts
-  var edit_record_exports = {};
-  __export(edit_record_exports, {
-    committedEdit: () => committedEdit,
-    deletedBlock: () => deletedBlock,
-    draftEdit: () => draftEdit,
-    isNestedShape: () => isNestedShape,
-    letsGoOfBlock: () => letsGoOfBlock,
-    openedEdit: () => openedEdit,
-    recoveredEdit: () => recoveredEdit,
-    wasCommitted: () => wasCommitted
-  });
-
-  // src/browser/review-layer/editing/run-fields.ts
-  var run_fields_exports = {};
-  __export(run_fields_exports, {
-    compareVersions: () => compareVersions,
-    escaped: () => escaped,
-    isSameSitting: () => isSameSitting,
-    shapeOf: () => shapeOf,
-    sittingIn: () => sittingIn,
-    storedBlock: () => storedBlock,
-    verdictOf: () => verdictOf,
-    versionOfMarkup: () => versionOfMarkup
-  });
-
-  // src/browser/review-layer/editing/moved-words.ts
-  var moved_words_exports = {};
-  __export(moved_words_exports, {
-    foldWords: () => foldWords,
-    isOnlyMovedWords: () => isOnlyMovedWords,
-    movedOffAnchor: () => movedOffAnchor,
-    movedOnSplit: () => movedOnSplit
-  });
-  function foldWords(raw) {
-    return raw.replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
-  }
-  function squeezed(words2) {
-    return words2.replaceAll(" ", "");
-  }
-  function movedOffAnchor(anchorBefore, tailWords) {
-    const tail = foldWords(tailWords);
-    return tail !== "" && foldWords(anchorBefore ?? "").includes(tail) ? tail : null;
-  }
-  function movedOnSplit(moved, headWords, tailWords) {
-    if (moved === null) return { head: null, tail: null };
-    const head = foldWords(headWords);
-    const tail = foldWords(tailWords);
-    if (squeezed(head + tail) !== squeezed(moved)) return { head: moved, tail: moved };
-    return { head: head || null, tail: tail || null };
-  }
-  function isOnlyMovedWords(words2, moved) {
-    return moved !== null && foldWords(words2) === moved;
-  }
-
-  // src/browser/review-layer/editing/run-fields.ts
-  var LIST_TAGS2 = /* @__PURE__ */ new Set(["ul", "ol"]);
-  function versionOfMarkup(markup) {
-    const html = cleanMarkup(markup);
-    return { text: blockText(html), html };
-  }
-  function escaped(text2) {
-    return text2.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-  function cleaned(tag, markup) {
-    const block = cleanBlock(tag, markup);
-    return "html" in block ? { tag, html: block.html } : null;
-  }
-  function paragraphOf(words2) {
-    const lines = words2.split("\n").map((line) => line.trim());
-    return cleaned("p", lines.filter((line) => line !== "").map(escaped).join("<br>"));
-  }
-  function storedBlock(block) {
-    const stored = cleaned(block.tag, block.markup) ?? paragraphOf(block.words);
-    if (!stored) return null;
-    return isOnlyMovedWords(block.words.replaceAll("\n", ""), block.moved) ? { ...stored, from_anchor: true } : stored;
-  }
-  function shapeOf(sitting, start) {
-    const isRun = start.isContainer || sitting.blocks.length > 0 || sitting.anchorTagAfter !== null || LIST_TAGS2.has(start.anchorTag);
-    if (isRun || start.hasUnseenRun) return "run";
-    return start.hadRunFields ? "cleared" : "plain";
-  }
-  function compareVersions(before, after) {
-    if (!equalsInMode(COMPARISON_MODE.TEXT, before.text ?? "", after.text ?? "")) return { changed: true, kind: KIND.EDIT };
-    if (equalsInMode(COMPARISON_MODE.STRUCTURE, before.html ?? "", after.html ?? "")) return { changed: false, kind: null };
-    return { changed: true, kind: KIND.FORMAT_ONLY };
-  }
-  function verdictOf(sitting, before) {
-    if (sitting.blocks.length > 0) return { changed: true, kind: KIND.EDIT };
-    const verdict = compareVersions(before, sitting.anchor);
-    return verdict.changed || sitting.anchorTagAfter === null ? verdict : { changed: true, kind: KIND.FORMAT_ONLY };
-  }
-  function isSameBlock(one, other) {
-    return one.tag === other?.tag && one.html === other.html && one.from_anchor === other.from_anchor;
-  }
-  function isSameSitting(one, other) {
-    return one.anchor.html === other.anchor.html && one.anchorTagAfter === other.anchorTagAfter && one.blocks.length === other.blocks.length && one.blocks.every((block, index) => isSameBlock(block, other.blocks[index]));
-  }
-  function sittingIn(item) {
-    const isRun = hasRunFields(item);
-    return {
-      anchor: isRun ? versionOfMarkup(item.anchor_after_html ?? "") : { text: item.after, html: item.after_html },
-      anchorTagAfter: item.anchor_tag_after ?? null,
-      blocks: item.new_blocks ?? [],
-      placement: item.placement ?? PLACEMENT.AFTER_ANCHOR
-    };
-  }
-
-  // src/browser/review-layer/editing/edit-record.ts
-  function emptyRunFields() {
-    return { new_blocks: [], anchor_after_html: null, anchor_tag_after: null, placement: null };
-  }
-  function fieldsOf(sitting, shape) {
-    if (shape !== "run") {
-      const plain = { after: sitting.anchor.text, after_html: sitting.anchor.html };
-      return shape === "cleared" ? { ...plain, ...emptyRunFields() } : plain;
-    }
-    return {
-      ...buildRunAfter(sitting.anchor.html, sitting.blocks),
-      anchor_after_html: sitting.anchor.html,
-      anchor_tag_after: sitting.anchorTagAfter,
-      new_blocks: [...sitting.blocks],
-      placement: sitting.placement
-    };
-  }
-  function beforeOf(item) {
-    return { text: item.before, html: item.before_html };
-  }
-  function committed(item, changes, committedBefore) {
-    const next = committedBefore ? bumpRev(item, changes) : { ...item, ...changes, updated_at: nowIso() };
-    if (!committedBefore && next.after !== null) next.after_history = [...item.after_history, historyEntry(next, next.updated_at)];
-    validateItem(next);
-    return next;
-  }
-  function openedEdit(before, origin) {
-    return newItem({ ...origin, kind: KIND.EDIT, state: STATE.DRAFT, before: before.text, before_html: before.html });
-  }
-  function draftEdit(item, sitting, shape) {
-    return { ...item, ...fieldsOf(sitting, shape), updated_at: nowIso() };
-  }
-  function changeTextOf(item, shape) {
-    if (shape === "run") return runChangeText(item);
-    return editChangeText(item.kind, item.before, item.after, item.before_html, item.after_html);
-  }
-  function committedEdit(item, sitting, shape, committedBefore) {
-    const { kind } = verdictOf(sitting, beforeOf(item));
-    if (kind === null) return null;
-    const changes = { ...fieldsOf(sitting, shape), kind, state: STATE.READY };
-    return committed(item, { ...changes, change: changeTextOf({ ...item, ...changes }, shape) }, committedBefore);
-  }
-  function wasCommitted(item) {
-    return !isDraft(item) || item.after_history.length > 0;
-  }
-  function recoveredEdit(item) {
-    if (!isDraft(item) || item.kind !== KIND.EDIT && item.kind !== KIND.FORMAT_ONLY || item.after === null) return null;
-    const committedBefore = wasCommitted(item);
-    const { kind } = verdictOf(sittingIn(item), beforeOf(item));
-    if (kind === null) return committedBefore ? committed(item, { state: STATE.READY }, true) : null;
-    const changed = { ...item, kind };
-    return committed(item, { kind, change: changeTextOf(changed, hasRunFields(item) ? "run" : "plain"), state: STATE.READY }, committedBefore);
-  }
-  function deletedBlock(before, origin, existing) {
-    const change = editChangeText(KIND.DELETE, before.text, null);
-    if (!existing) {
-      const made = { ...origin(), kind: KIND.DELETE, state: STATE.READY, change, before: before.text, before_html: before.html };
-      return committed(newItem(made), {}, false);
-    }
-    const gone = hasRunFields(existing) && !isRunRecord(existing) ? emptyRunFields() : {};
-    const changes = { ...gone, kind: KIND.DELETE, change, after: null, after_html: null, state: STATE.READY };
-    return committed(existing, changes, wasCommitted(existing));
-  }
-  function isPlaced(item) {
-    if (item.handled_not_on_page) return false;
-    if (item.state === STATE.HANDLED) return true;
-    return isRunRecord(item) && (item.reply?.proofread === true || threadOf(item).some((round) => round.agent.proofread === true));
-  }
-  function letsGoOfBlock(item) {
-    return item.state === STATE.NOT_HANDLED || isPlaced(item);
-  }
-  function isNestedShape(item) {
-    if (hasRunFields(item)) return false;
-    return tokenizeMarkup(item.after_html ?? "").some((token) => token.kind === "tag" && token.tag.kind === "start" && isBlockTag(token.tag.name));
-  }
-
-  // src/browser/review-layer/editing/edit-session.ts
-  var UNCHANGED = { kind: "unchanged" };
-  var REFUSED2 = { kind: "refused" };
-  function createEditSession(options) {
-    const { isNew, start, opened, records } = options;
-    const { id } = options.item;
-    const committedBefore = wasCommitted(options.item);
-    const existing = isNew ? {} : { existing: true };
-    let held = options.item;
-    let written = opened;
-    let tookBack = false;
-    const newest = () => records.current(id) ?? held;
-    const shapeFor = (sitting, item) => shapeOf(sitting, { ...start, hadRunFields: start.hadRunFields || hasRunFields(item) });
-    const draftOf = (sitting, item) => draftEdit(item, sitting, shapeFor(sitting, item));
-    const key = (sitting) => {
-      const item = newest();
-      const isChanged = !isSameSitting(sitting, opened);
-      const takesBack = !isNew && isChanged && item.state === STATE.READY;
-      const givesBack = tookBack && !isChanged && item.state === STATE.DRAFT;
-      if (takesBack) tookBack = true;
-      const state = takesBack ? STATE.DRAFT : givesBack ? STATE.READY : item.state;
-      held = { ...draftOf(sitting, item), state };
-      written = sitting;
-      return records.save(held, "typed", takesBack ? { ...existing, withdrawnFromReady: true } : existing);
-    };
-    const backAtOpening = (sitting, isLeaving) => {
-      if (isSameSitting(sitting, written) || key(sitting) === "saved" || isLeaving) return UNCHANGED;
-      return REFUSED2;
-    };
-    const backAtBefore = (sitting) => {
-      const item = newest();
-      if (isNew) {
-        records.drop(item, "discarded");
-        return UNCHANGED;
-      }
-      if (!committedBefore || item.state !== STATE.READY && !(tookBack && item.state === STATE.DRAFT)) return UNCHANGED;
-      held = { ...draftOf(sitting, item), state: STATE.READY };
-      return records.save(held, "typed", existing) === "saved" ? UNCHANGED : REFUSED2;
-    };
-    return {
-      id,
-      item: () => held,
-      key,
-      keyWhileComposing: (sitting) => {
-        held = draftOf(sitting, newest());
-        written = sitting;
-        return records.keep(held);
-      },
-      commit: (sitting, { isLeaving }) => {
-        if (!isNew && isSameSitting(sitting, opened)) return backAtOpening(sitting, isLeaving);
-        const item = newest();
-        const committed2 = committedEdit(item, sitting, shapeFor(sitting, item), committedBefore);
-        if (!committed2) return backAtBefore(sitting);
-        const post = isLeaving ? {} : { immediate: "ready" };
-        const kept2 = isLeaving ? records.save(committed2, "committed", post) : records.saveNow(committed2, "committed", post);
-        if (kept2 === "refused") {
-          if (!isLeaving) key(sitting);
-          return REFUSED2;
-        }
-        held = committed2;
-        return { kind: "committed", item: committed2 };
-      }
-    };
-  }
-
-  // src/browser/review-layer/editing/size-limit.ts
-  var size_limit_exports = {};
-  __export(size_limit_exports, {
-    CEILING_WARN_RATIO: () => CEILING_WARN_RATIO,
-    RUN_BLOCK_OVERHEAD: () => RUN_BLOCK_OVERHEAD,
-    RUN_BYTES_FACTOR: () => RUN_BYTES_FACTOR,
-    createSizeLimit: () => createSizeLimit
-  });
-  var CEILING_WARN_RATIO = 0.9;
-  var RUN_BYTES_FACTOR = 8;
-  var RUN_BLOCK_OVERHEAD = 96;
-  var NOTHING4 = { blocks: 0, bytes: 0, anchorBytes: 0 };
-  function createSizeLimit(measure) {
-    let size = NOTHING4;
-    let measured = null;
-    const measureNow = () => {
-      const record = measure();
-      measured = { at: size, record };
-      return record;
-    };
-    const estimate = () => {
-      if (!measured) return measureNow();
-      const { at, record } = measured;
-      const bytes = Math.max(0, size.bytes - at.bytes) + Math.max(0, size.anchorBytes - at.anchorBytes);
-      const blocks = Math.max(0, size.blocks - at.blocks);
-      const guess = record + bytes * RUN_BYTES_FACTOR + blocks * RUN_BLOCK_OVERHEAD;
-      const passesWarning = guess >= RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO && record < RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO;
-      return passesWarning || guess > RUN_RECORD_MAX_BYTES && guess > record ? measureNow() : guess;
-    };
-    const fits = (record, more) => record + more.bytes * RUN_BYTES_FACTOR + more.blocks * RUN_BLOCK_OVERHEAD <= RUN_RECORD_MAX_BYTES;
-    return {
-      note: (next) => {
-        size = next;
-        estimate();
-      },
-      allows: (more) => {
-        if (size.blocks + more.blocks > NEW_BLOCKS_MAX || size.bytes + more.bytes > NEW_BLOCKS_MAX_BYTES) return false;
-        const guess = estimate();
-        return fits(guess, more) || guess !== measured?.record && fits(measureNow(), more);
-      },
-      ratio: () => Math.max(size.blocks / NEW_BLOCKS_MAX, size.bytes / NEW_BLOCKS_MAX_BYTES, estimate() / RUN_RECORD_MAX_BYTES)
-    };
-  }
-
-  // src/browser/review-layer/editing/draft-clock.ts
-  var draft_clock_exports = {};
-  __export(draft_clock_exports, {
-    DRAFT_DEFER_BYTES: () => DRAFT_DEFER_BYTES,
-    DRAFT_IDLE_MS: () => DRAFT_IDLE_MS,
-    DRAFT_MAX_WAIT_MS: () => DRAFT_MAX_WAIT_MS,
-    createDraftClock: () => createDraftClock
-  });
-  var DRAFT_DEFER_BYTES = 16384;
-  var DRAFT_IDLE_MS = 300;
-  var DRAFT_MAX_WAIT_MS = 1500;
-  function createDraftClock(clock, save) {
-    let waiting = null;
-    const cancel = () => {
-      if (waiting) clock.clearTimeout(waiting.timer);
-      waiting = null;
-    };
-    const saveNow = () => {
-      cancel();
-      save();
-    };
-    return {
-      key: (bytes, mustSaveNow) => {
-        const since2 = waiting?.since ?? clock.now();
-        if (bytes < DRAFT_DEFER_BYTES || mustSaveNow || clock.now() - since2 >= DRAFT_MAX_WAIT_MS) {
-          saveNow();
-          return;
-        }
-        cancel();
-        waiting = { timer: clock.setTimeout(saveNow, DRAFT_IDLE_MS), since: since2 };
-      },
-      flush: () => {
-        if (waiting) saveNow();
-      },
-      cancel,
-      isWaiting: () => waiting !== null
-    };
-  }
-
-  // src/browser/review-layer/editing/edit-origin.ts
-  var edit_origin_exports = {};
-  __export(edit_origin_exports, {
-    originOf: () => originOf
-  });
-  function originOf(element, page, view) {
-    const { region, context: context2 } = placeOfElement(element, page);
-    return {
-      page_origin: view?.origin ?? "",
-      page_path: view?.path ?? "",
-      page_title: view?.title ?? null,
-      page_seq: view?.seq ?? null,
-      source_hint: view?.source_hint ?? null,
-      region,
-      context: { ...context2, quote: null }
-    };
-  }
-
-  // src/browser/review-layer/editing/record-finder.ts
-  var record_finder_exports = {};
-  __export(record_finder_exports, {
-    createRecordFinder: () => createRecordFinder
+  // src/browser/review-layer/editing/editing.ts
+  var editing_exports = {};
+  __export(editing_exports, {
+    createEditing: () => createEditing
   });
 
   // src/browser/review-layer/review/replay.ts
@@ -29934,7 +27936,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var NOTHING_PLACED = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
   var WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
   var ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
-  var LIST_TAGS3 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var LIST_TAGS2 = /* @__PURE__ */ new Set(["ul", "ol"]);
   var swappedBack = /* @__PURE__ */ new Map();
   function wroteAny({ inserted, removed, rewritten }) {
     return inserted + removed + rewritten > 0;
@@ -29956,7 +27958,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       swappedBack.set(id, [...swappedBack.get(id) ?? [], swapped]);
       notes.wrongTag = "The agent placed '" + firstWordsOf(block.html) + "' as a " + blockTypeName(pageTag) + ". You wrote a " + blockTypeName(block.tag) + ", so Lahe sent it back.";
     }
-    const isRebuilt = isStale || LIST_TAGS3.has(pageTag) !== LIST_TAGS3.has(block.tag);
+    const isRebuilt = isStale || LIST_TAGS2.has(pageTag) !== LIST_TAGS2.has(block.tag);
     const refilled = (isRebuilt || missingEmphasis(block.html, element.innerHTML)) && refillBlock(element, block);
     return { element, wrote: swapped !== null || refilled };
   }
@@ -31001,455 +29003,210 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     runLayerPass(REASON3.COMMIT, { commit: released });
   });
 
-  // src/browser/review-layer/editing/record-finder.ts
-  function createRecordFinder(options) {
-    const { document: page, records } = options;
-    const remembered2 = /* @__PURE__ */ new Map();
-    const forgetGone = () => {
-      for (const [id, { anchor, added }] of remembered2) {
-        if (!anchor.isConnected && !added.some((block) => block.isConnected)) remembered2.delete(id);
-      }
-    };
-    const placeOf2 = (item) => {
-      const known2 = remembered2.get(item.id)?.anchor;
-      if (known2?.isConnected) return known2;
-      if (!page) return null;
-      return elementOf(item, page, { placement: item.placement ?? null, tagAfter: item.anchor_tag_after ?? null });
-    };
-    const movedIn = (block) => {
-      if (!page || block?.from_anchor !== true) return null;
-      return foldWords(writeBlock(block.tag, block.html, page)?.textContent ?? "") || null;
-    };
-    const addedTo = (item, anchor) => {
-      if (!isRunRecord(item)) return [];
-      const found2 = /* @__PURE__ */ new Map();
-      for (const { index, elements } of runElementsFor(item, page, anchor).blocks) {
-        const moved = movedIn(item.new_blocks?.[index]);
-        for (const element of elements) found2.set(element, found2.get(element) ?? moved);
-      }
-      return [...found2].map(([element, moved]) => ({ element, moved }));
-    };
-    const holds = (item) => isHandEdit(item) && !letsGoOfBlock(item);
-    const found = (item, anchor) => ({ item, anchor, added: addedTo(item, anchor) });
-    const rememberedOn = (block) => {
-      for (const [id, { anchor, added }] of remembered2) {
-        if (anchor !== block && !added.some((own) => own.contains(block))) continue;
-        const item = records.current(id);
-        const at = item && holds(item) ? placeOf2(item) : null;
-        if (item && at) return found(item, at);
-      }
-      return null;
-    };
-    const searchedOn = (block) => {
-      const placed = records.all().filter(holds).flatMap((item) => {
-        const anchor = placeOf2(item);
-        return anchor ? [{ item, anchor }] : [];
+  // src/browser/review-layer/editing/attempt.ts
+  function attempt3(run, otherwise) {
+    try {
+      return run();
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
       });
-      const own = placed.find(({ anchor }) => anchor === block);
-      if (own) return found(own.item, own.anchor);
-      for (const { item, anchor } of placed) {
-        const edit = found(item, anchor);
-        if (edit.added.some(({ element }) => element.contains(block))) return edit;
-      }
-      return null;
-    };
+      return otherwise;
+    }
+  }
+  function attemptEach(...steps) {
+    for (const step of steps) attempt3(step, null);
+  }
+
+  // src/browser/review-layer/editing/moved-words.ts
+  function foldWords(raw) {
+    return raw.replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
+  }
+  function squeezed(words2) {
+    return words2.replaceAll(" ", "");
+  }
+  function movedOffAnchor(anchorBefore, tailWords) {
+    const tail = foldWords(tailWords);
+    return tail !== "" && foldWords(anchorBefore ?? "").includes(tail) ? tail : null;
+  }
+  function movedOnSplit(moved, headWords, tailWords) {
+    if (moved === null) return { head: null, tail: null };
+    const head = foldWords(headWords);
+    const tail = foldWords(tailWords);
+    if (squeezed(head + tail) !== squeezed(moved)) return { head: moved, tail: moved };
+    return { head: head || null, tail: tail || null };
+  }
+  function isOnlyMovedWords(words2, moved) {
+    return moved !== null && foldWords(words2) === moved;
+  }
+
+  // src/browser/review-layer/editing/run-fields.ts
+  var LIST_TAGS3 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  function versionOfMarkup(markup) {
+    const html = cleanMarkup(markup);
+    return { text: blockText(html), html };
+  }
+  function escaped(text2) {
+    return text2.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function cleaned(tag, markup) {
+    const block = cleanBlock(tag, markup);
+    return "html" in block ? { tag, html: block.html } : null;
+  }
+  function paragraphOf(words2) {
+    const lines = words2.split("\n").map((line) => line.trim());
+    return cleaned("p", lines.filter((line) => line !== "").map(escaped).join("<br>"));
+  }
+  function storedBlock(block) {
+    const stored = cleaned(block.tag, block.markup) ?? paragraphOf(block.words);
+    if (!stored) return null;
+    return isOnlyMovedWords(block.words.replaceAll("\n", ""), block.moved) ? { ...stored, from_anchor: true } : stored;
+  }
+  function shapeOf(sitting, start) {
+    const isRun = start.isContainer || sitting.blocks.length > 0 || sitting.anchorTagAfter !== null || LIST_TAGS3.has(start.anchorTag);
+    if (isRun || start.hasUnseenRun) return "run";
+    return start.hadRunFields ? "cleared" : "plain";
+  }
+  function compareVersions(before, after) {
+    if (!equalsInMode(COMPARISON_MODE.TEXT, before.text ?? "", after.text ?? "")) return { changed: true, kind: KIND.EDIT };
+    if (equalsInMode(COMPARISON_MODE.STRUCTURE, before.html ?? "", after.html ?? "")) return { changed: false, kind: null };
+    return { changed: true, kind: KIND.FORMAT_ONLY };
+  }
+  function verdictOf(sitting, before) {
+    if (sitting.blocks.length > 0) return { changed: true, kind: KIND.EDIT };
+    const verdict = compareVersions(before, sitting.anchor);
+    return verdict.changed || sitting.anchorTagAfter === null ? verdict : { changed: true, kind: KIND.FORMAT_ONLY };
+  }
+  function isSameBlock(one, other) {
+    return one.tag === other?.tag && one.html === other.html && one.from_anchor === other.from_anchor;
+  }
+  function isSameSitting(one, other) {
+    return one.anchor.html === other.anchor.html && one.anchorTagAfter === other.anchorTagAfter && one.blocks.length === other.blocks.length && one.blocks.every((block, index) => isSameBlock(block, other.blocks[index]));
+  }
+  function sittingIn(item) {
+    const isRun = hasRunFields(item);
     return {
-      remember: (id, anchor, added = []) => {
-        forgetGone();
-        remembered2.set(id, { anchor, added });
-      },
-      forget: (id) => {
-        remembered2.delete(id);
-        forgetGone();
-      },
-      placeOf: placeOf2,
-      editOn: (block) => rememberedOn(block) ?? withPageReading(page, () => searchedOn(block)),
-      ownBlocks: (item, anchor) => {
-        if (!isRunRecord(item)) return [];
-        const known2 = remembered2.get(item.id)?.added.filter((block) => block.isConnected && block !== anchor) ?? [];
-        const own = new Set(known2);
-        const { start, blocks } = runElementsFor(item, page, anchor);
-        const count3 = blocks.reduce((total, { elements }) => total + elements.length, 0);
-        const leaves = leavesAfter(anchor.ownerDocument.body, start, count3);
-        let next = 0;
-        let last2 = null;
-        for (const { elements } of blocks) {
-          if (elements.length === 1 && elements[0] === last2) continue;
-          if (elements.length === 0 || elements.some((element, offset) => leaves[next + offset] !== element)) break;
-          for (const element of elements) own.add(element);
-          next += elements.length;
-          last2 = elements.at(-1) ?? null;
-        }
-        return [...own];
-      }
+      anchor: isRun ? versionOfMarkup(item.anchor_after_html ?? "") : { text: item.after, html: item.after_html },
+      anchorTagAfter: item.anchor_tag_after ?? null,
+      blocks: item.new_blocks ?? [],
+      placement: item.placement ?? PLACEMENT.AFTER_ANCHOR
     };
   }
 
-  // src/browser/review-layer/editing/take-back.ts
-  var take_back_exports = {};
-  __export(take_back_exports, {
-    createTakeBack: () => createTakeBack
-  });
-
-  // src/browser/review-layer/editing/edit-words.ts
-  var edit_words_exports = {};
-  __export(edit_words_exports, {
-    CEILING_FULL: () => CEILING_FULL,
-    CEILING_WARN: () => CEILING_WARN,
-    DELETE_BLOCK_LABEL: () => DELETE_BLOCK_LABEL,
-    DELETE_ITEM_LABEL: () => DELETE_ITEM_LABEL,
-    HINT_EDIT_STATE: () => HINT_EDIT_STATE,
-    HINT_FINISH: () => HINT_FINISH,
-    INSERT_LINE_LABEL: () => INSERT_LINE_LABEL,
-    LABEL_EDITING: () => LABEL_EDITING,
-    PLACEHOLDER: () => PLACEHOLDER,
-    SENT: () => SENT,
-    UNDO_ALREADY_TAKEN_BACK: () => UNDO_ALREADY_TAKEN_BACK,
-    WRITING_AT_START: () => WRITING_AT_START,
-    writingAfter: () => writingAfter
-  });
-  var LABEL_EDITING = "Editing";
-  var HINT_FINISH = "Cmd-Enter or Esc to finish";
-  var HINT_EDIT_STATE = "Click + Write here to add text. Esc to finish.";
-  var INSERT_LINE_LABEL = "+ Write here";
-  var DELETE_BLOCK_LABEL = "Delete block";
-  var DELETE_ITEM_LABEL = "Delete item";
-  var PLACEHOLDER = "Start writing";
-  var CEILING_WARN = "This edit is getting long. Press Esc to send it. Once the agent places it, you can keep writing.";
-  var CEILING_FULL = "This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.";
-  var UNDO_ALREADY_TAKEN_BACK = "You already took this change back. The agent has been asked to remove it from the source.";
-  var WRITING_AT_START = "Writing at the start of the page";
-  var SENT = "Sent to the agent";
-  function writingAfter(blockWords2) {
-    return "Writing after: " + blockWords2;
+  // src/browser/review-layer/editing/block-reading.ts
+  var ELEMENT_NODE14 = 1;
+  var TEXT_NODE3 = 3;
+  var NOTHING4 = { text: "", html: "" };
+  function isElement15(node) {
+    return node.nodeType === ELEMENT_NODE14;
   }
-
-  // src/browser/review-layer/editing/take-back.ts
-  var STORAGE_FULL = failure("STORAGE_QUOTA").message;
-  function beforeOf2(item) {
-    return { text: item.before, html: item.before_html };
+  function tagOf3(element) {
+    return element.tagName.toLowerCase();
   }
-  function fill2(element, { text: text2, html }) {
-    if (html === null) element.textContent = text2 ?? "";
-    else element.innerHTML = cleanMarkup(html, { keepWhitespace: true });
+  function mapWords(node, text2, element) {
+    return [...node.childNodes].map((child) => {
+      if (child.nodeType === TEXT_NODE3) return text2(child.nodeValue ?? "");
+      if (!isElement15(child) || isInsideOverlay(child) || isDroppedSubtreeTag(tagOf3(child))) return "";
+      return element(child, tagOf3(child));
+    }).join("");
   }
-  function restoreAnchor(anchor, item) {
-    const tag = item.region.ref?.fingerprint?.tag ?? anchor.tagName;
-    const element = swapTag(anchor, tag) ?? anchor;
-    const built = item.before_html === null ? null : writeBlock(tag, item.before_html, anchor.ownerDocument);
-    if (built) element.replaceChildren(...built.childNodes);
-    else fill2(element, beforeOf2(item));
-    return element;
-  }
-  function showBefore(block, item) {
-    const before = beforeOf2(item);
-    if (before.html !== null && compareVersions(before, versionOfMarkup(block.innerHTML)).changed) fill2(block, before);
-  }
-  function restoreTaken({ block, parent, next }, item) {
-    parent.insertBefore(block, next?.parentNode === parent ? next : null);
-    showBefore(block, item);
-    return block;
-  }
-  function restore(spot, item) {
-    return write("editing.undo", () => {
-      if (spot.kind === "taken") return restoreTaken(spot.taken, item);
-      for (const block of spot.added) block.remove();
-      if (item.placement === PLACEMENT.START_OF_CONTAINER) return spot.element;
-      if (hasRunFields(item)) return restoreAnchor(spot.element, item);
-      fill2(spot.element, beforeOf2(item));
-      return spot.element;
+  function inlineMarkup(node) {
+    return mapWords(node, escaped, (child, tag) => {
+      if (tag === "br") return "<br>";
+      const kept2 = tag === "li" ? tag : inlineTagFor(tag);
+      const inner = inlineMarkup(child);
+      return kept2 === null ? inner : "<" + kept2 + ">" + inner + "</" + kept2 + ">";
     });
   }
-  function createTakeBack(options) {
-    const { reviewId, records, finder, undone, originOf: originOf2, leaveSession, replay } = options;
-    const spotOf2 = (item) => {
-      if (item.kind === KIND.DELETE) {
-        const taken3 = takenBlock(item.id);
-        if (!taken3) return { kind: "missing", reason: "nothing is remembered about where this block was" };
-        if (taken3.parent.isConnected) return { kind: "taken", taken: taken3 };
-        return { kind: "missing", reason: "the container this block lived in is gone from the page" };
+  function wordsIn(node) {
+    return mapWords(
+      node,
+      (data) => data.replace(/\s+/g, " "),
+      (child, tag) => {
+        if (tag === "br") return "\n";
+        return isBlockTag(tag) ? "\n" + wordsIn(child) + "\n" : wordsIn(child);
       }
-      const element = finder.placeOf(item);
-      if (element) return { kind: "shown", element, added: finder.ownBlocks(item, element) };
-      const what = hasRunFields(item) ? "anchor" : "region";
-      return { kind: "missing", reason: "the " + what + " this record points at is not on the page" };
+    );
+  }
+  function versionOf3(element) {
+    return versionOfMarkup(element.innerHTML);
+  }
+  function writtenBlock(element, moved) {
+    return { tag: tagOf3(element), markup: inlineMarkup(element), words: wordsIn(element), moved };
+  }
+  function hasWords3(element) {
+    return /[^\s\u200b]/.test(element.textContent);
+  }
+  function createSittingReader(blocks, anchorTag) {
+    const markups = /* @__PURE__ */ new WeakMap();
+    const written = /* @__PURE__ */ new WeakMap();
+    const versions = /* @__PURE__ */ new WeakMap();
+    const forgetTouched = () => {
+      for (const block of blocks.touched()) for (const kept2 of [markups, written, versions]) kept2.delete(block);
+      blocks.settle();
     };
-    const placeFor = (item, spot) => {
-      const own = { region: { ...emptyRegion(), ref: item.region.ref, label: item.region.label }, context: item.context };
-      if (spot.kind === "taken" || item.placement === PLACEMENT.START_OF_CONTAINER) return own;
-      const now = originOf2(spot.element);
-      return { region: now.region ?? own.region, context: now.context ?? own.context };
+    const markupOf = (element) => {
+      const markup = markups.get(element) ?? element.innerHTML;
+      markups.set(element, markup);
+      return markup;
     };
-    const putBack2 = (item, spot) => {
-      const element = restore(spot, item);
-      forgetTaken(item.id);
-      finder.remember(item.id, element);
-      placeCaretAtStart(element);
-      return element;
+    const anchorVersion = () => {
+      if (blocks.isContainer) return NOTHING4;
+      const anchor = blocks.anchor();
+      const version = versions.get(anchor) ?? versionOfMarkup(markupOf(anchor));
+      versions.set(anchor, version);
+      return version;
     };
-    const askBack = (item, spot) => {
-      const back = revertOf(item, placeFor(item, spot));
-      const kept2 = records.saveNow(back, "reverted", { immediate: "ready" }, () => {
-        finder.remember(back.id, putBack2(item, spot));
-      });
-      if (kept2 === "refused") return null;
-      if (item.state !== STATE.HANDLED) records.drop(item, "undone");
-      return back.id;
-    };
-    const dropEdit = (item, spot) => {
-      if (wasCommitted(item)) undone.keepUndone(reviewId, { item, ...placeFor(item, spot) });
-      const kept2 = records.drop(item, "undone", () => {
-        putBack2(item, spot);
-      });
-      if (kept2 === "refused") undone.dropUndone(reviewId, item.id);
-      return kept2 === "saved";
+    const writtenOf = ({ element, moved }) => {
+      const known2 = written.get(element);
+      if (known2) return known2;
+      const stored = storedBlock(writtenBlock(element, moved));
+      const now = { stored, bytes: blocksBytes([stored]) };
+      written.set(element, now);
+      return now;
     };
     return {
-      deleteBlock: (block, existing) => {
-        const { parentNode: parent, nextSibling: next } = block;
-        if (!parent) return null;
-        const before = existing ? beforeOf2(existing) : versionOfMarkup(block.innerHTML);
-        const item = deletedBlock(before, () => originOf2(block), existing);
-        const kept2 = records.saveNow(item, "deleted", { immediate: "ready" }, () => {
-          keepTaken(item.id, { block, parent, next });
-          finder.forget(item.id);
-          write("editing.delete", () => {
-            showBefore(block, item);
-            block.remove();
-          });
-          leaveSession(item.id);
-        });
-        if (kept2 === "refused") return null;
-        replay("commit");
-        return item;
+      read: () => {
+        forgetTouched();
+        const tag = tagOf3(blocks.anchor());
+        return {
+          anchor: anchorVersion(),
+          anchorTagAfter: blocks.isContainer || tag === anchorTag ? null : tag,
+          blocks: blocks.added().flatMap((block) => writtenOf(block).stored ?? []),
+          placement: blocks.placement
+        };
       },
-      undo: (id) => {
-        const item = records.current(id);
-        if (!item) return { reverted: false, kind: null, reason: "no record " + id };
-        const { kind } = item;
-        const drops = !undoTakesBack(item) && canDelete(item.state, ACTOR.REVIEWER);
-        if (!drops && takenBackIds(records.all()).has(id)) {
-          return { reverted: false, kind, reason: UNDO_ALREADY_TAKEN_BACK, revert: null };
-        }
-        leaveSession(id);
-        const spot = spotOf2(item);
-        if (spot.kind === "missing") return { reverted: false, kind, reason: spot.reason };
-        const revert = drops ? null : askBack(item, spot);
-        if (drops ? !dropEdit(item, spot) : revert === null) return { reverted: false, kind, reason: STORAGE_FULL };
-        replay("undo");
-        return { reverted: true, kind, reason: null, revert };
+      size: () => {
+        forgetTouched();
+        const kept2 = blocks.added().map(writtenOf).filter(({ stored }) => stored !== null);
+        return {
+          blocks: kept2.length,
+          bytes: kept2.reduce((total, { bytes }) => total + bytes, 0),
+          anchorBytes: blocksBytes([anchorVersion()])
+        };
       },
-      retire: (id) => {
-        const item = records.current(id);
-        if (!item) return { retired: false, kind: null, reason: "no record " + id };
-        leaveSession(id);
-        if (records.drop(item, "undone") === "refused") return { retired: false, kind: item.kind, reason: STORAGE_FULL };
-        finder.forget(id);
-        forgetTaken(id);
-        replay("undo");
-        return { retired: true, kind: item.kind, reason: null };
-      },
-      answeredAfterUndo: (id, rev, status) => {
-        const was = undone.undoneEdit(reviewId, id);
-        if (!was || !replyApplies(was.item, rev)) return null;
-        if (status === REPLY_STATUS.NOT_HANDLED || takenBackIds(records.all()).has(id)) {
-          undone.dropUndone(reviewId, id);
-          return null;
-        }
-        const back = revertOf(was.item, { region: was.region, context: was.context });
-        const element = finder.placeOf(was.item) ?? finder.placeOf(back);
-        if (element) finder.remember(back.id, element);
-        if (records.save(back, "reverted", { immediate: "ready" }) === "saved") undone.dropUndone(reviewId, id);
-        replay("undo");
-        return back.id;
+      markup: () => {
+        forgetTouched();
+        const stepOf = (element, moved) => ({ tag: tagOf3(element), html: markupOf(element), moved });
+        return {
+          anchor: blocks.isContainer ? null : stepOf(blocks.anchor(), null),
+          blocks: blocks.added().map(({ element, moved }) => stepOf(element, moved))
+        };
       }
-    };
-  }
-
-  // src/browser/review-layer/editing/key-rules.ts
-  var key_rules_exports = {};
-  __export(key_rules_exports, {
-    allowedTypes: () => allowedTypes,
-    decideInput: () => decideInput,
-    enterFor: () => enterFor,
-    growsEdit: () => growsEdit,
-    isInputMethodKey: () => isInputMethodKey,
-    plainPieces: () => plainPieces,
-    tailTagFor: () => tailTagFor
-  });
-  var BROWSER = { kind: "browser" };
-  var TYPING = { kind: "typing" };
-  var REFUSE = { kind: "refuse" };
-  var PLAIN_TEXT_INPUTS = /* @__PURE__ */ new Set(["insertFromPaste", "insertFromDrop", "insertFromPasteAsQuotation", "insertFromYank"]);
-  var TEXT_INPUTS = /* @__PURE__ */ new Set(["insertText", "insertReplacementText"]);
-  var BROWSER_FORMATS = /* @__PURE__ */ new Set(["formatBold", "formatItalic"]);
-  var LIST_TAGS4 = /* @__PURE__ */ new Set(["ul", "ol"]);
-  var INPUT_METHOD_KEY_CODE2 = 229;
-  function edgeKeyOf(inputType) {
-    if (inputType.endsWith("Backward")) return "Backspace";
-    return inputType.endsWith("Forward") ? "Delete" : void 0;
-  }
-  function decideDelete(facts) {
-    if (facts.spansUnits) return { kind: "delete span" };
-    const key = edgeKeyOf(facts.inputType);
-    const edge = edgeDeleteFor({
-      ...key && { key },
-      collapsed: facts.isCollapsed,
-      atBlockStart: facts.atUnitStart,
-      atBlockEnd: facts.atUnitEnd,
-      firstBlock: facts.isFirstUnit,
-      lastBlock: facts.isLastUnit
-    });
-    if (edge === EDGE.REFUSE) return REFUSE;
-    if (edge === EDGE.MERGE_PREVIOUS) return { kind: "merge", with: "previous" };
-    return edge === EDGE.MERGE_NEXT ? { kind: "merge", with: "next" } : TYPING;
-  }
-  function decideInput(facts) {
-    const { inputType } = facts;
-    if (facts.isComposing || inputType === "insertCompositionText") return BROWSER;
-    if (!facts.isInSession) return REFUSE;
-    const step = historyIntentFor({ inputType, editing: true });
-    if (step) return { kind: "history", step };
-    const pressed = breakIntentFor({ inputType, shiftKey: facts.isShiftEnter });
-    if (pressed) return { kind: "enter", isLine: pressed === "line" };
-    if (inputType.startsWith("delete")) return decideDelete(facts);
-    if (PLAIN_TEXT_INPUTS.has(inputType)) return { kind: "insert plain" };
-    if (inputType.startsWith("format")) return BROWSER_FORMATS.has(inputType) ? BROWSER : REFUSE;
-    if (TEXT_INPUTS.has(inputType)) return facts.spansUnits ? { kind: "type over" } : TYPING;
-    return inputType.startsWith("insert") ? REFUSE : BROWSER;
-  }
-  function enterFor(facts) {
-    const { tag, isLine, atStart, atEnd } = facts;
-    const isItem2 = tag === "li";
-    const intent = enterIntentFor({
-      shiftKey: isLine,
-      atEnd,
-      inListItem: isItem2,
-      itemEmpty: isItem2 && facts.isEmpty,
-      lastItem: isItem2 && facts.isLastItem,
-      runAllowed: true
-    });
-    return intent === ENTER.SPLIT && atStart && !isWritableBlockTag(tag) ? null : intent;
-  }
-  function growsEdit(intent) {
-    return intent === ENTER.SIBLING || intent === ENTER.SPLIT || intent === ENTER.END_LIST;
-  }
-  function tailTagFor(tag) {
-    return isWritableBlockTag(tag) ? tag : "p";
-  }
-  function allowedTypes(facts) {
-    const { blockTag, isItem: isItem2, isLastItem } = facts;
-    const types = BLOCK_TYPES.map(({ tag }) => tag);
-    if (!isWritableBlockTag(blockTag)) return /* @__PURE__ */ new Set();
-    if (!LIST_TAGS4.has(blockTag)) return new Set(types);
-    return new Set(types.filter((tag) => LIST_TAGS4.has(tag) || tag === "p" && isItem2 && isLastItem));
-  }
-  function plainPieces(text2) {
-    return text2.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((piece) => piece.split("\n"));
-  }
-  function isInputMethodKey(event) {
-    return event.isComposing === true || event.keyCode === INPUT_METHOD_KEY_CODE2;
-  }
-
-  // src/browser/review-layer/editing/step-history.ts
-  var step_history_exports = {};
-  __export(step_history_exports, {
-    SESSION_HISTORY_MAX: () => SESSION_HISTORY_MAX,
-    SESSION_HISTORY_MAX_CHARS: () => SESSION_HISTORY_MAX_CHARS,
-    TYPING_BURST_IDLE_MS: () => TYPING_BURST_IDLE_MS,
-    createStepHistory: () => createStepHistory
-  });
-  var SESSION_HISTORY_MAX = 100;
-  var SESSION_HISTORY_MAX_CHARS = 4e6;
-  var TYPING_BURST_IDLE_MS = 1e3;
-  function stringsOf2({ anchor, blocks }) {
-    return [...anchor ? [anchor] : [], ...blocks].map(({ html }) => html);
-  }
-  function createStepHistory(options) {
-    const { clock, take, put } = options;
-    const undoable = [];
-    const redoable = [];
-    const holders = /* @__PURE__ */ new Map();
-    let chars = 0;
-    let burst = null;
-    const hold = (step) => {
-      for (const html of stringsOf2(step)) {
-        const held = holders.get(html) ?? 0;
-        if (held === 0) chars += html.length;
-        holders.set(html, held + 1);
-      }
-    };
-    const letGo3 = (step) => {
-      for (const html of step ? stringsOf2(step) : []) {
-        const held = holders.get(html) ?? 0;
-        if (held > 1) {
-          holders.set(html, held - 1);
-          continue;
-        }
-        holders.delete(html);
-        chars -= html.length;
-      }
-    };
-    const endBurst = () => {
-      if (burst !== null) clock.clearTimeout(burst);
-      burst = null;
-    };
-    const add = () => {
-      const step = take();
-      hold(step);
-      undoable.push(step);
-      for (const undone of redoable.splice(0)) letGo3(undone);
-      while (undoable.length > 1 && (undoable.length > SESSION_HISTORY_MAX || chars > SESSION_HISTORY_MAX_CHARS)) {
-        letGo3(undoable.shift());
-      }
-    };
-    const walk = (from, to) => {
-      endBurst();
-      const target = from.pop();
-      if (!target) return false;
-      const now = take();
-      hold(now);
-      to.push(now);
-      letGo3(target);
-      put(target);
-      return true;
-    };
-    return {
-      change: () => {
-        endBurst();
-        add();
-      },
-      key: () => {
-        if (burst === null) add();
-        else clock.clearTimeout(burst);
-        burst = clock.setTimeout(() => {
-          burst = null;
-        }, TYPING_BURST_IDLE_MS);
-      },
-      endBurst,
-      undo: () => walk(undoable, redoable),
-      redo: () => walk(redoable, undoable),
-      report: () => ({ undo: undoable.length, redo: redoable.length, chars })
     };
   }
 
   // src/browser/review-layer/editing/open-blocks.ts
-  var open_blocks_exports = {};
-  __export(open_blocks_exports, {
-    anchorBlockFor: () => anchorBlockFor,
-    createOpenBlocks: () => createOpenBlocks,
-    unitsOf: () => unitsOf
-  });
-  var ELEMENT_NODE14 = 1;
-  var LIST_TAGS5 = /* @__PURE__ */ new Set(["UL", "OL"]);
-  function isElement15(node) {
-    return node.nodeType === ELEMENT_NODE14;
+  var ELEMENT_NODE15 = 1;
+  var LIST_TAGS4 = /* @__PURE__ */ new Set(["UL", "OL"]);
+  function isElement16(node) {
+    return node.nodeType === ELEMENT_NODE15;
   }
   function isItem(node) {
-    return node !== null && isElement15(node) && node.tagName === "LI";
+    return node !== null && isElement16(node) && node.tagName === "LI";
   }
   function isList3(node) {
-    return node !== null && isElement15(node) && LIST_TAGS5.has(node.tagName);
+    return node !== null && isElement16(node) && LIST_TAGS4.has(node.tagName);
   }
   function unitsOf(block) {
     if (!isList3(block)) return [block];
@@ -31471,7 +29228,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const all = () => [...isContainer ? [] : [anchor], ...run.map(({ element }) => element)];
     const isOwn = (node) => node === anchor && !isContainer || run.some(({ element }) => element === node);
     const blockAt = (from) => {
-      for (let node = from; node; node = node.parentNode) if (isElement15(node) && isOwn(node)) return node;
+      for (let node = from; node; node = node.parentNode) if (isElement16(node) && isOwn(node)) return node;
       return null;
     };
     const unitAt = (from) => {
@@ -31521,7 +29278,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       },
       host: () => {
         const host = hostFor(anchor, placement);
-        return host && isElement15(host) ? host : null;
+        return host && isElement16(host) ? host : null;
       },
       insertAfter: (block, element, moved) => {
         const index = block === anchor ? 0 : run.findIndex((own) => own.element === block) + 1;
@@ -31557,21 +29314,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/editing/edit-caret.ts
-  var edit_caret_exports = {};
-  __export(edit_caret_exports, {
-    caretIn: () => caretIn,
-    caretTo: () => caretTo,
-    caretToEnd: () => caretToEnd2,
-    isAtEnd: () => isAtEnd,
-    isAtStart: () => isAtStart,
-    liveRange: () => liveRange,
-    placeCaretIn: () => placeCaretIn,
-    selectFrom: () => selectFrom,
-    textsIn: () => textsIn
-  });
-  var TEXT_NODE3 = 3;
+  var TEXT_NODE4 = 3;
   function isText(node) {
-    return node.nodeType === TEXT_NODE3;
+    return node.nodeType === TEXT_NODE4;
   }
   function textsIn(node) {
     return isText(node) ? [node] : [...node.childNodes].flatMap(textsIn);
@@ -31652,132 +29397,82 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return true;
   }
 
-  // src/browser/review-layer/editing/block-reading.ts
-  var block_reading_exports = {};
-  __export(block_reading_exports, {
-    createSittingReader: () => createSittingReader,
-    hasWords: () => hasWords3,
-    versionOf: () => versionOf3,
-    writtenBlock: () => writtenBlock
-  });
-  var ELEMENT_NODE15 = 1;
-  var TEXT_NODE4 = 3;
-  var NOTHING5 = { text: "", html: "" };
-  function isElement16(node) {
-    return node.nodeType === ELEMENT_NODE15;
+  // src/browser/review-layer/editing/key-rules.ts
+  var BROWSER = { kind: "browser" };
+  var TYPING = { kind: "typing" };
+  var REFUSE = { kind: "refuse" };
+  var PLAIN_TEXT_INPUTS = /* @__PURE__ */ new Set(["insertFromPaste", "insertFromDrop", "insertFromPasteAsQuotation", "insertFromYank"]);
+  var TEXT_INPUTS = /* @__PURE__ */ new Set(["insertText", "insertReplacementText"]);
+  var BROWSER_FORMATS = /* @__PURE__ */ new Set(["formatBold", "formatItalic"]);
+  var LIST_TAGS5 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var INPUT_METHOD_KEY_CODE2 = 229;
+  function edgeKeyOf(inputType) {
+    if (inputType.endsWith("Backward")) return "Backspace";
+    return inputType.endsWith("Forward") ? "Delete" : void 0;
   }
-  function tagOf3(element) {
-    return element.tagName.toLowerCase();
-  }
-  function mapWords(node, text2, element) {
-    return [...node.childNodes].map((child) => {
-      if (child.nodeType === TEXT_NODE4) return text2(child.nodeValue ?? "");
-      if (!isElement16(child) || isInsideOverlay(child) || isDroppedSubtreeTag(tagOf3(child))) return "";
-      return element(child, tagOf3(child));
-    }).join("");
-  }
-  function inlineMarkup(node) {
-    return mapWords(node, escaped, (child, tag) => {
-      if (tag === "br") return "<br>";
-      const kept2 = tag === "li" ? tag : inlineTagFor(tag);
-      const inner = inlineMarkup(child);
-      return kept2 === null ? inner : "<" + kept2 + ">" + inner + "</" + kept2 + ">";
+  function decideDelete(facts) {
+    if (facts.spansUnits) return { kind: "delete span" };
+    const key = edgeKeyOf(facts.inputType);
+    const edge = edgeDeleteFor({
+      ...key && { key },
+      collapsed: facts.isCollapsed,
+      atBlockStart: facts.atUnitStart,
+      atBlockEnd: facts.atUnitEnd,
+      firstBlock: facts.isFirstUnit,
+      lastBlock: facts.isLastUnit
     });
+    if (edge === EDGE.REFUSE) return REFUSE;
+    if (edge === EDGE.MERGE_PREVIOUS) return { kind: "merge", with: "previous" };
+    return edge === EDGE.MERGE_NEXT ? { kind: "merge", with: "next" } : TYPING;
   }
-  function wordsIn(node) {
-    return mapWords(
-      node,
-      (data) => data.replace(/\s+/g, " "),
-      (child, tag) => {
-        if (tag === "br") return "\n";
-        return isBlockTag(tag) ? "\n" + wordsIn(child) + "\n" : wordsIn(child);
-      }
-    );
+  function decideInput(facts) {
+    const { inputType } = facts;
+    if (facts.isComposing || inputType === "insertCompositionText") return BROWSER;
+    if (!facts.isInSession) return REFUSE;
+    const step = historyIntentFor({ inputType, editing: true });
+    if (step) return { kind: "history", step };
+    const pressed = breakIntentFor({ inputType, shiftKey: facts.isShiftEnter });
+    if (pressed) return { kind: "enter", isLine: pressed === "line" };
+    if (inputType.startsWith("delete")) return decideDelete(facts);
+    if (PLAIN_TEXT_INPUTS.has(inputType)) return { kind: "insert plain" };
+    if (inputType.startsWith("format")) return BROWSER_FORMATS.has(inputType) ? BROWSER : REFUSE;
+    if (TEXT_INPUTS.has(inputType)) return facts.spansUnits ? { kind: "type over" } : TYPING;
+    return inputType.startsWith("insert") ? REFUSE : BROWSER;
   }
-  function versionOf3(element) {
-    return versionOfMarkup(element.innerHTML);
+  function enterFor(facts) {
+    const { tag, isLine, atStart, atEnd } = facts;
+    const isItem2 = tag === "li";
+    const intent = enterIntentFor({
+      shiftKey: isLine,
+      atEnd,
+      inListItem: isItem2,
+      itemEmpty: isItem2 && facts.isEmpty,
+      lastItem: isItem2 && facts.isLastItem,
+      runAllowed: true
+    });
+    return intent === ENTER.SPLIT && atStart && !isWritableBlockTag(tag) ? null : intent;
   }
-  function writtenBlock(element, moved) {
-    return { tag: tagOf3(element), markup: inlineMarkup(element), words: wordsIn(element), moved };
+  function growsEdit(intent) {
+    return intent === ENTER.SIBLING || intent === ENTER.SPLIT || intent === ENTER.END_LIST;
   }
-  function hasWords3(element) {
-    return /[^\s\u200b]/.test(element.textContent);
+  function tailTagFor(tag) {
+    return isWritableBlockTag(tag) ? tag : "p";
   }
-  function createSittingReader(blocks, anchorTag) {
-    const markups = /* @__PURE__ */ new WeakMap();
-    const written = /* @__PURE__ */ new WeakMap();
-    const versions = /* @__PURE__ */ new WeakMap();
-    const forgetTouched = () => {
-      for (const block of blocks.touched()) for (const kept2 of [markups, written, versions]) kept2.delete(block);
-      blocks.settle();
-    };
-    const markupOf = (element) => {
-      const markup = markups.get(element) ?? element.innerHTML;
-      markups.set(element, markup);
-      return markup;
-    };
-    const anchorVersion = () => {
-      if (blocks.isContainer) return NOTHING5;
-      const anchor = blocks.anchor();
-      const version = versions.get(anchor) ?? versionOfMarkup(markupOf(anchor));
-      versions.set(anchor, version);
-      return version;
-    };
-    const writtenOf = ({ element, moved }) => {
-      const known2 = written.get(element);
-      if (known2) return known2;
-      const stored = storedBlock(writtenBlock(element, moved));
-      const now = { stored, bytes: blocksBytes([stored]) };
-      written.set(element, now);
-      return now;
-    };
-    return {
-      read: () => {
-        forgetTouched();
-        const tag = tagOf3(blocks.anchor());
-        return {
-          anchor: anchorVersion(),
-          anchorTagAfter: blocks.isContainer || tag === anchorTag ? null : tag,
-          blocks: blocks.added().flatMap((block) => writtenOf(block).stored ?? []),
-          placement: blocks.placement
-        };
-      },
-      size: () => {
-        forgetTouched();
-        const kept2 = blocks.added().map(writtenOf).filter(({ stored }) => stored !== null);
-        return {
-          blocks: kept2.length,
-          bytes: kept2.reduce((total, { bytes }) => total + bytes, 0),
-          anchorBytes: blocksBytes([anchorVersion()])
-        };
-      },
-      markup: () => {
-        forgetTouched();
-        const stepOf = (element, moved) => ({ tag: tagOf3(element), html: markupOf(element), moved });
-        return {
-          anchor: blocks.isContainer ? null : stepOf(blocks.anchor(), null),
-          blocks: blocks.added().map(({ element, moved }) => stepOf(element, moved))
-        };
-      }
-    };
+  function allowedTypes(facts) {
+    const { blockTag, isItem: isItem2, isLastItem } = facts;
+    const types = BLOCK_TYPES.map(({ tag }) => tag);
+    if (!isWritableBlockTag(blockTag)) return /* @__PURE__ */ new Set();
+    if (!LIST_TAGS5.has(blockTag)) return new Set(types);
+    return new Set(types.filter((tag) => LIST_TAGS5.has(tag) || tag === "p" && isItem2 && isLastItem));
+  }
+  function plainPieces(text2) {
+    return text2.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((piece) => piece.split("\n"));
+  }
+  function isInputMethodKey(event) {
+    return event.isComposing === true || event.keyCode === INPUT_METHOD_KEY_CODE2;
   }
 
   // src/browser/review-layer/editing/block-writes.ts
-  var block_writes_exports = {};
-  __export(block_writes_exports, {
-    addParagraphAfter: () => addParagraphAfter,
-    deleteAdded: () => deleteAdded,
-    deleteItem: () => deleteItem,
-    deleteSpan: () => deleteSpan,
-    ensureLine: () => ensureLine,
-    mergeUnits: () => mergeUnits,
-    placeSplit: () => placeSplit,
-    takeOutEmpty: () => takeOutEmpty,
-    writeBreakIn: () => writeBreakIn,
-    writeEnter: () => writeEnter,
-    writeStep: () => writeStep,
-    writeText: () => writeText3
-  });
   var ELEMENT_NODE16 = 1;
   var TEXT_NODE5 = 3;
   var EDGE_SPACE = { start: /^[ \u00a0]+/, end: /[ \u00a0]+$/ };
@@ -32060,79 +29755,167 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     });
   }
 
-  // src/browser/review-layer/editing/block-types.ts
-  var block_types_exports = {};
-  __export(block_types_exports, {
-    typeStateAt: () => typeStateAt,
-    writeType: () => writeType
-  });
-  var LIST_TAGS6 = /* @__PURE__ */ new Set(["ul", "ol"]);
-  function tagOf4(element) {
-    return element.tagName.toLowerCase();
+  // src/browser/review-layer/editing/edit-record.ts
+  function emptyRunFields() {
+    return { new_blocks: [], anchor_after_html: null, anchor_tag_after: null, placement: null };
   }
-  function typeStateAt({ blocks }, unit) {
-    const block = blocks.blockAt(unit);
-    if (!unit || !block) return { label: OTHER_BLOCK_LABEL, tag: null, allowed: /* @__PURE__ */ new Set() };
-    const blockTag = tagOf4(block);
-    const allowed = allowedTypes({ blockTag, isItem: tagOf4(unit) === "li", isLastItem: !unit.nextElementSibling });
-    return { label: blockTypeLabel(blockTag) ?? OTHER_BLOCK_LABEL, tag: blockTag, allowed };
+  function fieldsOf(sitting, shape) {
+    if (shape !== "run") {
+      const plain = { after: sitting.anchor.text, after_html: sitting.anchor.html };
+      return shape === "cleared" ? { ...plain, ...emptyRunFields() } : plain;
+    }
+    return {
+      ...buildRunAfter(sitting.anchor.html, sitting.blocks),
+      anchor_after_html: sitting.anchor.html,
+      anchor_tag_after: sitting.anchorTagAfter,
+      new_blocks: [...sitting.blocks],
+      placement: sitting.placement
+    };
   }
-  function retag(blocks, block, tag) {
-    const next = swapTag(block, tag) ?? block;
-    blocks.replace(block, next);
+  function beforeOf(item) {
+    return { text: item.before, html: item.before_html };
+  }
+  function committed(item, changes, committedBefore) {
+    const next = committedBefore ? bumpRev(item, changes) : { ...item, ...changes, updated_at: nowIso() };
+    if (!committedBefore && next.after !== null) next.after_history = [...item.after_history, historyEntry(next, next.updated_at)];
+    validateItem(next);
     return next;
   }
-  function wrapInItem(list) {
-    const item = list.ownerDocument.createElement("li");
-    item.append(...list.childNodes);
-    ensureLine(item);
-    list.append(item);
+  function openedEdit(before, origin) {
+    return newItem({ ...origin, kind: KIND.EDIT, state: STATE.DRAFT, before: before.text, before_html: before.html });
   }
-  function takeItemOut(at, list, item) {
-    if (unitsOf(list).length === 1) {
-      const paragraph2 = retag(at.blocks, list, "p");
-      item.replaceWith(...item.childNodes);
-      ensureLine(paragraph2);
-      return paragraph2;
+  function draftEdit(item, sitting, shape) {
+    return { ...item, ...fieldsOf(sitting, shape), updated_at: nowIso() };
+  }
+  function changeTextOf(item, shape) {
+    if (shape === "run") return runChangeText(item);
+    return editChangeText(item.kind, item.before, item.after, item.before_html, item.after_html);
+  }
+  function committedEdit(item, sitting, shape, committedBefore) {
+    const { kind } = verdictOf(sitting, beforeOf(item));
+    if (kind === null) return null;
+    const changes = { ...fieldsOf(sitting, shape), kind, state: STATE.READY };
+    return committed(item, { ...changes, change: changeTextOf({ ...item, ...changes }, shape) }, committedBefore);
+  }
+  function wasCommitted(item) {
+    return !isDraft(item) || item.after_history.length > 0;
+  }
+  function recoveredEdit(item) {
+    if (!isDraft(item) || item.kind !== KIND.EDIT && item.kind !== KIND.FORMAT_ONLY || item.after === null) return null;
+    const committedBefore = wasCommitted(item);
+    const { kind } = verdictOf(sittingIn(item), beforeOf(item));
+    if (kind === null) return committedBefore ? committed(item, { state: STATE.READY }, true) : null;
+    const changed = { ...item, kind };
+    return committed(item, { kind, change: changeTextOf(changed, hasRunFields(item) ? "run" : "plain"), state: STATE.READY }, committedBefore);
+  }
+  function deletedBlock(before, origin, existing) {
+    const change = editChangeText(KIND.DELETE, before.text, null);
+    if (!existing) {
+      const made = { ...origin(), kind: KIND.DELETE, state: STATE.READY, change, before: before.text, before_html: before.html };
+      return committed(newItem(made), {}, false);
     }
-    const paragraph = list.ownerDocument.createElement("p");
-    paragraph.append(...item.childNodes);
-    ensureLine(paragraph);
-    item.remove();
-    at.blocks.touch(list);
-    placeSplit(at, list, paragraph);
-    return paragraph;
+    const gone = hasRunFields(existing) && !isRunRecord(existing) ? emptyRunFields() : {};
+    const changes = { ...gone, kind: KIND.DELETE, change, after: null, after_html: null, state: STATE.READY };
+    return committed(existing, changes, wasCommitted(existing));
   }
-  function writeType(at, unit, tag) {
-    const { blocks, view } = at;
-    const block = blocks.blockAt(unit);
-    if (!block) return;
-    const caret = caretIn(blocks, liveRange(view));
-    write("editing.type", () => {
-      const wasList = LIST_TAGS6.has(tagOf4(block));
-      if (wasList && tag === "p") {
-        const isAlone = unitsOf(block).length === 1;
-        const paragraph = takeItemOut(at, block, unit);
-        if (!isAlone) {
-          caretTo(view, paragraph, 0);
-          return;
-        }
-      } else {
-        const next = retag(blocks, block, tag);
-        if (!wasList && LIST_TAGS6.has(tag)) wrapInItem(next);
+  function isPlaced(item) {
+    if (item.handled_not_on_page) return false;
+    if (item.state === STATE.HANDLED) return true;
+    return isRunRecord(item) && (item.reply?.proofread === true || threadOf(item).some((round) => round.agent.proofread === true));
+  }
+  function letsGoOfBlock(item) {
+    return item.state === STATE.NOT_HANDLED || isPlaced(item);
+  }
+  function isNestedShape(item) {
+    if (hasRunFields(item)) return false;
+    return tokenizeMarkup(item.after_html ?? "").some((token) => token.kind === "tag" && token.tag.kind === "start" && isBlockTag(token.tag.name));
+  }
+
+  // src/browser/review-layer/editing/edit-session.ts
+  var UNCHANGED = { kind: "unchanged" };
+  var REFUSED2 = { kind: "refused" };
+  function createEditSession(options) {
+    const { isNew, start, opened, records } = options;
+    const { id } = options.item;
+    const committedBefore = wasCommitted(options.item);
+    const existing = isNew ? {} : { existing: true };
+    let held = options.item;
+    let written = opened;
+    let tookBack = false;
+    const newest = () => records.current(id) ?? held;
+    const shapeFor = (sitting, item) => shapeOf(sitting, { ...start, hadRunFields: start.hadRunFields || hasRunFields(item) });
+    const draftOf = (sitting, item) => draftEdit(item, sitting, shapeFor(sitting, item));
+    const key = (sitting) => {
+      const item = newest();
+      const isChanged = !isSameSitting(sitting, opened);
+      const takesBack = !isNew && isChanged && item.state === STATE.READY;
+      const givesBack = tookBack && !isChanged && item.state === STATE.DRAFT;
+      if (takesBack) tookBack = true;
+      const state = takesBack ? STATE.DRAFT : givesBack ? STATE.READY : item.state;
+      held = { ...draftOf(sitting, item), state };
+      written = sitting;
+      return records.save(held, "typed", takesBack ? { ...existing, withdrawnFromReady: true } : existing);
+    };
+    const backAtOpening = (sitting, isLeaving) => {
+      if (isSameSitting(sitting, written) || key(sitting) === "saved" || isLeaving) return UNCHANGED;
+      return REFUSED2;
+    };
+    const backAtBefore = (sitting) => {
+      const item = newest();
+      if (isNew) {
+        records.drop(item, "discarded");
+        return UNCHANGED;
       }
-      if (caret) placeCaretIn(blocks, caret, view);
-    });
+      if (!committedBefore || item.state !== STATE.READY && !(tookBack && item.state === STATE.DRAFT)) return UNCHANGED;
+      held = { ...draftOf(sitting, item), state: STATE.READY };
+      return records.save(held, "typed", existing) === "saved" ? UNCHANGED : REFUSED2;
+    };
+    return {
+      id,
+      isNew,
+      item: () => held,
+      key,
+      keyWhileComposing: (sitting) => {
+        held = draftOf(sitting, newest());
+        written = sitting;
+        return records.keep(held);
+      },
+      commit: (sitting, { isLeaving }) => {
+        if (!isNew && isSameSitting(sitting, opened)) return backAtOpening(sitting, isLeaving);
+        const item = newest();
+        const committed2 = committedEdit(item, sitting, shapeFor(sitting, item), committedBefore);
+        if (!committed2) return backAtBefore(sitting);
+        const post = isLeaving ? {} : { immediate: "ready" };
+        const kept2 = isLeaving ? records.save(committed2, "committed", post) : records.saveNow(committed2, "committed", post);
+        if (kept2 === "refused") {
+          if (!isLeaving) key(sitting);
+          return REFUSED2;
+        }
+        held = committed2;
+        return { kind: "committed", item: committed2 };
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-words.ts
+  var LABEL_EDITING = "Editing";
+  var HINT_FINISH = "Cmd-Enter or Esc to finish";
+  var HINT_EDIT_STATE = "Click + Write here to add text. Esc to finish.";
+  var INSERT_LINE_LABEL = "+ Write here";
+  var DELETE_BLOCK_LABEL = "Delete block";
+  var DELETE_ITEM_LABEL = "Delete item";
+  var PLACEHOLDER = "Start writing";
+  var CEILING_WARN = "This edit is getting long. Press Esc to send it. Once the agent places it, you can keep writing.";
+  var CEILING_FULL = "This edit is full. Press Esc to send it. Once the agent places it, you can keep writing.";
+  var UNDO_ALREADY_TAKEN_BACK = "You already took this change back. The agent has been asked to remove it from the source.";
+  var WORDS_SAID = 6;
+  var WRITING_AT_START = "Writing at the start of the page";
+  var SENT = "Sent to the agent";
+  function writingAfter(blockWords2) {
+    return "Writing after: " + blockWords2;
   }
 
   // src/browser/review-layer/editing/format-words.ts
-  var format_words_exports = {};
-  __export(format_words_exports, {
-    EDITABLE_ATTRS: () => EDITABLE_ATTRS,
-    makeEditable: () => makeEditable,
-    prepareCommands: () => prepareCommands,
-    writeFormat: () => writeFormat
-  });
   var EDITABLE_ATTRS = {
     contenteditable: "true",
     spellcheck: "false",
@@ -32144,13 +29927,20 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var STYLE_PROPERTY = { bold: "font-weight", italic: "font-style" };
   var SAYS_NOT = { bold: isNotBoldWeight, italic: isNotItalicStyle };
   function makeEditable(element, options) {
-    const attributes = { ...EDITABLE_ATTRS, ...options.isRunHost && { [EDIT_HOST_ATTR]: "true" } };
-    const before = Object.keys(attributes).map((name) => [name, element.getAttribute(name)]);
+    const { isRunHost, movedFrom } = options;
+    const attributes = { ...EDITABLE_ATTRS, ...isRunHost && { [EDIT_HOST_ATTR]: "true" } };
+    const pagesOwn = (name, ours) => {
+      const worn = element.getAttribute(name);
+      return movedFrom && worn === ours ? movedFrom.before.get(name) ?? null : worn;
+    };
+    const before = new Map(Object.entries(attributes).map(([name, ours]) => [name, pagesOwn(name, ours)]));
+    if (movedFrom && movedFrom.element !== element) movedFrom.restore();
     write("editing.enter", () => {
       for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
     });
     return {
       element,
+      before,
       restore: () => {
         write("editing.leave", () => {
           for (const [name, value] of before) {
@@ -32255,24 +30045,553 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return { command, applied, intent };
   }
 
-  // lahe-register:src/browser/review-layer/editing/edit-records.ts
-  var converted33 = Object.assign({}, edit_records_exports, edit_session_exports, edit_record_exports, run_fields_exports, moved_words_exports, size_limit_exports, draft_clock_exports, edit_origin_exports, record_finder_exports, take_back_exports, key_rules_exports, step_history_exports, open_blocks_exports, edit_caret_exports, block_reading_exports, block_writes_exports, block_types_exports, format_words_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.editRules = converted33;
+  // src/browser/review-layer/editing/input-target.ts
+  var ELEMENT_NODE18 = 1;
+  var TEXT_NODE6 = 3;
+  function shownNodeAt(container, index, onward) {
+    let node = container.nodeType === ELEMENT_NODE18 ? container.childNodes[index] ?? null : container;
+    while (node?.nodeType === TEXT_NODE6 && !/\S/.test(node.nodeValue ?? "")) node = node[onward];
+    return node;
+  }
+  function plainTextOf2(transfer) {
+    return transfer?.getData("text/plain") ?? "";
+  }
+  function pointIn(page, { clientX, clientY }) {
+    const from = page;
+    if (from.caretRangeFromPoint) return from.caretRangeFromPoint(clientX, clientY);
+    const at = from.caretPositionFromPoint?.(clientX, clientY);
+    return at ? { startContainer: at.offsetNode, startOffset: at.offset } : null;
+  }
+  function createInputTarget(view, blocks, { unitAt, unitBeside }) {
+    const holds = (node) => blocks.blockAt(node) !== null;
+    const isWithin = ({ startContainer, endContainer }) => holds(startContainer) && holds(endContainer);
+    const covers2 = ({ startContainer, startOffset, endContainer, endOffset }) => (holds(startContainer) || holds(shownNodeAt(startContainer, startOffset, "nextSibling"))) && (holds(endContainer) || holds(shownNodeAt(endContainer, endOffset - 1, "previousSibling")));
+    const targetOf = (event) => event.getTargetRanges()[0] ?? liveRange(view);
+    const factsOf2 = (event, pressed) => {
+      const range = liveRange(view);
+      const target = targetOf(event);
+      const isInside2 = range !== null && target !== null && isWithin(range) && (range.collapsed ? isWithin(target) : covers2(target));
+      const unit = isInside2 ? unitAt(range.startContainer) : null;
+      const last2 = isInside2 ? unitAt(range.endContainer) : null;
+      const facts = { ...pressed, inputType: event.inputType, isCollapsed: range?.collapsed ?? true };
+      if (!isInside2 || !unit || !last2) {
+        return { ...facts, isInSession: false, spansUnits: false, atUnitStart: false, atUnitEnd: false, isFirstUnit: true, isLastUnit: true };
+      }
+      return {
+        ...facts,
+        isInSession: true,
+        spansUnits: last2 !== unit || !isWithin(target),
+        atUnitStart: isAtStart(range, unit),
+        atUnitEnd: isAtEnd(range, unit),
+        isFirstUnit: !unitBeside(unit, "previous"),
+        isLastUnit: !unitBeside(unit, "next")
+      };
+    };
+    return { isWithin, startOf: (event) => targetOf(event)?.startContainer ?? null, factsOf: factsOf2 };
+  }
 
-  // src/browser/review-layer/editing/edit-bar.ts
-  var edit_bar_exports = {};
-  __export(edit_bar_exports, {
-    createEditBar: () => createEditBar
-  });
+  // src/browser/review-layer/editing/page-caret.ts
+  function isNode4(value) {
+    return typeof value === "object" && value !== null && "nodeType" in value;
+  }
+  function isFocusable(element) {
+    return element !== null && "focus" in element;
+  }
+  function isOnPage2({ startContainer, startOffset }, page) {
+    const element = startContainer instanceof Element ? startContainer : startContainer.parentElement;
+    const isBesideOverlay = isInsideOverlay(startContainer.childNodes[startOffset] ?? null);
+    return page.body.contains(element) && !isInsideOverlay(element) && !isBesideOverlay;
+  }
+  function createPageCaret(view) {
+    let last2 = null;
+    return {
+      note: () => {
+        const range = view && liveRange(view);
+        if (range && isOnPage2(range, view.document)) last2 = range.cloneRange();
+      },
+      last: () => last2
+    };
+  }
+
+  // src/browser/review-layer/editing/step-history.ts
+  var SESSION_HISTORY_MAX = 100;
+  var SESSION_HISTORY_MAX_CHARS = 4e6;
+  var TYPING_BURST_IDLE_MS = 1e3;
+  function stringsOf2({ anchor, blocks }) {
+    return [...anchor ? [anchor] : [], ...blocks].map(({ html }) => html);
+  }
+  function createStepHistory(options) {
+    const { clock, take, put } = options;
+    const undoable = [];
+    const redoable = [];
+    const holders = /* @__PURE__ */ new Map();
+    let chars = 0;
+    let burst = null;
+    const hold = (step) => {
+      for (const html of stringsOf2(step)) {
+        const held = holders.get(html) ?? 0;
+        if (held === 0) chars += html.length;
+        holders.set(html, held + 1);
+      }
+    };
+    const letGo3 = (step) => {
+      for (const html of step ? stringsOf2(step) : []) {
+        const held = holders.get(html) ?? 0;
+        if (held > 1) {
+          holders.set(html, held - 1);
+          continue;
+        }
+        holders.delete(html);
+        chars -= html.length;
+      }
+    };
+    const endBurst = () => {
+      if (burst !== null) clock.clearTimeout(burst);
+      burst = null;
+    };
+    const add = () => {
+      const step = take();
+      hold(step);
+      undoable.push(step);
+      for (const undone of redoable.splice(0)) letGo3(undone);
+      while (undoable.length > 1 && (undoable.length > SESSION_HISTORY_MAX || chars > SESSION_HISTORY_MAX_CHARS)) {
+        letGo3(undoable.shift());
+      }
+    };
+    const walk = (from, to) => {
+      endBurst();
+      const target = from.pop();
+      if (!target) return false;
+      const now = take();
+      hold(now);
+      to.push(now);
+      letGo3(target);
+      put(target);
+      return true;
+    };
+    return {
+      change: () => {
+        endBurst();
+        add();
+      },
+      key: () => {
+        if (burst === null) add();
+        else clock.clearTimeout(burst);
+        burst = clock.setTimeout(() => {
+          burst = null;
+        }, TYPING_BURST_IDLE_MS);
+      },
+      endBurst,
+      undo: () => walk(undoable, redoable),
+      redo: () => walk(redoable, undoable),
+      report: () => ({ undo: undoable.length, redo: redoable.length, chars })
+    };
+  }
+
+  // src/browser/review-layer/editing/open-edit.ts
+  function onPageOnly(handle) {
+    return (event) => {
+      if (!isInsideOverlay(isNode4(event.target) ? event.target : null)) handle(event);
+    };
+  }
+  function pageBlockOf({ startContainer }) {
+    const element = startContainer instanceof Element ? startContainer : startContainer.parentElement;
+    return blockFor(element) ?? element;
+  }
+  function bytesOf(words2) {
+    return new TextEncoder().encode(words2).length;
+  }
+  function createOpenEdit(options) {
+    const { host, session, blocks, reader, kind } = options;
+    const { view } = host;
+    const { unitAt, unitBeside } = kind.units;
+    const at = { blocks, view, anchorBefore: session.item().before };
+    let editable = makeEditable(options.element, { isRunHost: kind.isRunHost });
+    let handles = [];
+    let unprotected = /* @__PURE__ */ new Set();
+    let stray = null;
+    let kept2 = null;
+    let keptUnit = null;
+    let isComposing = false;
+    let isFormatting = false;
+    let isShiftEnter = false;
+    const history = createStepHistory({
+      clock: host.clock,
+      take: () => ({ caret: caretIn(blocks, liveRange(view)), ...reader.markup() }),
+      put: (step) => {
+        writeStep(at, reader.markup(), step);
+      }
+    });
+    const holds = (node) => blocks.blockAt(node) !== null;
+    const target = createInputTarget(view, blocks, kind.units);
+    const caret = () => {
+      const range = liveRange(view);
+      return range && holds(range.startContainer) ? range : null;
+    };
+    const caretUnit = () => unitAt(caret()?.startContainer ?? null) ?? (keptUnit?.isConnected ? keptUnit : null);
+    const focus = () => {
+      const back = (caret() ?? kept2)?.cloneRange();
+      if (isFocusable(editable.element)) editable.element.focus({ preventScroll: true });
+      if (back && holds(back.startContainer)) select(view, back);
+    };
+    const hasLostFocus = () => {
+      if (!editable.element.isConnected) return false;
+      const { activeElement, body, documentElement } = view.document;
+      if (activeElement === editable.element) return false;
+      return activeElement === null || activeElement === body || activeElement === documentElement;
+    };
+    const takeFocusBack = () => {
+      focus();
+      const back = caret();
+      if (back) caretTo(view, back.endContainer, back.endOffset);
+      else caretToEnd2(view, blocks.all().at(-1) ?? blocks.anchor());
+    };
+    const touchSelected = () => {
+      const range = liveRange(view);
+      const first = unitAt(range?.startContainer ?? null);
+      const last2 = unitAt(range?.endContainer ?? null);
+      if (!first || !last2) {
+        blocks.touchAll();
+        return;
+      }
+      const between = first === last2 ? [] : blocks.unitsBetween(first, last2);
+      for (const unit of [first, last2, ...between]) blocks.touch(unit);
+    };
+    const noteUnprotected = () => {
+      for (const block of blocks.touched()) unprotected.add(block);
+    };
+    const protectChanges = () => {
+      noteUnprotected();
+      const changed = unprotected;
+      unprotected = /* @__PURE__ */ new Set();
+      snapshotAfterTyping(editable.element, () => changed);
+    };
+    const size = () => {
+      noteUnprotected();
+      return reader.size();
+    };
+    const afterWrite = () => {
+      protectChanges();
+      kind.save(true);
+      host.changed();
+    };
+    const movingAnchor = (change) => {
+      const was = blocks.anchor();
+      const result = change();
+      if (blocks.anchor() !== was) rebindTo(blocks.anchor());
+      host.noteCaret();
+      host.moved();
+      return result;
+    };
+    const walkHistory = (step) => {
+      if (movingAnchor(step === HISTORY.UNDO ? history.undo : history.redo)) afterWrite();
+    };
+    const join = (side) => {
+      const unit = unitAt(liveRange(view)?.startContainer ?? null);
+      const beside2 = unit && unitBeside(unit, side);
+      if (!beside2) return;
+      history.change();
+      if (side === "previous") mergeUnits(at, beside2, unit);
+      else mergeUnits(at, unit, beside2);
+      afterWrite();
+    };
+    const typeOver = (words2) => {
+      const range = liveRange(view);
+      if (!range) return;
+      history.change();
+      deleteSpan(at, range);
+      const left = liveRange(view);
+      if (words2 && left) writeText3(at, left, words2);
+      afterWrite();
+    };
+    const writeLines = (lines) => lines.every((line, index) => {
+      const range = liveRange(view);
+      if (range && index > 0) kind.breakAt(range, true);
+      if (!line) return true;
+      if (!kind.allows({ blocks: 0, bytes: bytesOf(line) })) return false;
+      const end = liveRange(view);
+      if (end) writeText3(at, end, line);
+      return true;
+    });
+    const insertPlain = (text2) => {
+      const range = liveRange(view);
+      if (!range) return;
+      history.change();
+      if (!range.collapsed) kind.clear(range);
+      plainPieces(text2).every((lines, index) => {
+        if (index > 0) {
+          if (!kind.allows({ blocks: 1, bytes: 0 })) return false;
+          const end = liveRange(view);
+          if (end) kind.breakAt(end, false);
+        }
+        return writeLines(lines);
+      });
+      afterWrite();
+    };
+    const beforeInput = (event) => {
+      host.reveal();
+      const facts = target.factsOf(event, { isComposing, isShiftEnter });
+      const decision = decideInput(facts);
+      const words2 = event.data ?? "";
+      if (decision.kind === "browser") {
+        const isOwnFormat = facts.inputType.startsWith("format") && !isComposing && !isFormatting;
+        if (isOwnFormat && !facts.isCollapsed) history.change();
+        return;
+      }
+      const isTyped = decision.kind === "typing" || decision.kind === "type over";
+      const isFull = isTyped && words2 !== "" && !kind.allows({ blocks: 0, bytes: bytesOf(words2) });
+      if (decision.kind === "typing" && !isFull) {
+        history.key();
+        blocks.touch(target.startOf(event));
+        return;
+      }
+      event.preventDefault();
+      if (isFull) return;
+      switch (decision.kind) {
+        case "typing":
+        case "refuse":
+          return;
+        case "history":
+          walkHistory(decision.step);
+          return;
+        case "enter": {
+          const range = liveRange(view);
+          if (range) kind.enter(range, decision.isLine);
+          return;
+        }
+        case "merge":
+          join(decision.with);
+          return;
+        case "delete span":
+          typeOver("");
+          return;
+        case "type over":
+          typeOver(words2);
+          return;
+        case "insert plain":
+          insertPlain(plainTextOf2(event.dataTransfer) || words2);
+      }
+    };
+    const input = (event) => {
+      host.reveal();
+      if (isFormatting) return;
+      touchSelected();
+      if (isComposing) {
+        session.keyWhileComposing(reader.read());
+        return;
+      }
+      const range = caret();
+      if (range && event.inputType === "insertText" && event.data === " " && kind.shortcut(range)) return;
+      kind.save(false);
+      unprotected.clear();
+      host.changed();
+    };
+    const paste = (event) => {
+      host.reveal();
+      event.preventDefault();
+      const text2 = plainTextOf2(event.clipboardData);
+      const range = liveRange(view);
+      if (text2 && range && target.isWithin(range)) insertPlain(text2);
+    };
+    const drop = (event) => {
+      event.preventDefault();
+      const text2 = plainTextOf2(event.dataTransfer);
+      const point = pointIn(view.document, event);
+      if (!text2 || !point || !holds(point.startContainer)) return;
+      caretTo(view, point.startContainer, point.startOffset);
+      insertPlain(text2);
+    };
+    const cut2 = (event) => {
+      const range = liveRange(view);
+      if (!range || !target.isWithin(range)) event.preventDefault();
+    };
+    const compositionStart = () => {
+      const range = liveRange(view);
+      const block = range && !holds(range.startContainer) ? pageBlockOf(range) : null;
+      if (block) {
+        stray = { block, html: block.innerHTML };
+        return;
+      }
+      history.key();
+      isComposing = true;
+    };
+    const compositionEnd = () => {
+      if (stray) {
+        const { block, html } = stray;
+        stray = null;
+        write("editing.stray_composition", () => {
+          block.innerHTML = html;
+        });
+        host.end();
+        return;
+      }
+      isComposing = false;
+      touchSelected();
+      protectChanges();
+      kind.save(false);
+      host.changed();
+    };
+    const release2 = () => {
+      for (const handle of handles) handle.off();
+      handles = [];
+    };
+    const listen = () => {
+      release2();
+      const { element } = editable;
+      const { EDITING: EDITING2 } = GROUP;
+      handles = [
+        on(element, "beforeinput", onPageOnly(beforeInput), false, EDITING2),
+        on(element, "input", onPageOnly(input), false, EDITING2),
+        on(element, "paste", onPageOnly(paste), false, EDITING2),
+        on(element, "drop", onPageOnly(drop), false, EDITING2),
+        on(element, "cut", onPageOnly(cut2), false, EDITING2),
+        on(element, "compositionstart", onPageOnly(compositionStart), false, EDITING2),
+        on(element, "compositionend", onPageOnly(compositionEnd), false, EDITING2)
+      ];
+    };
+    listen();
+    return {
+      at,
+      history,
+      host: () => editable.element,
+      block: blocks.anchor,
+      blocks: blocks.all,
+      holds,
+      caret,
+      caretUnit,
+      caretNoted: (range) => {
+        const unit = unitAt(range?.startContainer ?? null);
+        if (!unit) return;
+        kept2 = range;
+        keptUnit = unit;
+      },
+      focus,
+      size,
+      afterWrite,
+      movingAnchor,
+      keydown: (event) => {
+        isShiftEnter = event.key === "Enter" && event.shiftKey;
+        if (isComposing) compositionEnd();
+        if (hasLostFocus() && !event.metaKey && !event.ctrlKey) takeFocusBack();
+        const { code, key, metaKey, ctrlKey, altKey, shiftKey } = event;
+        const step = historyIntentFor({ code, key, metaKey, ctrlKey, altKey, shiftKey, editing: true, platform: host.platform });
+        const isTab = key === "Tab" && !shiftKey && !metaKey && !ctrlKey;
+        if (step) walkHistory(step);
+        else if (isTab) host.toBar();
+        else if (!kind.keydown(event)) return false;
+        event.preventDefault();
+        return true;
+      },
+      format: (command) => {
+        const range = liveRange(view);
+        if (range && !range.collapsed) history.change();
+        touchSelected();
+        isFormatting = true;
+        try {
+          return writeFormat(view, caretUnit() ?? blocks.anchor(), command);
+        } finally {
+          isFormatting = false;
+          touchSelected();
+          afterWrite();
+        }
+      },
+      moveTo: (element) => {
+        const built = protectedBlocks();
+        if (!built && element === blocks.anchor()) return false;
+        if (built) blocks.adopt(built.anchor, built.run);
+        else blocks.adopt(blocks.isContainer ? blocks.anchor() : element, blocks.added().map((own) => own.element));
+        const next = kind.editable();
+        if (next && (next !== editable.element || kind.isRunHost && !next.hasAttribute(EDIT_HOST_ATTR))) {
+          editable = makeEditable(next, { isRunHost: kind.isRunHost, movedFrom: editable });
+          listen();
+        }
+        host.moved();
+        host.changed();
+        return true;
+      },
+      rebind: listen,
+      giveBack: () => {
+        attemptEach(history.endBurst, release2, editable.restore);
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/cell-edit.ts
+  function openCellEdit(options) {
+    const { host, records, item, isNew, block } = options;
+    const blocks = createOpenBlocks({ anchor: block, placement: PLACEMENT.AFTER_ANCHOR, added: [] });
+    const reader = createSittingReader(blocks, block.tagName.toLowerCase());
+    const session = createEditSession({
+      item,
+      isNew,
+      start: {
+        before: { text: item.before, html: item.before_html },
+        anchorTag: "",
+        isContainer: false,
+        hadRunFields: false,
+        hasUnseenRun: false
+      },
+      opened: reader.read(),
+      records
+    });
+    const breakAt = (range, isLine) => {
+      writeBreakIn(blocks.anchor(), range, isLine, host.view);
+      blocks.touchAll();
+    };
+    const edit = createOpenEdit({
+      host,
+      session,
+      blocks,
+      reader,
+      element: block,
+      kind: {
+        isRunHost: false,
+        editable: blocks.anchor,
+        units: { unitAt: blocks.blockAt, unitBeside: () => null },
+        allows: () => true,
+        clear: () => void 0,
+        enter: (range, isLine) => {
+          edit.history.change();
+          breakAt(range, isLine);
+          edit.afterWrite();
+        },
+        breakAt,
+        save: () => {
+          session.key(reader.read());
+        },
+        shortcut: () => false,
+        keydown: () => false
+      }
+    });
+    attempt3(() => {
+      mark(block, { reason: "edit", item: item.id });
+    }, void 0);
+    return {
+      ...edit,
+      session,
+      begin: () => {
+        host.say(writingAfter(firstWords(block.textContent, WORDS_SAID)));
+        edit.focus();
+      },
+      changed: blocks.all,
+      keyup: () => void 0,
+      setType: () => false,
+      removeAtCaret: () => false,
+      writeAfter: () => void 0,
+      bar: () => ({ mode: "legacy", type: null, remove: "block", notice: null }),
+      blankUnit: () => null,
+      flush: () => void 0,
+      leave: ({ isLeaving }) => {
+        const outcome = session.commit(reader.read(), { isLeaving });
+        if (outcome.kind !== "refused" || isLeaving) edit.giveBack();
+        return outcome;
+      },
+      drop: edit.giveBack,
+      report: () => ({ mode: "legacy" })
+    };
+  }
 
   // src/browser/review-layer/editing/edit-styles.ts
-  var edit_styles_exports = {};
-  __export(edit_styles_exports, {
-    BAR_CLASS: () => BAR_CLASS,
-    EDIT_STYLE: () => EDIT_STYLE,
-    FRAME_CLASS: () => FRAME_CLASS
-  });
   var FRAME_CLASS = "lahe-edit-frame";
   var BAR_CLASS = "lahe-edit-bar";
   var ACCENT = "#3c56a5";
@@ -32415,10 +30734,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   ].join("\n");
 
   // src/browser/review-layer/editing/type-menu.ts
-  var type_menu_exports = {};
-  __export(type_menu_exports, {
-    createTypeMenu: () => createTypeMenu
-  });
   var MENU_UP = "lahe-edit-bar__menu--up";
   var MARGIN_BELOW = 8;
   function createTypeMenu(options) {
@@ -32492,9 +30807,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
         event.preventDefault();
         open3(event.key === "ArrowUp" ? rows.length - 1 : 0);
-      } else if (event.key === "Escape" || event.key === "Tab" && event.shiftKey) {
-        event.preventDefault();
-        backToText();
       }
     });
     list.addEventListener("keydown", (event) => {
@@ -32539,6 +30851,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/editing/edit-bar.ts
+  var BUTTON_CLASS = "lahe-edit-bar__btn";
   function plainRect(element) {
     const { x, y, width, height } = element.getBoundingClientRect();
     return { x, y, width, height, cx: x + width / 2, cy: y + height / 2 };
@@ -32565,7 +30878,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const button = (command, words2, press) => {
       const made = page.createElement("button");
       made.type = "button";
-      made.className = "lahe-edit-bar__btn";
+      made.className = BUTTON_CLASS;
       made.setAttribute("data-lahe-command", command);
       made.textContent = words2;
       made.addEventListener("click", press);
@@ -32596,6 +30909,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     node.append(label, firstSep, typeWrap, typeSep, ...formats, remove, lastSep, hint);
     node.addEventListener("mousedown", (event) => {
       event.preventDefault();
+    });
+    const firstControl2 = () => [...node.querySelectorAll("." + BUTTON_CLASS)].find((each) => !each.disabled && each.offsetParent !== null) ?? null;
+    node.addEventListener("keydown", (event) => {
+      const isBackOut = event.key === "Tab" && event.shiftKey && event.target === firstControl2();
+      if (event.key !== "Escape" && !isBackOut) return;
+      event.preventDefault();
+      menu.close();
+      actions.backToText();
     });
     const isShowing = () => node.style.display !== "none";
     return {
@@ -32633,9 +30954,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       },
       focusFirst: () => {
-        if (menu.button.disabled) return false;
+        const first = firstControl2();
+        if (!first) return false;
         actions.keepCaret();
-        menu.button.focus();
+        first.focus();
         return true;
       },
       isMenuOpen: menu.isOpen,
@@ -32683,16 +31005,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/editing/bar-place.ts
-  var bar_place_exports = {};
-  __export(bar_place_exports, {
-    BAR_GAP: () => BAR_GAP,
-    BAR_ROOM: () => BAR_ROOM,
-    FRAME_PAD: () => FRAME_PAD,
-    LINE_HALF: () => LINE_HALF,
-    barSpotFor: () => barSpotFor,
-    roomWanted: () => roomWanted,
-    scrollToReveal: () => scrollToReveal
-  });
   var BAR_ROOM = 40;
   var BAR_GAP = 4;
   var FRAME_PAD = 6;
@@ -32727,18 +31039,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/editing/nearby-text.ts
-  var nearby_text_exports = {};
-  __export(nearby_text_exports, {
-    TEXTS_LOOKED_AT: () => TEXTS_LOOKED_AT,
-    caretLine: () => caretLine,
-    textBottomAbove: () => textBottomAbove,
-    textTopBelow: () => textTopBelow
-  });
   var TEXTS_LOOKED_AT = 200;
   var SHOW_TEXT2 = 4;
-  var ELEMENT_NODE18 = 1;
+  var ELEMENT_NODE19 = 1;
   function isElement19(node) {
-    return node.nodeType === ELEMENT_NODE18;
+    return node.nodeType === ELEMENT_NODE19;
   }
   function boxesOf(text2) {
     const parent = text2.parentElement;
@@ -32796,53 +31101,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return box2 && (box2.height || box2.width) ? { top: box2.top, bottom: box2.bottom } : null;
   }
 
-  // src/browser/review-layer/editing/page-room.ts
-  var page_room_exports = {};
-  __export(page_room_exports, {
-    createPageRoom: () => createPageRoom
-  });
-  function createPageRoom(options) {
-    const { window: view, document: page, highlights, listeners: listeners2 } = options;
-    let shrinking = null;
-    const stop = () => {
-      shrinking?.off();
-      shrinking = null;
-    };
-    const stillNeeded = () => {
-      const scroller = page.scrollingElement ?? page.documentElement;
-      const room = highlights.pageRoom();
-      const reach = view.scrollY + (view.innerHeight || scroller.clientHeight);
-      return Math.max(0, Math.min(room, Math.ceil(reach - (scroller.scrollHeight - room))));
-    };
-    const shrink = () => {
-      const need = stillNeeded();
-      if (need !== highlights.pageRoom()) highlights.setPageRoom(need);
-      if (!need) stop();
-    };
-    return {
-      keep: () => {
-        stop();
-        const want = roomWanted(view.innerHeight);
-        if (highlights.pageRoom() !== want) highlights.setPageRoom(want);
-      },
-      release: () => {
-        if (!highlights.pageRoom()) return;
-        shrink();
-        if (highlights.pageRoom() && !shrinking) shrinking = listeners2.on(view, "scroll", shrink, { passive: true }, GROUP.EDITING);
-      },
-      drop: () => {
-        stop();
-        if (highlights.pageRoom()) highlights.setPageRoom(0);
-      }
-    };
-  }
-
   // src/browser/review-layer/editing/edit-frame.ts
-  var edit_frame_exports = {};
-  __export(edit_frame_exports, {
-    createEditFrame: () => createEditFrame,
-    railRoom: () => railRoom
-  });
   var STATE_BAR_TOP = "12px";
   var SIDE_MARGIN2 = 8;
   function railRoom(surface, view) {
@@ -32883,7 +31142,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return null;
   }
   function createEditFrame(options) {
-    const { document: page, window: view, surface, bar, room, subject } = options;
+    const { document: page, window: view, surface, bar, room, subject, placed } = options;
     const node = page.createElement("div");
     node.className = FRAME_CLASS;
     node.style.display = "none";
@@ -32990,30 +31249,30 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       const got = subject();
       if (got) placeAround(got);
       else placeStateBar();
+      placed();
     };
     const tick = () => {
-      loop = null;
-      if (!isShown5) return;
-      if (isDirty || hasMoved()) place2();
-      loop = view.requestAnimationFrame(tick);
+      loop = isShown5 ? view.requestAnimationFrame(tick) : null;
+      if (isShown5 && (isDirty || hasMoved())) place2();
     };
     const hide = () => {
       isShown5 = false;
       isRevealing = false;
       watch = null;
       extent = null;
-      if (loop !== null) view.cancelAnimationFrame(loop);
-      loop = null;
-      room.release();
-      bar.closeMenu(false);
       node.style.display = "none";
+      bar.closeMenu(false);
       bar.hide();
+      room.release();
+      const waiting = loop;
+      loop = null;
+      if (waiting !== null) view.cancelAnimationFrame(waiting);
     };
     return {
       show: () => {
         isShown5 = true;
-        place2();
         loop ??= view.requestAnimationFrame(tick);
+        place2();
       },
       hide,
       changed: (request) => {
@@ -33033,19 +31292,51 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
+  // src/browser/review-layer/editing/page-room.ts
+  function createPageRoom(options) {
+    const { window: view, document: page, highlights, listeners: listeners2 } = options;
+    let shrinking = null;
+    const stop = () => {
+      shrinking?.off();
+      shrinking = null;
+    };
+    const stillNeeded = () => {
+      const scroller = page.scrollingElement ?? page.documentElement;
+      const room = highlights.pageRoom();
+      const reach = view.scrollY + (view.innerHeight || scroller.clientHeight);
+      return Math.max(0, Math.min(room, Math.ceil(reach - (scroller.scrollHeight - room))));
+    };
+    const shrink = () => {
+      const need = stillNeeded();
+      if (need !== highlights.pageRoom()) highlights.setPageRoom(need);
+      if (!need) stop();
+    };
+    return {
+      keep: () => {
+        stop();
+        const want = roomWanted(view.innerHeight);
+        if (highlights.pageRoom() !== want) highlights.setPageRoom(want);
+      },
+      release: () => {
+        if (!highlights.pageRoom()) return;
+        shrink();
+        if (highlights.pageRoom() && !shrinking) shrinking = listeners2.on(view, "scroll", shrink, { passive: true }, GROUP.EDITING);
+      },
+      drop: () => {
+        stop();
+        if (highlights.pageRoom()) highlights.setPageRoom(0);
+      }
+    };
+  }
+
   // src/browser/review-layer/editing/gap-finder.ts
-  var gap_finder_exports = {};
-  __export(gap_finder_exports, {
-    LINE_SLACK: () => LINE_SLACK,
-    gapAt: () => gapAt
-  });
   var LINE_SLACK = 10;
   var STEP = 6;
   var COLUMNS = [0, -20, 20, -40, 40];
   var COLUMN_REACH = 40;
   var BELOW_REACH = 64;
   var BELOW_LINE = 14;
-  var LIST_TAGS7 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var LIST_TAGS6 = /* @__PURE__ */ new Set(["ul", "ol"]);
   function leafAfter(body, from) {
     return leavesAfter(body, from, 1)[0] ?? null;
   }
@@ -33061,7 +31352,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     let nearest2 = null;
     for (let at = hit2; at && at !== body; at = at.parentElement) {
       const tag = at.tagName.toLowerCase();
-      if (LIST_TAGS7.has(tag)) list = at;
+      if (LIST_TAGS6.has(tag)) list = at;
       if (!nearest2 && isBlockTag(tag)) nearest2 = at;
     }
     return list ?? nearest2;
@@ -33116,10 +31407,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/editing/write-here-line.ts
-  var write_here_line_exports = {};
-  __export(write_here_line_exports, {
-    createWriteHereLine: () => createWriteHereLine
-  });
   var SHOWN3 = "data-lahe-show";
   var EDGE2 = 8;
   var SHORTEST = 40;
@@ -33275,51 +31562,53 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // src/browser/review-layer/editing/writing-aids.ts
-  var writing_aids_exports = {};
-  __export(writing_aids_exports, {
-    createWritingAids: () => createWritingAids
-  });
   var SAID_KEPT = 50;
   function createWritingAids(options) {
     const { document: page, window: view, surface } = options;
     const announced = [];
     let live = null;
     let empty = null;
-    const drawn = (kept2, className, fill3) => {
+    let blank = null;
+    const attach2 = (node) => {
       const root = surface();
-      if (kept2 || !root) return kept2;
-      const made = page.createElement("div");
-      made.className = className;
-      markChrome(made);
-      fill3(made);
-      root.append(made);
-      return made;
+      if (root && node.getRootNode() !== root) root.append(node);
     };
-    const hidePlaceholder = () => {
-      if (empty) empty.style.display = "none";
+    const drawn = (kept2, className, fill3) => {
+      const node = kept2 ?? page.createElement("div");
+      if (!kept2) {
+        node.className = className;
+        markChrome(node);
+        fill3(node);
+      }
+      attach2(node);
+      return node;
+    };
+    const placeOver = (unit) => {
+      empty = drawn(empty, "lahe-edit-placeholder", (node) => {
+        node.setAttribute("aria-hidden", "true");
+        node.textContent = PLACEHOLDER;
+      });
+      const box2 = unit.getBoundingClientRect();
+      const type = view.getComputedStyle(unit);
+      Object.assign(empty.style, {
+        top: String(box2.top) + "px",
+        left: String(box2.left + (parseFloat(type.paddingLeft) || 0)) + "px",
+        height: String(box2.height) + "px",
+        fontSize: type.fontSize,
+        lineHeight: type.lineHeight,
+        fontFamily: type.fontFamily,
+        display: "block"
+      });
     };
     return {
       placeholderOn: (unit) => {
-        if (!unit) {
-          hidePlaceholder();
-          return;
-        }
-        empty = drawn(empty, "lahe-edit-placeholder", (node) => {
-          node.setAttribute("aria-hidden", "true");
-          node.textContent = PLACEHOLDER;
-        });
-        if (!empty) return;
-        const box2 = unit.getBoundingClientRect();
-        const type = view.getComputedStyle(unit);
-        Object.assign(empty.style, {
-          top: String(box2.top) + "px",
-          left: String(box2.left + (parseFloat(type.paddingLeft) || 0)) + "px",
-          height: String(box2.height) + "px",
-          fontSize: type.fontSize,
-          lineHeight: type.lineHeight,
-          fontFamily: type.fontFamily,
-          display: "block"
-        });
+        blank = unit;
+        if (unit) placeOver(unit);
+        else if (empty) empty.style.display = "none";
+      },
+      follow: () => {
+        if (live) attach2(live);
+        if (blank?.isConnected) placeOver(blank);
       },
       say: (words2) => {
         announced.push(words2);
@@ -33328,7 +31617,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           node.setAttribute("role", "status");
           node.setAttribute("aria-live", "polite");
         });
-        if (!live) return;
         live.textContent = "";
         live.textContent = words2;
       },
@@ -33337,6 +31625,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         empty?.remove();
         live = null;
         empty = null;
+        blank = null;
       },
       placeholder: () => {
         if (!empty || empty.style.display === "none") return null;
@@ -33347,13 +31636,1342 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
-  // lahe-register:src/browser/review-layer/editing/edit-bar.ts
-  var converted34 = Object.assign({}, edit_bar_exports, edit_words_exports, edit_styles_exports, bar_place_exports, nearby_text_exports, page_room_exports, type_menu_exports, edit_frame_exports, gap_finder_exports, write_here_line_exports, writing_aids_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.editView = converted34;
+  // src/browser/review-layer/editing/edit-drawing.ts
+  function createEditDrawing(options) {
+    const { document: page, window: view, highlights, platform, actions, subject, isWanted, write: write2 } = options;
+    const drawnOn = { document: page, window: view };
+    const surface = () => {
+      const { root } = highlights.surface();
+      highlights.addSurfaceStyle("editing", EDIT_STYLE);
+      return root;
+    };
+    const room = createPageRoom({ ...drawnOn, highlights, listeners: shared });
+    const bar = createEditBar({ document: page, platform, actions });
+    const aids = createWritingAids({ ...drawnOn, surface });
+    const frame = createEditFrame({ ...drawnOn, surface, bar, room, subject, placed: aids.follow });
+    const barRect = () => bar.node.style.display === "none" ? null : bar.node.getBoundingClientRect();
+    const keepClearOf = () => ({ frame: frame.rect(), bar: barRect() });
+    const line = createWriteHereLine({ ...drawnOn, surface, isWanted, keepClearOf, write: write2 });
+    const hide = () => {
+      attemptEach(() => {
+        aids.placeholderOn(null);
+      }, line.remove, frame.hide);
+    };
+    return {
+      bar,
+      frame,
+      line,
+      aids,
+      show: (state, blankUnit) => {
+        bar.show(state);
+        frame.changed();
+        aids.placeholderOn(blankUnit);
+      },
+      hide,
+      forget: () => {
+        hide();
+        attemptEach(room.drop, frame.forget, aids.forget);
+      }
+    };
+  }
 
-  // lahe-entry.js
-  var import_editing = __toESM(require_editing());
+  // src/browser/review-layer/editing/page-events.ts
+  var { EDITING } = GROUP;
+  function nodeOf(event) {
+    return event.target instanceof Node ? event.target : null;
+  }
+  function isCaretInBlock() {
+    const element = caretContainer();
+    return element !== null && !isInsideOverlay(element) && blockFor(element) !== null;
+  }
+  function isOnScrollbar({ target, clientX, clientY }, page, view) {
+    if (!(target instanceof Element)) return false;
+    const root = page.documentElement;
+    const isOnRoots = (target === root || target === page.body) && isScrollbarPress({
+      x: clientX,
+      y: clientY,
+      contentWidth: root.clientWidth,
+      contentHeight: root.clientHeight,
+      boxWidth: view.innerWidth,
+      boxHeight: view.innerHeight
+    });
+    if (isOnRoots) return true;
+    const box2 = target.getBoundingClientRect();
+    return isScrollbarPress({
+      x: clientX - box2.left - target.clientLeft,
+      y: clientY - box2.top - target.clientTop,
+      contentWidth: target.clientWidth,
+      contentHeight: target.clientHeight,
+      boxWidth: box2.width,
+      boxHeight: box2.height
+    });
+  }
+  function describeKey(event, facts) {
+    const { key, metaKey, ctrlKey, shiftKey } = event;
+    return {
+      type: "keydown",
+      key,
+      metaKey,
+      ctrlKey,
+      shiftKey,
+      hasSelection: hasSelection(),
+      editing: facts.isEditing,
+      editState: facts.isEditState,
+      blockMenuOpen: facts.isMenuOpen,
+      inBlock: facts.isEditing || isCaretInBlock()
+    };
+  }
+  function describePointer(event, facts, isScrolling) {
+    const node = nodeOf(event);
+    const shared6 = {
+      editing: facts.isEditing,
+      editState: facts.isEditState,
+      inEditedBlock: facts.holds(node),
+      inOverlay: isInsideOverlay(node)
+    };
+    if (event.type === "click") return { type: "click", ...shared6 };
+    return { type: "pointerdown", button: event.button, onScrollbar: isScrolling, ...shared6 };
+  }
+  function createPageEvents(options) {
+    const { document: page, window: view, listeners: listeners2, actions } = options;
+    let handles = [];
+    const pointerOut = (event) => {
+      if (!event.relatedTarget) actions.pointerAway();
+    };
+    const focusMoved = (event) => {
+      if (isInsideOverlay(nodeOf(event))) actions.pointerAway();
+    };
+    const blurred = (event) => {
+      if (event.target === view || event.target === page) actions.windowLeft();
+    };
+    const release2 = () => {
+      for (const handle of handles) handle.off();
+      handles = [];
+    };
+    return {
+      release: release2,
+      isBound: () => handles.length > 0,
+      bind: () => {
+        release2();
+        handles = [
+          listeners2.on(page, "keydown", actions.keydown, true, EDITING),
+          listeners2.on(page, "keyup", actions.keyup, true, EDITING),
+          listeners2.on(page, "pointerdown", actions.pressed, true, EDITING),
+          listeners2.on(page, "mousedown", actions.pressed, true, EDITING),
+          listeners2.on(page, "click", actions.clicked, true, EDITING),
+          listeners2.on(page, "selectionchange", actions.caretMoved, true, EDITING),
+          listeners2.on(page, "mousemove", actions.pointerMoved, true, EDITING),
+          listeners2.on(page, "mouseout", pointerOut, true, EDITING),
+          listeners2.on(page, "focusin", focusMoved, true, EDITING),
+          listeners2.on(page, "scroll", actions.viewMoved, { capture: true, passive: true }, EDITING),
+          listeners2.on(view, "resize", actions.viewMoved, false, EDITING),
+          listeners2.on(view, "blur", blurred, false, EDITING),
+          listeners2.on(view, "pagehide", actions.pageLeaving, false, EDITING),
+          listeners2.on(view, "beforeunload", actions.pageLeaving, false, EDITING)
+        ];
+        return handles.length;
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/gap-press.ts
+  function createGapPress(options) {
+    const { document: page, window: view, isWanted, write: write2 } = options;
+    let heldAt = null;
+    let isClickTaken = false;
+    const gapUnder2 = (event) => {
+      const { target, clientX, clientY, button } = event;
+      if (!isWanted() || button !== 0 || !(target instanceof Element)) return null;
+      if (isInsideOverlay(target) || isOnScrollbar(event, page, view)) return null;
+      const block = gapAt(page, clientX, clientY, { strict: true })?.block ?? null;
+      return target.contains(block) ? block : null;
+    };
+    return {
+      pressed: (event) => {
+        const isSecondEvent = event.type === "mousedown" && heldAt?.x === event.clientX && heldAt.y === event.clientY;
+        heldAt = null;
+        if (isSecondEvent) {
+          event.preventDefault();
+          return true;
+        }
+        isClickTaken = false;
+        const block = gapUnder2(event);
+        if (!block) return false;
+        event.preventDefault();
+        isClickTaken = true;
+        if (event.type === "pointerdown") heldAt = { x: event.clientX, y: event.clientY };
+        write2(block);
+        return true;
+      },
+      takesClick: () => {
+        const was = isClickTaken;
+        isClickTaken = false;
+        return was;
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-gestures.ts
+  var OWN_KEYS = /* @__PURE__ */ new Set([GESTURE.EDIT_BLOCK, GESTURE.ENTER_EDIT_STATE, GESTURE.COMMIT_EDIT, GESTURE.CLOSE_MENU]);
+  function createEditGestures(options) {
+    const { document: page, window: view, drawing, lastCaret, noteCaret: noteCaret2, open: open3, isEditState, follow } = options;
+    const { editBlock, editAtCaret, enterEditState, finish } = options;
+    const isWanted = () => open3() !== null || isEditState();
+    const gapPress = createGapPress({ document: page, window: view, isWanted, write: options.writeAfter });
+    const facts = () => ({
+      isEditing: open3() !== null,
+      isEditState: isEditState(),
+      isMenuOpen: drawing.bar.isMenuOpen(),
+      holds: (node) => open3()?.holds(node) ?? false
+    });
+    const isOnOwn = ({ clientX, clientY }) => drawing.line.holds(clientX, clientY) || drawing.bar.holds(clientX, clientY);
+    const chordFromRail = (event) => {
+      const { gesture } = gestureFor(describeKey(event, facts()));
+      if (gesture !== GESTURE.EDIT_BLOCK && gesture !== GESTURE.ENTER_EDIT_STATE || options.railTextFocus()) return;
+      event.preventDefault();
+      const { activeElement: active } = page;
+      if (isInsideOverlay(active) && isFocusable(active)) active.blur();
+      const edit = open3();
+      if (edit) {
+        edit.focus();
+        return;
+      }
+      const last2 = lastCaret();
+      if (last2?.startContainer.isConnected) select(view, last2.cloneRange());
+      if (isCaretInBlock()) editAtCaret();
+      else enterEditState();
+    };
+    return {
+      keydown: (event) => {
+        if (isInputMethodKey(event)) return;
+        if (isInsideOverlay(nodeOf(event))) {
+          chordFromRail(event);
+          return;
+        }
+        const edit = open3();
+        if (edit) noteCaret2();
+        follow(edit !== null && !event.metaKey && !event.ctrlKey && !event.altKey);
+        if (edit?.keydown(event)) return;
+        const { gesture } = gestureFor(describeKey(event, facts()));
+        if (OWN_KEYS.has(gesture)) event.preventDefault();
+        if (gesture === GESTURE.EDIT_BLOCK) editAtCaret();
+        else if (gesture === GESTURE.ENTER_EDIT_STATE) enterEditState();
+        else if (gesture === GESTURE.CLOSE_MENU) drawing.bar.closeMenu(true);
+        else if (gesture === GESTURE.COMMIT_EDIT) finish();
+      },
+      pressed: (event) => {
+        if (gapPress.pressed(event) || !isWanted() || isOnOwn(event)) return;
+        if (isEditState()) {
+          if (isInsideOverlay(nodeOf(event))) finish();
+          return;
+        }
+        const isScrolling = isOnScrollbar(event, page, view);
+        if (gestureFor(describePointer(event, facts(), isScrolling)).gesture === GESTURE.COMMIT_EDIT) finish();
+      },
+      clicked: (event) => {
+        const node = nodeOf(event);
+        if (gapPress.takesClick() || isInsideOverlay(node)) return;
+        if (isEditState()) {
+          const block = node instanceof Element ? blockFor(node) : null;
+          if (block) editBlock(block);
+        } else if (gestureFor(describePointer(event, facts(), false)).gesture === GESTURE.COMMIT_EDIT) finish();
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-origin.ts
+  function originOf(element, page, view) {
+    const { region, context: context2 } = placeOfElement(element, page);
+    return {
+      page_origin: view?.origin ?? "",
+      page_path: view?.path ?? "",
+      page_title: view?.title ?? null,
+      page_seq: view?.seq ?? null,
+      source_hint: view?.source_hint ?? null,
+      region,
+      context: { ...context2, quote: null }
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-records.ts
+  var NOBODY_HEARS = { queue: false, event: null, post: {} };
+  function runFieldsOf(item) {
+    return {
+      ...item.new_blocks === void 0 ? {} : { new_blocks: item.new_blocks },
+      ...item.anchor_after_html === void 0 ? {} : { anchor_after_html: item.anchor_after_html },
+      ...item.anchor_tag_after === void 0 ? {} : { anchor_tag_after: item.anchor_tag_after },
+      ...item.placement === void 0 ? {} : { placement: item.placement }
+    };
+  }
+  function laidOver3(stored, held) {
+    const { rev, kind, change, after, after_html, after_history, updated_at } = held;
+    const isAnswered = stored.state === STATE.HANDLED || stored.state === STATE.NOT_HANDLED;
+    const state = isAnswered && stored.rev >= rev ? stored.state : held.state;
+    const laid = { ...stored, ...runFieldsOf(held), rev, kind, change, after, after_html, after_history, updated_at, state };
+    if (rev > stored.rev) {
+      delete laid.closed_by;
+      delete laid.closed_at;
+    }
+    return laid;
+  }
+  function createEditRecords(options) {
+    const { store, reviewId, sync, onFailure } = options;
+    const waiting = /* @__PURE__ */ new Map();
+    const takenBackUnsaid = /* @__PURE__ */ new Set();
+    let listeners2 = [];
+    const durably = (run) => tolerateStorageQuota(run, onFailure) === null;
+    const current2 = (id) => {
+      const stored = store.readItem(reviewId, id);
+      const held = waiting.get(id);
+      if (!held) return stored;
+      return stored ? laidOver3(stored, held.item) : held.item;
+    };
+    const tell = (item, event) => {
+      for (const listener of listeners2) {
+        durably(() => {
+          listener(item, event);
+        });
+      }
+    };
+    const queue2 = (item, post) => {
+      const saysTakenBack = takenBackUnsaid.delete(item.id) && isDraft(item);
+      const said2 = saysTakenBack ? { ...post, withdrawnFromReady: true } : post;
+      durably(() => {
+        sync?.recordItem(item, Object.keys(said2).length > 0 ? said2 : void 0);
+      });
+    };
+    const isWritten = (item) => durably(() => {
+      store.write(reviewId, item);
+    });
+    const land2 = (item, then) => {
+      if (!isWritten(item)) return false;
+      waiting.delete(item.id);
+      if (then.queue) queue2(item, then.post);
+      then.onSaved?.();
+      if (then.event) tell(item, then.event);
+      return true;
+    };
+    const retry = () => {
+      for (const id of [...waiting.keys()]) {
+        const held = waiting.get(id);
+        if (held) land2(current2(id) ?? held.item, held.then);
+      }
+    };
+    const attempt4 = (item, then) => {
+      if (!land2(item, then)) return "refused";
+      retry();
+      return "saved";
+    };
+    const holding = (item, then) => {
+      const kept2 = attempt4(item, then);
+      if (kept2 === "refused") {
+        waiting.set(item.id, { item, then });
+        if (then.post.withdrawnFromReady) takenBackUnsaid.add(item.id);
+      }
+      return kept2;
+    };
+    return {
+      all: () => {
+        const stored = store.read(reviewId);
+        const ids = new Set(stored.map((item) => item.id));
+        const laid = stored.map((item) => {
+          const held = waiting.get(item.id);
+          return held ? laidOver3(item, held.item) : item;
+        });
+        return [...laid, ...[...waiting.values()].map(({ item }) => item).filter((item) => !ids.has(item.id))];
+      },
+      current: current2,
+      open: (item) => holding(item, { queue: true, event: null, post: {} }),
+      save: (item, event, post = {}) => holding(item, { queue: true, event, post }),
+      saveNow: (item, event, post, onSaved) => attempt4(item, { queue: true, event, post, onSaved }),
+      keep: (item) => holding(item, waiting.get(item.id)?.then ?? NOBODY_HEARS),
+      drop: (item, event, onSaved) => {
+        const removed = durably(() => {
+          store.remove(reviewId, item.id);
+        });
+        if (!removed) return "refused";
+        waiting.delete(item.id);
+        takenBackUnsaid.delete(item.id);
+        durably(() => {
+          sync?.deleteItem(item);
+        });
+        onSaved?.();
+        tell(item, event);
+        return "saved";
+      },
+      waiting: () => [...waiting.keys()],
+      retry,
+      onChange: (listener) => {
+        listeners2 = [...listeners2, listener];
+        return () => {
+          listeners2 = listeners2.filter((each) => each !== listener);
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/empty-page.ts
+  function hasContent2(page) {
+    return leafWalk(page.body).some((leaf) => !isInsideOverlay(leaf) && !leaf.closest("details.frontmatter"));
+  }
+  function emptyPageStart(page, items) {
+    if (hasContent2(page)) return null;
+    if (items().some((item) => item.placement === PLACEMENT.START_OF_CONTAINER && isReplayable(item))) return null;
+    const [main, another] = page.getElementsByTagName("main");
+    return main && !another ? main : page.body;
+  }
+
+  // src/browser/review-layer/editing/record-finder.ts
+  function createRecordFinder(options) {
+    const { document: page, records } = options;
+    const remembered2 = /* @__PURE__ */ new Map();
+    const forgetGone = () => {
+      for (const [id, { anchor, added }] of remembered2) {
+        if (!anchor.isConnected && !added.some((block) => block.isConnected)) remembered2.delete(id);
+      }
+    };
+    const placeOf2 = (item) => {
+      const known2 = remembered2.get(item.id)?.anchor;
+      if (known2?.isConnected) return known2;
+      if (!page) return null;
+      return elementOf(item, page, { placement: item.placement ?? null, tagAfter: item.anchor_tag_after ?? null });
+    };
+    const movedIn = (block) => {
+      if (!page || block?.from_anchor !== true) return null;
+      return foldWords(writeBlock(block.tag, block.html, page)?.textContent ?? "") || null;
+    };
+    const addedTo = (item, anchor) => {
+      if (!isRunRecord(item)) return [];
+      const found2 = /* @__PURE__ */ new Map();
+      for (const { index, elements } of runElementsFor(item, page, anchor).blocks) {
+        const moved = movedIn(item.new_blocks?.[index]);
+        for (const element of elements) found2.set(element, found2.get(element) ?? moved);
+      }
+      return [...found2].map(([element, moved]) => ({ element, moved }));
+    };
+    const holds = (item) => isHandEdit(item) && !letsGoOfBlock(item);
+    const found = (item, anchor) => ({ item, anchor, added: addedTo(item, anchor) });
+    const rememberedOn = (block) => {
+      for (const [id, { anchor, added }] of remembered2) {
+        if (anchor !== block && !added.some((own) => own.contains(block))) continue;
+        const item = records.current(id);
+        const at = item && holds(item) ? placeOf2(item) : null;
+        if (item && at) return found(item, at);
+      }
+      return null;
+    };
+    const searchedOn = (block) => {
+      const placed = records.all().filter(holds).flatMap((item) => {
+        const anchor = placeOf2(item);
+        return anchor ? [{ item, anchor }] : [];
+      });
+      const own = placed.find(({ anchor }) => anchor === block);
+      if (own) return found(own.item, own.anchor);
+      for (const { item, anchor } of placed) {
+        const edit = found(item, anchor);
+        if (edit.added.some(({ element }) => element.contains(block))) return edit;
+      }
+      return null;
+    };
+    return {
+      remember: (id, anchor, added = []) => {
+        forgetGone();
+        remembered2.set(id, { anchor, added });
+      },
+      forget: (id) => {
+        remembered2.delete(id);
+        forgetGone();
+      },
+      placeOf: placeOf2,
+      editOn: (block) => rememberedOn(block) ?? withPageReading(page, () => searchedOn(block)),
+      ownBlocks: (item, anchor) => {
+        if (!isRunRecord(item)) return [];
+        const known2 = remembered2.get(item.id)?.added.filter((block) => block.isConnected && block !== anchor) ?? [];
+        const own = new Set(known2);
+        const { start, blocks } = runElementsFor(item, page, anchor);
+        const count3 = blocks.reduce((total, { elements }) => total + elements.length, 0);
+        const leaves = leavesAfter(anchor.ownerDocument.body, start, count3);
+        let next = 0;
+        let last2 = null;
+        for (const { elements } of blocks) {
+          if (elements.length === 1 && elements[0] === last2) continue;
+          if (elements.length === 0 || elements.some((element, offset) => leaves[next + offset] !== element)) break;
+          for (const element of elements) own.add(element);
+          next += elements.length;
+          last2 = elements.at(-1) ?? null;
+        }
+        return [...own];
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/block-types.ts
+  var LIST_TAGS7 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  function tagOf4(element) {
+    return element.tagName.toLowerCase();
+  }
+  function typeStateAt({ blocks }, unit) {
+    const block = blocks.blockAt(unit);
+    if (!unit || !block) return { label: OTHER_BLOCK_LABEL, tag: null, allowed: /* @__PURE__ */ new Set() };
+    const blockTag = tagOf4(block);
+    const allowed = allowedTypes({ blockTag, isItem: tagOf4(unit) === "li", isLastItem: !unit.nextElementSibling });
+    return { label: blockTypeLabel(blockTag) ?? OTHER_BLOCK_LABEL, tag: blockTag, allowed };
+  }
+  function retag(blocks, block, tag) {
+    const next = swapTag(block, tag) ?? block;
+    blocks.replace(block, next);
+    return next;
+  }
+  function wrapInItem(list) {
+    const item = list.ownerDocument.createElement("li");
+    item.append(...list.childNodes);
+    ensureLine(item);
+    list.append(item);
+  }
+  function takeItemOut(at, list, item) {
+    if (unitsOf(list).length === 1) {
+      const paragraph2 = retag(at.blocks, list, "p");
+      item.replaceWith(...item.childNodes);
+      ensureLine(paragraph2);
+      return paragraph2;
+    }
+    const paragraph = list.ownerDocument.createElement("p");
+    paragraph.append(...item.childNodes);
+    ensureLine(paragraph);
+    item.remove();
+    at.blocks.touch(list);
+    placeSplit(at, list, paragraph);
+    return paragraph;
+  }
+  function writeType(at, unit, tag) {
+    const { blocks, view } = at;
+    const block = blocks.blockAt(unit);
+    if (!block) return;
+    const caret = caretIn(blocks, liveRange(view));
+    write("editing.type", () => {
+      const wasList = LIST_TAGS7.has(tagOf4(block));
+      if (wasList && tag === "p") {
+        const isAlone = unitsOf(block).length === 1;
+        const paragraph = takeItemOut(at, block, unit);
+        if (!isAlone) {
+          caretTo(view, paragraph, 0);
+          return;
+        }
+      } else {
+        const next = retag(blocks, block, tag);
+        if (!wasList && LIST_TAGS7.has(tag)) wrapInItem(next);
+      }
+      if (caret) placeCaretIn(blocks, caret, view);
+    });
+  }
+
+  // src/browser/review-layer/editing/draft-clock.ts
+  var DRAFT_DEFER_BYTES = 16384;
+  var DRAFT_IDLE_MS = 300;
+  var DRAFT_MAX_WAIT_MS = 1500;
+  function createDraftClock(clock, save) {
+    let waiting = null;
+    const cancel = () => {
+      if (waiting) clock.clearTimeout(waiting.timer);
+      waiting = null;
+    };
+    const saveNow = () => {
+      cancel();
+      save();
+    };
+    return {
+      key: (bytes, mustSaveNow) => {
+        const since2 = waiting?.since ?? clock.now();
+        if (bytes < DRAFT_DEFER_BYTES || mustSaveNow || clock.now() - since2 >= DRAFT_MAX_WAIT_MS) {
+          saveNow();
+          return;
+        }
+        cancel();
+        waiting = { timer: clock.setTimeout(saveNow, DRAFT_IDLE_MS), since: since2 };
+      },
+      flush: () => {
+        if (waiting) saveNow();
+      },
+      cancel,
+      isWaiting: () => waiting !== null
+    };
+  }
+
+  // src/browser/review-layer/editing/size-limit.ts
+  var CEILING_WARN_RATIO = 0.9;
+  var RUN_BYTES_FACTOR = 8;
+  var RUN_BLOCK_OVERHEAD = 96;
+  var NOTHING5 = { blocks: 0, bytes: 0, anchorBytes: 0 };
+  function createSizeLimit(measure) {
+    let size = NOTHING5;
+    let measured = null;
+    const measureNow = () => {
+      const record = measure();
+      measured = { at: size, record };
+      return record;
+    };
+    const estimate = () => {
+      if (!measured) return measureNow();
+      const { at, record } = measured;
+      const bytes = Math.max(0, size.bytes - at.bytes) + Math.max(0, size.anchorBytes - at.anchorBytes);
+      const blocks = Math.max(0, size.blocks - at.blocks);
+      const guess = record + bytes * RUN_BYTES_FACTOR + blocks * RUN_BLOCK_OVERHEAD;
+      const passesWarning = guess >= RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO && record < RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO;
+      return passesWarning || guess > RUN_RECORD_MAX_BYTES && guess > record ? measureNow() : guess;
+    };
+    const fits = (record, more) => record + more.bytes * RUN_BYTES_FACTOR + more.blocks * RUN_BLOCK_OVERHEAD <= RUN_RECORD_MAX_BYTES;
+    return {
+      note: (next) => {
+        size = next;
+        estimate();
+      },
+      allows: (more) => {
+        if (size.blocks + more.blocks > NEW_BLOCKS_MAX || size.bytes + more.bytes > NEW_BLOCKS_MAX_BYTES) return false;
+        const guess = estimate();
+        return fits(guess, more) || guess !== measured?.record && fits(measureNow(), more);
+      },
+      ratio: () => Math.max(size.blocks / NEW_BLOCKS_MAX, size.bytes / NEW_BLOCKS_MAX_BYTES, estimate() / RUN_RECORD_MAX_BYTES)
+    };
+  }
+
+  // src/browser/review-layer/editing/run-edit.ts
+  var LEAVING_KEYS = /^(Arrow|Page|Home|End)/;
+  function tagOf5(element) {
+    return element.tagName.toLowerCase();
+  }
+  function openRunEdit(options) {
+    const { host, records, item, isNew, anchor, placement, refind } = options;
+    const { view } = host;
+    const blocks = createOpenBlocks({ anchor, placement, added: options.added });
+    const { isContainer, unitAt } = blocks;
+    const anchorTag = isContainer ? tagOf5(anchor) : item.region.ref?.fingerprint?.tag?.toLowerCase() ?? tagOf5(anchor);
+    const reader = createSittingReader(blocks, anchorTag);
+    const opened = reader.read();
+    const session = createEditSession({
+      item,
+      isNew,
+      start: {
+        before: { text: item.before, html: item.before_html },
+        anchorTag,
+        isContainer,
+        hadRunFields: hasRunFields(item),
+        hasUnseenRun: isRunRecord(item) && blocks.added().length === 0
+      },
+      opened,
+      records
+    });
+    const measure = () => {
+      const now = session.item();
+      return recordBytes(committedEdit(now, reader.read(), "run", wasCommitted(now)) ?? now);
+    };
+    const draft = createDraftClock(host.clock, () => {
+      session.key(reader.read());
+    });
+    let limit = createSizeLimit(measure);
+    let wasRefused = false;
+    const save = (isBlockChange) => {
+      const size = edit.size();
+      limit.note(size);
+      if (isBlockChange && limit.ratio() >= CEILING_WARN_RATIO) {
+        limit = createSizeLimit(measure);
+        limit.note(size);
+      }
+      draft.key(size.bytes, isBlockChange || session.item().state === STATE.READY);
+    };
+    const allows = (more) => {
+      if (blocks.touched().size > 0) limit.note(edit.size());
+      if (limit.allows(more)) return true;
+      wasRefused = true;
+      host.changed();
+      return false;
+    };
+    const enterIntent = (range, isLine) => {
+      const unit = unitAt(range.startContainer);
+      if (!unit) return null;
+      const intent = enterFor({
+        isLine,
+        tag: tagOf5(unit),
+        atStart: isAtStart(range, unit),
+        atEnd: isAtEnd(range, unit),
+        isEmpty: !hasWords3(unit),
+        isLastItem: !unit.nextElementSibling
+      });
+      return intent && growsEdit(intent) && !allows({ blocks: 1, bytes: 0 }) ? null : intent;
+    };
+    const enter = (pressedAt, isLine) => {
+      const spans = unitAt(pressedAt.startContainer) !== unitAt(pressedAt.endContainer);
+      if (spans) {
+        edit.history.change();
+        deleteSpan(edit.at, pressedAt);
+      }
+      const range = spans ? liveRange(view) : pressedAt;
+      const intent = range && enterIntent(range, isLine);
+      if (intent) {
+        if (!spans) edit.history.change();
+        writeEnter(edit.at, range, intent);
+      }
+      if (intent || spans) edit.afterWrite();
+    };
+    const clear = (range) => {
+      deleteSpan(edit.at, range);
+    };
+    const breakAt = (range, isLine) => {
+      const unit = unitAt(range.startContainer);
+      if (!unit) return;
+      const split = isAtEnd(range, unit) ? ENTER.SIBLING : ENTER.SPLIT;
+      writeEnter(edit.at, range, isLine ? ENTER.LINE : tagOf5(unit) === "li" ? ENTER.NEW_ITEM : split);
+    };
+    const typeState = () => typeStateAt(edit.at, edit.caretUnit());
+    const writeBlockType = (unit, tag) => {
+      edit.movingAnchor(() => {
+        writeType(edit.at, unit, tag);
+      });
+      edit.afterWrite();
+      host.say(blockTypeLabel(tag) ?? "");
+    };
+    const setType = (tag) => {
+      const unit = edit.caretUnit();
+      const state = typeState();
+      if (!unit || !state.allowed.has(tag) || state.tag === tag) return false;
+      edit.history.change();
+      writeBlockType(unit, tag);
+      return true;
+    };
+    const shortcut = (caret) => {
+      const unit = caret.collapsed ? unitAt(caret.startContainer) : null;
+      if (!unit || tagOf5(unit) === "li") return false;
+      const head = view.document.createRange();
+      head.setStart(unit, 0);
+      head.setEnd(caret.startContainer, caret.startOffset);
+      const tag = markdownShortcutFor(head.toString());
+      const state = typeState();
+      if (!tag || !state.allowed.has(tag)) return false;
+      edit.history.change();
+      deleteSpan(edit.at, head);
+      caretTo(view, unit.firstChild instanceof Text ? unit.firstChild : unit, 0);
+      if (state.tag === tag) edit.afterWrite();
+      else writeBlockType(unit, tag);
+      return true;
+    };
+    const selectAll = () => {
+      const units = blocks.all().flatMap(unitsOf);
+      const [first] = units;
+      const last2 = units.at(-1);
+      if (first && last2) selectFrom(view, first, last2);
+    };
+    const keydown = (event) => {
+      const { code, key, metaKey, ctrlKey, altKey, shiftKey } = event;
+      const altGraph = event.getModifierState("AltGraph");
+      const tag = blockTypeChord({ code, key, metaKey, ctrlKey, altKey, shiftKey, altGraph, platform: host.platform });
+      if (tag) setType(tag);
+      const isAll = (metaKey || ctrlKey) && !shiftKey && !altKey && (code === "KeyA" || key.toLowerCase() === "a");
+      if (isAll) selectAll();
+      return tag !== null || isAll;
+    };
+    const edit = createOpenEdit({
+      host,
+      session,
+      blocks,
+      reader,
+      element: blocks.host() ?? anchor,
+      kind: { isRunHost: true, editable: blocks.host, units: blocks, allows, clear, enter, breakAt, save, shortcut, keydown }
+    });
+    attempt3(() => {
+      mark(anchor, {
+        reason: "edit",
+        item: item.id,
+        blocks: blocks.all,
+        host: edit.host,
+        refind: () => refind(session.item()),
+        container: isContainer,
+        placement
+      });
+    }, void 0);
+    limit.note(edit.size());
+    const bar = () => {
+      const ratio = limit.ratio();
+      const full = wasRefused || ratio >= 1 ? CEILING_FULL : null;
+      const start = edit.caret()?.startContainer ?? null;
+      const isInAnchor = blocks.blockAt(start) === blocks.anchor();
+      const isHolding = isInAnchor && blocks.added().length > 0;
+      return {
+        mode: "run",
+        type: typeState(),
+        remove: blocks.itemToDelete(start) ? "item" : isHolding ? "off" : "block",
+        notice: full ?? (ratio >= CEILING_WARN_RATIO ? CEILING_WARN : null)
+      };
+    };
+    return {
+      ...edit,
+      session,
+      begin: () => {
+        const hadCaret = edit.caret() !== null;
+        edit.focus();
+        if (!hadCaret && !isContainer) caretToEnd2(view, anchor);
+        snapshot();
+        host.say(isContainer ? WRITING_AT_START : writingAfter(firstWords(anchor.textContent, WORDS_SAID)));
+        if (!isContainer || blocks.added().length > 0) return;
+        addParagraphAfter(edit.at, anchor);
+        edit.afterWrite();
+      },
+      changed: () => {
+        const { anchor: now, anchorTagAfter } = reader.read();
+        const isTyped = anchorTagAfter !== null || now.html !== opened.anchor.html;
+        const isHeld = blocks.blockAt(edit.caret()?.startContainer ?? null) === blocks.anchor();
+        const added = blocks.added().map(({ element }) => element);
+        if (isContainer) return added.length > 0 ? added : [blocks.anchor()];
+        return added.length === 0 || isHeld || isTyped ? [blocks.anchor(), ...added] : added;
+      },
+      keyup: ({ key }) => {
+        if (!LEAVING_KEYS.test(key) || !liveRange(view)) return;
+        if (blocks.blockAt(view.getSelection()?.focusNode ?? null)) host.changed();
+        else host.end();
+      },
+      setType,
+      removeAtCaret: () => {
+        const unit = edit.caretUnit();
+        const item2 = blocks.itemToDelete(edit.caret()?.startContainer ?? unit);
+        const block = blocks.blockAt(unit);
+        if (!item2 && (!block || block === blocks.anchor())) return false;
+        edit.history.change();
+        if (item2) deleteItem(edit.at, item2);
+        else if (block) deleteAdded(edit.at, block);
+        host.noteCaret();
+        edit.afterWrite();
+        return true;
+      },
+      writeAfter: (block) => {
+        edit.history.change();
+        addParagraphAfter(edit.at, blocks.blockAt(block) ?? blocks.anchor());
+        edit.afterWrite();
+      },
+      bar,
+      blankUnit: () => {
+        const unit = unitAt(edit.caret()?.startContainer ?? null);
+        return unit && blocks.blockAt(unit) !== blocks.anchor() && !hasWords3(unit) ? unit : null;
+      },
+      flush: draft.flush,
+      leave: ({ isLeaving }) => {
+        draft.cancel();
+        const outcome = session.commit(reader.read(), { isLeaving });
+        if (outcome.kind === "refused" && !isLeaving) return outcome;
+        edit.giveBack();
+        attemptEach(() => {
+          takeOutEmpty(blocks);
+        });
+        if (outcome.kind === "committed") host.say(SENT);
+        return outcome;
+      },
+      drop: () => {
+        draft.cancel();
+        edit.giveBack();
+      },
+      report: () => {
+        const { label, allowed } = typeState();
+        const { undo, redo, chars } = edit.history.report();
+        return {
+          mode: "run",
+          anchorTag: isContainer ? null : tagOf5(blocks.anchor()),
+          placement,
+          runTags: blocks.added().map(({ element }) => tagOf5(element)),
+          menuLabel: label,
+          menuDisabled: allowed.size === 0,
+          enabledTypes: Object.fromEntries(BLOCK_TYPES.map(({ tag }) => [tag, allowed.has(tag)])),
+          ceilingRatio: limit.ratio(),
+          historyDepth: undo,
+          redoDepth: redo,
+          historyChars: chars
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/take-back.ts
+  var STORAGE_FULL = failure("STORAGE_QUOTA").message;
+  function beforeOf2(item) {
+    return { text: item.before, html: item.before_html };
+  }
+  function fill2(element, { text: text2, html }) {
+    if (html === null) element.textContent = text2 ?? "";
+    else element.innerHTML = cleanMarkup(html, { keepWhitespace: true });
+  }
+  function restoreAnchor(anchor, item) {
+    const tag = item.region.ref?.fingerprint?.tag ?? anchor.tagName;
+    const element = swapTag(anchor, tag) ?? anchor;
+    const built = item.before_html === null ? null : writeBlock(tag, item.before_html, anchor.ownerDocument);
+    if (built) element.replaceChildren(...built.childNodes);
+    else fill2(element, beforeOf2(item));
+    return element;
+  }
+  function showBefore(block, item) {
+    const before = beforeOf2(item);
+    if (before.html !== null && compareVersions(before, versionOfMarkup(block.innerHTML)).changed) fill2(block, before);
+  }
+  function restoreTaken({ block, parent, next }, item) {
+    parent.insertBefore(block, next?.parentNode === parent ? next : null);
+    showBefore(block, item);
+    return block;
+  }
+  function restore(spot, item) {
+    return write("editing.undo", () => {
+      if (spot.kind === "taken") return restoreTaken(spot.taken, item);
+      for (const block of spot.added) block.remove();
+      if (item.placement === PLACEMENT.START_OF_CONTAINER) return spot.element;
+      if (hasRunFields(item)) return restoreAnchor(spot.element, item);
+      fill2(spot.element, beforeOf2(item));
+      return spot.element;
+    });
+  }
+  function createTakeBack(options) {
+    const { reviewId, records, finder, undone, originOf: originOf2, leaveSession, replay } = options;
+    const spotOf2 = (item) => {
+      if (item.kind === KIND.DELETE) {
+        const taken3 = takenBlock(item.id);
+        if (!taken3) return { kind: "missing", reason: "nothing is remembered about where this block was" };
+        if (taken3.parent.isConnected) return { kind: "taken", taken: taken3 };
+        return { kind: "missing", reason: "the container this block lived in is gone from the page" };
+      }
+      const element = finder.placeOf(item);
+      if (element) return { kind: "shown", element, added: finder.ownBlocks(item, element) };
+      const what = hasRunFields(item) ? "anchor" : "region";
+      return { kind: "missing", reason: "the " + what + " this record points at is not on the page" };
+    };
+    const placeFor = (item, spot) => {
+      const own = { region: { ...emptyRegion(), ref: item.region.ref, label: item.region.label }, context: item.context };
+      if (spot.kind === "taken" || item.placement === PLACEMENT.START_OF_CONTAINER) return own;
+      const now = originOf2(spot.element);
+      return { region: now.region ?? own.region, context: now.context ?? own.context };
+    };
+    const putBack2 = (item, spot) => {
+      const element = restore(spot, item);
+      forgetTaken(item.id);
+      finder.remember(item.id, element);
+      placeCaretAtStart(element);
+      return element;
+    };
+    const askBack = (item, spot) => {
+      const back = revertOf(item, placeFor(item, spot));
+      const kept2 = records.saveNow(back, "reverted", { immediate: "ready" }, () => {
+        finder.remember(back.id, putBack2(item, spot));
+      });
+      if (kept2 === "refused") return null;
+      if (item.state !== STATE.HANDLED) records.drop(item, "undone");
+      return back.id;
+    };
+    const dropEdit = (item, spot) => {
+      if (wasCommitted(item)) undone.keepUndone(reviewId, { item, ...placeFor(item, spot) });
+      const kept2 = records.drop(item, "undone", () => {
+        putBack2(item, spot);
+      });
+      if (kept2 === "refused") undone.dropUndone(reviewId, item.id);
+      return kept2 === "saved";
+    };
+    return {
+      deleteBlock: (block, existing) => {
+        const { parentNode: parent, nextSibling: next } = block;
+        if (!parent) return null;
+        const before = existing ? beforeOf2(existing) : versionOfMarkup(block.innerHTML);
+        const item = deletedBlock(before, () => originOf2(block), existing);
+        const kept2 = records.saveNow(item, "deleted", { immediate: "ready" }, () => {
+          keepTaken(item.id, { block, parent, next });
+          finder.forget(item.id);
+          write("editing.delete", () => {
+            showBefore(block, item);
+            block.remove();
+          });
+          leaveSession(item.id);
+        });
+        if (kept2 === "refused") return null;
+        replay("commit");
+        return item;
+      },
+      undo: (id) => {
+        const item = records.current(id);
+        if (!item) return { reverted: false, kind: null, reason: "no record " + id };
+        const { kind } = item;
+        const drops = !undoTakesBack(item) && canDelete(item.state, ACTOR.REVIEWER);
+        if (!drops && takenBackIds(records.all()).has(id)) {
+          return { reverted: false, kind, reason: UNDO_ALREADY_TAKEN_BACK, revert: null };
+        }
+        leaveSession(id);
+        const spot = spotOf2(item);
+        if (spot.kind === "missing") return { reverted: false, kind, reason: spot.reason };
+        const revert = drops ? null : askBack(item, spot);
+        if (drops ? !dropEdit(item, spot) : revert === null) return { reverted: false, kind, reason: STORAGE_FULL };
+        replay("undo");
+        return { reverted: true, kind, reason: null, revert };
+      },
+      retire: (id) => {
+        const item = records.current(id);
+        if (!item) return { retired: false, kind: null, reason: "no record " + id };
+        leaveSession(id);
+        if (records.drop(item, "undone") === "refused") return { retired: false, kind: item.kind, reason: STORAGE_FULL };
+        finder.forget(id);
+        forgetTaken(id);
+        replay("undo");
+        return { retired: true, kind: item.kind, reason: null };
+      },
+      answeredAfterUndo: (id, rev, status) => {
+        const was = undone.undoneEdit(reviewId, id);
+        if (!was || !replyApplies(was.item, rev)) return null;
+        if (status === REPLY_STATUS.NOT_HANDLED || takenBackIds(records.all()).has(id)) {
+          undone.dropUndone(reviewId, id);
+          return null;
+        }
+        const back = revertOf(was.item, { region: was.region, context: was.context });
+        const element = finder.placeOf(was.item) ?? finder.placeOf(back);
+        if (element) finder.remember(back.id, element);
+        if (records.save(back, "reverted", { immediate: "ready" }) === "saved") undone.dropUndone(reviewId, id);
+        replay("undo");
+        return back.id;
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/editing.ts
+  var NO_BLOCK = { mode: "no block", type: null, remove: "off", notice: null };
+  var NOTHING6 = { text: "", html: "" };
+  function platformOf(view) {
+    return /Mac|iPhone|iPad/.test(view?.navigator.platform ?? "") ? "mac" : "other";
+  }
+  function createEditing(options) {
+    const { reviewId, sync = null, railTextFocus, store = shared2, highlights = shared4 } = options;
+    const page = options.document === void 0 ? "document" in globalThis ? document : null : options.document;
+    const view = page?.defaultView ?? null;
+    const onFailure = options.onFailure ?? null;
+    const timers = view ?? globalThis;
+    const clock = {
+      now: () => Date.now(),
+      setTimeout: (run, ms) => timers.setTimeout(run, ms),
+      clearTimeout: (timer) => {
+        timers.clearTimeout(timer);
+      }
+    };
+    let reviewed = options.page ?? null;
+    let isNotes2 = options.notes === true;
+    let isEmptyPageAsked = false;
+    let isEditState = false;
+    let open3 = null;
+    const caret = createPageCaret(view);
+    let barFrame = null;
+    const replaySoon = (reason) => {
+      queueMicrotask(() => {
+        schedule(reason);
+      });
+    };
+    const records = createEditRecords({ store, reviewId, sync, onFailure });
+    const finder = createRecordFinder({ document: page, records });
+    const originFor = (element) => originOf(element, page ?? element.ownerDocument, reviewed);
+    const takeBack = createTakeBack({
+      reviewId,
+      records,
+      finder,
+      undone: store,
+      originOf: originFor,
+      leaveSession: (id) => {
+        if (open3?.session.id === id) dropOpen();
+      },
+      replay: replaySoon
+    });
+    const hasLostReview = () => sync?.isReadOnly?.() === true;
+    const isEditOpen = () => open3 !== null || isEditState;
+    const state = () => {
+      if (!open3) return { open: false, mode: null, itemId: null, blockId: null, before: null, editState: isEditState };
+      const { id, item } = open3.session;
+      return { open: true, itemId: id, blockId: open3.block().id || null, before: item().before, editState: false, ...open3.report() };
+    };
+    const show2 = () => {
+      if (isEditOpen()) drawing?.show(open3?.bar() ?? NO_BLOCK, open3?.blankUnit() ?? null);
+    };
+    const hide = () => {
+      if (!isEditOpen()) drawing?.hide();
+    };
+    const follow = (reveal) => {
+      if (isEditOpen()) drawing?.frame.changed({ reveal });
+    };
+    const noteCaret2 = () => {
+      caret.note();
+      open3?.caretNoted(caret.last());
+    };
+    const remember3 = (edit) => {
+      const added = edit.blocks().filter((block) => block !== edit.block() && block.parentNode !== null);
+      finder.remember(edit.session.id, edit.block(), added);
+    };
+    const dropOpen = () => {
+      const edit = open3;
+      open3 = null;
+      if (edit) attemptEach(edit.drop, () => release(edit.block()), hide);
+    };
+    const end = (isLeaving) => {
+      const edit = open3;
+      if (!edit) return null;
+      open3 = null;
+      const outcome = attempt3(() => edit.leave({ isLeaving }), null);
+      if (!isLeaving && (!outcome || outcome.kind === "refused")) {
+        open3 = edit;
+        attempt3(show2, void 0);
+        return null;
+      }
+      attemptEach(
+        () => {
+          if (!outcome) edit.drop();
+        },
+        hide,
+        () => {
+          if (outcome?.kind === "unchanged" && edit.session.isNew) finder.forget(edit.session.id);
+          else remember3(edit);
+        },
+        records.retry,
+        () => release(edit.block())
+      );
+      return outcome?.kind === "committed" ? outcome.item : null;
+    };
+    const endOpen = () => {
+      end(false);
+      return open3 === null;
+    };
+    const leaveEditState = () => {
+      if (!isEditState) return;
+      isEditState = false;
+      hide();
+    };
+    const enterEditState = () => {
+      if (!endOpen()) return state();
+      isEditState = true;
+      attemptEach(show2, () => drawing?.frame.show());
+      return state();
+    };
+    const caretView = view ?? (page && { document: page, getSelection: () => null });
+    const host = caretView && {
+      view: caretView,
+      clock,
+      platform: platformOf(view),
+      noteCaret: noteCaret2,
+      toBar: () => drawing?.bar.focusFirst(),
+      changed: () => {
+        attempt3(show2, void 0);
+      },
+      reveal: () => {
+        follow(true);
+      },
+      moved: () => {
+        if (open3) remember3(open3);
+      },
+      end: () => {
+        end(false);
+      },
+      say: (words2) => {
+        attempt3(() => drawing?.aids.say(words2), void 0);
+      }
+    };
+    const begin = (edit) => {
+      open3 = edit;
+      attemptEach(() => {
+        remember3(edit);
+      }, show2, () => drawing?.frame.show(), edit.begin, show2);
+      return state();
+    };
+    const openOn = (writingIn, anchor, isCell, found) => {
+      const { document: doc } = writingIn.view;
+      highlights.ensureStylesheet();
+      if ("execCommand" in doc) prepareCommands(doc);
+      const placement = found?.item.placement ?? (isContainerAnchor(anchor) ? PLACEMENT.START_OF_CONTAINER : PLACEMENT.AFTER_ANCHOR);
+      const isAtStart2 = placement === PLACEMENT.START_OF_CONTAINER;
+      const item = found?.item ?? openedEdit(isAtStart2 ? NOTHING6 : versionOf3(anchor), originFor(anchor));
+      if (!found) records.open(item);
+      const opening = { host: writingIn, records, item, isNew: !found };
+      if (isCell) return begin(openCellEdit({ ...opening, block: anchor }));
+      return begin(openRunEdit({ ...opening, anchor, placement, added: found?.added ?? [], refind: finder.placeOf }));
+    };
+    const editBlock = (block) => {
+      if (!block || !host || isInsideOverlay(block)) return null;
+      if (open3?.holds(block) || open3?.block() === block) return state();
+      if (!endOpen()) return null;
+      leaveEditState();
+      const whole = anchorBlockFor(block);
+      const found = finder.editOn(block) ?? (whole === block ? null : finder.editOn(whole));
+      if (found && (isNestedShape(found.item) || found.anchor.tagName === "LI")) return openOn(host, block, true, found);
+      const anchor = found?.anchor ?? whole;
+      const canGrow = found && hasRunFields(found.item) || canHoldRun(anchor);
+      return openOn(host, canGrow ? anchor : block, !canGrow, found);
+    };
+    const editAtCaret = () => {
+      leaveEditState();
+      editBlock(blockFor(null));
+    };
+    const writeAfter = (block) => {
+      drawing?.line.pointerAway();
+      if (!endOpen() || !block.isConnected) return;
+      editBlock(block);
+      open3?.writeAfter(block);
+    };
+    const openEmptyPage = () => {
+      const container = page && isNotes2 && !open3 ? emptyPageStart(page, records.all) : null;
+      return container && host && openOn(host, container, false, null);
+    };
+    const askEmptyPage = () => {
+      if (!isNotes2 || isEmptyPageAsked || !view || !events?.isBound()) return;
+      isEmptyPageAsked = true;
+      clock.setTimeout(() => {
+        openEmptyPage();
+      }, 0);
+    };
+    const deleteBlock = (block) => {
+      if (!block && open3?.removeAtCaret()) return null;
+      const element = block ?? open3?.block() ?? null;
+      if (!element) return null;
+      if (open3?.block() !== element) return takeBack.deleteBlock(element, finder.editOn(element)?.item ?? null);
+      const [only, another] = open3.blocks();
+      if (only !== element || another) return null;
+      open3.flush();
+      return takeBack.deleteBlock(element, records.current(open3.session.id) ?? open3.session.item());
+    };
+    const format = (command) => open3?.format(command) ?? null;
+    const setBlockType = (tag) => open3?.setType(tag) ?? false;
+    const drawing = page && view && createEditDrawing({
+      document: page,
+      window: view,
+      highlights,
+      platform: platformOf(view),
+      actions: {
+        format,
+        setType: setBlockType,
+        remove: () => {
+          deleteBlock();
+        },
+        backToText: () => open3?.focus(),
+        keepCaret: noteCaret2
+      },
+      subject: () => open3 && { elements: open3.changed(), caret: open3.caret() },
+      isWanted: isEditOpen,
+      write: writeAfter
+    });
+    const gestures = page && view && drawing && createEditGestures({
+      document: page,
+      window: view,
+      drawing,
+      lastCaret: caret.last,
+      noteCaret: noteCaret2,
+      open: () => open3,
+      isEditState: () => isEditState,
+      railTextFocus: railTextFocus ?? (() => false),
+      follow,
+      editBlock,
+      editAtCaret,
+      enterEditState,
+      writeAfter,
+      finish: () => {
+        end(false);
+        leaveEditState();
+      }
+    });
+    const caretMoved = () => {
+      noteCaret2();
+      follow(false);
+      if (!open3 || !view) return;
+      barFrame ??= view.requestAnimationFrame(() => {
+        barFrame = null;
+        show2();
+      });
+    };
+    const pointerAway = () => {
+      drawing?.line.pointerAway();
+    };
+    const events = page && view && gestures && createPageEvents({
+      document: page,
+      window: view,
+      listeners: shared,
+      actions: {
+        ...gestures,
+        keyup: (event) => open3?.keyup(event),
+        caretMoved,
+        pointerMoved: drawing.line.pointerMoved,
+        pointerAway,
+        viewMoved: () => {
+          follow(false);
+        },
+        windowLeft: () => {
+          pointerAway();
+          end(false);
+        },
+        pageLeaving: () => {
+          end(true);
+          sync?.sendBeforeLeaving?.();
+        }
+      }
+    });
+    return {
+      onChange: (listener) => records.onChange((item, event) => {
+        attempt3(() => {
+          tolerateStorageQuota(() => {
+            listener(item, event);
+          }, onFailure);
+        }, void 0);
+      }),
+      bind: (input) => {
+        reviewed = input?.page ?? reviewed;
+        const count3 = events?.bind() ?? 0;
+        open3?.rebind();
+        records.retry();
+        show2();
+        askEmptyPage();
+        return { bound: count3 > 0, listeners: count3 };
+      },
+      unbind: () => events?.release(),
+      teardown: () => {
+        if (open3 && hasLostReview()) {
+          open3.flush();
+          dropOpen();
+        }
+        end(true);
+        events?.release();
+        isEditState = false;
+        drawing?.forget();
+      },
+      rebind: (element) => open3?.moveTo(element) ?? false,
+      setNotes: (notes) => {
+        isNotes2 = notes;
+        askEmptyPage();
+      },
+      editBlock,
+      commit: () => end(false),
+      deleteBlock,
+      format,
+      setBlockType,
+      undo: takeBack.undo,
+      retire: takeBack.retire,
+      replyAfterUndo: (id, rev, status) => hasLostReview() ? null : takeBack.answeredAfterUndo(id, rev, status),
+      recoverWithdrawn: () => records.all().flatMap((item) => {
+        const recovered = item.id === open3?.session.id ? null : recoveredEdit(item);
+        if (!recovered) return [];
+        records.save(recovered, "committed", { immediate: "ready" });
+        return [recovered];
+      }),
+      waiting: records.waiting,
+      isEditing: () => open3 !== null,
+      isInEditState: () => isEditState,
+      enterEditState,
+      openEmptyPage,
+      items: () => store.read(reviewId),
+      itemFor: (element) => finder.editOn(element)?.item ?? null,
+      elementFor: finder.placeOf,
+      state,
+      sessionElements: () => open3?.blocks() ?? [],
+      frameRect: () => drawing?.frame.rect() ?? null,
+      frameLabel: () => drawing?.bar.report() ? drawing.bar.node.textContent : null,
+      buttonNode: (name) => drawing?.bar.buttonNode(name) ?? null,
+      barInfo: () => drawing?.bar.report() ?? null,
+      lineInfo: () => drawing?.line.report() ?? null,
+      placeholderInfo: () => drawing?.aids.placeholder() ?? null,
+      announcements: () => drawing?.aids.said() ?? [],
+      liveText: () => drawing?.aids.said().at(-1) ?? null
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/editing/editing.ts
+  var converted33 = Object.assign({}, editing_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.editing = converted33;
 
   // src/browser/review-layer/rail/zoom.ts
   var zoom_exports = {};
@@ -33580,10 +33198,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   // src/browser/review-layer/rail/zoom-picture.ts
   var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
   var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
-  var tagOf5 = (element) => element.tagName.toLowerCase();
+  var tagOf6 = (element) => element.tagName.toLowerCase();
   var isElement20 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var isSvg2 = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
-  var isImage = (element) => tagOf5(element) === "img";
+  var isImage = (element) => tagOf6(element) === "img";
   function pxOf(svg, name) {
     const found = svg.getAttribute(name)?.trim().match(PX);
     return found ? Number(found[1]) : 0;
@@ -33696,7 +33314,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var DRAG_SLOP2 = 4;
   var VIEW_KEYS = /* @__PURE__ */ new Set([" ", "PageUp", "PageDown", "Home", "End"]);
   var TAB_ORDER = ["out", "in", "fit", "actual", "close"];
-  var isNode4 = (target) => target !== null && "nodeType" in target;
+  var isNode5 = (target) => target !== null && "nodeType" in target;
   var gestureOf = (event) => "scale" in event && "clientX" in event && "clientY" in event ? { scale: Number(event.scale), x: Number(event.clientX), y: Number(event.clientY) } : { scale: 1, x: 0, y: 0 };
   function createZoomView(options) {
     const page = options.document;
@@ -33834,7 +33452,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       const rect = part.getBoundingClientRect();
       return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
     });
-    const inBar = (target) => isNode4(target) && bar.contains(target);
+    const inBar = (target) => isNode5(target) && bar.contains(target);
     const capture = (pointerId) => {
       try {
         node.setPointerCapture(pointerId);
@@ -34190,9 +33808,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted35 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  var converted34 = Object.assign({}, zoom_exports, zoom_rules_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted35;
+  globalThis.LAHE.zoom = converted34;
 
   // src/browser/review-layer/review/page-check.ts
   var page_check_exports2 = {};
@@ -34250,9 +33868,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted36 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted35 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted36;
+  globalThis.LAHE.replay = converted35;
 
   // src/browser/review-layer/boot/inject.ts
   var inject_exports = {};
@@ -34420,9 +34038,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/boot/inject.ts
-  var converted37 = Object.assign({}, inject_exports);
+  var converted36 = Object.assign({}, inject_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.inject = converted37;
+  globalThis.LAHE.inject = converted36;
 
   // src/browser/review-layer/boot/script-config.ts
   var script_config_exports = {};
@@ -35161,7 +34779,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     let lastPutAt = 0;
     let timer = null;
     let isDue = false;
-    const isOnPage2 = () => host?.isConnected ?? true;
+    const isOnPage3 = () => host?.isConnected ?? true;
     function focusedNow() {
       for (const each of roots) {
         const element = each.activeElement;
@@ -35170,7 +34788,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return null;
     }
     function note() {
-      if (isOnPage2()) kept2 = { rail: rail.read(), focused: focusedNow() };
+      if (isOnPage3()) kept2 = { rail: rail.read(), focused: focusedNow() };
     }
     function noteLeaving() {
       queueMicrotask(note);
@@ -35212,10 +34830,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     note();
     return {
-      isOnPage: isOnPage2,
+      isOnPage: isOnPage3,
       isWaiting: () => timer !== null,
       putBack: () => {
-        if (isOnPage2()) return "there";
+        if (isOnPage3()) return "there";
         if (timer !== null) return "waiting";
         if (!isDue) {
           const stayed = clock.now() - lastPutAt;
@@ -35232,7 +34850,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         return "put back";
       },
       bringBack: () => {
-        if (isOnPage2()) return;
+        if (isOnPage3()) return;
         endWait();
         put();
       },
@@ -35260,7 +34878,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var FEWEST = 5;
   var MOST = 80;
   var isPutBack = (item) => isHandEdit(item) || isChoice(item);
-  function createMoment(attempt3) {
+  function createMoment(attempt4) {
     let isPast = false;
     let waiting = [];
     return {
@@ -35268,10 +34886,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         const told2 = waiting;
         isPast = true;
         waiting = [];
-        told2.forEach(attempt3);
+        told2.forEach(attempt4);
       },
       when: (run) => {
-        if (isPast) attempt3(run);
+        if (isPast) attempt4(run);
         else waiting = [...waiting, run];
       },
       forget: () => {
@@ -35283,8 +34901,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const drawn = /* @__PURE__ */ new Set();
     const painted = /* @__PURE__ */ new Set();
     const said2 = /* @__PURE__ */ new Set();
-    const placed = createMoment(attempt3);
-    const allIn = createMoment(attempt3);
+    const placed = createMoment(attempt4);
+    const allIn = createMoment(attempt4);
     let stage = "page";
     let step = FEWEST;
     let slice = SLICE_MS;
@@ -35292,7 +34910,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     let isRefreshed = false;
     let isHurried = false;
     let cancelTask = null;
-    function attempt3(run) {
+    function attempt4(run) {
       try {
         run();
       } catch (error) {
@@ -35330,36 +34948,36 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function draw(items) {
       isRefreshed = false;
       for (const { id } of items) drawn.add(id);
-      attempt3(() => {
+      attempt4(() => {
         work.drawCards(items);
       });
     }
     function readPage2() {
       stage = "edits";
       if (work.records().length === 0) placeEdits();
-      else attempt3(work.readPage);
+      else attempt4(work.readPage);
     }
     function placeEdits() {
       const isEveryRecord = work.records().every(isPutBack);
-      attempt3(work.placeEdits);
+      attempt4(work.placeEdits);
       if (isOver2()) return;
       stage = isEveryRecord ? "blocks" : "places";
       placed.tell();
     }
     function placeAll() {
       stage = "blocks";
-      attempt3(work.placeAll);
+      attempt4(work.placeAll);
     }
     function readBlocks() {
       stage = "marks";
-      attempt3(work.readBlocks);
+      attempt4(work.readBlocks);
     }
     function paintSome() {
       const left = work.records().filter(({ id }) => !painted.has(id));
       const began = breath.now();
       let count3 = 0;
       if (left.length > 0) {
-        attempt3(() => {
+        attempt4(() => {
           count3 = work.paint(left, () => isHurried || breath.now() - began < slice);
         });
       }
@@ -35386,7 +35004,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function end() {
       if (!isRefreshed) {
         isRefreshed = true;
-        attempt3(work.refreshCards);
+        attempt4(work.refreshCards);
         return;
       }
       stage = "in";
@@ -35507,7 +35125,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function together(run) {
       const mine = [];
       const errors = [];
-      const attempt3 = (act) => {
+      const attempt4 = (act) => {
         try {
           act();
         } catch (error) {
@@ -35515,10 +35133,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       };
       owed = mine;
-      attempt3(run);
+      attempt4(run);
       owed = null;
       coming.letIn(mine.map(({ id }) => id));
-      for (const { say } of mine) attempt3(say);
+      for (const { say } of mine) attempt4(say);
       if (errors.length > 0) throw errors[0];
     }
     return {
@@ -35552,9 +35170,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/boot/script-config.ts
-  var converted38 = Object.assign({}, script_config_exports, frame_rule_exports, this_page_exports, page_store_exports, record_book_exports, after_save_exports, access_exports, reader_activity_exports, rail_chords_exports, style_desk_exports, review_ends_exports, show_place_exports, changed_marks_exports, check_once_exports, old_address_exports, reader_place_exports, surface_keeper_exports, loading_exports, page_breath_exports, cards_by_name_exports);
+  var converted37 = Object.assign({}, script_config_exports, frame_rule_exports, this_page_exports, page_store_exports, record_book_exports, after_save_exports, access_exports, reader_activity_exports, rail_chords_exports, style_desk_exports, review_ends_exports, show_place_exports, changed_marks_exports, check_once_exports, old_address_exports, reader_place_exports, surface_keeper_exports, loading_exports, page_breath_exports, cards_by_name_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.bootRules = converted38;
+  globalThis.LAHE.bootRules = converted37;
 
   // lahe-entry.js
   var import_layer = __toESM(require_layer());

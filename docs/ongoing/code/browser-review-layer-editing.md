@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/editing/`: the review layer's editing code
 
-This folder holds the review layer's editing code: what an edit stores, when, and how it is taken back; what each key means; and every write to the open blocks. The listeners, the bar and the frame are still `src/layer/editing.js`, which calls these modules as `LAHE.editRules`. It moves here in the later parts of slice B11 of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
+This folder is the review layer's editor: opening a block, what each key means, every write to the open blocks, what is drawn round them, what an edit stores and when, and how it is taken back. `editing.ts` puts it together and is registered as `LAHE.editing`. `src/layer/editing.js` only forwards to it, for `index.js` in Node.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -99,9 +99,9 @@ The browsers do not agree on what Enter makes. In a bare paragraph Chromium and 
 
 `decideInput` is one table over the event's `inputType` and a few facts. Its order matters: an input method first, because a composition cannot be canceled; then whatever reaches outside the edit, which is refused; then history, Enter, deletes, plain text, formats and typing. Any other `insert...` an engine offers (a list, a rule, a link) is refused, or it would write markup no record can hold.
 
-*What reaches outside* is asked of the selection and of the event's target range. Firefox names a selection of whole blocks by their place in the host, or by the blank text beside them. That is outside every block, so Cmd-A and then a letter once did nothing there. `editing.js` asks what such a target covers, and Lahe then writes the change itself: left to Firefox, the block would go with its words.
+*What reaches outside* is asked of the selection and of the event's target range. Firefox names a selection of whole blocks by their place in the host, or by the blank text beside them. That is outside every block, so Cmd-A and then a letter once did nothing there. `input-target.ts` asks what such a target covers, and Lahe then writes the change itself: left to Firefox, the block would go with its words.
 
-*A canceled `beforeinput` sends no `input` event.* So nothing tells protection or the record of a write of ours, and `editing.js` does it after each one. Without the first, protection takes the new block for a redraw and puts the old words back.
+*A canceled `beforeinput` sends no `input` event.* So nothing tells protection or the record of a write of ours, and `afterWrite` in `open-edit.ts` does it after each one. Without the first, protection takes the new block for a redraw and puts the old words back.
 
 *A `br` at the end of a block needs a second one* or the new line has no height. It is cleaned away. An empty block gets one for the same reason.
 
@@ -111,7 +111,7 @@ The browsers do not agree on what Enter makes. In a bare paragraph Chromium and 
 
 *Paste and drop take `text/plain` and never ask for the rest.* A table cell once took the browser's rich paste, with headings, links and pictures that loaded from their address.
 
-*An input method.* A key it uses is its own: Escape closes its list and Enter takes a word (`isInputMethodKey`). WebKit sends the end of the word before that key's `keydown`, which then says only code 229. A composition that starts outside the edit is put back at its end.
+*An input method.* A key it uses is its own: Escape closes its list and Enter takes a word (`isInputMethodKey`). WebKit sends the end of the word before that key's `keydown`, which then says only code 229. A composition that starts outside the edit is put back at its end. When the page takes the block away in the middle of a word, no `compositionend` comes. A key that is not the input method's says that the word is over; without that every later key passed as part of it, Enter was the browser's own, and nothing was sent.
 
 ## `step-history.ts`: the edit's own undo
 
@@ -125,7 +125,7 @@ The caret is a character offset, so after a redo of Shift-Enter, or of Enter in 
 
 A *unit* is a line the caret can be on: a block, or one item of a list. Units are worked out for one block when asked, and the block of a node by walking up from it, so a key in an edit of 300 blocks costs what it costs in one of three.
 
-Whoever writes to a block touches it. `block-reading.ts` keeps each block's markup, stored form and size, and reads again only what was touched. Forgetting to touch a block after a write leaves old words in the record: every write here does it, and for the browser's own changes `editing.js` touches what the selection spans, or everything when the selection does not say. A page change the edit did not make is not read; protection answers for it.
+Whoever writes to a block touches it. `block-reading.ts` keeps each block's markup, stored form and size, and reads again only what was touched. Forgetting to touch a block after a write leaves old words in the record: every write here does it, and for the browser's own changes `open-edit.ts` touches what the selection spans, or everything when the selection does not say. A page change the edit did not make is not read; protection answers for it.
 
 `takeOutEmpty` asks the record's own rule whether a new block has words, so a block that is in the record is never taken off the page.
 
@@ -137,9 +137,37 @@ What it writes for "not bold" is not kept. HTML has no tag for it, each browser 
 
 Bold on a whole passage marked not bold takes the mark off, so bold, not bold, bold leaves no change. On half of one, the engine puts the emphasis inside the mark, which reads right both ways.
 
-WebKit sends `beforeinput` and `input` for a command a script runs. `editing.js` ignores those while its own command runs, or one press would be two steps.
+WebKit sends `beforeinput` and `input` for a command a script runs. `open-edit.ts` ignores those while its own command runs, and stops ignoring them even when the command fails: a flag left standing once made every later key unsaved, or one press would be two steps.
 
 An editable block has spelling correction and the like turned off: the platform must not change a word and have it recorded as the reviewer's. The attributes the page had are put back at the end.
+
+## `editing.ts`, `open-edit.ts`, `run-edit.ts`, `cell-edit.ts`: the open edit
+
+At most one edit is open. There are two kinds. An edit of a block that can be followed by new blocks (`run-edit.ts`), and one of a single block that cannot: a table cell, a term, a caption, or a record from before new blocks could be written (`cell-edit.ts`). `open-edit.ts` holds what both do with a key, a paste, a drop, a composition and a format, and asks an `EditKind` for the rest. Both give the same `OpenEditing`. Only `openOn` in `editing.ts` knows which kind it opens; the bar, the frame, the placeholder and `state()` ask the open edit what to show.
+
+*One ending.* `end` closes the edit before anything else happens, so nothing it causes ends it again. Then: read the blocks and save; take the edit's attributes off; take empty new blocks off; hide what is drawn; lift protection, which runs replay's commit pass on the saved record. Lifted earlier, that pass would read a draft and skip it. When the save is refused and the ending can wait, the edit is open again as it was.
+
+*An error in one place must not leave the edit half alive.* A page can patch a DOM method, a card may fail to draw, a store may throw. Each step of opening and ending an edit therefore runs through `attempt`: its error is thrown a moment later, where the console and an error reporter see it, and the next step runs. It once was that a listener's error at the commit left the page editable, the bar on the screen and nothing listening. An end whose saving failed counts as refused, so the edit stays open and its words stay in it. What a write leaves half done, protection puts back, since its snapshot is taken after a write and not before.
+
+*The host* is the element that was made editable, not the one the rule would pick now. A page can put a block beside the open one, and the rule then answers with another parent. Protection once asked the rule, took no snapshot of Lahe's own writes, and undid each Enter.
+
+*An edit that moves to another element takes its attributes along.* The page can build the block again in another place, or from its own live markup with `contenteditable` in it. The old host once stayed editable after the edit, or the new one was given Lahe's own attributes back at the end as if they were the page's. `makeEditable` is told which host the edit came from: that one is put back at once, and a value that is Lahe's own is not taken for the page's.
+
+*Words held in memory* (`waiting`): an ending that cannot wait closes the edit even when storage refused its words. No edit is open then, so `isBusy` in `index.js` asks for them too, or Lahe's own reload would lose them. They are tried again at the next key, the next save that lands, and `bind`.
+
+*A window that lost the review* writes its open edit as a draft and drops it (see saving, above).
+
+*A blank notes page* opens ready to type once, a task after `bind` (`empty-page.ts`). A page that is only still loading has no content block either, so nothing but a notes review does this.
+
+## `page-events.ts`, `edit-gestures.ts`, `gap-press.ts`, `page-caret.ts`
+
+A press on the rail ends the edit too; one left open there stayed a draft that no agent saw. A press on a scrollbar does not: a drag of it sends a press and no click. The bar is told apart by its place on the screen, since a closed root hides the node. Both `pointerdown` and `mousedown` are heard, because not every engine and test sends both; ending is once, so the pair costs nothing. In a gap the pair is one press, and its click is taken too, or it would end the edit it has just opened. There is no blur listener on the block, and the window's own blur is told from one that only passed through it.
+
+*Tab* goes to the bar's first control that can be used: Bold, where the menu is off or not there. Escape or Shift-Tab comes back to the text with its caret.
+
+*A key when nothing has focus.* After a comment on the open edit was sent, focus is on the page's body while the frame still says "Editing". The next key, unless Cmd or Ctrl is down, first puts focus and caret back (`takeFocusBack`). The caret goes behind the words that were selected and does not select them again: the first letter would replace the very words the comment is about.
+
+*The last caret* is noted when it moves and at each key. Chromium tells of a moved caret once a frame, so after fast typing the news comes when the comment box already has the focus. Chromium and WebKit then name the place of Lahe's host in the page as the caret, which is no place to go back to and is not noted. The open edit keeps its own last caret: an undo from the rail moves the page's, and the bar would lose the block it is about.
 
 ## What is drawn: `edit-frame.ts`, `bar-place.ts`, `page-room.ts`
 
@@ -161,7 +189,9 @@ It differs from a walk of every block in places a hit test cannot see: beside th
 
 A press in the gap that misses the line starts writing all the same: a near miss once ended the edit and the typing went nowhere. The line is fixed to the window, so while it shows it looks each frame whether its block moved.
 
-## `edit-bar.ts`, `type-menu.ts`, `writing-aids.ts`, `edit-styles.ts`
+## `edit-bar.ts`, `type-menu.ts`, `writing-aids.ts`, `edit-styles.ts`, `edit-drawing.ts`
+
+`edit-drawing.ts` makes the five drawn parts and takes them away together. A page can throw Lahe's host out; `boot/surface-keeper.ts` puts the same one back, with all five in it. The frame still asks for the root each time it places, and the bar, the placeholder and the screen reader line go where it goes, so none is left behind in a root that is off the page. The placeholder also stays on its block when the page scrolls.
 
 A press on the bar is canceled, so the caret stays in the block and bold applies to it. Where focus does move to the menu button, the caret is kept first (`keepCaret`) and given back (`backToText`). The bar is shown as one `BarState`, so no control keeps what an earlier edit left on it.
 

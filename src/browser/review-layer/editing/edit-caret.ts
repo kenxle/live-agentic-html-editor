@@ -13,6 +13,7 @@ export interface EditCaret {
   readonly start: UnitSpot;
   readonly end: UnitSpot;
 }
+export type CaretView = Pick<Window, "document" | "getSelection">;
 interface Point {
   readonly node: Node;
   readonly offset: number;
@@ -28,32 +29,32 @@ export function textsIn(node: Node): readonly Text[] {
   return isText(node) ? [node] : [...node.childNodes].flatMap(textsIn);
 }
 
-export function liveRange(view: Window): Range | null {
+export function liveRange(view: CaretView): Range | null {
   const selection = view.getSelection();
   return selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
 }
 
-function select(view: Window, range: Range): void {
+export function select(view: CaretView, range: Range): void {
   const selection = view.getSelection();
   selection?.removeAllRanges();
   selection?.addRange(range);
 }
 
-export function caretTo(view: Window, node: Node, offset: number): void {
+export function caretTo(view: CaretView, node: Node, offset: number): void {
   const range = view.document.createRange();
   range.setStart(node, offset);
   range.collapse(true);
   select(view, range);
 }
 
-export function selectFrom(view: Window, first: Element, last: Element): void {
+export function selectFrom(view: CaretView, first: Element, last: Element): void {
   const range = view.document.createRange();
   range.setStart(first, 0);
   range.setEnd(last, last.childNodes.length);
   select(view, range);
 }
 
-export function caretToEnd(view: Window, element: Element): void {
+export function caretToEnd(view: CaretView, element: Element): void {
   const last = textsIn(element).at(-1);
   caretTo(view, last ?? element, last?.data.length ?? 0);
 }
@@ -102,7 +103,7 @@ function pointAt(units: readonly Element[], { unit: index, offset }: UnitSpot): 
   return last;
 }
 
-export function placeCaretIn(blocks: OpenBlocks, caret: EditCaret, view: Window): boolean {
+export function placeCaretIn(blocks: OpenBlocks, caret: EditCaret, view: CaretView): boolean {
   const units = blocks.all().flatMap(unitsOf);
   const start = pointAt(units, caret.start);
   const end = pointAt(units, caret.end);
