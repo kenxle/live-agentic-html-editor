@@ -351,7 +351,7 @@ for example `{"item":"itm_x","status":"handled"}`: the agent just wrote the
 words, so echoing them would cost it the same tokens twice. To answer several
 items at once, `lahe reply --review <id> --batch` reads one JSON array from
 stdin and writes every reply in one run, or none of them if any entry fails
-its checks; it prints one such line per entry. Hand-appending still works and is still read:
+its checks or the disk is full; it prints one such line per entry. Hand-appending still works and is still read:
 if you do it, the whole object goes on one physical line and every newline
 inside `text` or `reason` is the two characters backslash n.
 
