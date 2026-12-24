@@ -4,7 +4,7 @@ read-when: A case in test/unit/strictness_gate.test.js fails, or you are adding 
 
 # Strictness fixtures
 
-Each `.ts` file here is written to break one rule of the TypeScript gate. A few trip a second one on the way: the two whose subject is a comment (`eslint-disable-any.ts`, `ts-nocheck.ts`) also trip the comment rule, `exports-var.ts` also trips `no-var`, and `src/cli/imports-browser.ts` is not in an ES module folder yet. The test checks only for the rule each file is there for. The files that break nothing are listed as `CLEAN` in the test: `src/contract/clean-module.ts`, `src/server/imports-contract.ts`, the `plain-value.ts` files the boundary fixtures import, and `test/unit/server/clean.test.ts`. `src/cli/plain-value.ts` is only an import target: `src/cli` is not an ES module folder until the CLI slice, so it does not compile on its own.
+Each `.ts` file here is written to break one rule of the TypeScript gate. A few trip a second one on the way: the two whose subject is a comment (`eslint-disable-any.ts`, `ts-nocheck.ts`) also trip the comment rule, `exports-var.ts` also trips `no-var`. The test checks only for the rule each file is there for. The files that break nothing are listed as `CLEAN` in the test: `src/contract/clean-module.ts`, `src/server/imports-contract.ts`, the `plain-value.ts` files the boundary fixtures import, and `test/unit/server/clean.test.ts`.
 
 The folders mirror the repo (`src/...`, `test/unit/...`), because the folder decides which project, `lib`, `types`, import boundary and lint rules apply.
 

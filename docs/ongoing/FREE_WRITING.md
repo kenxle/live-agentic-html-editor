@@ -75,7 +75,7 @@ There are two checks, and they do different jobs.
 
 ## `lahe write` and its own address
 
-- `lahe write notes/day.md` creates the Markdown file if it is not there (its folder must exist), or opens an existing regular `.md` file as is. It never overwrites, and refuses a symlink, a directory, or a file with more than one hard link. Code: `src/cli/commands/write.js`. Flags and output: `docs/CLI.md`.
+- `lahe write notes/day.md` creates the Markdown file if it is not there (its folder must exist), or opens an existing regular `.md` file as is. It never overwrites, and refuses a symlink, a directory, or a file with more than one hard link. Code: `src/cli/commands/write.ts`. Flags and output: `docs/CLI.md`.
 - The page gets its own stable address, a notes site in the helper's registry (`src/server/sites/sites.ts`, mode `page-only`, served by `src/server/sites/page-routes.ts`): the page, the style and fonts it names, and 404 for everything else, dotfiles and other reviews' pages included. Its name comes from the folder it sits in, like any address. The reason is that a notes file in a broad folder must not serve the folder.
 - The review carries `notes: true`. That turns off proofreading for the review.
 - An empty Markdown file renders a hero title from the file name. `src/server/rendering/marked-body.ts` marks that title as chrome (`data-lahe-file-title`) so it is never a content block. The page then has no content blocks, and the first sitting uses `placement: start_of_container` on the page's one `main`.
@@ -127,6 +127,6 @@ There are two checks, and they do different jobs.
 | Run fields, validation, ceilings, take-back | `src/shared/record.js` |
 | Contract lines, projection, `PROOFREAD_MIN_WORDS` | `src/shared/review_format.js` |
 | Helper checks and the size ceiling | `src/server/store/event-log.ts`, `src/server/store/handled-check.ts`, `page-verdict.ts`, `run-verdict.ts` |
-| `lahe write` and its notes address | `src/cli/commands/write.js`, `src/server/sites/sites.ts`, `src/server/sites/page-routes.ts` |
+| `lahe write` and its notes address | `src/cli/commands/write.ts`, `src/server/sites/sites.ts`, `src/server/sites/page-routes.ts` |
 
 The contract lines an agent reads (place blocks in order, escape them as literal text, `from_anchor`, `anchor_tag_after`, `placement`, proofreading) are in `skills/lahe/SKILL.md` and `docs/CONTRACTS.md`, and travel with the contract in `review_format.js`.

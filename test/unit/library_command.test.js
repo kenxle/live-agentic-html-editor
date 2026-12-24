@@ -20,6 +20,7 @@ const agentSessions = require("../../src/service/agent_sessions.js");
 const catalogRequests = require("../../src/service/catalog_requests.js");
 const sessionCommand = require("../../src/cli/commands/session.js");
 const library = require("../../src/cli/commands/library.js");
+const { openLibrary } = require("../../src/cli/library/open-library.ts");
 const { onFreePort } = require("../helpers/free_port.js");
 const cli = require("../../src/cli/index.js");
 
@@ -295,14 +296,15 @@ test("lahe library answer needs its id, --session, --status and --text", async (
   assert.equal(w.queue.requestsAt(Date.now())("r_doc").state, "waiting");
 });
 
-test("lahe library closes the session it just created when service.json names no port", async (t) => {
+test("lahe library closes the session it just created when service.json names no port", async () => {
   const dir = tempDir();
-  const real = sessionCommand.startHelper;
   // A helper that says it is up but never wrote a port.
-  sessionCommand.startHelper = async () => ({ started: false });
-  t.after(() => { sessionCommand.startHelper = real; });
-  const out = await run(["--state-dir", dir, "--json"]);
-  assert.equal(out.code, protocol.CLI_EXIT.HELPER_UNREACHABLE, out.stderr);
+  const upWithNoPort = async () => ({ state: "running", change: "none", health: { ok: true } });
+  let stderr = "";
+  const streams = { out: () => {}, err: (text) => { stderr += text; } };
+  const args = { action: "print", stateDir: dir, session: null, name: null, json: true, port: null };
+  const code = await openLibrary(args, dir, streams, Date.now(), upWithNoPort);
+  assert.equal(code, protocol.CLI_EXIT.HELPER_UNREACHABLE, stderr);
   const store = agentSessions.createStore({ dir });
   const made = store.list();
   assert.equal(made.length, 1, "the one session the call made");

@@ -22,7 +22,7 @@ import type { WatchArgs } from "./watch-args.ts";
 import { endingOf } from "./watch-set.ts";
 import type { Watched } from "./watch-set.ts";
 
-const WORKER = path.join(CLONE, "src", "cli", "codex_monitor.js");
+const WORKER = path.join(CLONE, "src", "cli", "watch", "codex-worker.ts");
 const LOCK_WAIT_MS = QUEUE_LIMIT_MS + 20000;
 const START_LIMIT_MS = 40000;
 const SAYS = "lahe monitor --codex: ";
