@@ -42,7 +42,6 @@ Orders that matter here, with the test that fails when two are swapped:
 - The claim before an answer is marked as read: a window that is refused marks nothing (`start_and_stop.spec.js`).
 - `sync.stop()` and then `loading.stop()` first in the teardown. A late answer or a piece of the load must not reach parts that are gone, and the first gives back the lock on the review.
 - The load before the tabs, which ask it which records are in, and `loading.start()` after the moments it tells of have their listeners (`whenPlaced`, `whenIn`). Its pieces are tasks of their own, so each finds every part made.
-- The rows of comments and edits, then Done: Done puts Reopen on the card of a handled edit, which has to be there (`edits_tab.spec.js`).
 - After a move, the open rows, then Done ("coming back", below).
 - The saved edits back on the page, then the keys for editing ("Loading in pieces", below).
 

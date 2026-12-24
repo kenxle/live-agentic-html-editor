@@ -467,6 +467,19 @@ test.describe("moving inside an app", () => {
     expect(await page.evaluate(() => window.__lahe.handle.doneTab().rowCount())).toBe(1);
   });
 
+  test("holds: a comment and an edit made after a move belong to the page the reader is on", async ({ page }) => {
+    await answerInPage(page);
+    await open(page);
+    const here = () => page.evaluate(() => window.__lahe.items().map((item) => item.id).sort());
+
+    await page.evaluate(() => history.pushState({}, "", "/another-page"));
+    const made = [await comment(page, "#p2", "Say who."), await edit(page, "#p3", "Honestly. ")].sort();
+    expect(await here(), "on the page they were made on").toEqual(made);
+
+    await page.evaluate(() => history.back());
+    await expect.poll(here, "not on the page that was left").toEqual([]);
+  });
+
   test("coming back to a page draws an agent's question below the words it asks about", async ({ page }) => {
     await open(page);
     const asked = await comment(page, "#p1", "Name the week.");
@@ -1499,6 +1512,28 @@ test.describe("a load in pieces", () => {
     }
     expect(pieces).toBeGreaterThan(8);
     expect(errors).toEqual([]);
+  });
+
+  test("holds: Lahe that goes away has stopped talking and loading before it takes its keys off", async ({ page, browser }) => {
+    const doc = await prepare(page, browser);
+    await openAt(page, doc, 3);
+    const then = await page.evaluate(() => {
+      const { loading } = window.__lahe.handle;
+      const { listenerCount } = window.__lahe;
+      const before = loading.stage();
+      const keys = listenerCount();
+      let seen = null;
+      let hearsPageGo = true;
+      const { removeEventListener } = EventTarget.prototype;
+      EventTarget.prototype.removeEventListener = function (type, ...rest) {
+        if (this === window && type === "pagehide") hearsPageGo = false;
+        removeEventListener.call(this, type, ...rest);
+        if (listenerCount() < keys) seen = seen || { hearsPageGo, isLoading: loading.stage() !== "in" };
+      };
+      window.__lahe.teardown();
+      return { wasLoading: before !== "in", ...seen };
+    });
+    expect(then).toEqual({ wasLoading: true, hearsPageGo: false, isLoading: false });
   });
 
   test("keys sent before the saved edits are back open no edit, and after that the block has the saved words", async ({ page, browser }) => {

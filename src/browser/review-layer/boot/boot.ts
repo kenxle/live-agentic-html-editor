@@ -231,7 +231,6 @@ function build(ground: Ground, startsSync: boolean, down: TakeDown, teardown: ()
   const editsTab = createEditsTab(editsTabOptions(parts));
   down.add(editsTab.unmount);
   editsTab.mount();
-  done.refresh();
 
   const railState = putRailBack(restoreRailAfterReload(win, reviewId), {
     rail,
