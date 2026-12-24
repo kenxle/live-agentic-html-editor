@@ -2,13 +2,13 @@
  * read-when: Changing the commands `lahe review`, `lahe library` and `lahe session` print for an agent.
  */
 
-import { CLI_EXIT, drainCommand, monitorCommand, stateDirFlag } from "../../contract/agent-commands.ts";
+import { CLI_EXIT, drainCommand, monitorCommand, shellWord, stateDirFlag } from "../../contract/agent-commands.ts";
 import { flagFor, wakeLogPath } from "../store/state-dir.ts";
 
 export function commandBlock(input: { readonly dir: string; readonly session: string }): string {
   const { dir, session } = input;
   if (!dir || !session) throw new Error("agent_sessions.commandBlock: dir and session are required");
-  const wake = wakeLogPath(dir, session);
+  const wake = shellWord(wakeLogPath(dir, session));
   const flag = flagFor(dir);
   const closed = String(CLI_EXIT.SESSION_CLOSED);
   const takenOver = String(CLI_EXIT.SESSION_TAKEN_OVER);

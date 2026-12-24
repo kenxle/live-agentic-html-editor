@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/cli/`: the commands
 
-The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/`, `library/`, `status/`, `session/`, `install/`, `reply/` and `hook/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
+The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/`, `library/`, `status/`, `session/`, `watch/`, `install/`, `reply/` and `hook/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 A person and an agent read "helper" for the server. Slice W1 changes that.
 
@@ -148,7 +148,37 @@ The marks come after the output. A drain that never reached its reader has told 
 
 **The ledger of ended reviews** is one for each session, shared by the monitor (`woke`) and the drain (`drained`), each mark with the handoff's number. A takeover keeps the session id, so without the number the old agent's marks would hide an ending from the new one. While work is left in an ended review every drain says that it ended: an agent can be compacted or cut off in the middle of a batch. So `drained` is written only by a drain that shows the ending with nothing open in it.
 
-`drain()` answers data and a `commit()`. The command prints and commits. The monitor still calls the command (`commands/status.js`) until CLI-3, with the options `markEndedDelivered`, `deferDelivery`, `reviewOwners`, `patience`, `onSilent` and `suppressActivityTouch`.
+`drain()` answers data and a `commit()`. The command prints and commits. The monitor calls `drain()` itself, with `reader: "monitor"`, so the two cannot disagree about what waits. It marks no activity: a monitor that looks is not an agent at work.
+
+## `watch/`: one monitor
+
+Two monitors give one comment to an agent twice. `monitor.json` says who watches, and a process number alone does not prove it: the system gives numbers out again. A program that has the number now began after the heartbeat was written (`monitor-holder.ts`, in [server-sessions.md](server-sessions.md)).
+
+**The heartbeat has a timer of its own.** It was written once a loop. A slow look, or `--interval 60`, let it go stale, and a second monitor started beside the first.
+
+**Two that start at once.** Each reads the file before each heartbeat, and never writes over another live monitor. The one that finds another ends. At most one of the two does: the one that ends never writes again, so the other cannot find it. Before work is handed over the file is read once more. What is left is a stall between that read and the line, in one of two monitors that both started within the same few file calls. A lock would close it, and would keep a session unwatched when its holder dies.
+
+**It ends for four reasons,** and each has a number the host acts on. A file that could not be read is none of them, nor is a server that is silent, busy or gone. It says such a thing once for each start, and looks again. Nothing is handed over for a session whose record cannot be read, because nobody can say whose the session is. At the start it waits for such a record too.
+
+**The line first, then the marks.** The line is written with a call that fails when it was not written (`writeNow`); `process.stdout.write` says so only later, and the work was then marked as told. A full disk is tried again. A reader that is gone (`EPIPE`) ends the monitor as an error, with nothing marked: nobody is there to be told.
+
+**When a monitor ends with work,** for a while nobody watches and no command has run. The agent is there: it was just woken. That is a fact of its own, with a file of its own, `handed-over.json`. It is not "at work": a rail that said so would hold back the alarm about an agent that died.
+
+**`told-items.ts`.** What an agent was told at this handoff is in `delivered.json`, and it is only what waits now. Two things would wake an agent twice for one revision, and are handled: a list that cannot be read just now (that look tells nothing), and an item whose review could not be read when the list was written again (its key is kept). An item that was answered and comes back at the same revision wakes the agent again, as it always did.
+
+**`watched-reviews.ts`** remembers who owns each review between looks, so a quiet look opens the `meta.json` of its own session only. `cost.test.ts` counts it at 500 and 5,000 reviews.
+
+## `watch/codex-*`: Codex
+
+A model turn that waits for a monitor keeps Codex from restarting. So a process waits outside the turn and puts one message into Codex's own queue. It is detached and outlives the command. It ends when it has handed work over, when its last session closes or changes hands, and when `codex-monitors/<conversation>.json` names another process.
+
+**"Cannot tell" is an answer of its own.** When Codex was cut off while it took the message, nobody knows whether it has it. Asking again at once is how an agent got the same wake ten times. Nothing is marked, the log says so, and Codex is asked again after 5 minutes. A refusal is asked about after 15 seconds, 30, and so on up to 5 minutes. Codex has 60 seconds. One that ignores the signal to stop is not waited for.
+
+**The lock** serializes starting, adding a session and handing over. The watcher keeps it from the moment it asks Codex until it has ended; otherwise a session could be added to a watcher that is about to leave. So a command waits for it longer than Codex may take (80 seconds). It is a hard link to a finished file, because every system has those, and a process that dies leaves no empty lock. It is taken over only when its process has ended or its number is another program's, never for its age.
+
+**A watcher that is slow to start is left running.** The command says that it timed out. The next one finds the watcher, or starts one, and then the heartbeat decides.
+
+The process runs from `src/cli/codex_monitor.js`. The check for processes that a test left behind looks for that path.
 
 ## `status/read-reviews.ts`
 

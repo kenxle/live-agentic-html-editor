@@ -5,7 +5,8 @@
 import { isSafeId } from "../../contract/safe-id.ts";
 import { createQueue } from "../../server/library/requests.ts";
 import type { AgentSession, SessionStore } from "../../server/sessions/agent-sessions.ts";
-import { handoffRev, isListening } from "../../server/sessions/liveness.ts";
+import { handoffRev } from "../../server/sessions/liveness.ts";
+import { agentIsThere } from "../../server/sessions/monitor-holder.ts";
 
 export interface Asked {
   readonly id: string;
@@ -26,7 +27,7 @@ function confirmedByLibrary(dir: string, asked: Asked, nowMs: number): boolean {
 }
 
 export function listenerHolds(dir: string, store: SessionStore, asked: Asked, nowMs: number): boolean {
-  return isListening(store, asked.id, nowMs) && !confirmedByLibrary(dir, asked, nowMs);
+  return agentIsThere(store, asked.id, nowMs) && !confirmedByLibrary(dir, asked, nowMs);
 }
 
 export function takeOver(

@@ -69,7 +69,7 @@ A command that starts the helper gives it 40 seconds, and up to two minutes whil
 A port that something else holds is named at once, and nothing is started. When the helper of this state folder runs on another port than the one the command was given, the command starts no second one and names the port to use. `lahe install --port N` moves such a helper to the new port.
 
 - `lahe status`, a drain and a monitor's look read the disk then, as they do with no helper, and say on standard error that the helper did not answer. Their exit codes do not change. A reply the helper has not taken in yet can still be listed as waiting.
-- A monitor never ends because the helper is silent or slow. It says so once, and looks again.
+- A monitor never ends because the helper is silent or slow. It says so once, and looks again. The same holds for a file that it cannot read just now.
 - `lahe session takeover` and `reopen`, `library`, `serve`, `serve --restart`, `review retire`, and `install` with no login item yet, stop with nothing changed, and say to run the same command again. The exit code is the one each has for a helper it cannot reach: `2` for `library` and `review retire`, `1` for the others.
 - `lahe install` and `uninstall` go on when a login item runs the helper: the service manager ends it, by force if it must. So a helper that is stuck, and not only busy, is replaced by running `lahe install` again.
 - `lahe session close` closes the session and leaves the helper running, with the ask to stop once it is quiet.
@@ -157,7 +157,9 @@ without spending model tokens:
   command, with no page text. It exits after Codex accepts the queue, and the
   agent drains to empty and re-arms after handling the batch. Re-arming an
   active watcher for the same conversation returns successfully. Queue failures
-  are retried locally without marking feedback delivered. The bare command
+  are retried locally without marking feedback delivered: after 15 seconds, 30, and so
+  on up to 5 minutes. Codex has 60 seconds to take a wake. When it does not answer by
+  then, nobody can tell whether it took it, and it is asked again after 5 minutes. The bare command
   selects this mode automatically under `CODEX_THREAD_ID` or `CODEX_SESSION_ID`.
   It requires the local shared Codex daemon and a CLI with `codex queue`.
   Missing prerequisites produce an error, without an indefinite foreground
@@ -182,7 +184,9 @@ Merely reporting that an item arrived is a workflow failure.
 
 Monitor exit codes tell a host what to do next: `0` work is waiting, `4` bad
 usage or a live monitor already holds the session, `5` the session is closed, and
-`6` another agent took it over. On `5` or `6`, stop relaunching.
+`6` another agent took it over. On `5` or `6`, stop relaunching. It ends for no other
+reason. A monitor holds its session for as long as its process runs, however slow the
+computer is, and a process number that another program has now holds nothing.
 
 **The Stop hook** (Claude Code only). Relaunching the monitor after every exit is
 the step agents forget, so on Claude Code the host enforces it. Claude Code runs

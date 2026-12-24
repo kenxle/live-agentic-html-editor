@@ -10,6 +10,8 @@ import type { JsonObject } from "../../contract/json-object.ts";
 import type { AwayAgent, WatchingAgent } from "../../contract/library-list.ts";
 import { isSafeId } from "../../contract/safe-id.ts";
 import { LEGACY_ID, SCHEMA } from "../sessions/agent-sessions.ts";
+import { HANDED_OVER_FILE, handedOverFrom, handedOverWithin } from "../sessions/handed-over.ts";
+import type { HandedOver } from "../sessions/handed-over.ts";
 import { handoffRev, livenessFrom, pidAlive as isAlive } from "../sessions/liveness.ts";
 import type { Activity, Heartbeat } from "../sessions/monitor-files.ts";
 import { cleanName, NAME_SOURCE_PAGE } from "../sessions/session-names.ts";
@@ -66,6 +68,7 @@ interface Snapshot {
   readonly session: SessionRecord;
   readonly monitor: Heartbeat | null;
   readonly activity: Activity | null;
+  readonly handedOver: HandedOver | null;
 }
 
 interface Presence {
@@ -183,12 +186,14 @@ export function createSessionsSeen(options: SessionsSeenOptions): SessionsSeen {
     );
     const monitor = file<Heartbeat | null>(MONITOR.HEARTBEAT_FILE, heartbeat, null, null, held?.monitor ?? null);
     const activity = file<Activity | null>(ACTIVITY_FILE, activityOf, null, null, held?.activity ?? null);
+    const handedOver = file(HANDED_OVER_FILE, handedOverFrom, null, null, held?.handedOver ?? null);
     const next: Snapshot = {
       key,
       settled: stat !== null && lookedMs - stat.mtimeMs > SETTLE_MS && !missed,
       session,
       monitor,
-      activity
+      activity,
+      handedOver
     };
     snaps.set(id, next);
     return next;
@@ -209,18 +214,21 @@ export function createSessionsSeen(options: SessionsSeenOptions): SessionsSeen {
 
   function presenceOf(id: string, nowMs: number): Presence {
     if (!onDisk(id)) return UNHEARD;
-    const { session, monitor, activity } = snapOf(id);
-    if (monitor === null && activity === null) return UNHEARD;
+    const { session, monitor, activity, handedOver } = snapOf(id);
+    const given = handedOverWithin(handedOver, session.rev, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS) ? handedOver : null;
+    if (monitor === null && activity === null && given === null) return UNHEARD;
     const liveness = livenessFrom({
       session: { handoff_rev: session.rev },
       monitor,
       activity,
+      handedOver: given,
       listening: null,
       nowMs,
       pidAlive: alive,
       bootedAtMs: nowMs - os.uptime() * 1000
     });
-    const newest = later(timeOrNull(liveness.monitor_at), timeOrNull(liveness.activity_at));
+    const spoke = later(timeOrNull(liveness.monitor_at), timeOrNull(liveness.activity_at));
+    const newest = later(spoke, given?.at ?? null);
     return {
       known: true,
       presence: liveness.presence ?? AGENT_LIVENESS.PRESENCE.AWAY,

@@ -391,6 +391,9 @@ One quiet poll of a session with 2 reviews, on a state folder of about 7,200:
 
 A monitor's first poll still reads every review once.
 
+With eight reviews in the session a quiet poll reads 32 files, and the number is the
+same among 500 reviews and among 5,000 (`test/unit/cli/watch/cost.test.ts`).
+
 `lahe status` and `lahe session list`, on made-up folders of 500 and 5,000
 reviews with eight in the session (`test/unit/cli/status/cost.test.ts`).
 
