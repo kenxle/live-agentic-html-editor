@@ -897,7 +897,15 @@ test.describe("a load in pieces", () => {
         }
         const question = { status: "question", agent: "claude", reason: null, text: "Which one?", files: [], at: time(90) };
         Object.assign(comments[3], { reply: question });
-        for (let n = 0; n < next; n += 1) all.push(clone(comments[n], 1000 + n, Object.assign(at(n), { page_path: "/next-page.html", reply: null })));
+        const elsewhere = [];
+        for (let n = 0; n < next; n += 1) elsewhere.push(clone(comments[n], 1000 + n, Object.assign(at(n), { page_path: "/next-page.html", reply: null })));
+        all.push(...elsewhere);
+        // The helper has these already, as it would have in a real review. Left
+        // unmarked, a start sends them, and counts them as held when Hold is on
+        // before the start has got that far.
+        const sent = JSON.parse(localStorage.getItem("lahe.acked.v1:" + review));
+        for (const item of elsewhere) sent[item.id] = item.rev;
+        localStorage.setItem("lahe.acked.v1:" + review, JSON.stringify(sent));
         for (const item of all) localStorage.setItem("lahe.item.v2:" + review + ":" + item.id, JSON.stringify(item));
         localStorage.setItem("lahe.index.v2:" + review, JSON.stringify({ ids: all.map((item) => item.id), removed: [] }));
         return Object.entries(localStorage);
