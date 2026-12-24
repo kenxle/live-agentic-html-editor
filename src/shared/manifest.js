@@ -504,8 +504,8 @@ var NON_BUNDLE_FILES = [
     why: "lahe write: start a blank notes page at its own address"
   },
   { path: "src/cli/commands/reply.js", owner: "3A", why: "the path the dispatcher loads for lahe reply, which is in src/cli/reply/" },
-  { path: "src/cli/commands/monitor.js", owner: "3A", why: "exit-on-work local monitor over session-scoped status" },
-  { path: "src/cli/codex_monitor.js", owner: "3A", why: "detached local watcher that queues real work to an existing Codex thread" },
+  { path: "src/cli/commands/monitor.js", owner: "3A", why: "the path the dispatcher loads for lahe monitor, which is in src/cli/watch/" },
+  { path: "src/cli/codex_monitor.js", owner: "3A", why: "the path the detached Codex watcher runs from, which is in src/cli/watch/" },
   {
     path: "src/cli/commands/library.js",
     owner: "Library 1.4",

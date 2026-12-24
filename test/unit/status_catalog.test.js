@@ -20,6 +20,8 @@ const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const catalogRequests = require("../../src/service/catalog_requests.js");
 const status = require("../../src/cli/commands/status.js");
+const { drain: drainOf } = require("../../src/cli/status/drain.ts");
+const { createReviewIndex } = require("../../src/cli/status/which-reviews.ts");
 const monitor = require("../../src/cli/commands/monitor.js");
 const catalogReader = require("../../src/service/catalog_reader.js");
 
@@ -66,6 +68,18 @@ async function drain(w, argv, extra) {
   const text = stdout.join("");
   const jsonLines = text.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
   return { code, text, stderr: stderr.join(""), summary: jsonLines[jsonLines.length - 1] || null, lines: jsonLines };
+}
+
+/** One look of a running monitor on s_attached, which has told its agent: the drain itself, committed. */
+async function monitorLook(w, extra) {
+  const index = createReviewIndex(w.dir);
+  const handoffRev = agentSessions.handoffRev(w.store.read("s_attached"));
+  const drained = await drainOf(Object.assign({
+    dir: w.dir, session: "s_attached", handoffRev, reader: "monitor", nowMs: T0 + 1000, owned: index, index
+  }, extra || {}));
+  drained.commit();
+  const waits = drained.items.length + drained.ended.length + drained.requests.length > 0;
+  return { text: waits ? JSON.stringify(drained.summary) : "", summary: drained.summary };
 }
 
 function pickup(w, review, forSession, nowMs) {
@@ -162,11 +176,10 @@ test("the drain without --session lists every pending request", async () => {
 test("the monitor's drain delivers a request once per session, and again after a takeover", async () => {
   const w = world();
   const request = pickup(w);
-  const mark = { markEndedDelivered: true, suppressActivityTouch: true };
-  const first = await drain(w, QUIET, mark);
+  const first = await monitorLook(w);
   assert.equal(first.summary.catalog_requests.length, 1);
   assert.equal(first.summary.catalog_requests[0].request, request.id);
-  const second = await drain(w, QUIET, mark);
+  const second = await monitorLook(w);
   assert.equal(second.text, "", "delivered once: the second monitor poll is quiet");
   const delivered = fs.readFileSync(stateDir.catalogDeliveredPath(w.dir, "s_attached"), "utf8");
   assert.equal(delivered, request.id + " 0\n");
@@ -175,15 +188,15 @@ test("the monitor's drain delivers a request once per session, and again after a
   // to the agent that owns the session now.
   w.store.takeover("s_attached");
   beat(w.store, "s_attached", T0);
-  const again = await drain(w, QUIET, mark);
+  const again = await monitorLook(w);
   assert.equal(again.summary.catalog_requests.length, 1);
-  assert.equal(await drain(w, QUIET, mark).then((out) => out.text), "");
+  assert.equal(await monitorLook(w).then((out) => out.text), "");
 });
 
 test("the agent's own drain lists a request until it is answered, even after the monitor delivered it", async () => {
   const w = world();
   const request = pickup(w);
-  await drain(w, QUIET, { markEndedDelivered: true, suppressActivityTouch: true });
+  await monitorLook(w);
   const quiet = await drain(w, QUIET);
   assert.equal(quiet.summary.catalog_requests.length, 1, "an agent that was woken can find out why");
   const plain = await drain(w, ["--session", "s_attached", "--json"]);
@@ -210,7 +223,7 @@ test("a monitor delivery stamps the session active, so the request outlives the 
   // could drain and answer it.
   const w = world();
   const request = pickup(w, "r_doc", "s_attached", Date.now());
-  await drain(w, QUIET, { markEndedDelivered: true, suppressActivityTouch: true });
+  await monitorLook(w);
   w.store.clearMonitor("s_attached");
   const later = Date.now() + 5000;
   assert.deepEqual(w.queue.pending(later).map((r) => r.id), [request.id]);
@@ -399,14 +412,12 @@ test("CL6: the monitor's drain describes a request once; the second poll filters
   pickup(w);
   let described = 0;
   const mark = {
-    markEndedDelivered: true,
-    suppressActivityTouch: true,
-    describeRequest: () => { described += 1; return { kind: "static", title: "t", path: null, candidate: null, handoff: "h" }; }
+    describe: () => { described += 1; return { kind: "static", title: "t", path: null, candidate: null, handoff: "h" }; }
   };
-  const first = await drain(w, QUIET, mark);
+  const first = await monitorLook(w, mark);
   assert.equal(first.summary.catalog_requests.length, 1);
   assert.equal(described, 1);
-  const second = await drain(w, QUIET, mark);
+  const second = await monitorLook(w, mark);
   assert.equal(second.text, "");
   assert.equal(described, 1, "the describe step is not called on the second poll");
 });

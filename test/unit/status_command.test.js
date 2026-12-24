@@ -21,6 +21,8 @@ const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
 const logModule = require("../../src/service/log.js");
 const status = require("../../src/cli/commands/status.js");
+const { drain } = require("../../src/cli/status/drain.ts");
+const { createReviewIndex } = require("../../src/cli/status/which-reviews.ts");
 const reviewFormat = require("../../src/shared/review_format.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const agentSessionsModule = require("../../src/service/agent_sessions.js");
@@ -71,6 +73,16 @@ function anItem(note, state) {
     page_path: "/report.html",
     page_seq: 1
   });
+}
+
+/** One look of a running monitor, which has told its agent: the drain itself, committed. */
+async function monitorLook(session, dir) {
+  const index = createReviewIndex(dir);
+  const handoffRev = agentSessionsModule.handoffRev(agentSessionsModule.createStore({ dir }).read(session));
+  const drained = await drain({ dir, session, handoffRev, reader: "monitor", nowMs: Date.now(), owned: index, index });
+  drained.commit();
+  const waits = drained.items.length + drained.ended.length + drained.requests.length > 0;
+  return { stdout: waits ? JSON.stringify({ ended_reviews: drained.ended }) + "\n" : "" };
 }
 
 async function runStatus(args, dir, extra) {
@@ -537,14 +549,14 @@ test("after a takeover, the new agent's first drain lists an ending the old agen
   const drain = ["--session", "s_handoff", "--json", "--quiet"];
   const ended = (run) => (run.stdout.trim() ? JSON.parse(run.stdout.trim().split("\n").pop()).ended_reviews.map((e) => e.review) : []);
 
-  assert.deepEqual(ended(await runStatus(drain, dir, { markEndedDelivered: true })), ["r_handoff"], "the old monitor woke");
+  assert.deepEqual(ended(await monitorLook("s_handoff", dir)), ["r_handoff"], "the old monitor woke");
   assert.deepEqual(ended(await runStatus(drain, dir)), ["r_handoff"], "the old agent was told");
   assert.equal((await runStatus(drain, dir)).stdout, "", "once");
 
   sessions.takeover("s_handoff");
 
   assert.deepEqual(
-    ended(await runStatus(drain, dir, { markEndedDelivered: true })), ["r_handoff"],
+    ended(await monitorLook("s_handoff", dir)), ["r_handoff"],
     "the new agent's monitor wakes on it"
   );
   assert.deepEqual(ended(await runStatus(drain, dir)), ["r_handoff"], "the new agent's first drain lists it");
@@ -648,16 +660,10 @@ test("a drain records that the session ran a command, so the rail can tell worki
   await runStatus(["--session", "s_touch"], dir);
   assert.equal(sessions.readActivity("s_touch"), null, "looking is not working");
 
-  // The monitor's own idle polls run this command while the agent may be asleep
+  // The monitor's own idle polls look for work while the agent may be asleep
   // or gone. They used to keep the rail saying "agent working" for as long as
   // the monitor ran, which pushed the unattended alarm out of reach.
-  const quiet = [];
-  await status.run(["--session", "s_touch", "--json", "--quiet"], {
-    stateDir: dir,
-    stdout: (text) => quiet.push(text),
-    stderr: () => {},
-    suppressActivityTouch: true
-  });
+  await monitorLook("s_touch", dir);
   assert.equal(sessions.readActivity("s_touch"), null, "a monitor poll is not the agent working");
 
   // The drain the agent itself runs is the one thing that stamps it.
@@ -955,7 +961,6 @@ test("the human-readable listing says the review ended, and that its items were 
 // drain.
 
 const DRAIN = ["--session", "legacy", "--json", "--quiet"];
-const AS_MONITOR = { markEndedDelivered: true };
 
 function endedIn(run) {
   const text = run.stdout.trim();
@@ -1049,18 +1054,18 @@ test("the monitor and a hand drain share one ledger for ended reviews", async ()
   seed(woken, "rendwoke", [anItem("already answered", record.STATE.HANDLED)]);
   endSeeded(woken, "rendwoke");
 
-  assert.deepEqual(endedIn(await runStatus(DRAIN, woken, AS_MONITOR)), ["rendwoke"], "the monitor is woken once");
-  assert.equal((await runStatus(DRAIN, woken, AS_MONITOR)).stdout, "", "and not on its relaunch");
+  assert.deepEqual(endedIn(await monitorLook("legacy", woken)), ["rendwoke"], "the monitor is woken once");
+  assert.equal((await monitorLook("legacy", woken)).stdout, "", "and not on its relaunch");
   assert.deepEqual(endedIn(await runStatus(DRAIN, woken)), ["rendwoke"], "the woken agent's first drain says why");
   assert.equal((await runStatus(DRAIN, woken)).stdout, "", "its second drain does not");
-  assert.equal((await runStatus(DRAIN, woken, AS_MONITOR)).stdout, "", "nor does the monitor after it");
+  assert.equal((await monitorLook("legacy", woken)).stdout, "", "nor does the monitor after it");
 
   // A hand drain that sees it first is the delivery: no monitor wakes on it after.
   const byHand = tempState();
   seed(byHand, "rendhand", [anItem("already answered", record.STATE.HANDLED)]);
   endSeeded(byHand, "rendhand");
   assert.deepEqual(endedIn(await runStatus(DRAIN, byHand)), ["rendhand"]);
-  assert.equal((await runStatus(DRAIN, byHand, AS_MONITOR)).stdout, "", "the monitor does not wake on what was drained");
+  assert.equal((await monitorLook("legacy", byHand)).stdout, "", "the monitor does not wake on what was drained");
   assert.equal((await runStatus(DRAIN, byHand)).stdout, "");
 });
 
@@ -1075,7 +1080,7 @@ test("a ledger line an older monitor wrote is still news to the next drain, once
   stateDirModule.ensureAgentSessionDir(dir, "legacy");
   fs.writeFileSync(stateDirModule.endedDeliveredPath(dir, "legacy"), "rendlegacy\n");
 
-  assert.equal((await runStatus(DRAIN, dir, AS_MONITOR)).stdout, "", "the monitor already woke on it");
+  assert.equal((await monitorLook("legacy", dir)).stdout, "", "the monitor already woke on it");
   assert.deepEqual(endedIn(await runStatus(DRAIN, dir)), ["rendlegacy"]);
   assert.equal((await runStatus(DRAIN, dir)).stdout, "");
 });

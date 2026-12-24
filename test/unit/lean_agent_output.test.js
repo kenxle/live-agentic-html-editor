@@ -1,4 +1,5 @@
-// read-when: Changing what the monitor, the drain and `lahe reply` print into an agent's context, or when its tests fail.
+// read-when: Changing what the drain and `lahe reply` print into an agent's context, or when its tests fail.
+// not-for: The monitor's one line; see test/unit/cli/watch/watch-loop.test.ts.
 
 // Lean agent output (docs/features/20261014.02_lean_agent_output).
 //
@@ -26,7 +27,6 @@ const reviewsModule = require("../../src/service/reviews.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const projectionModule = require("../../src/service/projection.js");
 const stateDirModule = require("../../src/service/state_dir.js");
-const monitor = require("../../src/cli/commands/monitor.js");
 const status = require("../../src/cli/commands/status.js");
 const reply = require("../../src/cli/commands/reply.js");
 
@@ -141,88 +141,6 @@ function linesOf(text) {
 function has(object, key) {
   return Object.prototype.hasOwnProperty.call(object, key);
 }
-
-// ---------------------------------------------------------------------------
-// The monitor prints one line
-// ---------------------------------------------------------------------------
-
-async function runMonitor(printed, options) {
-  const stdout = [];
-  const stderr = [];
-  const opts = options || {};
-  const code = await monitor.run(["--session", "s_owner"].concat(opts.extraArgs || []), {
-    stdout: (text) => stdout.push(String(text)),
-    stderr: (text) => stderr.push(String(text)),
-    readSession: (id) => ({ id: id, handoff_rev: 0, closed_at: null }),
-    statusRun: async (args, io) => {
-      const text = typeof printed === "function" ? printed(args) : printed;
-      if (text) io.stdout(text);
-      if (opts.error) io.stderr(opts.error);
-      return opts.code === undefined ? protocol.CLI_EXIT.OK : opts.code;
-    },
-    wait: async () => {}
-  });
-  return { code: code, stdout: stdout.join(""), stderr: stderr.join("") };
-}
-
-test("the monitor prints one line naming the work, the drain and the relaunch, and none of the item", async () => {
-  const result = await runMonitor('{"review":"r_one","id":"c_one","rev":1,"note":"fix the footer"}\n');
-  assert.equal(result.code, protocol.CLI_EXIT.OK);
-  const lines = result.stdout.split("\n").filter((line) => line);
-  assert.equal(lines.length, 1, "one line: " + result.stdout);
-  assert.ok(lines[0].startsWith(monitor.ACTION_REQUIRED), "the banner leads it");
-  assert.match(lines[0], /\b1 item waiting\b/);
-  assert.ok(lines[0].includes("lahe status --session s_owner --json --quiet"), "names the drain");
-  assert.ok(lines[0].includes("lahe monitor --session s_owner"), "names the relaunch");
-  assert.equal(result.stdout.includes("fix the footer"), false, "the item is the drain's to print");
-  assert.equal(result.stdout.includes("NEXT:"), false, "no NEXT footer");
-  assert.equal(result.stdout.includes("{"), false, "no JSON at all");
-});
-
-test("the wake prints once on stdout even when the host captures streams separately", async () => {
-  const item = '{"review":"r_one","id":"c_one","rev":1}\n';
-  const split = await runMonitor(item);
-  assert.equal((split.stdout.match(/LAHE ACTION REQUIRED/g) || []).length, 1);
-  assert.equal(split.stderr, "", "a successful wake is not an error");
-});
-
-test("a drain failure still prints its diagnostic on stderr alongside a wake", async () => {
-  const result = await runMonitor('{"review":"r_one","id":"c_one","rev":1}\n', {
-    error: "cannot read another review\n",
-    code: protocol.CLI_EXIT.BAD_USAGE
-  });
-  assert.equal(result.code, protocol.CLI_EXIT.BAD_USAGE);
-  assert.match(result.stdout, /^LAHE ACTION REQUIRED:/);
-  assert.equal(result.stderr, "cannot read another review\n");
-});
-
-test("the line counts items, ended reviews and Library requests", async () => {
-  const printed =
-    '{"review":"r_one","id":"c_one","rev":1}\n' +
-    '{"review":"r_one","id":"c_two","rev":3}\n' +
-    '{"reviews":1,"ended_reviews":[{"review":"r_one"}],"catalog_requests":[{"request":"cq_1"}]}\n';
-  const result = await runMonitor(printed);
-  assert.match(result.stdout, /2 items, 1 ended review, 1 Library request waiting/);
-});
-
-test("a drain line the monitor cannot read still wakes, as work waiting", async () => {
-  const result = await runMonitor("something new\n");
-  assert.equal(result.code, protocol.CLI_EXIT.OK);
-  assert.match(result.stdout, /LAHE ACTION REQUIRED: work waiting\./);
-});
-
-test("with two sessions, the line names a drain for each session with work and one relaunch for all", async () => {
-  const result = await runMonitor(
-    (args) => (args[1] === "s_other" ? '{"review":"r_two","id":"c_two","rev":1}\n' : '{"review":"r_one","id":"c_one","rev":1}\n'),
-    { extraArgs: ["--session", "s_other"] }
-  );
-  const lines = result.stdout.split("\n").filter((line) => line);
-  assert.equal(lines.length, 1);
-  assert.match(lines[0], /2 items waiting/);
-  assert.ok(lines[0].includes("lahe status --session s_owner --json --quiet"));
-  assert.ok(lines[0].includes("lahe status --session s_other --json --quiet"));
-  assert.ok(lines[0].includes("lahe monitor --session s_owner --session s_other"));
-});
 
 // ---------------------------------------------------------------------------
 // Empty fields are left out

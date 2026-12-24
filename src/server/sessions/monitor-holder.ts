@@ -41,21 +41,20 @@ export function runningFor(pid: number): Ran {
   return (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000;
 }
 
+export function stillRuns(pid: number, wroteAtMs: number, nowMs: number, ranFor: RanFor = runningFor): boolean | "cannot-tell" {
+  const ran = ranFor(pid);
+  if (typeof ran === "number") return nowMs - ran <= wroteAtMs + CLOCK_SLACK_MS;
+  if (ran === "cannot-tell") return ran;
+  return ran === "no-answer";
+}
+
 export function monitorHolds(beat: Heartbeat | null, rev: number, ownPid: number, options: HolderOptions): number | null {
   const pid = beat?.pid;
   if (beat === null || pid === undefined || pid === ownPid) return null;
   if (!monitorAlive(beat, rev, options.alive, options.bootedAtMs)) return null;
   const wroteAt = Date.parse(beat.at ?? "");
   if (Number.isNaN(wroteAt)) return null;
-  const ran = (options.ranFor ?? runningFor)(pid);
-  switch (ran) {
-    case "ended":
-      return null;
-    case "no-answer":
-      return pid;
-    case "cannot-tell":
-      return options.nowMs - wroteAt <= MONITOR.HEARTBEAT_FRESH_MS ? pid : null;
-    default:
-      return options.nowMs - ran > wroteAt + CLOCK_SLACK_MS ? null : pid;
-  }
+  const runs = stillRuns(pid, wroteAt, options.nowMs, options.ranFor);
+  const holds = runs === "cannot-tell" ? options.nowMs - wroteAt <= MONITOR.HEARTBEAT_FRESH_MS : runs;
+  return holds ? pid : null;
 }

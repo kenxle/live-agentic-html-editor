@@ -135,6 +135,13 @@ export function silentLine(port: number | null, why: string): string {
   return silence(port ?? 0, why) + ", so this was read from the disk. A reply it has not taken in yet can still be listed as waiting.";
 }
 
+export function unreadLine(one: Unread): string {
+  return (
+    "lahe status: review " + one.review + " could not be read just now (" + one.why +
+    "), so what waits in it is not listed. Run this again\n"
+  );
+}
+
 export function requestsFor(
   options: Pick<DrainOptions, "dir" | "session" | "handoffRev" | "reader" | "nowMs" | "describe">,
   index: Pick<ReviewIndex, "idsOf">
