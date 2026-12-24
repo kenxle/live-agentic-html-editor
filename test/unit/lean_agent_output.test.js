@@ -107,7 +107,7 @@ function stateWith(items, options) {
   if (opts.helperUp) {
     fs.writeFileSync(
       stateDirModule.readyPath(dir),
-      JSON.stringify({ port: 7999, reviews: { [REVIEW]: { token: "t".repeat(16), origins: [ORIGIN] } } })
+      JSON.stringify({ pid: process.pid, port: 7999, reviews: { [REVIEW]: { token: "t".repeat(16), origins: [ORIGIN] } } })
     );
   }
   return dir;
