@@ -177,3 +177,12 @@ No command's file calls changed: every command calls the modules it called. File
 - Nothing in the repository.
 - `test-results/` and `.tsbuild/` in the checkout, both ignored by git.
 - In the build machine's scratch folder: a clone of the base, three clones for the broken comparisons, the comparison scripts with their run folders and reports, and the evidence of the real session. In its temp folder: state folders of the tests and of `lahe-verify`. The machine is thrown away.
+
+## After the review
+
+The orchestrator read every module and every old file, and joined main (nothing conflicted). No code changed.
+
+- **Departures 1 to 6 are accepted.** For number 1: F1 moves `command.ts` and `clone.ts` up, and `f1-paths.mjs` can carry the two names. For number 2: two indexes stay.
+- On a Mac: 2,244 unit tests of the commands, sessions, store, Library and menu bar, 0 failed; `ac1_walk`, `ac2_walk`, `ac3_walk`, `cp2_walk`, `helper_restart_holds`, `reload_claim`, `agent_replies` and `catalog_library` in Chromium, 39 passed; `check:menubar` passed; `check:layer` current.
+- By hand on that Mac: the version, the usage, an unknown command, the Stop hook, a drain and `session list` of the real sessions, and Node 18, which prints what to install.
+- Not tried: a real `lahe install` from the new entry. The login item and the wrapper name `bin/lahe.js`, which stays.

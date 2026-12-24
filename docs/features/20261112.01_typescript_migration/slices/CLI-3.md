@@ -195,3 +195,13 @@ A look asks `ps` only when the heartbeat is another live process's.
 
 - `test/unit/monitor_sessions.test.js`: only a comment is left in it.
 - One git worktree of the build machine's clone, in its scratch folder, and there also: copies of the trees, the comparison, break, count and picture scripts and their reports. In its temp folder: `lahe-real-*`, `lahe-shot-*`, `lahe-count-*`, `lahe-cmp-*`. The machine is thrown away.
+
+## After the review
+
+The orchestrator read every module and every changed line, and joined main (nothing conflicted).
+
+- **Departures 1 to 12 are accepted.** Number 4, a slow Codex watcher left running, is right: its heartbeat keeps a second one out, and ending it would throw away work because the computer is slow.
+- **Finding 3 is mended here.** `agentIsThere` in `monitor-holder.ts` asks whether the process with a monitor's number is that monitor. `lahe session takeover` and `lahe review` of a page that another session owns ask it. Where nobody can say (Windows), the agent counts as there, so the person is asked.
+- On a Mac: 1,990 unit tests of the commands, sessions, store and Library, 0 failed, with the real `ps`; `rail_agent_liveness`, `agent_replies`, `catalog_library`, `cp1_walk` and `ac1_walk` in Chromium, 39 passed; `check:menubar` passed; `check:layer` current.
+- A watcher from before this slice, which was running on that Mac, reads the new lock file as an error and tries again. The new code reads the old lock.
+- Not tried: Codex's real queue; a sleep.
