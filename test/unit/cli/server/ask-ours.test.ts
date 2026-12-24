@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { askOurs, UNPROVED } from "../../../../src/cli/server/ask-ours.ts";
 import { HEADER } from "../../../../src/contract/headers.ts";
 import { route } from "../../../../src/contract/routes.ts";
-import { folder, limits, listening, record, says, sharedPort } from "./rig.ts";
+import { folder, limits, listening, record, says, sharedPort, STARTED } from "./rig.ts";
 import type { Answer } from "./rig.ts";
 
 const SECRET = "the-secret";
@@ -75,6 +75,20 @@ describe("a secret goes only to the server that service.json names", () => {
     record(dir, server.port, process.pid);
     assert.equal((await askOurs(question(dir, server.port))).state, "silent");
     assert.deepEqual(seen, [SECRET], "the real server got it once, and nobody after that");
+  });
+
+  test("a look that was made just now is proof for the first try, and only for that one", async (t) => {
+    limits(t, { identifyMs: 300 });
+    const dir = folder(t);
+    const seen: string[] = [];
+    const server = await listening(t, keeping(seen, (response) => response.end('{"ok":true}'), (response) => {
+      response.writeHead(503).end();
+    }));
+    record(dir, server.port, process.pid);
+    assert.equal((await askOurs(question(dir, server.port), { ok: true, started_at: STARTED })).state, "silent");
+    assert.deepEqual(seen, [SECRET]);
+    await askOurs(question(dir, server.port), { ok: true });
+    assert.deepEqual(seen, [SECRET], "a look at somebody else is none");
   });
 
   test("a server that is still writing its file again is waited for", async (t) => {

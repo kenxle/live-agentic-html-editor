@@ -2,6 +2,7 @@
  * read-when: Changing how a command makes sure that it hands a token or the CLI secret to this state folder's server only.
  */
 
+import type { Health } from "../../server/system/health-probe.ts";
 import { ask, LIMITS, pause } from "./ask-server.ts";
 import type { Asked, Question } from "./ask-server.ts";
 import { isOnRecord, lookOnce } from "./find-server.ts";
@@ -23,6 +24,15 @@ async function proveOurs(dir: string, port: number): Promise<Asked | null> {
   }
 }
 
-export function askOurs(question: Omit<Question, "proof">): Promise<Asked> {
-  return ask({ ...question, proof: () => proveOurs(question.dir, question.port) });
+export function askOurs(question: Omit<Question, "proof">, justSeen: Health | null = null): Promise<Asked> {
+  const { dir, port } = question;
+  let seen = justSeen;
+  return ask({
+    ...question,
+    proof: () => {
+      const isProved = seen !== null && isOnRecord(dir, seen);
+      seen = null;
+      return isProved ? Promise.resolve(null) : proveOurs(dir, port);
+    }
+  });
 }
