@@ -97,7 +97,7 @@ async function handOver(dir: string, args: Handover, streams: Streams): Promise<
   if (ensured.change === "started" || ensured.change === "replaced") {
     note = restarted ? "; shared helper restarted" : "; shared helper started";
   } else if (ensured.change === "kept") note = "; shared helper left running";
-  if (session !== null) session = holdTakeover(store, session);
+  if (session !== null) session = holdTakeover(store, session, asked?.name);
   let message =
     "agent session " + args.id + (asked !== null ? " taken over explicitly" : " reopened") + note + "\n";
   if (ensured.change === "kept") message += "  helper    " + ensured.sentence + "\n";

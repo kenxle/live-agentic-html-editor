@@ -4,6 +4,7 @@
 
 import { STATE } from "../../contract/record.ts";
 import { FILE_ORIGIN } from "../../contract/record.ts";
+import { visible } from "../../server/store/helper-log.ts";
 import type { ReviewLook } from "./drain.ts";
 import { countsOf } from "./open-items.ts";
 import type { PlacedItem } from "./open-items.ts";
@@ -45,7 +46,7 @@ export function clip(text: string, limit: number): string {
 }
 
 function flat(text: string | null | undefined): string {
-  return (text ?? "").replace(/\s+/g, " ").trim();
+  return visible((text ?? "").replace(/\s+/g, " ").trim());
 }
 
 export interface Excerpted {
@@ -61,7 +62,7 @@ export function excerpt(item: Excerpted, max = 100): string {
   const quote = flat(item.quote);
   const press = item.kind === "choice" && item.choice ? item.choice : null;
   if (press !== null) {
-    const said = "pressed " + String(press.answer) + " in " + String(press.group);
+    const said = "pressed " + flat(String(press.answer)) + " in " + flat(String(press.group));
     if (intent !== "") return said + "  " + clip(intent, max);
     return quote !== "" ? said + "  " + PAGE_TEXT_LABEL + '"' + clip(quote, max) + '"' : said;
   }
@@ -70,9 +71,13 @@ export function excerpt(item: Excerpted, max = 100): string {
   return PAGE_TEXT_LABEL + '"' + clip(quote, max) + '"';
 }
 
+export function labelOf(page: { readonly path?: string | null; readonly key: string }): string {
+  return flat(page.path || page.key);
+}
+
 function pageLabels(look: ReviewLook): readonly string[] {
   return look.read.projection.pages.map((page) => {
-    const label = page.path || page.key;
+    const label = labelOf(page);
     if (page.origin === FILE_ORIGIN) return label + "  (file://, no server: opened from disk)";
     return page.file_origin_seen ? label + "  (also opened via file:// at least once)" : label;
   });
@@ -81,7 +86,7 @@ function pageLabels(look: ReviewLook): readonly string[] {
 function itemLine(item: PlacedItem, nowMs: number): string {
   const changed = ago(item.reviewer_last_changed_at, nowMs);
   return (
-    "  " + item.id + "  " + item.kind + "  " + (item.page.path || "?") + "  " + excerpt(item) +
+    "  " + flat(item.id) + "  " + flat(item.kind) + "  " + (flat(item.page.path) || "?") + "  " + excerpt(item) +
     (changed === null ? "" : "  [last changed " + changed + "]") +
     (item.handled_not_on_page
       ? "\n            answered handled already, but the built page does not show this text; it is still open"

@@ -118,7 +118,7 @@ function helperFor(dir) {
   return async function () {
     const projection = projectionModule.project(REVIEW, logModule.createEventLog({ dir: dir }).read(REVIEW));
     projection.page_last_seen_at = new Date().toISOString();
-    return { ok: true, status: 200, json: async () => projection };
+    return new Response(JSON.stringify(projection));
   };
 }
 

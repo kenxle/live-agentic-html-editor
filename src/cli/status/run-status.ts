@@ -8,6 +8,7 @@ import { createStore } from "../../server/sessions/agent-sessions.ts";
 import { handoffRev } from "../../server/sessions/liveness.ts";
 import type { ReviewOwners } from "../../server/store/review-owners.ts";
 import { reviewsRoot } from "../../server/store/state-dir.ts";
+import type { Health } from "../../server/system/health-probe.ts";
 import type { Patience } from "../server/ask-server.ts";
 import { createPatience } from "../server/ask-server.ts";
 import type { Streams } from "../server/command.ts";
@@ -204,10 +205,12 @@ async function printText(run: Run): Promise<number> {
     else streams.err("lahe status: " + line + "\n");
   };
   let server: ServerSeen = "none";
+  let seen: Health | undefined;
   if (port !== null) {
     const found = await findServer(dir, port);
     if (found.state === "ours" || found.state === "other-folder") server = "up";
     else server = found.state;
+    if (found.state === "ours") seen = found.health;
     patience.silent = found.state === "silent" || found.state === "starting" ? found.why : null;
     tellSilent(patience.silent);
   }
@@ -218,7 +221,8 @@ async function printText(run: Run): Promise<number> {
     once: args.session === null && args.review === null,
     owned: index,
     fetch: seams.fetch,
-    patience
+    patience,
+    seen
   });
   const reads = await reader.read(chosen.ids);
   tellSilent(reader.silentWhy());
@@ -272,7 +276,7 @@ export async function runStatus(
         streams.err("lahe status: this queued wake predates a session takeover; do not handle it or re-arm its monitor\n");
         return CLI_EXIT.SESSION_TAKEN_OVER;
       }
-      if ((args.quiet || args.seenFile !== null) && session.closed_at !== null) {
+      if ((args.quiet || args.seenFile !== null) && session.closed_at) {
         throw new Error("agent session " + args.session + " is closed; monitoring has ended");
       }
       if (!seams.suppressActivityTouch && args.quiet) store.touchActivity(args.session);

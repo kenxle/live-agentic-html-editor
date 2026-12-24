@@ -39,7 +39,11 @@ export function takeOver(
   return { state: "taken", session: store.takeover(asked.id, asked.name === null ? undefined : { name: asked.name }) };
 }
 
-export function holdTakeover(store: Pick<SessionStore, "read" | "takeover">, taken: AgentSession): AgentSession {
+export function holdTakeover(
+  store: Pick<SessionStore, "read" | "takeover">,
+  taken: AgentSession,
+  name: string | null = null
+): AgentSession {
   const now = store.read(taken.id);
-  return handoffRev(now) >= handoffRev(taken) ? taken : store.takeover(taken.id);
+  return handoffRev(now) >= handoffRev(taken) ? taken : store.takeover(taken.id, name === null ? undefined : { name });
 }

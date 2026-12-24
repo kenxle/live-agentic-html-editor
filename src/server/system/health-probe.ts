@@ -26,14 +26,14 @@ function healthOf(value: unknown): Health | null {
   return isJsonObject(value) && value["ok"] === true ? { ...value, ok: true } : null;
 }
 
-async function shortText(answer: Response): Promise<string | null> {
+export async function textUpTo(answer: Response, maxBytes: number): Promise<string | null> {
   if (answer.body === null) return null;
   const body: AsyncIterable<Uint8Array> = answer.body;
   const parts: Uint8Array[] = [];
   let bytes = 0;
   for await (const part of body) {
     bytes += part.byteLength;
-    if (bytes > ANSWER_MAX_BYTES) return null;
+    if (bytes > maxBytes) return null;
     parts.push(part);
   }
   return Buffer.concat(parts).toString("utf8");
@@ -43,7 +43,7 @@ export async function askHealth(host: string, port: number, signal: AbortSignal)
   const address = host + ":" + String(port);
   try {
     const answer = await fetch("http://" + address + route("health").path, { headers: { host: address }, redirect: "error", signal });
-    const text = answer.ok ? await shortText(answer) : null;
+    const text = answer.ok ? await textUpTo(answer, ANSWER_MAX_BYTES) : null;
     return text === null ? null : healthOf(JSON.parse(text));
   } catch {
     return null;

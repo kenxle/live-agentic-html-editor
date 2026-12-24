@@ -154,9 +154,13 @@ The marks come after the output. A drain that never reached its reader has told 
 
 With a server, 8 reviews are asked about at a time, each lane with its own allowance of time, so one slow answer does not use up the time of the others. With none, the log is folded, not `review.json` read: `review.json` holds no drafts, and `status` counts them.
 
+The server proves itself before it gets a token: `isOnRecord`, once for a command, and again after a request that failed. `service.json` stays after a crash, and its process number can belong to another program by then. That program's empty answer would hide work, so an unproved server is not believed either: the review is read from the disk. An answer is taken up to 64 MB and no redirect is followed.
+
 `status` takes the server's port and each review's token from `service.json` (`service-list.ts`). The list leaves that file in CLI-6, and this is the one place that reads it.
 
 ## `session/`
+
+**Two takeovers at the same moment.** Both read the same number and both wrote the next one, so both agents were told that the session is theirs, and `--handoff-rev` could not tell them apart. Each number is now claimed by a line in `handoffs.log` in the session's folder, and the first line with a number has it. The later takeover wins, and the first one's monitor ends as after any takeover. A number is given once, also when a takeover has to be written again. When the line cannot be written the takeover goes on without it: a full disk must not keep a person from handing work over.
 
 `list` reads `review.json` when the log is no newer. It folded every log of every review, which was 43,000 reads at 5,000 reviews.
 
