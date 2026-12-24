@@ -5,7 +5,7 @@ not-for: Handling a Library request as an agent; see skills/lahe/references/libr
 
 # The Library
 
-Read this before touching `src/service/catalog_*.js`, `src/server/library/`, `src/browser/library-page/`, or `src/cli/commands/library.js`. The feature folder (`docs/features/20260922.02_lahe_library/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Read this before touching `src/service/catalog_*.js`, `src/server/library/`, `src/browser/library-page/`, or `src/cli/library/`. The feature folder (`docs/features/20260922.02_lahe_library/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
 ## Summary
 
@@ -23,7 +23,7 @@ Read this before touching `src/service/catalog_*.js`, `src/server/library/`, `sr
 - The service: `src/server/library/reader.ts` builds the list, `src/server/library/actions.ts` handles each POST (with `open.ts` and `hand-over.ts`) and the sweep of the Library's own idle sessions is `idle-sessions.ts`, `src/server/library/sites.ts` and `site-plan.ts` are the Library's side of the site registry (a row's site and address, what may vouch for a folder, and how Open binds), `src/server/library/requests.ts` is the queue, `src/server/library/store.ts` is the only code that touches `catalog.json`, and `src/server/library/launch.ts` opens a new agent. How `src/server/library/` works is in [code/server-library.md](code/server-library.md).
 - Copy: the Copy button calls `src/browser/library-page/copy-text.ts`, the one copy function. It uses the clipboard API when the page has one, and otherwise a hidden field and the browser's copy command, so it works on a page the browser does not call secure.
 - The routes are `catalog.page`, `catalog.asset`, `catalog.list`, `catalog.open`, `catalog.star`, `catalog.rename` and `catalog.request` in `src/shared/protocol.js`. Their handlers are in `src/server/http/library-routes.ts`.
-- The CLI: `lahe library` (attach), `lahe library serve` and `lahe library answer`, in `src/cli/commands/library.js`. Flags are in `docs/CLI.md`.
+- The CLI: `lahe library` (attach), `lahe library serve` and `lahe library answer`, in `src/cli/commands/library.ts` and `src/cli/library/`. Flags are in `docs/CLI.md`.
 
 ## Auth
 

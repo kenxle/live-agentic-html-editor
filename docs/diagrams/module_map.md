@@ -44,7 +44,7 @@ An arrow means "may import". The two browser folders may not import each other, 
 | `src/contract/` | anywhere | nothing in `src/` | all of it |
 | `src/domain/` | anywhere | `contract` | all of it |
 | `src/server/` | Node | `contract`, `domain` | all of it |
-| `src/cli/` | Node | `contract`, `domain`, `server` | nothing yet |
+| `src/cli/` | Node | `contract`, `domain`, `server` | all of it, ES modules |
 | `src/browser/review-layer/` | browser | `contract`, `domain` | all of it; it starts in `main.ts`, and `boot/boot.ts` holds the order |
 | `src/browser/library-page/` | browser | `contract`, `domain` | all of it; it starts in `main.ts` |
 

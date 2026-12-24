@@ -92,17 +92,22 @@ function putDoc(options) {
 
 function errorsOn(page) {
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  // A recursion that ran out of stack was seen once in Firefox and never again,
+  // and its message alone says nothing. So that one is kept with its stack.
+  page.on("pageerror", (error) => errors.push(/recursion|call stack/i.test(error.message) ? String(error.stack || error.message) : error.message));
   return errors;
 }
 
-function booted(page) {
-  return pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, { message: "Lahe to start" });
+function booted(page, options) {
+  return pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, { message: "Lahe to start", ...options });
 }
 
-function settled(page) {
-  return pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the page to settle", timeoutMs: 20000 });
+function settled(page, options) {
+  return pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the page to settle", timeoutMs: 20000, ...options });
 }
+
+/** For a wait while a stylesheet is pending, when the page may draw no frames. */
+const BY_THE_CLOCK = { polling: 100 };
 
 async function open(page, options) {
   const doc = putDoc(options);
@@ -350,10 +355,15 @@ test.describe("a page that takes the host away", () => {
       window.__lahe.handle.tab().focusNote();
     });
     await page.keyboard.type("Half a thought");
-    await page.evaluate(() => {
-      window.__lahe.rail.tabBody("active").scrollTop = 150;
-    });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    // Firefox scrolls to the caret some frames after a key, over a position set
+    // in between. So it is set until it stays.
+    const setScroll = () =>
+      page.evaluate(async () => {
+        window.__lahe.rail.tabBody("active").scrollTop = 150;
+        for (let frames = 0; frames < 2; frames += 1) await new Promise(requestAnimationFrame);
+        return window.__lahe.rail.railState().scroll;
+      });
+    await expect.poll(setScroll).toBe(150);
     const before = await page.evaluate(() => ({ rail: window.__lahe.rail.railState().scroll, box: window.__lahe.rail.activeElementInfo() }));
     expect(before.rail).toBe(150);
     expect(before.box.value).toBe("Half a thought");
@@ -588,8 +598,8 @@ test.describe("what a load says", () => {
   test("a style that lands late moves the reader once it has landed, and not before", async ({ page }) => {
     const { doc, before, land } = await styledPage(page);
     await page.goto(doc.url, { waitUntil: "commit" });
-    await booted(page);
-    await settled(page);
+    await booted(page, BY_THE_CLOCK);
+    await settled(page, BY_THE_CLOCK);
     expect(await page.evaluate(() => window.scrollY), "still at the top while the style is on its way").toBe(0);
     land();
     await pollPage(page, () => window.__lahe.style().settled && window.__lahe.style().previewing, undefined, { message: "the style to land" });
@@ -599,9 +609,13 @@ test.describe("what a load says", () => {
   test("a reader who scrolled while the style was on its way stays there", async ({ page }) => {
     const { doc, land } = await styledPage(page);
     await page.goto(doc.url, { waitUntil: "commit" });
-    await booted(page);
-    await page.mouse.move(200, 200);
-    await page.mouse.wheel(0, 40);
+    await booted(page, BY_THE_CLOCK);
+    // A real wheel waits for a frame, and there may be none until the style
+    // lands. So the page is told of a wheel and scrolled in the same turn.
+    await page.evaluate(() => {
+      window.dispatchEvent(new WheelEvent("wheel", { deltaY: 40 }));
+      window.scrollTo(0, 40);
+    });
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(40);
     land();
     await pollPage(page, () => window.__lahe.style().settled && window.__lahe.style().previewing, undefined, { message: "the style to land" });
@@ -1252,7 +1266,15 @@ test.describe("a load in pieces", () => {
         }
         const question = { status: "question", agent: "claude", reason: null, text: "Which one?", files: [], at: time(90) };
         Object.assign(comments[3], { reply: question });
-        for (let n = 0; n < next; n += 1) all.push(clone(comments[n], 1000 + n, Object.assign(at(n), { page_path: "/next-page.html", reply: null })));
+        const elsewhere = [];
+        for (let n = 0; n < next; n += 1) elsewhere.push(clone(comments[n], 1000 + n, Object.assign(at(n), { page_path: "/next-page.html", reply: null })));
+        all.push(...elsewhere);
+        // The helper has these already, as it would have in a real review. Left
+        // unmarked, a start sends them, and counts them as held when Hold is on
+        // before the start has got that far.
+        const sent = JSON.parse(localStorage.getItem("lahe.acked.v1:" + review));
+        for (const item of elsewhere) sent[item.id] = item.rev;
+        localStorage.setItem("lahe.acked.v1:" + review, JSON.stringify(sent));
         for (const item of all) localStorage.setItem("lahe.item.v2:" + review + ":" + item.id, JSON.stringify(item));
         localStorage.setItem("lahe.index.v2:" + review, JSON.stringify({ ids: all.map((item) => item.id), removed: [] }));
         return Object.entries(localStorage);

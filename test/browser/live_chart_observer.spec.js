@@ -154,10 +154,16 @@ test.describe("a live chart on a reviewed page", () => {
   });
 
   test("teardown drops a held quiet pass", async ({ page }) => {
-    await page.evaluate(() => window.__chart.redrawFrames(5));
-    expect(await page.evaluate(() => window.LAHE.replay.quietPassPending())).toBe(true);
-    await page.evaluate(() => window.__lahe.teardown());
-    expect(await page.evaluate(() => window.LAHE.replay.quietPassPending())).toBe(false);
+    // The quiet pass runs a quarter of a second after the last change, and on
+    // slow frames that can be before the next call into the page. So the pass is
+    // read, dropped and read again in the turn the last redraw finished in.
+    const pending = await page.evaluate(async () => {
+      await window.__chart.redrawFrames(5);
+      const before = window.LAHE.replay.quietPassPending();
+      window.__lahe.teardown();
+      return { before, after: window.LAHE.replay.quietPassPending() };
+    });
+    expect(pending).toEqual({ before: true, after: false });
   });
 
   test("a real text change outside the svg runs a pass at once, in the middle of a redraw burst", async ({ page }) => {

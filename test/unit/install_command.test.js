@@ -263,11 +263,11 @@ test("uninstall with nothing installed says so and succeeds", async (t) => {
   assert.match(d.out(), /nothing to uninstall/);
 });
 
-test("lahe install and lahe uninstall are commands the dispatcher knows", () => {
+test("lahe install and lahe uninstall are commands the dispatcher knows", async () => {
   const cli = require("../../src/cli/index.js");
   assert.ok(cli.COMMAND_NAMES.indexOf("install") !== -1);
   assert.ok(cli.COMMAND_NAMES.indexOf("uninstall") !== -1);
-  assert.equal(typeof cli.COMMANDS.uninstall().run, "function");
+  assert.equal(typeof (await cli.COMMANDS.uninstall()).run, "function");
   assert.match(cli.USAGE, /^  install /m);
   assert.match(cli.USAGE, /^  uninstall /m);
 });

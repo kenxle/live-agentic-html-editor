@@ -150,10 +150,10 @@ test("lahe menubar off macOS says so and runs nothing; no subcommand is bad usag
   assert.match(help.out(), /lahe menubar rebuild/);
 });
 
-test("lahe menubar is a command the dispatcher knows", () => {
+test("lahe menubar is a command the dispatcher knows", async () => {
   const cli = require("../../src/cli/index.js");
   assert.ok(cli.COMMAND_NAMES.indexOf("menubar") !== -1);
-  assert.equal(typeof cli.COMMANDS.menubar().run, "function");
+  assert.equal(typeof (await cli.COMMANDS.menubar()).run, "function");
   assert.match(cli.USAGE, /^  menubar /m);
 });
 
@@ -164,8 +164,8 @@ test("lahe menubar is a command the dispatcher knows", () => {
 // menubar.test.js: the tick runs on an always-on helper's beat only, and a
 // rebuild restarts the app only when it was already running (V24).
 test("V23: the commands an agent runs (review, monitor, session, add, library, serve) never require the menu bar module themselves; lahe status only reads its state", () => {
-  const agentPaths = ["cli/commands/review.js", "cli/commands/monitor.js", "cli/commands/session.js", "cli/commands/add.js", "cli/commands/library.js", "cli/commands/serve.js"]
-    .concat(["server", "reviews", "add", "review", "library", "session", "status", "watch"].flatMap((folder) =>
+  const agentPaths = ["cli/commands/review.ts", "cli/commands/monitor.ts", "cli/commands/session.ts", "cli/commands/add.ts", "cli/commands/library.ts", "cli/commands/serve.ts"]
+    .concat(["server", "reviews", "add", "review", "library", "session", "status", "watch", "serve"].flatMap((folder) =>
       fs.readdirSync(path.join(SRC, "cli", folder)).filter((name) => name.endsWith(".ts") && name !== "machine-lines.ts")
         .map((name) => "cli/" + folder + "/" + name)));
   agentPaths.forEach((rel) => {

@@ -187,6 +187,8 @@ A hover asks what is under the pointer and never reads the page. It once read ev
 
 It differs from a walk of every block in places a hit test cannot see: beside the outer edge of a column or a table cell, and when the block above the gap is scrolled off the top of the window. There no line is offered. A pointer far out in a margin looks all the way to the top of the window, a few hundred hit tests, about 10 ms on 10,000 elements.
 
+On that climb each block is asked about twice: as itself, and as the one after the block above it. Whether a leaf holds words is read from its markup, so one call of `gapAt` remembers each leaf's answer (`leavesAfter` takes the map). The map is dropped when the call returns, because the page changes between two moves. Without it one move read 14 blocks' markup in WebKit, where `large_review.spec.js` allows 10.
+
 A press in the gap that misses the line starts writing all the same: a near miss once ended the edit and the typing went nowhere. The line is fixed to the window, so while it shows it looks each frame whether its block moved.
 
 ## `edit-bar.ts`, `type-menu.ts`, `writing-aids.ts`, `edit-styles.ts`, `edit-drawing.ts`

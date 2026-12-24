@@ -29,13 +29,13 @@ interface Pointer {
   readonly isStrict: boolean;
 }
 
-function leafAfter(body: HTMLElement, from: InsertPoint<Node>): Element | null {
-  return leavesAfter<Node, Element>(body, from, 1)[0] ?? null;
+function leafAfter(body: HTMLElement, from: InsertPoint<Node>, known: Map<Element, boolean>): Element | null {
+  return leavesAfter<Node, Element>(body, from, 1, known)[0] ?? null;
 }
 
-function visibleAfter(body: HTMLElement, block: Element): Element | null {
+function visibleAfter(body: HTMLElement, block: Element, known: Map<Element, boolean>): Element | null {
   for (let at = block; ; ) {
-    const next = leafAfter(body, { parent: at.parentNode, before: at.nextSibling });
+    const next = leafAfter(body, { parent: at.parentNode, before: at.nextSibling }, known);
     if (!next || (!isInsideOverlay(next) && next.getClientRects().length > 0)) return next;
     at = next;
   }
@@ -52,13 +52,13 @@ function blockAround(body: HTMLElement, hit: Element): Element | null {
   return list ?? nearest;
 }
 
-function gapUnder(body: HTMLElement, block: Element, pointer: Pointer): PageGap | null {
+function gapUnder(body: HTMLElement, block: Element, pointer: Pointer, known: Map<Element, boolean>): PageGap | null {
   const { x, y, slack, isStrict } = pointer;
   const box = block.getBoundingClientRect();
   if (x < box.left - COLUMN_REACH || x > box.right + COLUMN_REACH) return null;
   const isBelowIt = isStrict ? y > box.bottom : y >= box.bottom - slack;
   if (!isBelowIt) return null;
-  const next = visibleAfter(body, block)?.getBoundingClientRect();
+  const next = visibleAfter(body, block, known)?.getBoundingClientRect();
   if (!next) {
     if (y > box.bottom + BELOW_REACH) return null;
     return { block, y: box.bottom + BELOW_LINE, top: box.bottom, bottom: box.bottom + BELOW_REACH, left: box.left, right: box.right };
@@ -84,6 +84,7 @@ export function gapAt(page: Document, x: number, y: number, options: { readonly 
   const pointer: Pointer = { x, y, slack: options.strict ? 0 : LINE_SLACK, isStrict: options.strict };
   const body = page.body;
   const endsTheSearch = new Map<Element, boolean>();
+  const known = new Map<Element, boolean>();
   for (let above = y; above >= 0; above -= STEP) {
     for (const column of COLUMNS) {
       const hit = elementAt(page, x + column, above);
@@ -91,8 +92,8 @@ export function gapAt(page: Document, x: number, y: number, options: { readonly 
       if (!block) continue;
       let ends = endsTheSearch.get(block);
       if (ends === undefined) {
-        const isLeaf = leafAfter(body, { parent: block.parentNode, before: block }) === block;
-        const gap = isLeaf ? gapUnder(body, block, pointer) : null;
+        const isLeaf = leafAfter(body, { parent: block.parentNode, before: block }, known) === block;
+        const gap = isLeaf ? gapUnder(body, block, pointer, known) : null;
         if (gap) return gap;
         ends = isLeaf && y > block.getBoundingClientRect().top + LINE_SLACK;
         endsTheSearch.set(block, ends);

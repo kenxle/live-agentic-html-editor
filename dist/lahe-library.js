@@ -1,16 +1,14 @@
 /*
  * live-agentic-html-editor Library page
- * version 0.4.0+e30fdc4ff8e8
+ * version 0.4.0+2a118eec29db
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
  *
- * Bundled by esbuild in the order given by src/shared/manifest.js.
+ * Bundled by esbuild from src/browser/library-page/main.ts.
  */
+"use strict";
 (() => {
-  // src/browser/library-page/main.ts
-  var main_exports = {};
-
   // src/contract/json-object.ts
   function isJsonObject(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -2835,8 +2833,4 @@
       start(elements, token);
     }
   }
-
-  // lahe-register:src/browser/library-page/main.ts
-  var converted = Object.assign({}, main_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
 })();

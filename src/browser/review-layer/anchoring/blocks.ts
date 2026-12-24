@@ -117,6 +117,12 @@ function wordsOf(el: { readonly innerHTML: string }): string {
   return blockWords(cleanMarkup(el.innerHTML));
 }
 
+function holdsWords<E extends { readonly innerHTML: string }>(el: E, known: Map<E, boolean> | undefined): boolean {
+  const found = known?.get(el) ?? wordsOf(el) !== "";
+  known?.set(el, found);
+  return found;
+}
+
 function offsetOf<N extends BlockNode<N>>(parent: N, before: N | null): number {
   let offset = 0;
   for (let node = parent.firstChild; node !== null && node !== before; node = node.nextSibling) offset += 1;
@@ -131,11 +137,16 @@ function isPassedOver<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(
   return isNotContent<N, E>(el) || isFileTitle(el);
 }
 
-function takeLeaves<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(first: E | null, limit: number, out: E[]): void {
+function takeLeaves<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(
+  first: E | null,
+  limit: number,
+  out: E[],
+  known?: Map<E, boolean>
+): void {
   for (let el = first; el !== null && out.length < limit; el = el.nextElementSibling) {
     if (isPassedOver<N, E>(el)) continue;
-    if (!isLeaf<N, E>(el)) takeLeaves<N, E>(el.firstElementChild, limit, out);
-    else if (wordsOf(el) !== "") out.push(el);
+    if (!isLeaf<N, E>(el)) takeLeaves<N, E>(el.firstElementChild, limit, out, known);
+    else if (holdsWords(el, known)) out.push(el);
   }
 }
 
@@ -162,12 +173,13 @@ export function leafWalk<N extends BlockNode<N>, E extends N & BlockElement<N, E
 export function leavesAfter<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(
   root: (E & BlockElement<N, E>) | null,
   from: InsertPoint<N>,
-  limit: number
+  limit: number,
+  known?: Map<E, boolean>
 ): readonly E[] {
   const out: E[] = [];
   if (root === null) return out;
   if (from.parent === null) {
-    takeLeaves<N, E>(root.firstElementChild, limit, out);
+    takeLeaves<N, E>(root.firstElementChild, limit, out, known);
     return out;
   }
   const top: N = root;
@@ -180,7 +192,7 @@ export function leavesAfter<N extends BlockNode<N>, E extends N & BlockElement<N
     if (isElement<N, E>(parent) && (isPassedOver<N, E>(parent) || isLeaf<N, E>(parent))) levels.length = 0;
     next = parent.nextSibling;
   }
-  for (const level of levels) takeLeaves<N, E>(elementFrom<N, E>(level), limit, out);
+  for (const level of levels) takeLeaves<N, E>(elementFrom<N, E>(level), limit, out, known);
   return out;
 }
 

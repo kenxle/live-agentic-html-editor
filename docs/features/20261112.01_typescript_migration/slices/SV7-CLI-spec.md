@@ -3584,3 +3584,5 @@ These win over the sections above.
 7. **12 seconds is for one command.** Nothing is stopped, replaced or thrown away because of it, and a command that is run again starts where the last one left off.
 8. The cut stands: SV7a, SV7b, CLI-1; then CLI-2, 4 and 5 side by side; CLI-3; CLI-6.
 
+9. **CLI-6 is cut in two.** CLI-6 is the entry and the 13 commands, which F1 needs. CLI-6b is what waits for the owner's answer about the server's security: `status.read` with its four mends (`CLI-2.md`), then the review list out of `service.json` with contract 18, which needs that route, then signed `site.bind` and `review.retire`. CLI-6b does not hold F1 up.
+10. **CLI-6 moves no old test case.** T1 rewrites those files and moves each case once, with the table of B7 as its guide.

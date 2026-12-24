@@ -51,35 +51,7 @@ var NON_BUNDLE_FILES = [
   { path: "src/shared/contracts.js", owner: "0A-kernel", why: "Node-side barrel re-export. Nothing is defined in it" },
   { path: "src/shared/manifest.js", owner: "0A-kernel, FROZEN at CP0", why: "Node only. This file" },
 
-  { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
-
-  { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
-  { path: "src/cli/commands/serve.js", owner: "1A", why: "serve" },
-  { path: "src/cli/commands/install.js", owner: "stable-addresses install", why: "the path the dispatcher loads for lahe install and uninstall, which are in src/cli/install/" },
-  { path: "src/cli/commands/review.js", owner: "1A", why: "session-owning public review entrypoint" },
-  { path: "src/cli/commands/session.js", owner: "1A", why: "agent-session close, reopen, and helper lifetime" },
-  { path: "src/cli/commands/add.js", owner: "3B", why: "add" },
-  { path: "src/cli/commands/status.js", owner: "3A", why: "status: the one agent-facing read path" },
-  { path: "src/cli/commands/menubar.js", owner: "menu-bar install", why: "lahe menubar show and lahe menubar rebuild" },
-  {
-    path: "src/cli/commands/write.js",
-    owner: "free-writing 2C",
-    why: "lahe write: start a blank notes page at its own address"
-  },
-  { path: "src/cli/commands/reply.js", owner: "3A", why: "the path the dispatcher loads for lahe reply, which is in src/cli/reply/" },
-  { path: "src/cli/commands/monitor.js", owner: "3A", why: "the path the dispatcher loads for lahe monitor, which is in src/cli/watch/" },
-  { path: "src/cli/codex_monitor.js", owner: "3A", why: "the path the detached Codex watcher runs from, which is in src/cli/watch/" },
-  {
-    path: "src/cli/commands/library.js",
-    owner: "Library 1.4",
-    why: "lahe library (print the Library URL, attach a session) and lahe library answer"
-  },
-  { path: "src/cli/commands/style.js", owner: "Style switcher 1.2", why: "lahe style add and lahe style list" },
-  {
-    path: "src/cli/commands/hook.js",
-    owner: "re-arm guard",
-    why: "the path the dispatcher loads for lahe hook stop, which is in src/cli/hook/"
-  }
+  { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" }
 ];
 
 // What the Library page's file, LIBRARY_OUTPUT, is built from. The helper serves
@@ -110,9 +82,84 @@ var FORWARDERS = [
     why: "forwards to src/browser/review-layer/editing/editing.ts, for tests that are still JavaScript"
   },
   {
+    path: "src/cli/index.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to src/cli/main.ts for the tests"
+  },
+  {
+    path: "src/cli/commands/add.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to add.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/hook.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to hook.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/install.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to install.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/library.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to library.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/menubar.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to menubar.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/monitor.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to monitor.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/reply.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to reply.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/review.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to review.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/serve.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to serve.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/session.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to session.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/status.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to status.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/style.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to style.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/commands/write.js",
+    owner: "TypeScript CLI-6",
+    why: "forwards to write.ts beside it for the tests"
+  },
+  {
+    path: "src/cli/codex_monitor.js",
+    owner: "TypeScript CLI-6",
+    why: "the old path of the Codex watcher, which runs from src/cli/watch/codex-worker.ts"
+  },
+  {
     path: "src/cli/ask_helper.js",
     owner: "TypeScript CLI-1",
-    why: "forwards to ask-server.ts and find-server.ts of src/cli/server/ for the monitor, status and the tests"
+    why: "forwards to ask-server.ts and find-server.ts of src/cli/server/ for the tests"
   },
   {
     path: "src/layer/inject.js",

@@ -288,16 +288,12 @@ const CLEAN = [
   "src/contract/clean-module.ts",
   "src/server/imports-contract.ts",
   "src/server/plain-value.ts",
+  "src/cli/plain-value.ts",
   "src/domain/plain-value.ts",
   "src/browser/review-layer/plain-value.ts",
   "src/browser/library-page/plain-value.ts",
   "test/unit/server/clean.test.ts"
 ];
-
-// What a boundary fixture in another folder imports. Laid beside the refused
-// fixtures and not checked themselves: src/cli has no package.json yet, so an
-// ES module there does not compile until the CLI slice gives it one.
-const BOUNDARY_TARGETS = ["src/cli/plain-value.ts"];
 
 // ---------------------------------------------------------------------------
 // Running the tools
@@ -541,7 +537,7 @@ for (const refusal of REFUSALS) {
 }
 
 test("every fixture is in one of the two lists", () => {
-  const listed = REFUSALS.map((r) => r.file).concat(CLEAN, BOUNDARY_TARGETS).sort();
+  const listed = REFUSALS.map((r) => r.file).concat(CLEAN).sort();
   assert.deepEqual(allFixtures().sort(), listed);
 });
 

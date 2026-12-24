@@ -143,6 +143,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `commands/add.js` | `cli/add/`: `add-options.ts`, `target.ts`, `pick-review.ts`, `record-review.ts`, `layer-copy.ts`, `remove-line.ts`, `add-page.ts`, `add-text.ts`; `cli/reviews/review-index.ts`; `cli/server/ask-ours.ts` | CLI-4 |
 | `commands/review.js`, `write.js` | `cli/review/`: `review-options.ts`, `open-review.ts`, `others-review.ts`, `site-plan.ts`, `bind-site.ts`, `retire.ts`, `notes-path.ts`, `review-text.ts` | CLI-4 |
 | `commands/library.js` | `cli/library/`: `library-args.ts`, `library-address.ts`, `open-library.ts`, `serve-request.ts`, `answer-request.ts` | CLI-4 |
+| `commands/serve.js`, `style.js`, `menubar.js`, what is left of them | `cli/serve/`: `run-serve.ts`, `restart.ts`, `foreground.ts`; `cli/style/run-style.ts`; `cli/menubar/run-menubar.ts` | CLI-6 |
 | `commands/*.js` (13 files) | `cli/commands/<name>.ts` | CLI |
 
 ## Outside `src/`
