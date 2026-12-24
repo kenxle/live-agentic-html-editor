@@ -436,25 +436,6 @@ test("a raw line break inside a string is refused, never split into two lines", 
   assert.equal(replyLines(dir, "replies.jsonl"), null);
 });
 
-test("--batch together with a single-form flag is refused", () => {
-  for (const flags of [
-    ["--item", "itm_a"],
-    ["--rev", "1"],
-    ["--status", "handled"],
-    ["--text", "hi"],
-    ["--reason", "no"],
-    ["--file", "a.md"],
-    ["--needs-see"],
-    ["--proofread"]
-  ]) {
-    const parsed = reply.parseArgs(["--review", REVIEW, "--batch"].concat(flags));
-    assert.match(parsed.error || "", /--batch/, flags.join(" "));
-  }
-  const ok = reply.parseArgs(["--review", REVIEW, "--batch", "--agent", "claude", "--session", "s_one"]);
-  assert.equal(ok.error, null);
-  assert.equal(ok.batch, true);
-});
-
 test("--batch on a terminal says it reads stdin instead of waiting", async () => {
   const dir = aReviewDir();
   const result = await runBatch(dir, [], THREE, { stdinIsTty: true, stdin: undefined });

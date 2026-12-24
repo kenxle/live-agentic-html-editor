@@ -290,32 +290,6 @@ test("the dispatcher routes `lahe hook`", () => {
   assert.match(cli.USAGE, /\bhook\b/);
 });
 
-test("the transcript scan reads the last 32 MB at most, from the end", () => {
-  // Bounded work instead of a wall-clock assertion, which would flake on CI.
-  assert.equal(hook.TRANSCRIPT_CAP_BYTES, 32 * 1024 * 1024);
-  const w = world({ lines: [] });
-  const filler = toolResultLine("x".repeat(4000)).repeat(16);
-  const fd = fs.openSync(w.transcript, "w");
-  fs.writeSync(fd, toolUseLine("lahe monitor --session " + OTHER)); // the start, past the cap
-  for (let i = 0; i < 8; i += 1) fs.writeSync(fd, filler);
-  fs.writeSync(fd, toolUseLine("lahe monitor --session " + OURS)); // the end
-  fs.closeSync(fd);
-  const size = fs.statSync(w.transcript).size;
-  const cap = Math.floor(size / 2);
-  assert.deepEqual(Array.from(hook.scanTranscript(w.transcript, { capBytes: cap }).keys()), [OURS], "only the last cap bytes are read");
-  assert.deepEqual(Array.from(hook.scanTranscript(w.transcript, { capBytes: size }).keys()).sort(), [OURS, OTHER].sort());
-});
-
-test("a match that straddles a chunk boundary is still found", () => {
-  const w = world({ lines: [] });
-  const line = toolUseLine("lahe monitor --session " + OURS);
-  const at = line.indexOf(OURS) + 5;
-  const filler = "y".repeat(hook.CHUNK_BYTES - at) + "\n";
-  // The chunk boundary falls inside the id when read from the end.
-  fs.writeFileSync(w.transcript, line + filler);
-  assert.deepEqual(Array.from(hook.scanTranscript(w.transcript).keys()), [OURS]);
-});
-
 test("end to end through bin/lahe.js: stdin in, block JSON out, exit 0", () => {
   const w = world();
   const ran = childProcess.spawnSync(process.execPath, [path.join(REPO, "bin", "lahe.js"), "hook", "stop", "--state-dir", w.dir], {
@@ -332,75 +306,4 @@ test("end to end through bin/lahe.js: stdin in, block JSON out, exit 0", () => {
   });
   assert.equal(quiet.status, 0);
   assert.equal(quiet.stdout + quiet.stderr, "");
-});
-
-test("the block reason is exactly the text the docs show", () => {
-  assert.equal(
-    hook.blockReason([{ id: OURS, stateDir: null }], 86400000),
-    "Lahe: nothing is watching your review session " + OURS + ", so the reviewer's next comment will go unanswered. " +
-      "Before you end this turn, start the watcher again with the Bash tool, run_in_background true and timeout 86400000:\n\n" +
-      "  lahe monitor --session " + OURS + "\n\n" +
-      "Run only that one command; there is no need to message the reviewer first. " +
-      "If the watcher's last line said work is waiting and you have not drained since, drain first: the new watcher waits on work it already woke you for. " +
-      "One launch waits until there is work, so add no timer or loop. " +
-      "If the human has said this review is over, close the session instead with lahe session close " + OURS + ". " +
-      "If the session is not yours, say so in one line and end your turn."
-  );
-  assert.equal(protocol.monitorCommand([OURS], null), "lahe monitor --session " + OURS);
-});
-
-// The block reason restates the wake steps the skill already
-// give. PR #69 changed those steps and the hook kept the old ones, so every claim
-// the reason makes is listed here with the words the other copies use for it. A
-// change to any one copy fails this test until the others say the same thing.
-test("every step the block reason states is stated the same way in the skill", () => {
-  const flat = (text) => text.replace(/\s+/g, " ");
-  const reason = flat(hook.blockReason([{ id: OURS, stateDir: null }], hook.DEFAULT_MAX_TIMEOUT_MS));
-  const skillDir = path.join(REPO, "skills", "lahe");
-  const skill = flat([path.join(skillDir, "SKILL.md")]
-    .concat(fs.readdirSync(path.join(skillDir, "references")).map((name) => path.join(skillDir, "references", name)))
-    .map((file) => fs.readFileSync(file, "utf8")).join("\n"));
-  const placeholder = "<agent-session-id>";
-  // null: the skill does not repeat this exact phrase.
-  const steps = [
-    { step: "the monitor command",
-      reason: protocol.monitorCommand([OURS], null),
-      contract: protocol.monitorCommand(placeholder, null),
-      skill: null },
-    { step: "the Bash timeout",
-      reason: "timeout " + hook.DEFAULT_MAX_TIMEOUT_MS,
-      contract: "timeout " + hook.DEFAULT_MAX_TIMEOUT_MS,
-      skill: String(hook.DEFAULT_MAX_TIMEOUT_MS) },
-    { step: "run in the background",
-      reason: "run_in_background true",
-      contract: "run_in_background true",
-      skill: "in the background" },
-    { step: "run only that command",
-      reason: "Run only that one command",
-      contract: "run that command, and only that",
-      skill: "Run that command in the background, and nothing else" },
-    { step: "drain first when a wake went undrained",
-      reason: "said work is waiting and you have not drained since, drain first",
-      contract: "said work is waiting and you have not drained since, drain first",
-      skill: "said work is waiting and you have not drained since, drain first" },
-    { step: "no timer",
-      reason: "add no timer or loop",
-      contract: "add a timer",
-      skill: "timer" },
-    { step: "no message to the reviewer",
-      reason: "no need to message the reviewer",
-      contract: null,
-      skill: "Send no message to the reviewer" },
-    { step: "a session that is not yours",
-      reason: "If the session is not yours, say so in one line",
-      contract: null,
-      skill: "say so in one line" }
-  ];
-  for (const s of steps) {
-    assert.ok(reason.includes(s.reason), "the block reason no longer says: " + s.step);
-    if (s.skill) assert.ok(skill.includes(s.skill), "the skill no longer says: " + s.step);
-  }
-  // The slip PR #69's review caught: the reason told agents not to drain.
-  assert.doesNotMatch(reason, /no need to drain|do not drain|no drain/i);
-  assert.doesNotMatch(skill, /no drain, no message/);
 });

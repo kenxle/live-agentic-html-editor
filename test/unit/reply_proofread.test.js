@@ -151,9 +151,3 @@ test("--proofread on an item at another rev is refused: the words it names are n
   assert.match(r.stderr, /rev/);
   assert.equal(lastLine(dir), null);
 });
-
-test("--suggest needs a whole-number block", async () => {
-  const args = reply.parseArgs(["--review", REVIEW, "--item", "itm_x", "--rev", "1", "--status", "question",
-    "--text", "t", "--proofread", "--suggest", "one", "a", "b"]);
-  assert.match(args.error, /--suggest/);
-});

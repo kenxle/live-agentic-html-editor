@@ -492,7 +492,7 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
   { path: "src/cli/commands/serve.js", owner: "1A", why: "serve" },
-  { path: "src/cli/commands/install.js", owner: "stable-addresses install", why: "lahe install and lahe uninstall: the login item and install.json" },
+  { path: "src/cli/commands/install.js", owner: "stable-addresses install", why: "the path the dispatcher loads for lahe install and uninstall, which are in src/cli/install/" },
   { path: "src/cli/commands/review.js", owner: "1A", why: "session-owning public review entrypoint" },
   { path: "src/cli/commands/session.js", owner: "1A", why: "agent-session close, reopen, and helper lifetime" },
   { path: "src/cli/commands/add.js", owner: "3B", why: "add" },
@@ -503,7 +503,7 @@ var NON_BUNDLE_FILES = [
     owner: "free-writing 2C",
     why: "lahe write: start a blank notes page at its own address"
   },
-  { path: "src/cli/commands/reply.js", owner: "3A", why: "reply: the one agent-facing write path, so no shell hand-encodes JSON" },
+  { path: "src/cli/commands/reply.js", owner: "3A", why: "the path the dispatcher loads for lahe reply, which is in src/cli/reply/" },
   { path: "src/cli/commands/monitor.js", owner: "3A", why: "exit-on-work local monitor over session-scoped status" },
   { path: "src/cli/codex_monitor.js", owner: "3A", why: "detached local watcher that queues real work to an existing Codex thread" },
   {
@@ -515,7 +515,7 @@ var NON_BUNDLE_FILES = [
   {
     path: "src/cli/commands/hook.js",
     owner: "re-arm guard",
-    why: "lahe hook stop: Claude Code's Stop hook, which blocks a turn's end once while a session the agent started has no live monitor"
+    why: "the path the dispatcher loads for lahe hook stop, which is in src/cli/hook/"
   }
 ];
 

@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/cli/`: the commands
 
-The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/`, `library/`, `status/` and `session/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
+The commands are moving to TypeScript folder by folder. `server/` is done: it holds how every command finds, starts and stops the server. So are `reviews/`, `add/`, `review/`, `library/`, `status/`, `session/`, `install/`, `reply/` and `hook/`. The files in `commands/` are still JavaScript and call them. Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 A person and an agent read "helper" for the server. Slice W1 changes that.
 
@@ -86,10 +86,6 @@ A `service.json` that cannot be read does not say whether there is a server. The
 
 To bind the port for an instant takes it from a server that starts in that instant. So a connection is tried. With macOS's port-80 forward in place, a connection to the pages port can hang whether somebody is there or not. Only then is the port bound, because a wrong "taken" would keep `lahe review` from starting anything.
 
-## `lahe install` and the server
-
-Install stops this folder's server on whichever port it runs, because the one that the login item starts would refuse beside it, every ten seconds, until the install gave up and undid itself. A failed install puts a server back on the port where one was. When somebody else holds the port, install says so before the old login item is taken out.
-
 ## `ask-ours.ts`: who gets a token
 
 A review's token and the CLI secret are sent as they are, so whoever answers on the port has them. A program that waits on the port while the server is down could have any folder of the person served. So before each try the server on the port is asked who it is, and it must be the one that `service.json` names (`isOnRecord`, above). Before each try, and not once for each request: the tries of one request take up to twelve seconds, and a program can take the port in between.
@@ -165,3 +161,75 @@ With a server, 8 reviews are asked about at a time, each lane with its own allow
 `list` reads `review.json` when the log is no newer. It folded every log of every review, which was 43,000 reads at 5,000 reviews.
 
 **A takeover holds.** A rename in another process could read the old record, then write it back over a takeover, and the old monitor went on. `setName` reads the record again just before its file goes into place, and `takeover` looks once more before it prints.
+
+## `install/`: `lahe install` and `lahe uninstall`
+
+Without an install nothing changes: a command starts the helper when it is needed, and the helper stops itself when it is quiet. The install is the switch. It writes the login item, records it in `install.json`, and from then on a command asks the login item for a helper.
+
+**A person runs it, not an agent.** Both commands refuse without a terminal, for they change what starts at login. They refuse as root: a login item belongs to one user, and a state folder that root owns would lock that user out. More than one account on the computer is a warning, because a helper that always runs can be reached by all of them.
+
+**What the admin steps set up outlives the record of it.** A failed install took `install.json` away and left the forward. The next one wrote that port 80 was off, and every address got its port back. So the files that root wrote are asked as well: the rule and the boot item, both with Lahe's mark and the rule for this pages port, and the resolver file with the mark. On Linux and Windows a person did these steps, in files that Lahe cannot know, so there the record is all there is. A failed install names the options to give again.
+
+**A failure half way.** Install replaces things that work, so each step has an answer for its own failure:
+
+| What fails | Then |
+| --- | --- |
+| Before anything is touched: the options, the port, a silent helper that nothing can end | It says why. Nothing has changed |
+| The old item is out and its helper does not end, or somebody takes the port | The old login item is put back, byte for byte, and loaded |
+| An admin step | It is said, and the rest is installed. When the step broke off half way, what it wrote comes out again. What an earlier install set up stays on |
+| `install.json` or the login item cannot be written | What this run set up as root comes out, then the old record and item are put back |
+| The person presses Ctrl-C or closes the window | The same. No second password is asked for |
+| The new item does not start a helper within two minutes | The install is undone: no login item, no record, what this run set up as root is out. A helper runs on demand again where one was |
+| The icon | It is said. The install stands |
+
+With no old item there is nothing to put back, and the last-but-one row is what happens instead.
+
+**What is put back starts only when it ran before.** Install asks launchd first whether the item is loaded. An item that was not loaded gets its file back and no start: a file in that place may be somebody else's, and a person who had stopped Lahe from the menu bar did not ask for it to run. The menu's Stop (`stopped.json`) is put back as well, because a login item's server ends it by starting. Linux and Windows are not asked; there the old item is started, as before.
+
+Ctrl-C is looked at before the server's answer. The other way round, an install could say "Putting back what was there before" and then finish.
+
+**The words after a failure are true or they are not said.** "Nothing is left installed" is only said when it is so. What an earlier install left is named, and so is every file that could not be removed.
+
+After the two minutes the old item is not put back. The new one runs the same program from the same clone in nearly every case, so the old one would fail too, and a login item that starts a broken helper every ten seconds is worse than none.
+
+**Why two minutes.** Undoing throws away admin steps that a person typed a password for. After fifteen seconds it says that it is still waiting.
+
+**A helper that does not answer.** Every other command leaves it alone, because a busy one looks the same as a stuck one. A person who runs install or uninstall wants the old one gone, and with a login item there is something that can end it: launchd asks it to stop, and ends it by force after 20 seconds. So install unloads the item and waits up to a minute for the port to be free. Refusing here would leave no way out of a stuck helper. With no login item nothing here may stop it, and install refuses before it changes anything.
+
+**One helper for each folder.** Install stops this folder's server on whichever port it runs, because the one that the login item starts would refuse beside it, every ten seconds, until the install gave up and undid itself. A failed install puts a server back on the port where one was. When somebody else holds the port, install says so before the old login item is taken out. `lahe uninstall` without `--port` looks at the port that install recorded.
+
+**`install.json` is not trusted with a name.** The label in it becomes a file name that uninstall removes. One that Lahe does not write is passed over, and the usual label is used.
+
+**One login item for each account, and it belongs to one state folder.** Every folder's item has the same label and so the same file. `uninstall` reads which folder the item's text names (`stateDirIn`). When that is another one, it leaves the item, port 80 and `.lahe` alone and removes only what its own folder says of an install. An item that names no folder, such as a file that was cut off, is removed as before: nothing else would take it away. `install` still replaces another folder's item without a word. On Windows the item's file is in the state folder, and the task itself is not asked.
+
+**The scripts that root runs name where their programs are.** macOS hands the person's own PATH to `sudo`, and a package manager's folder often comes first in it, writable without a password.
+
+**The icon** is asked about once. A later plain install keeps an icon that is there without touching it, so a hidden one stays hidden. An existing install plus `--menu-bar` adds only the icon and leaves the helper alone, unless the menu's Stop holds: then the whole install runs, because running it is one of the two ways to start a stopped Lahe.
+
+The runner is a seam that every test must fill. Without it a test runs the real `sudo`, which happened once while this was built. The rig in `test/unit/cli/install/rig.ts` does not let a test leave it out.
+
+## `reply/`: `lahe reply`
+
+**Why the command exists.** On 2026-09-10 an agent appended an answer with a shell echo. The text had paragraphs, so one object was split over three physical lines, and the helper rejected all three. Nothing was careless about that: the tool had asked a shell to encode JSON.
+
+It does not decide whether the answer is right, nor whether its revision is the current one. The fold decides that. When the log on disk disagrees, the command warns, and it writes the line anyway. A proofreading question is the exception: its fixes name words of one revision, so another one is refused.
+
+**It never asks the server,** so a silent one cannot make it fail, and nothing that comes after the write can either. That matters because an agent that reads "could not append" runs the command again.
+
+**Whole or nothing also when the disk is full.** A batch is checked before a byte is written, and then goes out in one write. That write can still end half way. It used to leave the answers that had fitted, and the second run wrote them again, the first of them glued to the torn line. So the file is cut back to where it was. It is not cut when somebody else has written after it, for that would take away another agent's answer; then the command says that part of it is there. Between that look and the cut there are microseconds in which another agent's answer could still be lost. A lock would end that, and it would also keep every agent from answering when one dies with it.
+
+A last line without its end, from an agent that wrote by hand, is ended first. Otherwise both answers are lost.
+
+A pipe with neither `--text` nor `--reason` is read as the text, because that is the shape an agent reaches for. A terminal is never read: it would hang a person who typed the command.
+
+## `hook/`: the Stop hook
+
+Claude Code runs it each time an agent tries to end its turn, and it may refuse. This one refuses when a session that the agent started is open and nothing watches it. It hands the agent the exact command. Every earlier fix had relied on the agent's memory.
+
+**Which sessions are the agent's** is read from its transcript, as data. Counted are a `lahe monitor --session` command, whether the agent ran it or lahe printed it, the line of `lahe library` that says a session was started for this agent, and the output of a takeover. An id that turns up in passing is not counted: an agent that reads about another agent's session does not own it. **These patterns read printed words,** so a changed space in those commands' output breaks the hook.
+
+**At most 32 MB are read, from the end.** A long transcript has tens of megabytes. Ids are printed again at each relaunch, so the recent end is where they are. Pieces overlap by 4 KB, so that a match across two pieces is seen.
+
+**Any doubt lets the turn end.** A block for nothing is worse than a missed one: it starts a second monitor beside a good one. A file that is not there says something: no monitor, no review. A file that cannot be read says nothing, and then the hook is silent. It uses the server's own rule for a live monitor and does not ask `ps`. It blocks once in a turn, and every fault of its own is silence and exit 0, because Claude Code shows a hook's failures to the person.
+
+It stops at the session's first open review. A session whose reviews have all ended costs one read of every `meta.json`.

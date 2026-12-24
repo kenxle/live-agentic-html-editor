@@ -328,6 +328,22 @@ export function describe(spec: ItemSpec): LoginItem {
   };
 }
 
+function xmlUnescape(text: string): string {
+  return text.replace(/&quot;/g, '"').replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&");
+}
+
+export function stateDirIn(item: Pick<LoginItem, "system">, text: string): string | null {
+  if (item.system === "macos") {
+    const found = /<string>--state-dir<\/string>\s*<string>([^<]*)<\/string>/.exec(text)?.[1];
+    return found === undefined ? null : xmlUnescape(found);
+  }
+  if (item.system === "linux") {
+    const found = /"--state-dir" "((?:[^"\\]|\\.)*)"/.exec(text)?.[1];
+    return found === undefined ? null : found.replace(/\\(.)|%(%)|\$(\$)/g, "$1$2$3");
+  }
+  return null;
+}
+
 export function isInstalledText(item: Pick<LoginItem, "contents">, text: string): boolean {
   return text === item.contents || text === item.contents.replace(PROCESS_TYPE.join("\n") + "\n", "");
 }
