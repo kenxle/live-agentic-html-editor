@@ -4,7 +4,7 @@ read-when: Building F1, W1, T0, T1, T2 or T3 of the TypeScript migration, or app
 
 # F1, W1 and T1 to T3 spec: the finish, the wording, the tests and the scripts
 
-"Tried" means that it ran on a copy outside the repository. "Read" means that it was only read. The copy was main at `26980093` with CLI-2 and B11d merged. CLI-3, CLI-6 and B12c did not exist yet, so a `package.json` with `"type": "commonjs"` stood in for them in `src/cli/` and `src/layer/`. Section 14 lists every run.
+"Tried" means that it ran on a copy outside the repository. "Read" means that it was only read. The copy was main at `26980093` with CLI-2 and B11d merged. CLI-3, CLI-6 and B12c did not exist yet, so a `package.json` with `"type": "commonjs"` stood in for them in `src/cli/` and `src/layer/`. Section 15 lists every run.
 
 ## 1. Decisions
 
@@ -42,8 +42,8 @@ If B12c leaves the layer's file list in the manifest, move that list into `scrip
 | 3 | The manifest is no longer read (section 6). The tests of the forwarders go to the deletion list and are emptied | Nothing else loads them | `gate:unit`, `check:layer` |
 | 4 | `"type": "module"` in the root `package.json`; `playwright.config.js` as an ES module | Every CommonJS folder has said so in commit 1 | `gate:unit`, `npx playwright test --list`, `node bin/lahe.js --help` |
 | 5 | `f1-names.mjs --write`, then the read-when headers | `tsc -b` sees every use | `gate:unit` |
-| 6 | `max-lines` on, with the splits of section 13; the docs of section 11 | | `gate:unit` |
-| 7 | **The orchestrator, after the owner's yes:** the deletion of section 9, and the lint rule "no `.js` under `src/`" | The builder has shown it on a copy | `npm run gate` |
+| 6 | `max-lines` on, with the splits of section 13; the docs of section 12 | | `gate:unit` |
+| 7 | **The orchestrator, after the owner's yes:** the deletion of section 10, and the lint rule "no `.js` under `src/`" | The builder has shown it on a copy | `npm run gate` |
 
 Commits 1 to 6 are one pull request. Commit 7 can be its last commit or a pull request of its own. **The rule can only go on with the deletion,** because the old files are what it refuses.
 
@@ -59,9 +59,9 @@ Commits 1 to 6 are one pull request. Commit 7 can be its last commit or a pull r
 ### What broke, and is not in the plan
 
 - **`skills/verify-lahe/bin/lahe-verify` has no extension and uses `require`.** With the root a module, Node reads it as one: `ReferenceError: require is not defined`. The small file beside it mends that. *Tried, both ways.*
-- **`bin/` must stay CommonJS.** An old Node has to be able to read `bin/lahe.js` far enough to say what to install. The path is also in the login item, the wrapper and the Stop hook, so `.cjs` is no way out. *Tried on Node 24; an older Node was not run.*
+- **`bin/` must stay CommonJS.** An old Node has to be able to read `bin/lahe.js` far enough to say what to install. The path is also in the login item, the wrapper and the Stop hook, so `.cjs` is no way out. *Tried on Node 22.24 too: it prints what to install and ends with 1. Without the small file it ends with a stack trace.*
 - **`playwright.config.js`** needs three lines: `import`, `export default`, and `fileURLToPath(new URL("./test/browser/support/no_stray_helpers.js", import.meta.url))` for `globalSetup`. *Tried: 1,266 tests in 161 files are listed, and 140 of 12 spec files pass, 1 is skipped.*
-- **15 one-off scripts under `docs/features/`** use `require` and will not start any more. They are history and stay as they are. Two of them already name files that are gone. Say so in one line of `docs/README.md`.
+- **15 one-off scripts under `docs/features/`** use `require` and will not start any more. Those that load the source lose their files as well. They are history and stay as they are. Say so in one line of `docs/README.md`.
 
 ### Where `require()` of a TypeScript module does not work
 
@@ -97,7 +97,7 @@ Counts from `node f1-paths.mjs .` on the branch of the brief, which has no B11d,
 | `--require` in `NODE_OPTIONS` or in arguments | 9 places, 3 files in `test/helpers/` | T0. A `.ts` preload works. *Tried* |
 | A started program by its path | `bin/lahe.js` and `src/server/direct-start.ts` only | nothing to do |
 | `tsconfig*.json`, `eslint.config.mjs`, `.github/`, `skills/lahe/`, the installer | 0 | nothing to do |
-| `macos/` | 3 comments | `LaheMenuBar.swift` 171 and 499, `README.md` 76. The first two change the app's source stamp: see section 10 |
+| `macos/` | 3 comments | `LaheMenuBar.swift` 171 and 499, `README.md` 76. The first two change the app's source stamp: see section 11 |
 
 **By hand, after the script.** Everything that the trial needed is here.
 
@@ -235,7 +235,7 @@ Re-exports that stay, because they are a module's own door: `server/main.ts`, `s
 | `BUNDLE_OUTPUT`, `LIBRARY_OUTPUT`, `GLOBAL_NAMESPACE` | One spelling | Three constants in `scripts/build-layer.js`, which hands them out |
 | `test/browser/support/bundles.js` | The same two names | Reads them from `build-layer.js` |
 | `scripts/import-layers.mts`, by the look of each file | The order of the migration, and import cycles | Nothing is left to convert. **Keep the cycle check** as a lint check of about 25 lines: nothing else reports a cycle, and there is none now. *Counted: 0 cycles of value imports in the `.ts` files* |
-| `docs/diagrams/module_map.md`, `docs/ongoing/ARCHITECTURE.md` | The table of what holds what | The map's folder table (section 11). `target_layout.md` stays as history |
+| `docs/diagrams/module_map.md`, `docs/ongoing/ARCHITECTURE.md` | The table of what holds what | The map's folder table (section 12). `target_layout.md` stays as history |
 | `scripts/test_index.js` | It does not read the manifest, but its text says that lint checks it | New words |
 | `export_text` 196, `write_command` 267, `lint_lua` 46, `manifest_library_files`, `build_layer` 136 and 149, `stable_addresses_docs` 42 | Entries of the manifest | The first four cases are dropped. `build_layer` 136 stays. 149 becomes: the Library's file is built from `main.ts` |
 | `lint_imports.js`, check 5: no package in an old `.js` | Lahe runs with nothing installed | Only `bin/*.js` is left for it. ESLint has the rest |
@@ -292,7 +292,7 @@ Everything that more than one part needs, so that no two parts touch one file.
 1. **`scripts/test_index.js` reads `.ts` tests in all folders.** Today it reads `*.test.js` directly in `test/unit/` and nothing else, so 460 `.test.ts` files are not in the index. Give it `--names`: one line for each case, `file<TAB>title`, sorted.
 2. **Two rules that only look at `.js` today:** `no_arbitrary_sleeps.test.js:93` collects `.js` files, so no sleep in a `.ts` test is found. Make it read both. `lint.js`'s ban on jsdom and `free_port.test.js` read both already.
 3. **`test/helpers/` whole:** 32 files, 4,543 lines. **`test/support/skill.js`,** 19 lines. **The 11 files under `test/fixtures/` that Node loads, and two page stand-ins:** `app/data`, `app/pages`, `app/server`, `catalog_state`, `catalog_state_build`, `codex_queue_cli`, `free_writing/corpus`, `menubar/fake_helper`, `menubar/state`, `servers/protocol-service`, `servers/stub-service`; `test/unit/replay_live_page.js` and `zoom_fake_page.js`. Each folder gets `{"type": "module"}`. Where a `.ts` twin of a helper exists already (`fake-mac.ts`, the server stand-ins under `test/unit/*/support/`), one of the two goes.
-4. **`playwright.config.js` becomes `playwright.config.ts`,** and `build.external` is `["**/src/**", "**/test/helpers/**", "**/test/support/**", "**/test/fixtures/**"]`. Without it a spec that is still JavaScript cannot load a `.ts` helper. *Tried, both ways.* A config needs a default export: one ESLint block for this file alone.
+4. **`playwright.config.js` becomes `playwright.config.ts`,** and `build.external` is `["**/src/**", "**/test/helpers/**", "**/test/support/**", "**/test/fixtures/**"]`. Without it a spec that is still JavaScript cannot load a `.ts` helper. *Tried, both ways, for `helpers` and `support`.* A config needs a default export: one ESLint block for this file alone.
 5. **A `tsconfig.json` for `test/helpers/` and one for `test/browser/`** (DOM and Node types), with their rows in `strictness_gate.test.js`.
 6. The callers are changed by a line: `"../helpers/poll.js"` to `"../helpers/poll.ts"`, and `"../helpers"` to `"../helpers/index.ts"`.
 
@@ -435,7 +435,7 @@ Always with "Lahe" in front: the texts also speak of "the page's own server" and
 
 An agent does not delete here. F1's builder leaves the old files where they are and as they are. **They cannot be used by accident:** they are written as CommonJS, and once the root is a module each one throws as it loads. *Tried.*
 
-**The proof that nothing needs them.** On a copy outside the repository, move the files of the list aside and run `gate:unit`, the bundle check and `npx playwright test --list`. *Tried: it is how all numbers of section 14 were made.* The builder repeats it on the final commit.
+**The proof that nothing needs them.** On a copy outside the repository, move the files of the list aside and run `gate:unit`, the bundle check and `npx playwright test --list`. *Tried: it is how the numbers of section 15 were made.* The builder repeats it on the final commit.
 
 **The one list for the owner.** One yes covers it. The orchestrator then deletes in one commit.
 
@@ -584,6 +584,8 @@ Linux, 4 cores, Node 24.24.0, headless Chromium, as root.
 | The server and monitor from before F1 | section 11 |
 | Six broken rules for `reverted_edit` | each caught by both |
 | `require()` of modules, seven cases | section 3 |
+| `bin/lahe.js` on Node 22.24, with and without `bin/package.json` | the message; a stack trace |
+| Four of the small `package.json` files under `src/` moved aside, root as a module | `tsc -b` clean, 431 tests of 5 files and `contract/` passed |
 | CLI-6's kind of forwarder (`export * from`), one made by hand | the script follows it |
 
 ## Appendix A: `f1-paths.mjs`
