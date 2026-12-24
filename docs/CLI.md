@@ -66,8 +66,6 @@ No command waits for ever. A request that may be done twice is asked again when 
 
 A command that starts the helper gives it 40 seconds, and up to two minutes while it says that it is starting. After that the helper is left running, and the command says that it may still be starting and to run the same command again. The second run finds it.
 
-When `service.json` is torn or missing, a command that needs it says that the helper writes it again within 15 seconds, and to run the same command again.
-
 A port that something else holds is named at once: `port N is taken by something that is not a lahe helper`. When the helper of this state folder runs on another port than the one the command was given, the command starts no second one and names the port to use. `lahe install --port N` moves such a helper to the new port.
 
 - `lahe status`, a drain and a monitor's look read the disk then, as they do with no helper, and say on standard error that the helper did not answer. Their exit codes do not change. A reply the helper has not taken in yet can still be listed as waiting.
