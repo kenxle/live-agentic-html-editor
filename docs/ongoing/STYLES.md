@@ -141,7 +141,7 @@ These are recorded, not defended against.
 - `test/unit/server/rendering/style*.test.ts`: the id, metadata and stylesheet rules, install and its lock, and serving.
 - `test/unit/style_command.test.js`: `lahe style add` and `lahe style list`.
 - `test/unit/static_styles.test.js`: the served shapes and the 404s.
-- `test/unit/markdown_style.test.js`: the frontmatter line, the link, and the copy beside a written file.
+- `test/unit/server/rendering/markdown-style.test.ts`, `test/unit/server/sites/rebuild.test.ts`: the frontmatter line, the link, and the copy beside a written file.
 - `test/browser/markdown_style_file.spec.js`: a saved Markdown file shows its style over `file://`.
 - `test/unit/browser/review-layer/rail/`: the words and the button's dot (`style-panel.test.ts`), switching (`style-preview.test.ts`), the list, the stored choice and the note to the agent.
 - `test/browser/style_switcher.spec.js`: the button and its dropdown on a real review, and every switcher behaviour. `LAHE_BUTTON_SCREENSHOT_DIR` writes the button's screenshots.

@@ -92,7 +92,7 @@ An id arrives from outside Lahe's own code in five places (install, a served pat
 - A style name is written into the note to the agent, so it allows only letters, digits, spaces, hyphens, apostrophes and ampersands, and cannot carry an instruction's punctuation.
 - Only the first six palette colours are shown.
 
-The source must spell any bidi control character as an escape; `styles.test.js` reads the file to check.
+The source must spell any bidi control character as an escape; `style-check.test.ts` reads the file to check.
 
 ## `json-object.ts`: narrowing parsed JSON
 

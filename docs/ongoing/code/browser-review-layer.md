@@ -35,7 +35,7 @@ An address that is not loopback is not refused. A document opened from disk has 
 
 Orders that matter here, with the test that fails when two are swapped:
 
-- The frame rule before the review id: a frame without an id must be silent, not loud (`framed_boot.test.js`).
+- The frame rule before the review id: a frame without an id must be silent, not loud (`boot/frame-rule.test.ts`).
 - The kept style before the reader's place, or the reader lands by the wrong layout. `putReaderBack` does both (`style_switcher_keep.spec.js`).
 - Which page this is, then bind, then merge. A comment made between carries the page that was left (`multi_page_review.spec.js`).
 - The rail's chords before the comment and edit keys, so that a chord finds the host back on the page before a box opens in it.
