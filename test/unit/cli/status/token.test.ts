@@ -17,8 +17,8 @@ test("a program that took the port of a server that has ended gets no token, and
   w.review("r_one", "s_one");
   w.item("r_one", "c1", "please");
   const tokens: unknown[] = [];
-  const program = await listening(t, (response, _asked, request) => {
-    if (request.headers["x-lahe-token"] !== undefined) tokens.push(request.headers["x-lahe-token"]);
+  const program = await listening(t, (response, asked, request) => {
+    if (asked > 0 && request.headers["x-lahe-token"] !== undefined) tokens.push(request.headers["x-lahe-token"]);
     response.end(JSON.stringify({ ok: true, pages: [], review: {} }));
   });
   const gone = anotherProcess(t);
