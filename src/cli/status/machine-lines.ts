@@ -10,9 +10,7 @@ import { appState, LOG_FILE } from "../../server/menu-bar/app.ts";
 import { readInstall, reinstallReason } from "../../server/system/install-record.ts";
 import type { CommandRunner } from "../../server/system/service-manager.ts";
 import { localTime } from "../../server/system/stop-hold.ts";
-import { lookOnce } from "../server/find-server.ts";
 import { portTaken } from "../server/port-holder.ts";
-import { DEFAULT_PORT } from "../../contract/helper-address.ts";
 import { configuredPagesPort } from "./served-at.ts";
 import { clip } from "./status-text.ts";
 
@@ -40,18 +38,10 @@ function textOf(value: unknown, otherwise: string): string {
   return typeof value === "string" && value !== "" ? value : otherwise;
 }
 
-const NOT_KNOWN = "pages     the helper did not answer just now, so where it serves pages is not known. Run this again";
-
-export async function ourServerStarting(dir: string): Promise<boolean> {
-  return (await lookOnce(dir, DEFAULT_PORT)).state === "starting";
-}
-
-export async function pagesLines(
-  ready: JsonObject | null,
-  server: ServerSeen,
-  isOurServerStarting: () => Promise<boolean> = () => Promise.resolve(false)
-): Promise<readonly string[]> {
-  if (isSilent(server)) return [NOT_KNOWN, ""];
+export async function pagesLines(ready: JsonObject | null, server: ServerSeen): Promise<readonly string[]> {
+  if (isSilent(server)) {
+    return ["pages     the helper did not answer just now, so where it serves pages is not known. Run this again", ""];
+  }
   const pages = ready?.["pages"];
   if (server === "up" && isJsonObject(pages) && Number.isInteger(pages["port"])) {
     const forward = isJsonObject(pages["port_free"]) ? pages["port_free"] : {};
@@ -71,7 +61,6 @@ export async function pagesLines(
   }
   const port = configuredPagesPort();
   if (await portTaken(port)) {
-    if (await isOurServerStarting()) return [NOT_KNOWN, ""];
     return [
       "pages     port " + String(port) + " is taken by another program, so a helper started now could not serve pages.",
       "          Free that port, then run lahe review again.",

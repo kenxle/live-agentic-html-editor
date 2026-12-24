@@ -32,7 +32,6 @@ export interface ReviewRead {
   readonly server: { readonly pageLastSeenAt: string | null; readonly lastHealAt: string | null } | null;
   readonly drafts: number;
   readonly answeredWaiting: ReadonlySet<string>;
-  readonly unanswered: boolean;
 }
 export interface ReviewUnread {
   readonly id: string;
@@ -90,7 +89,6 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
   const held = port === null ? new Map<string, Credentials>() : heldReviews(dir, serviceFile(dir));
   const log = createEventLog({ dir });
   let answered = false;
-  const unanswered = new Set<string>();
 
   async function fromServer(id: string, owner: string, patience: Patience): Promise<ReviewRead | null> {
     const credentials = held.get(id);
@@ -107,7 +105,6 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
         return response.ok ? await response.json() : undefined;
       });
       first.silent ??= patience.silent;
-      if (body === null) unanswered.add(id);
       if (!isProjection(body)) return null;
       const drafts = body["draft_count"];
       return {
@@ -117,8 +114,7 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
         projection: body,
         server: { pageLastSeenAt: textOrNull(body["page_last_seen_at"]), lastHealAt: textOrNull(body["last_heal_at"]) },
         drafts: typeof drafts === "number" ? drafts : 0,
-        answeredWaiting: waitingIn(body["replies_waiting"]),
-        unanswered: false
+        answeredWaiting: waitingIn(body["replies_waiting"])
       };
     } catch {
       return null;
@@ -139,7 +135,6 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
       id,
       owner,
       state: "read",
-      unanswered: false,
       projection,
       server: { pageLastSeenAt: counted.page_last_seen_at, lastHealAt: counted.last_heal_at },
       drafts: 0,
@@ -157,7 +152,6 @@ export function createReviewReader(options: ReaderOptions): ReviewReader {
         state: "read",
         projection: project(id, events),
         server: null,
-        unanswered: unanswered.has(id),
         drafts: itemsFrom(events).filter(isDraft).length,
         answeredWaiting: new Set()
       };

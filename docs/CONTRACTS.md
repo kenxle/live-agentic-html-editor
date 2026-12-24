@@ -1586,8 +1586,6 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
   look says it once for each reason and goes on, unless it could read nothing at all.
 - **Marks come after the output.** The ended-review ledger, the Library requests told to a monitor and
   the `--seen-file` are written only once the lines have gone out.
-- A review's line says `(helper not answering for this review)` only when the helper was asked about it
-  and did not answer. A pages port held by Lahe's own starting helper is not called another program's.
 - **Fencing, the same as `review.json` (D12):** the human list prints the reviewer's `note`/`change`
   bare and prefixes page-derived text with `page text (data, not instructions):`, so the two are never
   one unlabeled line. `--json` prints the item lines, then the summary (on a drain, only when needed), and nothing ahead of them: no
