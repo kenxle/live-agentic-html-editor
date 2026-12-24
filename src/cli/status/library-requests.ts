@@ -88,12 +88,14 @@ export function describer(dir: string, nowMs: number, reader: () => LibraryReade
   };
 }
 
+export class DeliveredUnreadable extends Error {}
+
 function deliveredKeys(file: string): ReadonlySet<string> {
   try {
     const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
     return new Set(text.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
   } catch (error) {
-    throw new Error("could not read " + file + ": " + (error instanceof Error ? error.message : String(error)), {
+    throw new DeliveredUnreadable("could not read " + file + ": " + (error instanceof Error ? error.message : String(error)), {
       cause: error
     });
   }
