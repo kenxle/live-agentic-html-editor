@@ -5,7 +5,8 @@
 import childProcess from "node:child_process";
 import { MONITOR } from "../../contract/agent-liveness.ts";
 import { processAlive } from "../system/process-alive.ts";
-import { monitorAlive } from "./liveness.ts";
+import { isListening, monitorAlive, pidAlive } from "./liveness.ts";
+import type { ListeningStore } from "./liveness.ts";
 import type { Heartbeat } from "./monitor-files.ts";
 
 const LOOK_LIMIT_MS = 5000;
@@ -57,4 +58,16 @@ export function monitorHolds(beat: Heartbeat | null, rev: number, ownPid: number
   const runs = stillRuns(pid, wroteAt, options.nowMs, options.ranFor);
   const holds = runs === "cannot-tell" ? options.nowMs - wroteAt <= MONITOR.HEARTBEAT_FRESH_MS : runs;
   return holds ? pid : null;
+}
+
+export function agentIsThere(
+  store: ListeningStore,
+  id: string,
+  nowMs: number,
+  options: Pick<HolderOptions, "bootedAtMs" | "ranFor"> = {}
+): boolean {
+  const wroteAt = Date.parse(store.readMonitor(id)?.at ?? "");
+  const isItsMonitor = (pid: unknown): boolean =>
+    typeof pid === "number" && pidAlive(pid) && stillRuns(pid, wroteAt, nowMs, options.ranFor) !== false;
+  return isListening(store, id, nowMs, options.bootedAtMs, isItsMonitor);
 }

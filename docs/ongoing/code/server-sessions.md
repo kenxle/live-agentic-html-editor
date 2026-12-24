@@ -80,6 +80,8 @@ A command asks `ps` how long the process runs. One that began after the heartbea
 
 `ps` that does not answer in time is a slow computer, so the session stays held: freeing it would start a second monitor by slowness alone. Only where `ps` cannot say at all, such as Windows, a heartbeat older than 45 seconds holds nothing.
 
+`agentIsThere` puts the same question before a takeover, and before `lahe review` says whose page it is. There "cannot say" means that the agent is there: the price is one question to the person.
+
 The rail and the Stop hook do not ask: about 11 ms is too much for the poll, and the hook would rather miss a block than make a false one.
 
 ## `command-block.ts`

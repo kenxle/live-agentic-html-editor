@@ -7,7 +7,7 @@ import childProcess from "node:child_process";
 import { once } from "node:events";
 import { test } from "node:test";
 import { MONITOR } from "../../../../src/contract/agent-liveness.ts";
-import { monitorHolds, runningFor } from "../../../../src/server/sessions/monitor-holder.ts";
+import { agentIsThere, monitorHolds, runningFor } from "../../../../src/server/sessions/monitor-holder.ts";
 import type { Ran } from "../../../../src/server/sessions/monitor-holder.ts";
 
 const NOW = Date.parse("2026-08-18T12:00:00.000Z");
@@ -47,6 +47,25 @@ test("where nobody can say how long a process runs, a heartbeat older than 45 se
 
 test("a computer too slow to answer does not free the session", () => {
   assert.equal(holds(HOUR, "no-answer"), 4242);
+});
+
+test("an agent whose monitor is gone is not there because another program has its number", () => {
+  const asked = (ageMs: number, ran: Ran, activityAgeMs: number | null = null): boolean =>
+    agentIsThere(
+      {
+        read: () => ({ schema: 1, id: "s1", created_at: null, closed_at: null, handoff_rev: 0 }),
+        readMonitor: () => ({ ...beat(ageMs), pid: process.pid }),
+        readActivity: () => (activityAgeMs === null ? null : { at: new Date(NOW - activityAgeMs).toISOString() })
+      },
+      "s1",
+      NOW,
+      { bootedAtMs: 0, ranFor: () => ran }
+    );
+  assert.equal(asked(60000, 50000), false);
+  assert.equal(asked(60000, 50000, 1000), true, "a command a second ago still says that it is there");
+  assert.equal(asked(HOUR, 2 * HOUR), true, "a slow monitor");
+  assert.equal(asked(HOUR, "no-answer"), true);
+  assert.equal(asked(HOUR, "cannot-tell"), true, "a person is asked, when nobody can say");
 });
 
 test("the system says how long a process runs, and that one has ended", { skip: process.platform === "win32" }, async (t) => {
